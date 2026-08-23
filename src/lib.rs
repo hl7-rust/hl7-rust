@@ -57,13 +57,52 @@
 //! enough for a given purpose — that is a judgement about a whole data set,
 //! made by a person.
 //!
-//! **Not a parser.** It never rejects a message as malformed, never
-//! allocates proportional to a declared length, and never panics on
-//! arbitrary bytes. Anything it cannot recognise as ER7 is handled whole by
-//! [`Unrecognised`] rather than inspected, because the content of an
+//! **Not a parser.** It never allocates proportional to a declared length,
+//! and never panics on arbitrary bytes. Anything it cannot recognise as ER7
+//! is handled whole rather than inspected, because the content of an
 //! unrecognised payload is by definition unknown. Those properties matter
 //! because the caller is usually an ingress process logging whatever
 //! arrived on a socket.
+//!
+//! # An invalid payload: mask it, pass it, or refuse it
+//!
+//! [`Unrecognised`] decides what happens to a payload that is not readable
+//! as ER7 at all:
+//!
+//! | | What comes out | Use when |
+//! |---|---|---|
+//! | [`Unrecognised::Reject`] | the mask, in place of the whole payload | the default: safe, and always produces a log line |
+//! | [`Unrecognised::Accept`] | the payload, unchanged | you already know it is not clinical |
+//! | [`Unrecognised::Refuse`] | nothing — [`Policy::try_redact`] returns [`Refused`] | a placeholder is not good enough and the caller must decide |
+//!
+//! Refusal is the one that needs the fallible API. `***` in a log line
+//! cannot distinguish "this was masked" from "this could not be read", and
+//! for a caller that must fail the operation, raise an alert, or route the
+//! payload somewhere it can be inspected safely, that distinction is the
+//! whole point.
+//!
+//! ```
+//! use hl7_2_redact::{Policy, Refusal, Unrecognised};
+//!
+//! let policy = Policy::routing_metadata().on_unrecognised(Unrecognised::Refuse);
+//!
+//! // A real message is redacted as usual.
+//! let redacted = policy.try_redact("MSH|^~\\&|A\rPID|1||SECRET")?;
+//! assert_eq!(redacted, "MSH|^~\\&|A\rPID|***||***");
+//!
+//! // A payload that is invalid is refused.
+//! let error = policy.try_redact(r#"{"nhsNumber": "4444444444"}"#).unwrap_err();
+//! assert_eq!(error.reason(), Refusal::NotAMessageHeader);
+//!
+//! // The error names no content — only why, and how many bytes.
+//! assert!(!error.to_string().contains("4444444444"));
+//! # Ok::<(), hl7_2_redact::Refused>(())
+//! ```
+//!
+//! An empty payload is returned unchanged under every setting, refusal
+//! included: there is nothing to hide, and refusing it would turn "the
+//! payload was empty" — itself the diagnosis — into an error a caller has
+//! to unpick.
 //!
 //! # Examples
 //!
@@ -200,7 +239,121 @@ pub enum Unrecognised {
     /// string, say. Choosing it makes this crate's central guarantee
     /// conditional on the caller being right.
     Accept,
+    /// Produce no output at all: the payload is refused.
+    ///
+    /// For a caller that must not log a placeholder and carry on — one
+    /// that would rather fail the operation, raise an alert, or route the
+    /// payload somewhere it can be inspected safely. A masked payload and
+    /// a refused one are different facts, and `***` in a log line cannot
+    /// tell them apart.
+    ///
+    /// Only [`Policy::try_redact`] and [`Policy::try_redact_into`] can
+    /// report a refusal. The infallible [`Policy::redact`] masks whole
+    /// instead, which is the same safe output [`Unrecognised::Reject`]
+    /// would produce.
+    Refuse,
 }
+
+/// Why a payload was refused.
+///
+/// Both variants mean "this is not something the crate can read as ER7".
+/// They are separated because the distinction is useful in a log line: one
+/// says a different format arrived, the other says a message arrived
+/// truncated.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Refusal {
+    /// The first segment's identifier is not `MSH`, `BHS` or `FHS`.
+    ///
+    /// JSON, XML, a protocol error string, binary — anything that is not
+    /// an HL7 v2 message at all.
+    NotAMessageHeader,
+    /// The identifier is right but the segment stops before declaring a
+    /// field separator.
+    ///
+    /// A truncated frame: `MSH` and nothing after it. Distinguished from
+    /// [`Refusal::NotAMessageHeader`] because it usually means a transport
+    /// problem rather than a wrong sender.
+    HeaderTooShort,
+}
+
+impl Refusal {
+    /// A short description, without any payload content.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::NotAMessageHeader => {
+                "the first segment's identifier is not MSH, BHS or FHS"
+            }
+            Self::HeaderTooShort => "the header declares no field separator",
+        }
+    }
+}
+
+impl std::fmt::Display for Refusal {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(self.as_str())
+    }
+}
+
+/// A payload that [`Unrecognised::Refuse`] declined to redact.
+///
+/// # This error carries no payload content, deliberately
+///
+/// An error type that quoted the offending input would defeat the crate:
+/// the refusal exists precisely because the content is unknown, and the
+/// error is the thing most likely to be logged. What it carries instead is
+/// the [`Refusal`] and the payload's length in bytes — enough to tell a
+/// truncated frame from a wrong format in a log line, and nothing that
+/// could be a patient.
+///
+/// # Examples
+///
+/// ```
+/// use hl7_2_redact::{Policy, Refusal, Unrecognised};
+///
+/// let policy = Policy::routing_metadata().on_unrecognised(Unrecognised::Refuse);
+/// let error = policy.try_redact(r#"{"nhsNumber": "4444444444"}"#).unwrap_err();
+///
+/// assert_eq!(error.reason(), Refusal::NotAMessageHeader);
+/// assert_eq!(error.payload_length(), 27);
+/// assert!(!error.to_string().contains("4444444444"));
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Refused {
+    /// What made the payload unreadable.
+    reason: Refusal,
+    /// How long the payload was, in bytes.
+    length: usize,
+}
+
+impl Refused {
+    /// What made the payload unreadable.
+    #[must_use]
+    pub const fn reason(self) -> Refusal {
+        self.reason
+    }
+
+    /// How long the refused payload was, in bytes.
+    ///
+    /// The one measurement of the payload this type will report. Useful for
+    /// telling a five-byte truncation from a five-megabyte wrong format.
+    #[must_use]
+    pub const fn payload_length(self) -> usize {
+        self.length
+    }
+}
+
+impl std::fmt::Display for Refused {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            formatter,
+            "refused a payload of {} byte(s): {}",
+            self.length, self.reason
+        )
+    }
+}
+
+impl std::error::Error for Refused {}
 
 /// Which fields of which segments this policy names, and what happens to
 /// everything it does not.
@@ -534,17 +687,84 @@ impl Policy {
     /// }
     /// ```
     pub fn redact_into(&self, payload: &str, out: &mut String) {
+        if self.try_redact_into(payload, out).is_err() {
+            // This form cannot report a refusal, so it produces the same
+            // safe output `Unrecognised::Reject` would. Nothing leaks; only
+            // the distinction between "masked" and "refused" is lost, which
+            // is what `try_redact_into` is for.
+            out.push_str(&self.mask);
+        }
+    }
+
+    /// [`Policy::redact`], reporting a refusal rather than masking it.
+    ///
+    /// Identical to [`Policy::redact`] in every case except one: when the
+    /// policy is [`Unrecognised::Refuse`] and the payload is not readable
+    /// as ER7, this returns [`Refused`] instead of producing output.
+    ///
+    /// Under the other two [`Unrecognised`] settings this never fails, so a
+    /// caller that has not opted into refusal can use either form.
+    ///
+    /// # Errors
+    ///
+    /// [`Refused`] when the policy refuses invalid payloads and this one is
+    /// invalid. The error names the [`Refusal`] and the payload's length,
+    /// and carries no payload content.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use hl7_2_redact::{Policy, Refusal, Unrecognised};
+    ///
+    /// let policy = Policy::routing_metadata().on_unrecognised(Unrecognised::Refuse);
+    ///
+    /// // A real message is redacted as usual.
+    /// assert!(policy.try_redact("MSH|^~\\&|A\rPID|1").is_ok());
+    ///
+    /// // A truncated frame is refused rather than masked.
+    /// let error = policy.try_redact("MSH").unwrap_err();
+    /// assert_eq!(error.reason(), Refusal::HeaderTooShort);
+    /// ```
+    pub fn try_redact(&self, payload: &str) -> Result<String, Refused> {
+        let mut out = String::with_capacity(payload.len());
+        self.try_redact_into(payload, &mut out)?;
+        Ok(out)
+    }
+
+    /// [`Policy::try_redact`], appending to a buffer you own.
+    ///
+    /// On refusal the buffer is left as it was found: nothing is appended,
+    /// so a caller reusing one buffer across many messages cannot end up
+    /// logging a half-written message.
+    ///
+    /// # Errors
+    ///
+    /// [`Refused`], as [`Policy::try_redact`].
+    pub fn try_redact_into(&self, payload: &str, out: &mut String) -> Result<(), Refused> {
         if payload.trim().is_empty() {
+            // Empty is empty under every setting, refusal included. There
+            // is nothing to hide, and refusing it would turn "the payload
+            // was empty" — itself the diagnosis — into an error a caller
+            // has to unpick.
             out.push_str(payload);
-            return;
+            return Ok(());
         }
 
-        let Some(separator) = separator_of(payload) else {
-            match self.unrecognised {
-                Unrecognised::Reject => out.push_str(&self.mask),
-                Unrecognised::Accept => out.push_str(payload),
+        let separator = match read_separator(payload) {
+            Ok(separator) => separator,
+            Err(reason) => {
+                match self.unrecognised {
+                    Unrecognised::Reject => out.push_str(&self.mask),
+                    Unrecognised::Accept => out.push_str(payload),
+                    Unrecognised::Refuse => {
+                        return Err(Refused {
+                            reason,
+                            length: payload.len(),
+                        });
+                    }
+                }
+                return Ok(());
             }
-            return;
         };
 
         let mut first = true;
@@ -558,6 +778,7 @@ impl Policy {
             first = false;
             self.redact_segment(segment, separator, out);
         }
+        Ok(())
     }
 
     /// Redact one segment into `out`.
@@ -629,18 +850,29 @@ impl Policy {
 /// ```
 #[must_use]
 pub fn separator_of(payload: &str) -> Option<char> {
-    let header = payload.split(['\r', '\n']).find(|s| !s.is_empty())?;
+    read_separator(payload).ok()
+}
+
+/// [`separator_of`], saying why when there is no answer.
+///
+/// The private form, because the [`Refusal`] is only meaningful to a policy
+/// that refuses; a caller asking the public question wants a `char` or
+/// nothing.
+fn read_separator(payload: &str) -> Result<char, Refusal> {
+    let Some(header) = payload.split(['\r', '\n']).find(|s| !s.is_empty()) else {
+        return Err(Refusal::NotAMessageHeader);
+    };
 
     let mut characters = header.chars();
     let identifier: String = characters.by_ref().take(3).collect();
     if !SEPARATOR_IS_FIELD_ONE.contains(&identifier.as_str()) {
-        return None;
+        return Err(Refusal::NotAMessageHeader);
     }
     if header.chars().count() < MINIMUM_HEADER_LENGTH {
-        return None;
+        return Err(Refusal::HeaderTooShort);
     }
 
-    characters.next()
+    characters.next().ok_or(Refusal::HeaderTooShort)
 }
 
 /// Redact a payload under [`Policy::routing_metadata`].
@@ -933,6 +1165,137 @@ mod tests {
                 .redact("MSH|^~\\&|A\rZZZ|surprise|content"),
             "MSH|^~\\&|A\rZZZ|surprise|content"
         );
+    }
+
+    /// A policy that refuses whatever it cannot read.
+    fn refusing() -> Policy {
+        Policy::routing_metadata().on_unrecognised(Unrecognised::Refuse)
+    }
+
+    #[test]
+    fn a_payload_that_is_invalid_is_refused() {
+        for payload in [
+            r#"{"nhsNumber": "4444444444"}"#,
+            "<Patient><name>Jones</name></Patient>",
+            "PID|1||NEEDLE",
+            "connection reset by peer",
+        ] {
+            let error = refusing()
+                .try_redact(payload)
+                .expect_err("not an HL7 v2 message");
+            assert_eq!(error.reason(), Refusal::NotAMessageHeader, "{payload}");
+            assert_eq!(error.payload_length(), payload.len(), "{payload}");
+        }
+    }
+
+    #[test]
+    fn a_truncated_header_is_refused_as_such() {
+        // The distinction worth keeping: a wrong format and a truncated
+        // frame usually have different causes, and a log line saying which
+        // is the difference between suspecting a sender and suspecting a
+        // socket.
+        for payload in ["MSH", "BHS", "FHS", "MS", "M"] {
+            let error = refusing().try_redact(payload).expect_err("truncated");
+            let expected = if payload.len() == 3 {
+                Refusal::HeaderTooShort
+            } else {
+                Refusal::NotAMessageHeader
+            };
+            assert_eq!(error.reason(), expected, "{payload}");
+        }
+    }
+
+    #[test]
+    fn a_valid_payload_is_not_refused() {
+        // Refusal changes nothing about a message the crate can read.
+        assert_eq!(refusing().try_redact(MESSAGE).unwrap(), redact(MESSAGE));
+        assert_eq!(
+            refusing().try_redact("MSH|^~\\&|A\rPID|1||SECRET").unwrap(),
+            "MSH|^~\\&|A\rPID|***||***"
+        );
+    }
+
+    #[test]
+    fn an_empty_payload_is_never_refused() {
+        // Refusing it would turn "the payload was empty" — itself the
+        // diagnosis — into an error a caller has to unpick.
+        for payload in ["", "   ", "\r\n"] {
+            assert_eq!(refusing().try_redact(payload).unwrap(), payload);
+        }
+    }
+
+    #[test]
+    fn a_refusal_names_no_payload_content() {
+        // The property that makes this error type safe to log: it exists
+        // because the content is unknown, so it must not quote it.
+        let secret = "NEEDLESURNAME and 4444444444 and B0000010612";
+        let error = refusing().try_redact(secret).expect_err("not a message");
+        let rendered = error.to_string();
+
+        assert!(!rendered.contains("NEEDLE"), "{rendered}");
+        assert!(!rendered.contains("4444444444"), "{rendered}");
+        assert!(!rendered.contains("B0000010612"), "{rendered}");
+        assert!(rendered.contains(&secret.len().to_string()), "{rendered}");
+        assert!(rendered.contains("MSH"), "the reason names the identifiers it wanted");
+    }
+
+    #[test]
+    fn the_infallible_form_masks_where_the_fallible_one_refuses() {
+        // `redact` cannot report a refusal, so it produces the same safe
+        // output `Reject` would. Nothing leaks; only the distinction is
+        // lost.
+        let policy = refusing();
+        assert_eq!(policy.redact(r#"{"a": 1}"#), "***");
+        assert!(policy.try_redact(r#"{"a": 1}"#).is_err());
+    }
+
+    #[test]
+    fn a_refusal_leaves_a_reused_buffer_untouched() {
+        // A caller reusing one buffer across many messages must not end up
+        // logging a half-written message.
+        let policy = refusing();
+        let mut buffer = String::from("previous contents");
+
+        let error = policy.try_redact_into("not a message", &mut buffer);
+
+        assert!(error.is_err());
+        assert_eq!(buffer, "previous contents");
+    }
+
+    #[test]
+    fn the_other_two_settings_never_refuse() {
+        // A caller that has not opted into refusal can use either form.
+        for policy in [
+            Policy::reject_all(),
+            Policy::accept_all(),
+            Policy::routing_metadata(),
+        ] {
+            assert!(policy.try_redact("not a message").is_ok());
+            assert!(policy.try_redact(MESSAGE).is_ok());
+        }
+    }
+
+    #[test]
+    fn refusing_arbitrary_input_never_panics() {
+        for payload in [
+            "M", "MS", "MSH", "MSH|", "|||", "\r\r\r", "MSH£", "MSH\u{1F600}|A",
+            "\u{0}\u{0}\u{0}\u{0}", "MSH\u{0}A",
+        ] {
+            let _ = refusing().try_redact(payload);
+            let _ = refusing().redact(payload);
+        }
+    }
+
+    #[test]
+    fn a_refusal_is_a_std_error() {
+        // So it composes with `?`, `Box<dyn Error>` and anyhow without the
+        // caller writing an adapter.
+        fn boxed(payload: &str) -> Result<String, Box<dyn std::error::Error>> {
+            Ok(refusing().try_redact(payload)?)
+        }
+
+        assert!(boxed("MSH|^~\\&|A").is_ok());
+        assert!(boxed("not a message").is_err());
     }
 
     #[test]

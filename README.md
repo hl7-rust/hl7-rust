@@ -110,14 +110,60 @@ an identifier written into a free-text segment that a policy accepts, and it
 has no opinion about whether what survives is anonymous enough for a given
 purpose — that is a judgement about a whole data set, made by a person.
 
-**Not a parser.** It never rejects a message as malformed, never allocates
-proportional to a declared length, and never panics on arbitrary bytes.
-Anything it cannot recognise as ER7 is handled whole by `Unrecognised` rather
-than inspected, because the content of an unrecognised payload is by
-definition unknown. Those properties matter because the caller is usually an
-ingress process logging whatever arrived on a socket — including the
-five-byte frame with a multi-byte character where the field separator should
-be, which is what a fuzzer finds in seconds.
+**Not a parser.** It never allocates proportional to a declared length, and
+never panics on arbitrary bytes. Anything it cannot recognise as ER7 is
+handled whole rather than inspected, because the content of an unrecognised
+payload is by definition unknown. Those properties matter because the caller
+is usually an ingress process logging whatever arrived on a socket —
+including the five-byte frame with a multi-byte character where the field
+separator should be, which is what a fuzzer finds in seconds.
+
+## An invalid payload: mask it, pass it, or refuse it
+
+`Unrecognised` decides what happens to a payload that is not readable as ER7
+at all:
+
+| | What comes out | Use when |
+| --- | --- | --- |
+| `Unrecognised::Reject` | the mask, in place of the whole payload | the default: safe, and always produces a log line |
+| `Unrecognised::Accept` | the payload, unchanged | you already know it is not clinical |
+| `Unrecognised::Refuse` | nothing — `try_redact` returns `Refused` | a placeholder is not good enough and the caller must decide |
+
+Refusal is the one that needs the fallible API. `***` in a log line cannot
+distinguish "this was masked" from "this could not be read", and for a caller
+that must fail the operation, raise an alert, or route the payload somewhere
+it can be inspected safely, that distinction is the whole point.
+
+```rust
+use hl7_2_redact::{Policy, Refusal, Unrecognised};
+
+let policy = Policy::routing_metadata().on_unrecognised(Unrecognised::Refuse);
+
+// A real message is redacted as usual.
+let redacted = policy.try_redact("MSH|^~\&|APID|1||SECRET")?;
+assert_eq!(redacted, "MSH|^~\&|APID|***||***");
+
+// A payload that is invalid is refused.
+let error = policy.try_redact(r#"{"nhsNumber": "4444444444"}"#).unwrap_err();
+assert_eq!(error.reason(), Refusal::NotAMessageHeader);
+# Ok::<(), hl7_2_redact::Refused>(())
+```
+
+`Refusal` separates `NotAMessageHeader` from `HeaderTooShort`, because a
+wrong format and a truncated frame usually have different causes — the
+difference between suspecting a sender and suspecting a socket.
+
+**The error carries no payload content, deliberately.** An error type that
+quoted the offending input would defeat the crate: the refusal exists
+precisely because the content is unknown, and the error is the thing most
+likely to be logged. What it carries instead is the reason and the payload's
+length in bytes — enough to tell a five-byte truncation from a five-megabyte
+wrong format, and nothing that could be a patient.
+
+Two smaller guarantees: an empty payload is returned unchanged under every
+setting, refusal included; and on refusal `try_redact_into` leaves your buffer
+exactly as it found it, so a caller reusing one buffer cannot end up logging a
+half-written message.
 
 ## Hot paths
 
