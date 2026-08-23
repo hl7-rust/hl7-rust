@@ -1,5 +1,6 @@
-//! Deny-by-default redaction for HL7 v2 messages in ER7 (pipe-hat)
-//! encoding.
+//! Redaction for HL7 v2 messages in ER7 (pipe-hat) encoding, in either
+//! direction: reject by default and name what survives, or accept by
+//! default and name what does not.
 //!
 //! An HL7 v2 message is almost entirely patient detail. A process that logs
 //! one — to find a failure, to trace a flow, to answer "what happened to
@@ -7,25 +8,35 @@
 //! store that is queried far more widely, and retained far longer, than the
 //! message store it came from. This crate is what goes between.
 //!
-//! # The rule is deny by default
+//! # Two dispositions, and which one to pick
 //!
-//! Every field of every segment is masked unless a [`Policy`] names it.
-//! That is the opposite of the usual shape, where a list of sensitive
-//! fields is redacted and everything else passes — and the difference is
-//! what happens when a sender adds a field. Under an allow-list, an
-//! unforeseen field is masked. Under a deny-list, it is published.
+//! Every field is either **accepted** — it survives into the output — or
+//! **rejected** — it is replaced by a mask. A [`Policy`] decides which,
+//! starting from a default disposition and applying whatever exceptions you
+//! name.
 //!
-//! [`Policy::routing_metadata`] is the built-in answer: ten `MSH` fields —
-//! the routing and metadata a support engineer needs to find one message
-//! among millions — and nothing else, from any segment.
+//! | | Starts from | You name | Use when |
+//! |---|---|---|---|
+//! | [`Policy::reject_all`] | reject everything | what to **accept** | the payload is clinical and you are publishing a little of it |
+//! | [`Policy::accept_all`] | accept everything | what to **reject** | the payload is already known-safe and you are removing a few known fields |
+//!
+//! **Reject by default is the safer of the two, and it is the default.**
+//! The difference is what happens when a sender adds a field nobody
+//! anticipated: rejecting by default masks it, accepting by default
+//! publishes it. Reach for [`Policy::accept_all`] when you genuinely know
+//! the whole shape of what you are handling — a synthetic corpus, a message
+//! that has already been through a redactor, a feed with no patient
+//! content — and not merely because it is fewer lines to write.
+//!
+//! [`Policy::routing_metadata`] is the built-in reject-by-default answer:
+//! ten `MSH` fields — the routing and metadata a support engineer needs to
+//! find one message among millions — and nothing else, from any segment.
 //!
 //! # Shape survives, content does not
 //!
 //! Field *positions* are preserved: an empty field stays empty and a
-//! populated one becomes the mask. That keeps visible which segments
-//! arrived, how many fields each carried, and where the gaps are — which is
-//! most of what a structural problem looks like, without any of the
-//! content.
+//! populated one becomes the mask. Segment identifiers are structural and
+//! are always emitted.
 //!
 //! ```
 //! use hl7_2_redact::redact;
@@ -34,20 +45,25 @@
 //! assert_eq!(redact("MSH|^~\\&|A\rPID|1||X"), "MSH|^~\\&|A\rPID|***||***");
 //! ```
 //!
+//! That keeps visible which segments arrived, how many fields each carried,
+//! and where the gaps are — which is most of what a structural problem
+//! looks like, without any of the content.
+//!
 //! # What this is not
 //!
 //! **Not a de-identification tool.** It is a positional editor. It cannot
 //! find an identifier written into a free-text `NTE` segment that a policy
-//! allows, and it has no opinion about whether what survives is anonymous
+//! accepts, and it has no opinion about whether what survives is anonymous
 //! enough for a given purpose — that is a judgement about a whole data set,
 //! made by a person.
 //!
-//! **Not a parser.** It never rejects a message, never allocates
-//! proportional to a declared length, and never panics on arbitrary bytes.
-//! Anything it cannot recognise as ER7 is masked whole rather than
-//! inspected, because the content of an unrecognised payload is by
-//! definition unknown. Those properties matter because the caller is
-//! usually an ingress process logging whatever arrived on a socket.
+//! **Not a parser.** It never rejects a message as malformed, never
+//! allocates proportional to a declared length, and never panics on
+//! arbitrary bytes. Anything it cannot recognise as ER7 is handled whole by
+//! [`Unrecognised`] rather than inspected, because the content of an
+//! unrecognised payload is by definition unknown. Those properties matter
+//! because the caller is usually an ingress process logging whatever
+//! arrived on a socket.
 //!
 //! # Examples
 //!
@@ -61,26 +77,44 @@
 //!
 //! let redacted = redact(message);
 //!
-//! // Routing metadata survives, so the message is still findable.
+//! // Routing metadata is accepted, so the message is still findable.
 //! assert!(redacted.contains("|252|252|100|100|20260729095037|"));
 //! assert!(redacted.contains("ADT^A28^ADT_A05"));
-//! // The patient does not.
+//! // The patient is not.
 //! assert!(!redacted.contains("SURNAME"));
 //! assert!(!redacted.contains("B0000010612"));
-//! // MSH-8, the security field, is not on the allow-list.
+//! // MSH-8, the security field, is not accepted.
 //! assert!(!redacted.contains("SEC"));
 //! ```
 //!
-//! A policy of your own — here, additionally keeping the event type in
-//! `EVN-1`:
+//! Reject by default, additionally accepting the event type in `EVN-1`:
 //!
 //! ```
 //! use hl7_2_redact::Policy;
 //!
-//! let policy = Policy::routing_metadata().keep("EVN", [1]);
+//! let policy = Policy::routing_metadata().accept("EVN", [1]);
 //! let redacted = policy.redact("MSH|^~\\&|A\rEVN|A28|20260729095037");
 //!
 //! assert!(redacted.contains("EVN|A28|***"));
+//! ```
+//!
+//! Accept by default, rejecting two segments outright and one field
+//! elsewhere:
+//!
+//! ```
+//! use hl7_2_redact::Policy;
+//!
+//! let policy = Policy::accept_all()
+//!     .reject_segment("PID")
+//!     .reject_segment("NK1")
+//!     .reject("PV1", [7]);
+//!
+//! let redacted = policy.redact("MSH|^~\\&|A\rPID|1||SECRET\rPV1|1|I|||||DOCTOR");
+//!
+//! assert!(redacted.contains("MSH|^~\\&|A"), "{redacted}");
+//! assert!(!redacted.contains("SECRET"), "{redacted}");
+//! assert!(!redacted.contains("DOCTOR"), "{redacted}");
+//! assert!(redacted.contains("PV1|1|I"), "{redacted}");
 //! ```
 
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
@@ -88,14 +122,14 @@
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 
-/// What a masked value is replaced with, unless a policy says otherwise.
+/// What a rejected value is replaced with, unless a policy says otherwise.
 ///
 /// Three asterisks. Short enough not to bloat a log line, and distinct
 /// enough from a real value to be obvious at a glance.
 pub const DEFAULT_MASK: &str = "***";
 
-/// The `MSH` field numbers [`Policy::routing_metadata`] keeps, in HL7's own
-/// 1-based numbering.
+/// The `MSH` field numbers [`Policy::routing_metadata`] accepts, in HL7's
+/// own 1-based numbering.
 ///
 /// Chosen for being routing and metadata rather than content:
 ///
@@ -121,13 +155,34 @@ pub const ROUTING_METADATA_MSH_FIELDS: [usize; 10] = [2, 3, 4, 5, 6, 7, 9, 10, 1
 /// Splitting on the separator therefore yields `MSH-2` as the first element
 /// after the identifier, so field numbering for these three segments is one
 /// higher than for every other segment. Getting this wrong shifts an entire
-/// allow-list by one, which publishes the field next to the one you meant
-/// to publish.
+/// policy by one, which publishes the field next to the one you meant to
+/// publish.
 pub const SEPARATOR_IS_FIELD_ONE: [&str; 3] = ["MSH", "BHS", "FHS"];
 
 /// The shortest header that can be read: a three-character segment
 /// identifier plus the field separator that follows it.
 const MINIMUM_HEADER_LENGTH: usize = 4;
+
+/// What happens to a field that no exception names.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Disposition {
+    /// Replace it with the mask.
+    ///
+    /// The default, and the safer of the two: a field nobody anticipated is
+    /// masked rather than published.
+    #[default]
+    Reject,
+    /// Emit it unchanged.
+    Accept,
+}
+
+impl Disposition {
+    /// Whether this disposition emits the value.
+    #[must_use]
+    pub const fn is_accept(self) -> bool {
+        matches!(self, Self::Accept)
+    }
+}
 
 /// What to do with a payload that is not recognisable as ER7.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -137,44 +192,98 @@ pub enum Unrecognised {
     /// The default, and the safe answer: the content is unknown, so none of
     /// it is shown. JSON, XML, a truncated frame, binary — all the same.
     #[default]
-    MaskWhole,
+    Reject,
     /// Return the payload unchanged.
     ///
-    /// Only for a caller that already knows the payload is not clinical —
-    /// a protocol error string, say. Choosing this makes the crate's
-    /// central guarantee conditional on the caller being right.
-    Passthrough,
+    /// What [`Policy::accept_all`] sets, and otherwise only for a caller
+    /// that already knows the payload is not clinical — a protocol error
+    /// string, say. Choosing it makes this crate's central guarantee
+    /// conditional on the caller being right.
+    Accept,
 }
 
-/// Which fields of which segments survive redaction.
+/// Which fields of which segments this policy names, and what happens to
+/// everything it does not.
 ///
-/// Deny by default: a segment that is not named has every field masked, and
-/// a field that is not named within a named segment is masked too.
+/// # Order of decision
+///
+/// For each field, in this order:
+///
+/// 1. a **reject** exception naming it wins,
+/// 2. otherwise an **accept** exception naming it wins,
+/// 3. otherwise the policy's [`Disposition`] applies.
+///
+/// Reject beating accept is deliberate. A field named in both lists is a
+/// policy somebody got wrong, and masking it is the direction that fails
+/// safely.
 ///
 /// # Examples
 ///
 /// ```
 /// use hl7_2_redact::Policy;
 ///
-/// // Nothing at all survives.
-/// assert_eq!(Policy::deny_all().redact("MSH|^~\\&|A\rPID|1"), "MSH|***|***\rPID|***");
+/// // Reject by default: nothing survives but what you accept.
+/// assert_eq!(Policy::reject_all().redact("MSH|^~\\&|A\rPID|1"), "MSH|***|***\rPID|***");
+/// assert_eq!(
+///     Policy::reject_all().accept("MSH", [2]).redact("MSH|^~\\&|A\rPID|1"),
+///     "MSH|^~\\&|***\rPID|***"
+/// );
 ///
-/// // Except what you name.
-/// let policy = Policy::deny_all().keep("MSH", [2]);
-/// assert_eq!(policy.redact("MSH|^~\\&|A\rPID|1"), "MSH|^~\\&|***\rPID|***");
+/// // Accept by default: everything survives but what you reject.
+/// assert_eq!(Policy::accept_all().redact("MSH|^~\\&|A\rPID|1"), "MSH|^~\\&|A\rPID|1");
+/// assert_eq!(
+///     Policy::accept_all().reject_segment("PID").redact("MSH|^~\\&|A\rPID|1"),
+///     "MSH|^~\\&|A\rPID|***"
+/// );
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Policy {
-    /// Segment identifier to the field numbers kept, in HL7's numbering.
-    ///
-    /// A `BTreeMap` rather than a `HashMap`: the maps here have a handful
-    /// of entries, so lookup cost is identical, and a deterministic
-    /// iteration order makes [`Debug`] output stable enough to assert on.
-    keep: BTreeMap<Cow<'static, str>, Vec<usize>>,
-    /// What a masked value becomes.
+    /// What happens to a field no exception names.
+    disposition: Disposition,
+    /// Fields named as accepted.
+    accept: BTreeMap<Cow<'static, str>, FieldSet>,
+    /// Fields named as rejected. Consulted first.
+    reject: BTreeMap<Cow<'static, str>, FieldSet>,
+    /// What a rejected value becomes.
     mask: Cow<'static, str>,
     /// What to do with a payload that is not ER7.
     unrecognised: Unrecognised,
+}
+
+/// Which fields of one segment an exception covers.
+///
+/// A `BTreeMap` of these rather than a `HashMap`: the maps here have a
+/// handful of entries, so lookup cost is identical, and a deterministic
+/// iteration order makes [`Debug`] output stable enough to assert on.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum FieldSet {
+    /// Every field of the segment.
+    All,
+    /// The listed field numbers, in HL7's own 1-based numbering.
+    Only(Vec<usize>),
+}
+
+impl FieldSet {
+    /// Whether this covers field `number`.
+    fn covers(&self, number: usize) -> bool {
+        match self {
+            Self::All => true,
+            Self::Only(fields) => fields.contains(&number),
+        }
+    }
+
+    /// Add these field numbers, unless this already covers everything.
+    fn extend(&mut self, fields: impl IntoIterator<Item = usize>) {
+        let Self::Only(existing) = self else {
+            return;
+        };
+        for field in fields {
+            if !existing.contains(&field) {
+                existing.push(field);
+            }
+        }
+        existing.sort_unstable();
+    }
 }
 
 impl Default for Policy {
@@ -184,32 +293,57 @@ impl Default for Policy {
 }
 
 impl Policy {
-    /// Mask everything. The starting point for a policy of your own.
+    /// Reject every field of every segment. The starting point for a policy
+    /// that names what survives.
+    ///
+    /// An unrecognised payload is rejected whole.
     #[must_use]
-    pub fn deny_all() -> Self {
+    pub fn reject_all() -> Self {
         Self {
-            keep: BTreeMap::new(),
+            disposition: Disposition::Reject,
+            accept: BTreeMap::new(),
+            reject: BTreeMap::new(),
             mask: Cow::Borrowed(DEFAULT_MASK),
-            unrecognised: Unrecognised::MaskWhole,
+            unrecognised: Unrecognised::Reject,
         }
     }
 
-    /// Keep [`ROUTING_METADATA_MSH_FIELDS`] and nothing else.
+    /// Accept every field of every segment. The starting point for a policy
+    /// that names what does not survive.
+    ///
+    /// An unrecognised payload is accepted unchanged, because a policy that
+    /// changes nothing should change nothing. Override with
+    /// [`Policy::on_unrecognised`] if that is not what you want.
+    ///
+    /// See the crate documentation for when this is the right starting
+    /// point and when it is not.
+    #[must_use]
+    pub fn accept_all() -> Self {
+        Self {
+            disposition: Disposition::Accept,
+            accept: BTreeMap::new(),
+            reject: BTreeMap::new(),
+            mask: Cow::Borrowed(DEFAULT_MASK),
+            unrecognised: Unrecognised::Accept,
+        }
+    }
+
+    /// Reject everything except [`ROUTING_METADATA_MSH_FIELDS`].
     ///
     /// What [`redact`] uses, and the policy most callers want: enough to
     /// find one message among millions, and no clinical content from any
     /// segment.
     #[must_use]
     pub fn routing_metadata() -> Self {
-        Self::deny_all().keep("MSH", ROUTING_METADATA_MSH_FIELDS)
+        Self::reject_all().accept("MSH", ROUTING_METADATA_MSH_FIELDS)
     }
 
-    /// Also keep these fields of this segment.
+    /// Accept these fields of this segment.
     ///
     /// Field numbers are HL7's own, 1-based, and this crate applies the
-    /// [`SEPARATOR_IS_FIELD_ONE`] offset for you — `keep("MSH", [9])` keeps
-    /// the message type, which is what `MSH-9` means to a person reading
-    /// the standard.
+    /// [`SEPARATOR_IS_FIELD_ONE`] offset for you — `accept("MSH", [9])`
+    /// accepts the message type, which is what `MSH-9` means to a person
+    /// reading the standard.
     ///
     /// Calling this twice for the same segment unions the two lists.
     ///
@@ -218,22 +352,69 @@ impl Policy {
     /// ```
     /// use hl7_2_redact::Policy;
     ///
-    /// let policy = Policy::deny_all().keep("PID", [3]).keep("PID", [8]);
+    /// let policy = Policy::reject_all().accept("PID", [3]).accept("PID", [8]);
     /// let redacted = policy.redact("MSH|^~\\&\rPID|1||X^^^Y||Z||19700101|M");
     ///
     /// // PID-3 and PID-8 survive; PID-1, PID-5 and PID-7 do not.
-    /// // MSH-2 is masked too: this policy names PID only.
+    /// // MSH-2 is rejected too: this policy names PID only.
     /// assert_eq!(redacted, "MSH|***\rPID|***||X^^^Y||***||***|M");
     /// ```
     #[must_use]
-    pub fn keep(mut self, segment: impl Into<Cow<'static, str>>, fields: impl IntoIterator<Item = usize>) -> Self {
-        let entry = self.keep.entry(segment.into()).or_default();
-        for field in fields {
-            if !entry.contains(&field) {
-                entry.push(field);
-            }
-        }
-        entry.sort_unstable();
+    pub fn accept(
+        mut self,
+        segment: impl Into<Cow<'static, str>>,
+        fields: impl IntoIterator<Item = usize>,
+    ) -> Self {
+        self.accept
+            .entry(segment.into())
+            .or_insert_with(|| FieldSet::Only(Vec::new()))
+            .extend(fields);
+        self
+    }
+
+    /// Accept every field of this segment.
+    #[must_use]
+    pub fn accept_segment(mut self, segment: impl Into<Cow<'static, str>>) -> Self {
+        self.accept.insert(segment.into(), FieldSet::All);
+        self
+    }
+
+    /// Reject these fields of this segment.
+    ///
+    /// Takes precedence over any accept exception naming the same field.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use hl7_2_redact::Policy;
+    ///
+    /// let policy = Policy::accept_all().reject("PID", [5, 7]);
+    /// let redacted = policy.redact("MSH|^~\\&|A\rPID|1||X||SURNAME||19700101");
+    ///
+    /// assert!(!redacted.contains("SURNAME"), "{redacted}");
+    /// assert!(!redacted.contains("19700101"), "{redacted}");
+    /// assert!(redacted.contains("|X|"), "PID-3 is untouched: {redacted}");
+    /// ```
+    #[must_use]
+    pub fn reject(
+        mut self,
+        segment: impl Into<Cow<'static, str>>,
+        fields: impl IntoIterator<Item = usize>,
+    ) -> Self {
+        self.reject
+            .entry(segment.into())
+            .or_insert_with(|| FieldSet::Only(Vec::new()))
+            .extend(fields);
+        self
+    }
+
+    /// Reject every field of this segment.
+    ///
+    /// The identifier still appears, so the segment's presence and length
+    /// remain visible.
+    #[must_use]
+    pub fn reject_segment(mut self, segment: impl Into<Cow<'static, str>>) -> Self {
+        self.reject.insert(segment.into(), FieldSet::All);
         self
     }
 
@@ -244,7 +425,7 @@ impl Policy {
     /// ```
     /// use hl7_2_redact::Policy;
     ///
-    /// let policy = Policy::deny_all().mask_with("[redacted]");
+    /// let policy = Policy::reject_all().mask_with("[redacted]");
     /// assert_eq!(policy.redact("MSH|^~\\&|A"), "MSH|[redacted]|[redacted]");
     /// ```
     #[must_use]
@@ -260,15 +441,55 @@ impl Policy {
         self
     }
 
-    /// Whether this policy keeps a given field of a given segment.
+    /// What happens to a field no exception names.
+    #[must_use]
+    pub const fn disposition(&self) -> Disposition {
+        self.disposition
+    }
+
+    /// What this policy does with a given field of a given segment.
     ///
     /// Exposed so that a caller can assert its own policy in a test without
     /// round-tripping a message through it.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use hl7_2_redact::{Disposition, Policy};
+    ///
+    /// let policy = Policy::accept_all().reject_segment("PID");
+    ///
+    /// assert_eq!(policy.disposition_of("PID", 5), Disposition::Reject);
+    /// assert_eq!(policy.disposition_of("PV1", 5), Disposition::Accept);
+    /// ```
     #[must_use]
-    pub fn keeps(&self, segment: &str, field: usize) -> bool {
-        self.keep
+    pub fn disposition_of(&self, segment: &str, field: usize) -> Disposition {
+        // Reject is consulted first: a field named in both lists is a
+        // policy somebody got wrong, and masking it fails safely.
+        if self
+            .reject
             .get(segment)
-            .is_some_and(|fields| fields.contains(&field))
+            .is_some_and(|fields| fields.covers(field))
+        {
+            return Disposition::Reject;
+        }
+        if self
+            .accept
+            .get(segment)
+            .is_some_and(|fields| fields.covers(field))
+        {
+            return Disposition::Accept;
+        }
+        self.disposition
+    }
+
+    /// Whether this policy emits a given field of a given segment.
+    ///
+    /// Shorthand for [`Policy::disposition_of`] when the answer is a yes or
+    /// a no.
+    #[must_use]
+    pub fn accepts(&self, segment: &str, field: usize) -> bool {
+        self.disposition_of(segment, field).is_accept()
     }
 
     /// Return a copy of `payload` that is safe to log.
@@ -279,7 +500,7 @@ impl Policy {
     ///   nothing to hide, and masking it would only obscure that the
     ///   payload was empty — which is itself the diagnosis.
     /// - **Anything not recognisable as an ER7 message is handled by
-    ///   [`Unrecognised`]**, which by default masks it whole.
+    ///   [`Unrecognised`]**, which by default rejects it whole.
     /// - **The field separator is read from the message**, not assumed to
     ///   be `|`.
     ///
@@ -320,8 +541,8 @@ impl Policy {
 
         let Some(separator) = separator_of(payload) else {
             match self.unrecognised {
-                Unrecognised::MaskWhole => out.push_str(&self.mask),
-                Unrecognised::Passthrough => out.push_str(payload),
+                Unrecognised::Reject => out.push_str(&self.mask),
+                Unrecognised::Accept => out.push_str(payload),
             }
             return;
         };
@@ -356,9 +577,9 @@ impl Policy {
         out.push_str(identifier);
 
         // The identifier may be a partial or malformed segment header; that
-        // is fine, it just means nothing matches and everything is masked.
+        // is fine, it just means no exception matches and the policy's
+        // disposition applies throughout.
         let offset = usize::from(SEPARATOR_IS_FIELD_ONE.contains(&identifier));
-        let kept = self.keep.get(identifier);
 
         for (index, field) in fields.enumerate() {
             out.push(separator);
@@ -374,7 +595,7 @@ impl Policy {
                 // readable. The asymmetry is deliberate.
                 continue;
             }
-            if kept.is_some_and(|fields| fields.contains(&number)) {
+            if self.accepts(identifier, number) {
                 out.push_str(field);
             } else {
                 out.push_str(&self.mask);
@@ -425,8 +646,8 @@ pub fn separator_of(payload: &str) -> Option<char> {
 /// Redact a payload under [`Policy::routing_metadata`].
 ///
 /// The one-call form, for the common case. Construct a [`Policy`] when you
-/// need a different allow-list, a different mask, or a different answer for
-/// an unrecognised payload.
+/// need different exceptions, the other default disposition, a different
+/// mask, or a different answer for an unrecognised payload.
 ///
 /// # Examples
 ///
@@ -466,18 +687,21 @@ mod tests {
     }
 
     #[test]
-    fn routing_metadata_survives() {
+    fn routing_metadata_is_accepted() {
         let redacted = redact(MESSAGE);
-        assert!(redacted.contains("|252|252|100|100|20260729095037|"), "{redacted}");
+        assert!(
+            redacted.contains("|252|252|100|100|20260729095037|"),
+            "{redacted}"
+        );
         assert!(redacted.contains("ADT^A28^ADT_A05"), "{redacted}");
         assert!(redacted.contains("MSG1"), "{redacted}");
     }
 
     #[test]
-    fn msh_8_the_security_field_is_not_kept() {
-        // The allow-list is ten fields and MSH-8 is the one in the middle
-        // that is left out; an off-by-one in either direction shows up here
-        // and nowhere else.
+    fn msh_8_the_security_field_is_not_accepted() {
+        // The exception list is ten fields and MSH-8 is the one in the
+        // middle that is left out; an off-by-one in either direction shows
+        // up here and nowhere else.
         assert!(!redact(MESSAGE).contains("SECRET"), "{}", redact(MESSAGE));
     }
 
@@ -491,22 +715,32 @@ mod tests {
     }
 
     #[test]
-    fn an_unrecognised_payload_is_masked_whole() {
+    fn an_unrecognised_payload_is_rejected_whole() {
         assert_eq!(redact(r#"{"nhsNumber": "4444444444"}"#), "***");
         assert_eq!(redact("<Patient><name>Jones</name></Patient>"), "***");
         assert_eq!(redact("PID|1||NEEDLE"), "***", "no MSH means not readable");
     }
 
     #[test]
-    fn passthrough_is_available_but_not_the_default() {
-        let policy = Policy::deny_all().on_unrecognised(Unrecognised::Passthrough);
+    fn accepting_an_unrecognised_payload_is_available_but_not_the_reject_all_default() {
+        let policy = Policy::reject_all().on_unrecognised(Unrecognised::Accept);
         assert_eq!(policy.redact("not a message"), "not a message");
-        assert_eq!(Policy::deny_all().redact("not a message"), "***");
+        assert_eq!(Policy::reject_all().redact("not a message"), "***");
+    }
+
+    #[test]
+    fn accept_all_passes_an_unrecognised_payload_through() {
+        // A policy that changes nothing should change nothing.
+        assert_eq!(Policy::accept_all().redact("not a message"), "not a message");
+        assert_eq!(Policy::accept_all().redact(r#"{"a": 1}"#), r#"{"a": 1}"#);
     }
 
     #[test]
     fn empty_fields_stay_empty_so_the_shape_survives() {
-        assert_eq!(redact("MSH|^~\\&|A\rPID|1||X"), "MSH|^~\\&|A\rPID|***||***");
+        assert_eq!(
+            redact("MSH|^~\\&|A\rPID|1||X"),
+            "MSH|^~\\&|A\rPID|***||***"
+        );
     }
 
     #[test]
@@ -514,76 +748,158 @@ mod tests {
         let redacted = redact("MSH#^~\\&#252#252#100#100#20260729#SEC#ADT^A28#M1");
         assert!(redacted.contains("#252#252#"), "{redacted}");
         assert!(!redacted.contains("SEC"), "{redacted}");
-        assert!(!redacted.contains('|'), "the separator is not rewritten: {redacted}");
+        assert!(
+            !redacted.contains('|'),
+            "the separator is not rewritten: {redacted}"
+        );
     }
 
     #[test]
     fn both_terminators_are_accepted_and_the_output_uses_carriage_return() {
-        let with_newlines = "MSH|^~\\&|A\nPID|1";
-        let with_both = "MSH|^~\\&|A\r\nPID|1";
-
-        assert_eq!(redact(with_newlines), "MSH|^~\\&|A\rPID|***");
-        assert_eq!(redact(with_both), "MSH|^~\\&|A\rPID|***");
+        assert_eq!(redact("MSH|^~\\&|A\nPID|1"), "MSH|^~\\&|A\rPID|***");
+        assert_eq!(redact("MSH|^~\\&|A\r\nPID|1"), "MSH|^~\\&|A\rPID|***");
     }
 
     #[test]
     fn a_multi_byte_character_where_the_separator_goes_does_not_panic() {
         // The fuzzer's finding: taking the fourth *byte* of `MSH…` panics
         // when that byte is mid-character. Five bytes is enough to do it.
-        for payload in ["MSH£", "MSH£|A", "MSH\u{1F600}|A", "BHS\u{4e2d}", "FHS\u{0301}|X"] {
+        for payload in [
+            "MSH£",
+            "MSH£|A",
+            "MSH\u{1F600}|A",
+            "BHS\u{4e2d}",
+            "FHS\u{0301}|X",
+        ] {
             let _ = redact(payload);
+            let _ = Policy::accept_all().redact(payload);
         }
     }
 
     #[test]
     fn arbitrary_input_never_panics() {
         for payload in [
-            "M", "MS", "MSH", "MSH|", "|||", "\r\r\r", "MSH|^~\\&|\r\r\r",
-            "\u{0}\u{0}\u{0}\u{0}", "MSH\u{0}A", "MSH||||||||||||||||||||",
+            "M",
+            "MS",
+            "MSH",
+            "MSH|",
+            "|||",
+            "\r\r\r",
+            "MSH|^~\\&|\r\r\r",
+            "\u{0}\u{0}\u{0}\u{0}",
+            "MSH\u{0}A",
+            "MSH||||||||||||||||||||",
         ] {
             let _ = redact(payload);
+            let _ = Policy::accept_all().redact(payload);
         }
     }
 
     #[test]
     fn the_msh_offset_is_applied_and_other_segments_are_not_offset() {
-        // `keep("MSH", [9])` must keep the message type, which is what a
-        // person reading the standard means by MSH-9. `keep("PID", [3])`
-        // must keep the third field of PID, with no offset.
-        let policy = Policy::deny_all().keep("MSH", [9]).keep("PID", [3]);
+        // `accept("MSH", [9])` must accept the message type, which is what
+        // a person reading the standard means by MSH-9. `accept("PID", [3])`
+        // must accept the third field of PID, with no offset.
+        let policy = Policy::reject_all().accept("MSH", [9]).accept("PID", [3]);
         let redacted = policy.redact("MSH|^~\\&|A|B|C|D|E|F|ADT^A28|M1\rPID|1||THIRD|4");
 
         assert!(redacted.contains("ADT^A28"), "{redacted}");
-        assert!(!redacted.contains("M1"), "MSH-10 is not kept: {redacted}");
+        assert!(!redacted.contains("M1"), "MSH-10 is not accepted: {redacted}");
         assert!(redacted.contains("|THIRD|"), "{redacted}");
-        assert!(!redacted.contains("|4"), "PID-4 is not kept: {redacted}");
+        assert!(!redacted.contains("|4"), "PID-4 is not accepted: {redacted}");
+    }
+
+    #[test]
+    fn the_msh_offset_applies_to_reject_exceptions_too() {
+        // The same offset, from the other direction: an accept-by-default
+        // policy rejecting MSH-9 must hit the message type, not MSH-8.
+        let policy = Policy::accept_all().reject("MSH", [9]);
+        let redacted = policy.redact("MSH|^~\\&|A|B|C|D|E|SECRET|ADT^A28|M1");
+
+        assert!(!redacted.contains("ADT^A28"), "{redacted}");
+        assert!(redacted.contains("SECRET"), "MSH-8 is untouched: {redacted}");
+        assert!(redacted.contains("M1"), "MSH-10 is untouched: {redacted}");
     }
 
     #[test]
     fn bhs_and_fhs_carry_the_same_offset_as_msh() {
         // A batch header is read the same way, and a policy written against
         // the standard's numbering must not shift by one here either.
-        let policy = Policy::deny_all().keep("BHS", [2]);
+        let policy = Policy::reject_all().accept("BHS", [2]);
         assert_eq!(policy.redact("BHS|^~\\&|SENDER"), "BHS|^~\\&|***");
     }
 
     #[test]
-    fn deny_all_keeps_nothing_at_all() {
-        assert_eq!(Policy::deny_all().redact("MSH|^~\\&|A\rPID|1"), "MSH|***|***\rPID|***");
+    fn reject_all_keeps_nothing_at_all() {
+        assert_eq!(
+            Policy::reject_all().redact("MSH|^~\\&|A\rPID|1"),
+            "MSH|***|***\rPID|***"
+        );
     }
 
     #[test]
-    fn keep_unions_rather_than_replacing() {
-        let policy = Policy::deny_all().keep("PID", [3]).keep("PID", [8]);
-        assert!(policy.keeps("PID", 3));
-        assert!(policy.keeps("PID", 8));
-        assert!(!policy.keeps("PID", 5));
-        assert!(!policy.keeps("PV1", 3));
+    fn accept_all_changes_nothing_at_all() {
+        assert_eq!(Policy::accept_all().redact(MESSAGE), MESSAGE);
+    }
+
+    #[test]
+    fn accept_by_default_with_segment_exceptions() {
+        let policy = Policy::accept_all().reject_segment("PID").reject("PV1", [7]);
+        let redacted = policy.redact("MSH|^~\\&|A\rPID|1||SECRET\rPV1|1|I|||||DOCTOR");
+
+        assert!(redacted.contains("MSH|^~\\&|A"), "{redacted}");
+        assert_eq!(
+            redacted,
+            "MSH|^~\\&|A\rPID|***||***\rPV1|1|I|||||***",
+            "the identifier and the empty fields survive; the content does not"
+        );
+    }
+
+    #[test]
+    fn accept_segment_is_the_mirror_of_reject_segment() {
+        let policy = Policy::reject_all().accept_segment("EVN");
+        let redacted = policy.redact("MSH|^~\\&|A\rEVN|A28|20260729");
+
+        assert_eq!(redacted, "MSH|***|***\rEVN|A28|20260729");
+    }
+
+    #[test]
+    fn reject_beats_accept_for_the_same_field() {
+        // A field named in both lists is a policy somebody got wrong, and
+        // masking it is the direction that fails safely.
+        let policy = Policy::accept_all().accept("PID", [3]).reject("PID", [3]);
+
+        assert_eq!(policy.disposition_of("PID", 3), Disposition::Reject);
+        assert!(!policy.redact("MSH|^~\\&|A\rPID|1||X").contains("|X"));
+    }
+
+    #[test]
+    fn reject_segment_beats_a_narrower_accept() {
+        let policy = Policy::reject_all().accept("PID", [3]).reject_segment("PID");
+        assert!(!policy.accepts("PID", 3));
+    }
+
+    #[test]
+    fn exceptions_union_rather_than_replacing() {
+        let policy = Policy::reject_all().accept("PID", [3]).accept("PID", [8]);
+        assert!(policy.accepts("PID", 3));
+        assert!(policy.accepts("PID", 8));
+        assert!(!policy.accepts("PID", 5));
+        assert!(!policy.accepts("PV1", 3));
+    }
+
+    #[test]
+    fn a_segment_wide_exception_is_not_narrowed_by_a_later_field_list() {
+        // `accept_segment` then `accept` must not quietly demote the
+        // segment-wide rule to a two-element list.
+        let policy = Policy::reject_all().accept_segment("PID").accept("PID", [3]);
+        assert!(policy.accepts("PID", 3));
+        assert!(policy.accepts("PID", 99), "still segment-wide");
     }
 
     #[test]
     fn the_mask_is_configurable() {
-        let policy = Policy::deny_all().mask_with("[redacted]");
+        let policy = Policy::reject_all().mask_with("[redacted]");
         assert_eq!(policy.redact("MSH|^~\\&|A"), "MSH|[redacted]|[redacted]");
         assert_eq!(policy.redact("not a message"), "[redacted]");
     }
@@ -603,20 +919,40 @@ mod tests {
     }
 
     #[test]
-    fn an_unknown_segment_has_every_field_masked() {
-        // The property that makes this an allow-list: a segment nobody
-        // anticipated is masked, not published.
-        let redacted = redact("MSH|^~\\&|A\rZZZ|surprise|content");
-        assert_eq!(redacted, "MSH|^~\\&|A\rZZZ|***|***");
+    fn an_unknown_segment_follows_the_default_disposition() {
+        // The property that makes reject-by-default worth having: a segment
+        // nobody anticipated is masked, not published.
+        assert_eq!(
+            redact("MSH|^~\\&|A\rZZZ|surprise|content"),
+            "MSH|^~\\&|A\rZZZ|***|***"
+        );
+        // And the mirror, which is the risk accept-by-default carries.
+        assert_eq!(
+            Policy::accept_all()
+                .reject_segment("PID")
+                .redact("MSH|^~\\&|A\rZZZ|surprise|content"),
+            "MSH|^~\\&|A\rZZZ|surprise|content"
+        );
     }
 
     #[test]
     fn the_default_policy_is_routing_metadata() {
         assert_eq!(Policy::default(), Policy::routing_metadata());
+        assert_eq!(Policy::default().disposition(), Disposition::Reject);
         for field in ROUTING_METADATA_MSH_FIELDS {
-            assert!(Policy::default().keeps("MSH", field));
+            assert!(Policy::default().accepts("MSH", field));
         }
-        assert!(!Policy::default().keeps("MSH", 8));
-        assert!(!Policy::default().keeps("MSH", 1));
+        assert!(!Policy::default().accepts("MSH", 8));
+        assert!(!Policy::default().accepts("MSH", 1));
+    }
+
+    #[test]
+    fn the_two_dispositions_report_themselves() {
+        assert_eq!(Policy::reject_all().disposition(), Disposition::Reject);
+        assert_eq!(Policy::accept_all().disposition(), Disposition::Accept);
+        assert!(Disposition::Accept.is_accept());
+        assert!(!Disposition::Reject.is_accept());
+        assert_eq!(Disposition::default(), Disposition::Reject);
+        assert_eq!(Unrecognised::default(), Unrecognised::Reject);
     }
 }
