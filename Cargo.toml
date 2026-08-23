@@ -1,0 +1,27 @@
+[package]
+name = "hl7-2-redact"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+license = "MIT OR Apache-2.0"
+description = "Deny-by-default redaction for HL7 v2 messages in ER7 encoding: mask every field except an explicit allow-list, preserving the message's shape."
+repository = "https://github.com/joelparkerhenderson/hl7-2-redact"
+documentation = "https://docs.rs/hl7-2-redact"
+readme = "README.md"
+keywords = ["hl7", "er7", "redaction", "phi", "logging"]
+categories = ["text-processing", "encoding"]
+include = ["src/**/*", "README.md", "LICENSE-MIT", "LICENSE-APACHE"]
+
+# No dependencies, deliberately. This runs on a logging hot path in
+# processes that handle clinical data; every crate it pulled in would be a
+# crate that has to be audited for the same reason this one exists.
+[dependencies]
+
+[lints.rust]
+missing_docs = "deny"
+unsafe_code = "forbid"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+unwrap_used = "warn"
+expect_used = "warn"
