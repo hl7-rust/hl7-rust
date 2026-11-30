@@ -235,6 +235,10 @@ against [`deny.toml`](../deny.toml) weekly and on demand — the dependency
 tree is small and audited on purpose; see that file's own comments before
 adding a dependency.
 
+## Make targets and bin scripts
+
+`make test-coverage` (`bin/test-coverage`), `make test-mutants` (`bin/test-mutants`, cargo-mutants; weekly/on-demand `.github/workflows/mutation.yml`), `make test-benchmarks`, `make ci-minimum-supported-rust-version`, and `make website-remote` / `make github-pages-remote` (publish aliases `publish`, `github-pages`). Toolchain pinned in `rust-toolchain.toml` (1.100.0); workspace `rust-version = "1.98"`. Workspace `[workspace.lints]` enforce checked arithmetic (spec/rust-checked-arithmetic); members opt in with `[lints] workspace = true` as converted, tracked in `tasks.md`. Open work: `plan.md`, `tasks.md` (older items in `tasks-archive*.md`). Other policy specs under `spec/`: release-process, trusted-publishing, mutation-testing, rust-fuzz, threat-model, phi, schema-data-provenance, docs-budget-and-links, agent-skills.
+
 ## Where the rest of the detail lives
 
 - [`AGENTS.md`](../AGENTS.md) — the canonical version of the workspace

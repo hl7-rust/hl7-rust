@@ -10,8 +10,28 @@ vocabulary, the encoding, and the ideas — not a how-to for any one tool.
 Every example below is real output from the `hl7-rust` workspace, so it
 doubles as a tour of that project, but the concepts apply to any HL7 v2
 system. This skill is for people *using* HL7 or this workspace, not for
-changing the workspace's own code — for that, see the separate
+changing the workspace's own code — for that, see the sibling
 [`hl7-rust-maintainer-skill`](../hl7-rust-maintainer-skill/SKILL.md).
+
+## Install and quick start
+
+Seventeen crates; the binaries are `hl7-v2` (from `hl7-2`) and the conversion
+tools. Full install notes: [`INSTALL.md`](../INSTALL.md).
+
+```sh
+cargo install hl7-2                      # installs `hl7-v2`
+cargo install hl7-2-from-er7-into-json   # also -into-xml, hl7-2-from-json-into-er7, hl7-2-from-xml-into-er7
+```
+
+```toml
+[dependencies]
+hl7 = "0.3"          # umbrella: hl7::v2 + hl7::v3 (hl7-2 is 0.4.x, hl7-3 0.2.x, versioned per crate)
+# hl7-2-mllp, hl7-2-soap, serde-hl7 are separate opt-in crates
+```
+
+Trouble? An unparseable message usually has no valid `MSH`; unknown segments
+and Z-segments are kept, not rejected. Run `hl7-v2 --check FILE` first, and
+never paste real patient data into issues (see `PHI.md`).
 
 ## HL7 is a family, not one standard
 
