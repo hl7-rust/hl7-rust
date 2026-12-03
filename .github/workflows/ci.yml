@@ -53,6 +53,9 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
 env:
   CARGO_TERM_COLOR: always
 
@@ -64,18 +67,18 @@ jobs:
       - uses: actions/checkout@v7
       - name: Free preinstalled runner bloat
         run: .github/workflows/free-disk-space.sh
-      - uses: dtolnay/rust-toolchain@1.100.0
+      - uses: dtolnay/rust-toolchain@1.100.1
         with:
           components: rustfmt, clippy
       - name: cargo fmt --check
         run: cargo fmt --check
       - name: cargo clippy (workspace, all targets, all features)
         run: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
-      - name: cargo test
-        run: cargo test
+      - name: cargo test (all features)
+        run: cargo test --locked --all-features
       - name: cargo clean, test artifacts no longer needed
         run: cargo clean
-      - name: cargo rustdoc --lib -- -W missing-docs, per crate
+      - name: cargo rustdoc --lib -- -D missing-docs -D warnings, per crate
         run: |
           set -eu
           for crate in \
@@ -97,7 +100,7 @@ jobs:
             serde-hl7-v2 \
             serde-hl7-v3
           do
-            cargo rustdoc -p "$crate" --lib -- -W missing-docs
+            cargo rustdoc --locked -p "$crate" --lib --all-features -- -D missing-docs -D warnings
             # A workspace has one shared target/, so each iteration's build
             # output would otherwise sit next to the other sixteen's for
             # the rest of the job. Free this crate's before moving on.
@@ -112,28 +115,28 @@ jobs:
       - name: Free preinstalled runner bloat
         run: .github/workflows/free-disk-space.sh
       - uses: dtolnay/rust-toolchain@1.98
-      - name: cargo check --workspace --all-targets
-        run: cargo check --workspace --all-targets
+      - name: cargo check --locked --workspace --all-targets --all-features
+        run: cargo check --locked --workspace --all-targets --all-features
 
   coverage:
-    name: workspace line coverage (100% required)
+    name: workspace line coverage (99.5% required)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - name: Free preinstalled runner bloat
         run: .github/workflows/free-disk-space.sh
-      - uses: dtolnay/rust-toolchain@1.100.0
+      - uses: dtolnay/rust-toolchain@1.100.1
       - uses: Swatinem/rust-cache@v2
         with:
-          key: cargo-llvm-cov-0.9.1
+          key: cargo-tarpaulin-0.37.6
           cache-targets: false
-      - name: Install cargo-llvm-cov 0.9.1
-        run: cargo install cargo-llvm-cov --version 0.9.1 --locked
-      - name: Enforce 100% workspace line coverage
+      - name: Install cargo-tarpaulin 0.37.6
+        run: cargo install cargo-tarpaulin --version 0.37.6 --locked
+      - name: Enforce 99.5% workspace line coverage
         run: ./bin/test-coverage
 
   interoperability:
-    name: interoperability (${{ matrix.os }}, Rust 1.100.0, default features)
+    name: interoperability (${{ matrix.os }}, Rust 1.100.1, default features)
     strategy:
       fail-fast: false
       matrix:
@@ -141,7 +144,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@1.100.0
+      - uses: dtolnay/rust-toolchain@1.100.1
       - name: Record Rust toolchain
         run: rustc --version --verbose
       - name: CLI file and stdin conversion

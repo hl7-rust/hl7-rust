@@ -1,5 +1,10 @@
 # HL7® v2 from ER7 into JSON
 
+[![crates.io](https://img.shields.io/crates/v/hl7-2-from-er7-into-json.svg)](https://crates.io/crates/hl7-2-from-er7-into-json)
+[![docs.rs](https://img.shields.io/docsrs/hl7-2-from-er7-into-json)](https://docs.rs/hl7-2-from-er7-into-json)
+[![CI](https://github.com/hl7-rust/hl7-rust/actions/workflows/ci.yml/badge.svg)](https://github.com/hl7-rust/hl7-rust/actions/workflows/ci.yml)
+[![license](https://img.shields.io/crates/l/hl7-2-from-er7-into-json.svg)](https://github.com/hl7-rust/hl7-rust/blob/main/LICENSE.md)
+
 > HL7®, and FHIR® are the registered trademarks of Health Level Seven International and their use of these trademarks does not constitute an endorsement by HL7.
 >
 > This project uses the HL7® name in its package names, its organization
@@ -168,8 +173,10 @@ Fidelity degrades gracefully instead of failing:
 - A segment name that repeats *non-adjacently* is grouped at its first
   occurrence, so segments that sat between the two occurrences lose their
   place in the sequence — a JSON object cannot carry the same key twice.
-  Adjacent repeats, and repeats inside a group the grammar knows, are
-  unaffected (`spec/index.md` §4.3).
+  This also applies to grouped messages. For example, ADT_A01 patient and
+  visit roles can fall on opposite sides of PV1 and share one root-level
+  `ROL` key. Use `--require-order` to reject a conversion that would move
+  a segment (`spec/index.md` §3.1).
 - ORM_O01 order detail supports the common OBR choice; RQD/RQ1/RXO/ODS/ODT
   detail segments cause a flat rendering.
 - Formatting escape sequences are preserved as literal text rather than

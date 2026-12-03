@@ -14,7 +14,8 @@
 //!    `spec/index.md` §4 for the exact rules.
 
 use crate::types::{composite_components, field_type};
-use er7::{Component, Repetition, Segment, Separators};
+use er7::{Component, Repetition, Segment, Separators, Subcomponent};
+use std::collections::HashMap;
 use std::fmt::Write as _;
 
 /// One node of the intermediate tree built from parsed segments, before
@@ -31,6 +32,19 @@ pub struct Node {
 }
 
 impl Node {
+    /// Preserve the wire-level null distinction before decoding any escapes.
+    fn from_subcomponent(
+        name: impl Into<String>,
+        sub: &Subcomponent,
+        separators: &Separators,
+    ) -> Self {
+        let mut node = Self::group(name);
+        if !sub.is_null() && !sub.is_empty() {
+            node.text = Some(sub.value(separators).into_owned());
+        }
+        node
+    }
+
     /// A container node with no children yet.
     pub fn group(name: impl Into<String>) -> Self {
         Node {
@@ -69,10 +83,15 @@ impl Node {
 /// value in it out of existence. Dropping the `.` here keeps the one
 /// invariant the pair rests on true by construction.
 fn segment_key(name: &str) -> String {
-    if name.contains('.') {
+    let cleaned = if name.contains('.') {
         name.replace('.', "")
     } else {
         name.to_string()
+    };
+    if cleaned.is_empty() {
+        "X".to_string()
+    } else {
+        cleaned
     }
 }
 
@@ -141,7 +160,7 @@ fn repeat_node(name: &str, dt: Option<&str>, rep: &Repetition, separators: &Sepa
         && let [sub] = only.subcomponents.as_slice()
     {
         // Primitive (or unknown) type with a single value.
-        return Node::leaf(name, &sub.value(separators));
+        return Node::from_subcomponent(name, sub, separators);
     }
     // Unknown structure: positional generic names SEG.n.m / SEG.n.m.k.
     let mut node = Node::group(name);
@@ -170,31 +189,30 @@ fn component_node(
             if sub.is_empty() {
                 continue;
             }
-            node.kids.push(Node::leaf(
+            node.kids.push(Node::from_subcomponent(
                 format!("{cdt}.{number}"),
-                &sub.value(separators),
+                sub,
+                separators,
             ));
         }
         return node;
-    }
-    if let [sub] = comp.subcomponents.as_slice() {
-        return Node::leaf(cname, &sub.value(separators));
     }
     generic_component_node(cname, comp, separators)
 }
 
 fn generic_component_node(cname: &str, comp: &Component, separators: &Separators) -> Node {
     if let [sub] = comp.subcomponents.as_slice() {
-        return Node::leaf(cname, &sub.value(separators));
+        return Node::from_subcomponent(cname, sub, separators);
     }
     let mut node = Node::group(cname);
     for (number, sub) in (1_usize..).zip(&comp.subcomponents) {
         if sub.is_empty() {
             continue;
         }
-        node.kids.push(Node::leaf(
+        node.kids.push(Node::from_subcomponent(
             format!("{cname}.{number}"),
-            &sub.value(separators),
+            sub,
+            separators,
         ));
     }
     node
@@ -245,13 +263,18 @@ pub fn node_to_value(node: &Node) -> Value {
 /// that appears once maps directly to its value, a name that appears more
 /// than once maps to a `Value::Array` of each occurrence's value, in order.
 fn group_children(nodes: &[Node]) -> Vec<(String, Value)> {
-    // `groups` is itself in first-appearance order: a name is pushed the
-    // first time it is seen and only extended after that.
+    // `groups` stays in first-appearance order while `indices` keeps lookup
+    // linear across large segments or batches of distinct keys.
     let mut groups: Vec<(&str, Vec<&Node>)> = Vec::new();
+    let mut indices: HashMap<&str, usize> = HashMap::new();
     for node in nodes {
-        if let Some((_, kids)) = groups.iter_mut().find(|(name, _)| *name == node.name) {
+        if let Some((_, kids)) = indices
+            .get(node.name.as_str())
+            .and_then(|&idx| groups.get_mut(idx))
+        {
             kids.push(node);
         } else {
+            indices.insert(node.name.as_str(), groups.len());
             groups.push((&node.name, vec![node]));
         }
     }
@@ -468,5 +491,6 @@ mod tests {
         let message = er7::parse("MSH|^~\\&|APP\rZED|one~~two").unwrap();
         let node = segment_to_node(&message.segments[1], &message.separators);
         assert_eq!(node.kids.len(), 2);
+        assert_eq!(segment_key("..."), "X");
     }
 }

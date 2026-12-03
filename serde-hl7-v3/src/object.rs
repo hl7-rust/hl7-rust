@@ -25,13 +25,57 @@ use std::fmt;
 use std::marker::PhantomData;
 
 use serde::de::{self, DeserializeSeed, Deserializer, SeqAccess, Visitor};
+use serde::{Serialize, Serializer};
+
+/// Maximum object nesting depth accepted during deserialization, guarding
+/// against stack overflow on formats without a built-in recursion limit.
+pub(crate) const MAX_DEPTH: usize = 128;
+
+/// Borrowed serialization for object wrappers so recursive trees serialize in
+/// O(N) time and O(1) extra heap memory rather than cloning every subtree.
+pub(crate) trait SerializeRef {
+    type Inner;
+
+    fn serialize_ref<S: Serializer>(inner: &Self::Inner, serializer: S) -> Result<S::Ok, S::Error>;
+}
+
+pub(crate) struct BorrowRef<'a, W: SerializeRef>(&'a W::Inner);
+
+impl<W: SerializeRef> Serialize for BorrowRef<'_, W> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        W::serialize_ref(self.0, serializer)
+    }
+}
+
+pub(crate) struct OptionRef<'a, W: SerializeRef>(pub(crate) Option<&'a W::Inner>);
+
+impl<W: SerializeRef> Serialize for OptionRef<'_, W> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self.0 {
+            Some(inner) => serializer.serialize_some(&BorrowRef::<W>(inner)),
+            None => serializer.serialize_none(),
+        }
+    }
+}
+
+pub(crate) struct SliceRef<'a, W: SerializeRef>(pub(crate) &'a [W::Inner]);
+
+impl<W: SerializeRef> Serialize for SliceRef<'_, W> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_seq(self.0.iter().map(BorrowRef::<W>))
+    }
+}
 
 /// A type that can be deserialized either tolerantly (unknown keys ignored,
 /// rule S8) or strictly (unknown keys rejected, rule S13), chosen at the
 /// call site. Every object wrapper implements it, which is how
-/// [`Seed`] carries the caller's choice into a nested value.
+/// [`Seed`] carries the caller's choice and remaining depth into nested values.
 pub(crate) trait StrictDeserialize: Sized {
-    fn deserialize_with<'de, D>(deserializer: D, strict: bool) -> Result<Self, D::Error>
+    fn deserialize_with<'de, D>(
+        deserializer: D,
+        strict: bool,
+        depth: usize,
+    ) -> Result<Self, D::Error>
     where
         D: Deserializer<'de>;
 }
@@ -47,16 +91,18 @@ pub(crate) fn ensure_field_empty<T, E: de::Error>(
     }
 }
 
-/// Deserializes one `T`, strictly or not.
+/// Deserializes one `T`, strictly or not, bounded by `depth`.
 pub(crate) struct Seed<T> {
     strict: bool,
+    depth: usize,
     marker: PhantomData<T>,
 }
 
 impl<T> Seed<T> {
-    pub(crate) fn new(strict: bool) -> Seed<T> {
+    pub(crate) fn new(strict: bool, depth: usize) -> Seed<T> {
         Seed {
             strict,
+            depth,
             marker: PhantomData,
         }
     }
@@ -69,17 +115,17 @@ impl<'de, T: StrictDeserialize> DeserializeSeed<'de> for Seed<T> {
     where
         D: Deserializer<'de>,
     {
-        T::deserialize_with(deserializer, self.strict)
+        T::deserialize_with(deserializer, self.strict, self.depth)
     }
 }
 
 /// Deserializes an `Option<T>` — `null` or absent is `None` — carrying the
-/// strict flag into the `Some` case.
+/// strict flag and remaining depth into the `Some` case.
 pub(crate) struct OptionSeed<T>(Seed<T>);
 
 impl<T> OptionSeed<T> {
-    pub(crate) fn new(strict: bool) -> OptionSeed<T> {
-        OptionSeed(Seed::new(strict))
+    pub(crate) fn new(strict: bool, depth: usize) -> OptionSeed<T> {
+        OptionSeed(Seed::new(strict, depth))
     }
 }
 
@@ -117,16 +163,18 @@ impl<'de, T: StrictDeserialize> Visitor<'de> for OptionSeed<T> {
     }
 }
 
-/// Deserializes a `Vec<T>`, carrying the strict flag into every element.
+/// Deserializes a `Vec<T>`, carrying the strict flag and depth into every element.
 pub(crate) struct VecSeed<T> {
     strict: bool,
+    depth: usize,
     marker: PhantomData<T>,
 }
 
 impl<T> VecSeed<T> {
-    pub(crate) fn new(strict: bool) -> VecSeed<T> {
+    pub(crate) fn new(strict: bool, depth: usize) -> VecSeed<T> {
         VecSeed {
             strict,
+            depth,
             marker: PhantomData,
         }
     }
@@ -155,10 +203,39 @@ impl<'de, T: StrictDeserialize> Visitor<'de> for VecSeed<T> {
         A: SeqAccess<'de>,
     {
         let mut items = Vec::new();
-        while let Some(item) = seq.next_element_seed(Seed::<T>::new(self.strict))? {
+        while let Some(item) = seq.next_element_seed(Seed::<T>::new(self.strict, self.depth))? {
             items.push(item);
         }
         Ok(items)
+    }
+}
+
+/// A struct field name that borrows from the deserializer input when possible,
+/// avoiding a heap allocation per key on self-describing formats like JSON.
+pub(crate) struct MapKey<'de>(pub(crate) std::borrow::Cow<'de, str>);
+
+impl<'de> serde::Deserialize<'de> for MapKey<'de> {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        struct KeyVisitor;
+        impl<'de> Visitor<'de> for KeyVisitor {
+            type Value = MapKey<'de>;
+
+            fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
+                formatter.write_str("a field name")
+            }
+
+            fn visit_borrowed_str<E: de::Error>(self, value: &'de str) -> Result<Self::Value, E> {
+                Ok(MapKey(std::borrow::Cow::Borrowed(value)))
+            }
+
+            fn visit_str<E: de::Error>(self, value: &str) -> Result<Self::Value, E> {
+                Ok(MapKey(std::borrow::Cow::Owned(value.to_owned())))
+            }
+        }
+        deserializer.deserialize_identifier(KeyVisitor)
     }
 }
 
@@ -167,13 +244,15 @@ impl<'de, T: StrictDeserialize> Visitor<'de> for VecSeed<T> {
 /// wrapper `W`.
 pub(crate) struct ObjectVisitor<T> {
     pub(crate) strict: bool,
+    pub(crate) depth: usize,
     marker: PhantomData<T>,
 }
 
 impl<T> ObjectVisitor<T> {
-    pub(crate) fn new(strict: bool) -> ObjectVisitor<T> {
+    pub(crate) fn new(strict: bool, depth: usize) -> ObjectVisitor<T> {
         ObjectVisitor {
             strict,
+            depth,
             marker: PhantomData,
         }
     }
@@ -193,16 +272,13 @@ macro_rules! field {
         $state.serialize_field($key, &$val)?
     };
     (@ser $state:ident, $key:literal, reqw $ty:ty, $val:expr) => {
-        $state.serialize_field($key, &<$ty>::from($val.clone()))?
+        $state.serialize_field($key, &$crate::object::BorrowRef::<$ty>(&$val))?
     };
     (@ser $state:ident, $key:literal, optw $ty:ty, $val:expr) => {
-        $state.serialize_field($key, &$val.clone().map(|v| <$ty>::from(v)))?
+        $state.serialize_field($key, &$crate::object::OptionRef::<$ty>($val.as_ref()))?
     };
     (@ser $state:ident, $key:literal, vecw $ty:ty, $val:expr) => {
-        $state.serialize_field(
-            $key,
-            &$val.iter().cloned().map(|v| <$ty>::from(v)).collect::<Vec<$ty>>(),
-        )?
+        $state.serialize_field($key, &$crate::object::SliceRef::<$ty>(&$val))?
     };
 
     (@slot req $ty:ty) => { $ty };
@@ -212,42 +288,42 @@ macro_rules! field {
     (@slot optw $ty:ty) => { Option<$ty> };
     (@slot vecw $ty:ty) => { Vec<$ty> };
 
-    (@read $map:ident, $strict:expr, req $ty:ty) => {
+    (@read $map:ident, $strict:expr, $depth:expr, req $ty:ty) => {
         $map.next_value::<$ty>()?
     };
-    (@read $map:ident, $strict:expr, opt $ty:ty) => {
+    (@read $map:ident, $strict:expr, $depth:expr, opt $ty:ty) => {
         $map.next_value::<Option<$ty>>()?
     };
-    (@read $map:ident, $strict:expr, dflt $ty:ty) => {
+    (@read $map:ident, $strict:expr, $depth:expr, dflt $ty:ty) => {
         $map.next_value::<$ty>()?
     };
-    (@read $map:ident, $strict:expr, reqw $ty:ty) => {
-        $map.next_value_seed($crate::object::Seed::<$ty>::new($strict))?
+    (@read $map:ident, $strict:expr, $depth:expr, reqw $ty:ty) => {
+        $map.next_value_seed($crate::object::Seed::<$ty>::new($strict, $depth))?
     };
-    (@read $map:ident, $strict:expr, optw $ty:ty) => {
-        $map.next_value_seed($crate::object::OptionSeed::<$ty>::new($strict))?
+    (@read $map:ident, $strict:expr, $depth:expr, optw $ty:ty) => {
+        $map.next_value_seed($crate::object::OptionSeed::<$ty>::new($strict, $depth))?
     };
-    (@read $map:ident, $strict:expr, vecw $ty:ty) => {
-        $map.next_value_seed($crate::object::VecSeed::<$ty>::new($strict))?
+    (@read $map:ident, $strict:expr, $depth:expr, vecw $ty:ty) => {
+        $map.next_value_seed($crate::object::VecSeed::<$ty>::new($strict, $depth))?
     };
 
-    (@next $seq:ident, $strict:expr, req $ty:ty) => {
+    (@next $seq:ident, $strict:expr, $depth:expr, req $ty:ty) => {
         $seq.next_element::<$ty>()?
     };
-    (@next $seq:ident, $strict:expr, opt $ty:ty) => {
+    (@next $seq:ident, $strict:expr, $depth:expr, opt $ty:ty) => {
         $seq.next_element::<Option<$ty>>()?
     };
-    (@next $seq:ident, $strict:expr, dflt $ty:ty) => {
+    (@next $seq:ident, $strict:expr, $depth:expr, dflt $ty:ty) => {
         $seq.next_element::<$ty>()?
     };
-    (@next $seq:ident, $strict:expr, reqw $ty:ty) => {
-        $seq.next_element_seed($crate::object::Seed::<$ty>::new($strict))?
+    (@next $seq:ident, $strict:expr, $depth:expr, reqw $ty:ty) => {
+        $seq.next_element_seed($crate::object::Seed::<$ty>::new($strict, $depth))?
     };
-    (@next $seq:ident, $strict:expr, optw $ty:ty) => {
-        $seq.next_element_seed($crate::object::OptionSeed::<$ty>::new($strict))?
+    (@next $seq:ident, $strict:expr, $depth:expr, optw $ty:ty) => {
+        $seq.next_element_seed($crate::object::OptionSeed::<$ty>::new($strict, $depth))?
     };
-    (@next $seq:ident, $strict:expr, vecw $ty:ty) => {
-        $seq.next_element_seed($crate::object::VecSeed::<$ty>::new($strict))?
+    (@next $seq:ident, $strict:expr, $depth:expr, vecw $ty:ty) => {
+        $seq.next_element_seed($crate::object::VecSeed::<$ty>::new($strict, $depth))?
     };
 
     (@finish $slot:ident, $key:literal, req $ty:ty) => {
@@ -323,15 +399,26 @@ macro_rules! object_wrapper {
         const _: () = {
             const FIELDS: &[&str] = &[$($key),+];
 
-            impl serde::Serialize for $name {
-                fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+            impl $crate::object::SerializeRef for $name {
+                type Inner = $inner;
+
+                fn serialize_ref<S>(inner: &$inner, serializer: S) -> Result<S::Ok, S::Error>
                 where
                     S: serde::Serializer,
                 {
                     use serde::ser::SerializeStruct;
                     let mut state = serializer.serialize_struct(stringify!($name), FIELDS.len())?;
-                    $( field!(@ser state, $key, $mode $ty, self.0.$field); )+
+                    $( field!(@ser state, $key, $mode $ty, inner.$field); )+
                     state.end()
+                }
+            }
+
+            impl serde::Serialize for $name {
+                fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+                where
+                    S: serde::Serializer,
+                {
+                    <$name as $crate::object::SerializeRef>::serialize_ref(&self.0, serializer)
                 }
             }
 
@@ -348,16 +435,16 @@ macro_rules! object_wrapper {
                 {
                     $( let mut $field: Option<field!(@slot $mode $ty)> = None; )+
 
-                    while let Some(key) = map.next_key::<String>()? {
-                        match key.as_str() {
+                    while let Some(key) = map.next_key::<$crate::object::MapKey<'de>>()? {
+                        match key.0.as_ref() {
                             $(
                                 $key => {
                                     $crate::object::ensure_field_empty::<_, V::Error>($field.as_ref(), $key)?;
-                                    $field = Some(field!(@read map, self.strict, $mode $ty));
+                                    $field = Some(field!(@read map, self.strict, self.depth, $mode $ty));
                                 }
                             )+
                             _ if self.strict => {
-                                return Err(serde::de::Error::unknown_field(&key, FIELDS));
+                                return Err(serde::de::Error::unknown_field(key.0.as_ref(), FIELDS));
                             }
                             _ => {
                                 let _ = map.next_value::<serde::de::IgnoredAny>()?;
@@ -381,7 +468,7 @@ macro_rules! object_wrapper {
                     A: serde::de::SeqAccess<'de>,
                 {
                     $(
-                        let Some(value) = field!(@next seq, self.strict, $mode $ty) else {
+                        let Some(value) = field!(@next seq, self.strict, self.depth, $mode $ty) else {
                             // The field's position, counted without arithmetic.
                             let index = FIELDS.iter().take_while(|key| **key != $key).count();
                             return Err(serde::de::Error::invalid_length(index, &self));
@@ -395,14 +482,21 @@ macro_rules! object_wrapper {
             }
 
             impl $crate::object::StrictDeserialize for $name {
-                fn deserialize_with<'de, D>(deserializer: D, strict: bool) -> Result<$name, D::Error>
+                fn deserialize_with<'de, D>(
+                    deserializer: D,
+                    strict: bool,
+                    depth: usize,
+                ) -> Result<$name, D::Error>
                 where
                     D: serde::Deserializer<'de>,
                 {
+                    let Some(remaining) = depth.checked_sub(1) else {
+                        return Err(serde::de::Error::custom("nesting depth limit exceeded"));
+                    };
                     deserializer.deserialize_struct(
                         stringify!($name),
                         FIELDS,
-                        $crate::object::ObjectVisitor::<$name>::new(strict),
+                        $crate::object::ObjectVisitor::<$name>::new(strict, remaining),
                     )
                 }
             }
@@ -412,7 +506,11 @@ macro_rules! object_wrapper {
                 where
                     D: serde::Deserializer<'de>,
                 {
-                    <$name as $crate::object::StrictDeserialize>::deserialize_with(deserializer, false)
+                    <$name as $crate::object::StrictDeserialize>::deserialize_with(
+                        deserializer,
+                        false,
+                        $crate::object::MAX_DEPTH,
+                    )
                 }
             }
 
@@ -424,8 +522,12 @@ macro_rules! object_wrapper {
                 where
                     D: serde::Deserializer<'de>,
                 {
-                    <$name as $crate::object::StrictDeserialize>::deserialize_with(deserializer, true)
-                        .map($crate::Strict)
+                    <$name as $crate::object::StrictDeserialize>::deserialize_with(
+                        deserializer,
+                        true,
+                        $crate::object::MAX_DEPTH,
+                    )
+                    .map($crate::Strict)
                 }
             }
         };
@@ -442,22 +544,60 @@ mod tests {
         let map = serde::de::value::MapDeserializer::<_, serde::de::value::Error>::new(
             std::iter::empty::<(String, String)>(),
         );
-        let error = OptionSeed::<Ii>::new(false).deserialize(map).unwrap_err();
+        let error = OptionSeed::<Ii>::new(false, MAX_DEPTH)
+            .deserialize(map)
+            .unwrap_err();
         assert!(error.to_string().contains("object or null"), "{error}");
 
         let scalar = serde::de::value::BoolDeserializer::<serde::de::value::Error>::new(true);
-        let error = VecSeed::<Ii>::new(false).deserialize(scalar).unwrap_err();
+        let error = VecSeed::<Ii>::new(false, MAX_DEPTH)
+            .deserialize(scalar)
+            .unwrap_err();
         assert!(error.to_string().contains("array of objects"), "{error}");
 
         let error = serde_json::from_str::<Ii>("[]").unwrap_err();
         assert!(error.to_string().contains("II object"), "{error}");
+        assert!(serde_json::from_str::<MapKey>("1").is_err());
+        let escaped: MapKey = serde_json::from_str(r#""\u006b""#).unwrap();
+        assert_eq!(escaped.0.as_ref(), "k");
     }
 
     #[test]
     fn optional_seed_accepts_the_deserializer_unit_form() {
         let value: Result<Option<Ii>, serde::de::value::Error> =
-            serde::de::Visitor::visit_unit(OptionSeed::<Ii>::new(false));
+            serde::de::Visitor::visit_unit(OptionSeed::<Ii>::new(false, MAX_DEPTH));
         let value = value.unwrap();
         assert!(value.is_none());
+    }
+
+    #[test]
+    fn deeply_nested_elements_are_rejected_without_stack_overflow() {
+        let mut element = hl7_3::xml::Element::default();
+        for _ in 0..=MAX_DEPTH {
+            element = hl7_3::xml::Element {
+                children: vec![element],
+                ..hl7_3::xml::Element::default()
+            };
+        }
+        let bytes = postcard::to_allocvec(&crate::Element(element)).unwrap();
+        let error = postcard::from_bytes::<crate::Element>(&bytes).unwrap_err();
+        assert_eq!(error, postcard::Error::SerdeDeCustom);
+
+        let ii = Ii(hl7_3::Ii {
+            root: "1.2.3".to_string(),
+            extension: Some("42".to_string()),
+        });
+        let full = serde_json::to_vec(&ii).unwrap();
+        for limit in 0..full.len() {
+            let mut buf = vec![0_u8; limit];
+            assert!(serde_json::to_writer(buf.as_mut_slice(), &ii).is_err());
+        }
+        for bad in [
+            "{1:2}",
+            r#"{"root":"a","root":"b"}"#,
+            r#"{"extra":invalid}"#,
+        ] {
+            assert!(serde_json::from_str::<Ii>(bad).is_err(), "{bad}");
+        }
     }
 }

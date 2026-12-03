@@ -8,11 +8,10 @@
 //! this crate carries the release around ([`crate::Message::version`]) and
 //! looks every field type up through it.
 //!
-//! The release comes from MSH-12.1. When it is missing, unreadable, or
-//! names a release this crate has no dictionary for, resolution falls back
-//! to the nearest older known release (see [`Version::nearest`]) rather
-//! than failing: a message that says `2.5.2` is far better read as 2.5.1
-//! than not at all.
+//! The release comes from MSH-12.1. Parsing requires a readable version
+//! of 2.1 or later. When the sender names a numeric release without a
+//! bundled dictionary, [`Version::nearest`] selects the newest known
+//! release at or below it. For example, `2.5.2` uses the 2.5.1 dictionary.
 
 use crate::dictionary::Dictionary;
 use std::sync::{Arc, OnceLock};
@@ -63,9 +62,8 @@ pub const ALL: &[Version] = &[
     V2_1, V2_2, V2_3, V2_3_1, V2_4, V2_5, V2_5_1, V2_6, V2_7, V2_7_1, V2_8, V2_8_1, V2_8_2, V2_9,
 ];
 
-/// The release assumed when a message does not say and the caller does not
-/// either. v2.5 is both this crate's complete base dictionary and the
-/// release the installed base clusters around.
+/// The base dictionary release, returned by [`Version::default`].
+/// Parsing a message requires the sender's version in MSH-12.
 pub const DEFAULT: Version = V2_5;
 
 /// One bundled dictionary file and its lazily parsed form. Parsing v2.5
@@ -172,6 +170,8 @@ impl Version {
     /// The best release to read `text` as: the exact match if there is one,
     /// otherwise the newest known release no newer than `text`, otherwise
     /// (for a version older than everything, or unreadable) `None`.
+    /// A readable number has one to three dot-separated components of
+    /// ASCII digits, each fitting in a `u32`. Surrounding whitespace is ignored.
     ///
     /// Reading 2.5.2 as 2.5.1 is right far more often than it is wrong:
     /// point releases are additive, so the older dictionary names what it
@@ -285,19 +285,15 @@ impl std::error::Error for UnknownVersion {}
 
 /// A dotted version as comparable numbers: `"2.5.1"` becomes `[2, 5, 1]`,
 /// padded so `2.5` and `2.5.1` compare as `[2,5,0]` and `[2,5,1]`.
-/// `None` when the text does not begin with a number.
 fn numeric(text: &str) -> Option<[u32; 3]> {
     let mut parts = [0u32; 3];
-    let mut any = false;
-    for (slot, part) in parts.iter_mut().zip(text.trim().split('.')) {
-        let digits: String = part.chars().take_while(char::is_ascii_digit).collect();
-        if digits.is_empty() {
-            break;
+    for (index, part) in text.trim().split('.').enumerate() {
+        if !part.bytes().all(|byte| byte.is_ascii_digit()) {
+            return None;
         }
-        *slot = digits.parse().ok()?;
-        any = true;
+        *parts.get_mut(index)? = part.parse().ok()?;
     }
-    any.then_some(parts)
+    Some(parts)
 }
 
 #[cfg(test)]
@@ -324,8 +320,11 @@ mod tests {
         // Point releases this crate does not model read as their base.
         assert_eq!(Version::nearest("2.5.2"), Some(V2_5_1));
         assert_eq!(Version::nearest("2.4.1"), Some(V2_4));
+        assert_eq!(Version::nearest(" 02.005.000 "), Some(V2_5));
+        assert_eq!(Version::nearest("2.5.4294967295"), Some(V2_5_1));
         // A release newer than anything known reads as the newest known.
         assert_eq!(Version::nearest("3.0"), Some(V2_9));
+        assert_eq!(Version::nearest("3"), Some(V2_9));
         // A release older than anything known has no sensible answer.
         assert_eq!(Version::nearest("2.0"), None);
         assert_eq!(Version::nearest("HL7"), None);
@@ -360,6 +359,40 @@ mod tests {
                 dictionary.segment_fields("MSH").is_some(),
                 "v{version} has no MSH"
             );
+        }
+    }
+
+    #[test]
+    fn schemas_define_xpn_osd_and_omit_sft_spm_before_v2_5() {
+        fn contains_segment(items: &[crate::dictionary::Item], target: &str) -> bool {
+            items.iter().any(|item| match item {
+                crate::dictionary::Item::Segment { name, .. } => name == target,
+                crate::dictionary::Item::Group { items, .. } => contains_segment(items, target),
+            })
+        }
+
+        let v25 = V2_5.dictionary().unwrap();
+        let xpn = v25.composite_components("XPN").unwrap();
+        assert_eq!(xpn.get(8).map(String::as_str), Some("CE"));
+        assert_eq!(xpn.get(9).map(String::as_str), Some("DR"));
+        assert_eq!(xpn.get(11).map(String::as_str), Some("TS"));
+        assert_eq!(v25.composite_components("OSD").map(<[_]>::len), Some(11));
+
+        for version in [V2_1, V2_2, V2_3, V2_3_1, V2_4] {
+            let dict = version.dictionary().unwrap();
+            assert!(dict.segment_fields("SFT").is_none(), "v{version}");
+            assert!(dict.segment_fields("SPM").is_none(), "v{version}");
+            for structure_id in ["ACK", "ADT_A01", "ORU_R01"] {
+                let items = dict.structure(structure_id).unwrap();
+                assert!(
+                    !contains_segment(items, "SFT"),
+                    "v{version} {structure_id} unexpectedly allows SFT"
+                );
+                assert!(
+                    !contains_segment(items, "SPM"),
+                    "v{version} {structure_id} unexpectedly allows SPM"
+                );
+            }
         }
     }
 }

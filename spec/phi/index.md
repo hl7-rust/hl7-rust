@@ -82,8 +82,10 @@ a well-behaved system is a log line.
 |---|---|
 | `Error::BadValue { path, expected, found }` | `found` is the offending text from the message, verbatim |
 | `Error::BadMshHeader(String)` | The detail can quote part of the malformed header |
+| `Error::BadVersion(String)` | The rejected MSH-12.1 value, including any nonnumeric text |
 | `Error::Path(String)`, `Error::UnwritablePath(String)` | The path, which names a location rather than a value |
 | `Error::Invalid(Vec<Diagnostic>)` | Every `Severity::Error` diagnostic, with the caveat below |
+| `hl7_3::Error::InvalidValue { name, value, expected }` | `value` is the offending attribute or child text from the HL7® v3 element, verbatim |
 
 **Diagnostics that carry message content.** Three kinds interpolate text
 taken from the message:
@@ -96,7 +98,7 @@ taken from the message:
 
 `Diagnostic::redacted()` (`hl7-2` spec §8.0) is the form that is safe to
 log. The MSH-12 `Header` warning for an unmodelled release also quotes the
-declared version in `detail` (parsing limits it to version-shaped text), so
+declared version in `detail` (a caller can edit MSH-12 after parsing), so
 the safe set is "kind, severity, position", not "every kind except these
 three".
 
@@ -261,3 +263,7 @@ library is not a covered entity and does not have a compliance posture; the
 system you build around it does. What is offered instead is that every
 claim on this page is a property of the code that you can verify yourself
 in an afternoon.
+
+---
+
+HL7®, and FHIR® are the registered trademarks of Health Level Seven International and their use of these trademarks does not constitute an endorsement by HL7.

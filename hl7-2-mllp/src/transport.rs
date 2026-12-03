@@ -127,7 +127,13 @@ impl<S: Read + Write> Transport for IoTransport<S> {
             if let Some(frame) = self.framer.next_frame()? {
                 return Ok(Some(frame));
             }
-            let read = self.stream.read(&mut self.chunk)?;
+            let read = loop {
+                match self.stream.read(&mut self.chunk) {
+                    Ok(n) => break n,
+                    Err(err) if err.kind() == io::ErrorKind::Interrupted => {}
+                    Err(err) => return Err(err),
+                }
+            };
             if read == 0 {
                 // End of stream. Clean if it fell between frames; a peer
                 // that hung up mid-message loses that message, and saying
@@ -287,5 +293,58 @@ mod tests {
         );
         let error = transport.receive().unwrap_err();
         assert_eq!(error.kind(), io::ErrorKind::InvalidData);
+    }
+
+    #[test]
+    fn receive_retries_interrupted_reads_and_propagates_other_io_errors() {
+        struct Flaky {
+            interrupted_once: bool,
+            fail_next: bool,
+            inner: Pipe,
+        }
+        impl Read for Flaky {
+            fn read(&mut self, out: &mut [u8]) -> io::Result<usize> {
+                if self.interrupted_once {
+                    self.interrupted_once = false;
+                    return Err(io::Error::new(io::ErrorKind::Interrupted, "EINTR"));
+                }
+                if self.fail_next {
+                    return Err(io::Error::new(io::ErrorKind::ConnectionReset, "reset"));
+                }
+                self.inner.read(out)
+            }
+        }
+        impl Write for Flaky {
+            fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+                if self.fail_next {
+                    return Err(io::Error::new(io::ErrorKind::BrokenPipe, "broken"));
+                }
+                self.inner.write(bytes)
+            }
+            fn flush(&mut self) -> io::Result<()> {
+                self.inner.flush()
+            }
+        }
+
+        let mut transport = IoTransport::new(Flaky {
+            interrupted_once: true,
+            fail_next: false,
+            inner: Pipe::new(b"\x0bMSH|ok\x1c\r", 64),
+        });
+        assert_eq!(
+            transport.receive().unwrap().as_deref(),
+            Some(&b"MSH|ok"[..])
+        );
+        transport.send(b"MSH|reply").unwrap();
+        assert_eq!(transport.stream().inner.outgoing, b"\x0bMSH|reply\x1c\r");
+        transport.stream_mut().fail_next = true;
+        assert_eq!(
+            transport.send(b"MSH|fail").unwrap_err().kind(),
+            io::ErrorKind::BrokenPipe
+        );
+        assert_eq!(
+            transport.receive().unwrap_err().kind(),
+            io::ErrorKind::ConnectionReset
+        );
     }
 }

@@ -231,7 +231,10 @@ Output starts with `<?xml version="1.0" encoding="UTF-8"?>`, one newline,
 then the root element with `xmlns="urn:hl7-org:v2xml"` and two-space
 indentation per nesting level. Text content is XML-escaped for `&`, `<`,
 `>` (not for quotes, which are never structurally significant in element
-text). One converted message is one complete XML document; multiple
+text). A carriage return in element text is written as `&#13;` so XML
+line-ending normalization preserves it. A line feed is written literally,
+including the line feed after a carriage return in a CRLF pair.
+One converted message is one complete XML document; multiple
 messages are never merged into one document.
 
 ## 4a. Schema mode (`Options::schema_shape`)
@@ -273,6 +276,10 @@ against. Six rules change:
 6. **Undeclared types are leaves.** When the dictionary gives a type no
    components, the value is the element's text, separators included, rather
    than being broken into positional children the schema never declared.
+   This applies to both fields and components of composite fields. For
+   example, `A&B` in a primitive `CX.1` renders as `<CX.1>A&amp;B</CX.1>`.
+   Escape sequences decode separately in each part. Empty positions keep
+   their separators, and an embedded `""` keeps its two quotation marks.
 
 Whether a field is occupied is decided on what the sender wrote, not on
 whether the value is meaningful: trailing component and subcomponent

@@ -116,13 +116,20 @@ short alphanumeric name (`XPN`, `CX`), never a dotted one, so the
 out. An element whose type cannot be resolved contributes the empty string,
 which the dictionary format reads as unstated.
 
+The numeric suffix of each component ref determines its position, under
+the same 1–10,000 bound as segment fields (§3.3). For example, a sequence
+declaring only `CX.1` and `CX.4` leaves two empty strings between their
+types. Declaration order does not shift components. Refs without a usable
+position are skipped. A type with no numbered components is omitted from
+the composite table.
+
 ### 3.3 Segments (`segments` — `schema::segments`)
 
 Every `<SEG>.CONTENT` complexType in the segments schema becomes one entry.
 A field's position is **its field number**, taken from the ref's numeric
 suffix, not its position in the sequence — so a schema that declares `PID.1`,
 `PID.3` and `PID.5` produces a five-entry list whose second and fourth
-entries are unstated. A field number outside 1–10,000 (`MAX_FIELD_POSITION`)
+entries are unstated. A field number outside 1–10,000
 is skipped like a ref with no numeric suffix: the list is sized by the field
 number, so a malformed ref must not decide how much is allocated, and no
 HL7 segment comes near the bound.

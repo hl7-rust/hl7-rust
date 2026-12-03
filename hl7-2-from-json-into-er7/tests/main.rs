@@ -34,6 +34,19 @@ fn run_cli(args: &[&str], stdin: &str) -> Output {
 }
 
 #[test]
+fn literal_quote_pairs_are_encoded_as_text_at_every_leaf_depth() {
+    let json = r#"{"X":{
+        "MSH":{"MSH.1":"|","MSH.2":"^~!&"},
+        "ZTX":{"ZTX.1":["\"\"",null],"ZTX.2":{"C.1":"\"\"","C.2":null},
+               "ZTX.3":{"C.1":{"S.1":null,"S.2":"\"\""}}}
+    }}"#;
+    assert_eq!(
+        convert(json).unwrap(),
+        concat!("MSH|^~!&\r", r#"ZTX|!X2222!~""|!X2222!^""|""&!X2222!"#),
+    );
+}
+
+#[test]
 fn cli_contract_covers_success_and_argument_errors() {
     let json = r#"{"X":{"MSH":{"MSH.1":"|","MSH.2":"^~\\&"},"PID":{"PID.1":"1"}}}"#;
     let output = run_cli(
@@ -124,9 +137,10 @@ fn cli_reads_and_writes_named_files() {
     )
     .unwrap();
     let result = Command::new(env!("CARGO_BIN_EXE_hl7-2-from-json-into-er7"))
-        .arg(&input)
         .arg("--output")
         .arg(&output)
+        .arg("--")
+        .arg(&input)
         .output()
         .unwrap();
     assert!(
@@ -144,6 +158,59 @@ fn cli_reads_and_writes_named_files() {
 fn convert_observation(value: &str) -> Result<String, Hl7Error> {
     let document = r#"{"X":{"MSH":{"MSH.1":"|","MSH.2":"^~\\&"},"OBX":{"OBX.5":VALUE}}}"#;
     convert(&document.replace("VALUE", value))
+}
+
+#[test]
+fn rejects_delimiters_that_change_header_boundaries() {
+    for (header, field, encoding) in [
+        ("MSH", "|", "^~|"),
+        ("FHS", "||", "*%"),
+        ("BHS", "", "*%"),
+        ("MSH", "|", r"*%?@!\r"),
+        ("MSH", "|", r"*%?@!\n"),
+    ] {
+        let document = format!(
+            r#"{{"X":{{"{header}":{{"{header}.1":"{field}","{header}.2":"{encoding}","{header}.3":"APP"}}}}}}"#
+        );
+        assert!(
+            matches!(convert(&document), Err(Hl7Error::BadMshHeader(_))),
+            "{document}"
+        );
+    }
+}
+
+#[test]
+fn custom_header_delimiters_preserve_field_positions_on_the_wire() {
+    for encoding in ["", "*", "*%?@!"] {
+        let document =
+            format!(r#"{{"X":{{"MSH":{{"MSH.1":"§","MSH.2":"{encoding}","MSH.3":"APP"}}}}}}"#);
+        let wire = convert(&document).unwrap();
+        assert_eq!(wire, format!("MSH§{encoding}§APP"));
+        let reparsed = hl7_2_from_json_into_er7::er7::parse(&wire).unwrap();
+        assert_eq!(
+            reparsed,
+            hl7_2_from_json_into_er7::parse(&document).unwrap()
+        );
+        assert_eq!(reparsed.query("MSH-3").unwrap().as_deref(), Some("APP"));
+    }
+}
+
+#[test]
+fn unnumbered_values_follow_the_highest_sibling_position() {
+    let json = r#"{"X":{
+        "MSH":{"MSH.1":"|","MSH.2":"^~\\&"},
+        "ZXX":{
+            "ZXX.3":"third",
+            "ZXX.2":["B","b"],
+            "extra":{"T.2":"Y","T.1":{"S.2":"b","S.1":"a","extra":"c"},"extra":"Z"},
+            "ZXX.1":"first",
+            "ZXX.10001":"last"
+        }
+    }}"#;
+    assert_eq!(
+        convert(json).unwrap(),
+        "MSH|^~\\&\rZXX|first|B~b|third|a&b&c^Y^Z|last"
+    );
 }
 
 #[test]

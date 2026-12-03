@@ -1,5 +1,10 @@
 # HL7® v2
 
+[![crates.io](https://img.shields.io/crates/v/hl7-2.svg)](https://crates.io/crates/hl7-2)
+[![docs.rs](https://img.shields.io/docsrs/hl7-2)](https://docs.rs/hl7-2)
+[![CI](https://github.com/hl7-rust/hl7-rust/actions/workflows/ci.yml/badge.svg)](https://github.com/hl7-rust/hl7-rust/actions/workflows/ci.yml)
+[![license](https://img.shields.io/crates/l/hl7-2.svg)](https://github.com/hl7-rust/hl7-rust/blob/main/LICENSE.md)
+
 > HL7®, and FHIR® are the registered trademarks of Health Level Seven International and their use of these trademarks does not constitute an endorsement by HL7.
 >
 > This project uses the HL7® name in its package names, its organization
@@ -123,7 +128,7 @@ the library. A `Raw` field keeps the whole parsed message beside the typed
 data, so the fallback is a method call. Requires the `derive` feature:
 
 ```toml
-hl7-2 = { version = "0.3", features = ["derive"] }
+hl7-2 = { version = "0.4", features = ["derive"] }
 ```
 
 ## Walkthrough: from a message you have never seen to a typed struct
@@ -217,8 +222,9 @@ let ack = hl7_2::builder::acknowledge(&message, "AA", "ACK00001", "2026081408010
 assert_eq!(ack.get("MSA-2")?.as_deref(), Some("MSG00042"));
 ```
 
-The acknowledgement uses the received separators and swaps the complete
-sending and receiving application and facility fields.
+The acknowledgement uses the same dictionary and separators as the received
+message and swaps the complete sending and receiving application and facility
+fields. In schema mode, `build_valid()` checks the reply against that dialect.
 
 An unmodified message writes back byte for byte — that guarantee is `er7`'s,
 and this crate does not weaken it.
@@ -256,8 +262,9 @@ match hl7_2::parse_with_options(text, &options) {
 }
 ```
 
-A local Z-segment does not make a conformant message fail — most real
-interfaces carry one.
+Strict mode allows extra local Z-segments when the rest of the message
+fits. If a vendor structure names a Z-segment, its order and repetition
+rules apply just as they do for standard segments.
 
 ## Versions
 
@@ -272,6 +279,7 @@ read.
 v2.5 is the complete base dictionary; every other release is a delta of it
 covering the differences this crate models today — MSH-9 without a
 message-structure component before v2.3.1, the one-field `ERR` before v2.5,
+MSH-7 as a scalar timestamp from v2.6, and
 `TS` withdrawn in favour of `DTM` from v2.7 — and inherits the rest. That
 incompleteness is bounded by design: an unmodelled difference costs a typed
 name, never a rejected message or a lost value. See

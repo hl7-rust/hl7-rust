@@ -174,7 +174,7 @@ impl Ii {
     /// `None` when the element has no `root` — an `II` with no root names
     /// nothing.
     #[must_use]
-    pub(crate) fn from_element(element: &hl7_2_xml_lite_helper::Element) -> Option<Ii> {
+    pub fn from_element(element: &hl7_2_xml_lite_helper::Element) -> Option<Ii> {
         let root = element.attribute("root")?.to_string();
         let extension = element.attribute("extension").map(str::to_string);
         Some(Ii { root, extension })
@@ -229,7 +229,7 @@ impl Cd {
     /// attributes. `None` when the element has no `code` — a `CD` with no
     /// code names nothing.
     #[must_use]
-    pub(crate) fn from_element(element: &hl7_2_xml_lite_helper::Element) -> Option<Cd> {
+    pub fn from_element(element: &hl7_2_xml_lite_helper::Element) -> Option<Cd> {
         let code = element.attribute("code")?.to_string();
         let code_system = element.attribute("codeSystem").map(str::to_string);
         let display_name = element.attribute("displayName").map(str::to_string);

@@ -48,6 +48,9 @@ pub fn composite_components(dt: &str) -> Option<&'static [&'static str]> {
         "NDL" => &[
             "CNN", "TS", "TS", "IS", "IS", "IS", "HD", "IS", "IS", "IS", "IS",
         ],
+        "OSD" => &[
+            "ID", "ST", "IS", "ST", "IS", "ST", "NM", "ST", "ID", "ST", "ID",
+        ],
         "PL" => &["IS", "IS", "IS", "HD", "IS", "IS", "IS", "IS", "ST", "EI"],
         "PRL" => &["CE", "ST", "TX"],
         "PT" => &["ID", "ID"],
@@ -69,7 +72,9 @@ pub fn composite_components(dt: &str) -> Option<&'static [&'static str]> {
             "ID", "CE", "DR", "ID", "TS", "TS", "ST", "CE", "CE",
         ],
         "XON" => &["ST", "IS", "NM", "NM", "ID", "HD", "ID", "HD", "ID", "ID"],
-        "XPN" => &["FN", "ST", "ST", "ST", "ST", "IS", "ID", "ID", "DR", "TS"],
+        "XPN" => &[
+            "FN", "ST", "ST", "ST", "ST", "IS", "ID", "ID", "CE", "DR", "ID", "TS", "TS", "ST",
+        ],
         "XTN" => &[
             "ST", "ID", "ID", "ST", "NM", "NM", "NM", "NM", "ST", "ST", "ST", "ST",
         ],
@@ -189,7 +194,11 @@ mod tests {
 
     #[test]
     fn looks_up_composites() {
-        assert_eq!(composite_components("XPN").map(|c| c[0]), Some("FN"));
+        let xpn = composite_components("XPN").unwrap();
+        assert_eq!(xpn[0], "FN");
+        assert_eq!(xpn[8], "CE");
+        assert_eq!(xpn[9], "DR");
+        assert_eq!(composite_components("OSD").map(<[_]>::len), Some(11));
         assert_eq!(composite_components("ST"), None);
         assert_eq!(composite_components("DTM"), None);
     }
@@ -199,8 +208,8 @@ mod tests {
         for data_type in [
             "AD", "AUI", "CCD", "CE", "CNE", "CNN", "CP", "CQ", "CWE", "CX", "DLD", "DLN", "DR",
             "ED", "EI", "EIP", "ELD", "ERL", "FC", "FN", "HD", "JCC", "MO", "MOC", "MSG", "NDL",
-            "PL", "PRL", "PT", "RI", "RP", "SAD", "SN", "SPS", "TQ", "TS", "VID", "XAD", "XCN",
-            "XON", "XPN", "XTN",
+            "OSD", "PL", "PRL", "PT", "RI", "RP", "SAD", "SN", "SPS", "TQ", "TS", "VID", "XAD",
+            "XCN", "XON", "XPN", "XTN",
         ] {
             assert!(composite_components(data_type).is_some(), "{data_type}");
         }

@@ -29,16 +29,29 @@ Nothing here is legal advice or a compliance certification.
 ## The one thing to know before you log an error
 
 The usual way PHI leaves a well-behaved system is a log line, and that is the
-one place these libraries can hand you a surprise: `Error::BadValue` carries
-the offending text from the message verbatim, and a `ValueFormat` diagnostic
-formats the value into its detail string. So `format!("{error}")`,
-`.unwrap()`, and any logging call you make will carry a value if the error is
-one of those kinds. This is deliberate — the value is often the only way to
-debug a malformed feed — and it is documented rather than hidden.
+one place these libraries can hand you a surprise:
 
-The defence is on your side and it is short: match on the error, log the
-`path` (which names a location, never a value), and drop the rest.
-[`spec/phi/index.md` § Where a value can escape](spec/phi/index.md#where-a-value-can-escape)
+- **Errors that can carry message content:** `Error::BadValue` carries the
+  offending text verbatim, `Error::BadMshHeader` can quote part of the header,
+  `Error::BadVersion` carries the rejected MSH-12.1 text, and `Error::Invalid`
+  holds validation diagnostics.
+- **Diagnostics that can carry message content:** `ValueFormat`,
+  `StructureUnknown`, `SegmentUnknown`, and the MSH-12 `Header` warning can
+  quote text from the message in `detail`, and a `SegmentUnknown` `path`
+  includes the sender's segment name.
+- **SOAP responses:** `response::evaluate` in `hl7-2-soap` and `hl7-3-soap`
+  returns the peer's fault or status text in `Outcome::Rejected`.
+
+Formatting a whole error or diagnostic with `format!("{error}")`, `{:?}`, or
+`.unwrap()` can therefore put patient data into a log. This is deliberate —
+the value is often the only way to debug a malformed feed — and it is
+documented rather than hidden.
+
+The defence is on your side and it is short: use `Diagnostic::redacted()` (or
+`hl7-v2 --check --redact`, or `serde_hl7_v2::RedactedDiagnostic`) for
+validation logs, use `response::evaluate_correlated` for log-safe SOAP
+outcomes, and match on `hl7_2::Error` to log only paths and categories rather
+than raw values. [`spec/phi/index.md` § Where a value can escape](spec/phi/index.md#where-a-value-can-escape)
 has the exact variant-by-variant table and the code to copy.
 
 ## What is deliberately not defended against

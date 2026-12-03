@@ -162,6 +162,19 @@ your side of the boundary: pin a version, keep a fork you can build, and
 budget for maintaining it. That is a truthful answer, and more useful than
 a continuity plan with nobody behind it.
 
+## Onboarding checklist
+
+For a new maintainer, in order:
+
+1. Read [`AGENTS.md`](AGENTS.md), then every file under `spec/`.
+2. Run the gates in [`CONTRIBUTING.md`](CONTRIBUTING.md) §Before you open a
+   pull request.
+3. Read [`spec/release-process/index.md`](spec/release-process/index.md) and
+   [`spec/threat-model/index.md`](spec/threat-model/index.md).
+4. Set up SSH commit signing, and confirm a signed commit verifies.
+5. Receive access only from the current maintainer: repository mirrors,
+   crates.io ownership, and the security-report channel.
+
 ## Adding a maintainer
 
 The route is in [`GOVERNANCE.md`](GOVERNANCE.md), and it is deliberately

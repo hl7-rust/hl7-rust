@@ -224,12 +224,12 @@ hl7-v2 --check redacted-sample.hl7`;
     <dd>
       A foundation, not an implementation: six RIM backbone classes, six data types, and the
       three-level envelope read generically. No vocabulary validation, no per-interaction schemas,
-      and <strong>no CDA</strong> — it reuses the RIM but its document model is its own thing.
+      and <strong>no CDA®</strong> — it reuses the RIM but its document model is its own thing.
     </dd>
     <dt>HL7® FHIR® standard</dt>
     <dd>
-      <strong>Not implemented.</strong> The umbrella crate reserves the module path and nothing
-      more. If you need the HL7® FHIR® standard today, this project is not it.
+      <strong>Not implemented.</strong> The umbrella crate does not ship a <code>fhir</code> module.
+      If you need the HL7® FHIR® standard today, this project is not it.
     </dd>
   </dl>
 

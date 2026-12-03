@@ -16,12 +16,16 @@ on:
     - cron: '0 3 * * 0'
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 env:
   CARGO_TERM_COLOR: always
   # The number of mutants spec/mutation-testing/index.md accepts by name. Lower
   # it when one is closed; raise it only by adding the mutant and its reason
   # to that spec in the same change.
   ACCEPTED_MISSED: 8
+  ACCEPTED_TIMEOUTS: 20
 
 jobs:
   mutants:
@@ -30,6 +34,8 @@ jobs:
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v7
+      - name: Free preinstalled runner bloat
+        run: .github/workflows/free-disk-space.sh
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
@@ -38,13 +44,23 @@ jobs:
         run: cargo install cargo-mutants --locked
       - name: Run cargo mutants
         run: ./bin/test-mutants
-      - name: Collect the survivors
-        if: always()
+      - name: Check the survivors against the accepted count
         run: |
-          missed=$(cat target/mutants/*/mutants.out/missed.txt 2>/dev/null | wc -l | tr -d ' ')
+          cat target/mutants/*/mutants.out/missed.txt > "$RUNNER_TEMP/missed.txt"
+          cat "$RUNNER_TEMP/missed.txt"
+          missed=$(wc -l < "$RUNNER_TEMP/missed.txt")
           echo "missed mutants: $missed (accepted: $ACCEPTED_MISSED)"
-          cat target/mutants/*/mutants.out/missed.txt 2>/dev/null || true
-          echo "MISSED=$missed" >> "$GITHUB_ENV"
+          if [ "$missed" -gt "$ACCEPTED_MISSED" ]; then
+            echo "::error::$missed mutants survived; spec/mutation-testing/index.md accepts $ACCEPTED_MISSED"
+            exit 1
+          fi
+          cat target/mutants/*/mutants.out/timeout.txt > "$RUNNER_TEMP/timeout.txt"
+          timeouts=$(wc -l < "$RUNNER_TEMP/timeout.txt")
+          echo "timed-out mutants: $timeouts (accepted: $ACCEPTED_TIMEOUTS)"
+          if [ "$timeouts" -gt "$ACCEPTED_TIMEOUTS" ]; then
+            echo "::error::$timeouts mutants timed out; spec/mutation-testing/index.md records $ACCEPTED_TIMEOUTS"
+            exit 1
+          fi
       - name: Upload the results
         if: always()
         uses: actions/upload-artifact@v7
@@ -52,9 +68,3 @@ jobs:
           name: mutants
           path: target/mutants/*/mutants.out
           retention-days: 30
-      - name: Fail if more mutants survive than the spec accepts
-        run: |
-          if [ "$MISSED" -gt "$ACCEPTED_MISSED" ]; then
-            echo "::error::$MISSED mutants survived; spec/mutation-testing/index.md accepts $ACCEPTED_MISSED"
-            exit 1
-          fi

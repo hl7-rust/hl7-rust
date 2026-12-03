@@ -1,7 +1,7 @@
 <script lang="ts">
   /**
    * Share this page — thin site wiring around the published
-   * lily-design-system-svelte-share-picker package. Uses the native share
+   * @lilydesignsystem/svelte-share-picker package. Uses the native share
    * sheet where the platform has one, and this fixed target list otherwise.
    *
    * `title` reads `page.data.title` — the same route-load value DocPage
@@ -18,7 +18,7 @@
    * generic, unreviewed default list.
    */
   import { page } from '$app/state';
-  import { SharePicker, type ShareTarget } from 'lily-design-system-svelte-share-picker';
+  import { SharePicker, type ShareTarget } from '@lilydesignsystem/svelte-share-picker';
   import { siteTitle } from '#lib/data/site-title.js';
 
   const title = $derived(siteTitle(page.url.pathname, page.data.title));

@@ -17,8 +17,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let message = hl7_2::parse(text)?;
 
     // The tree: every node an object with name, path, kind, text, null,
-    // and children. Serialize-only — a tree is a view of the message, and
-    // the message is what round-trips (see `v2_round_trip_via_json`).
+    // and children. `Node` deserializes back to a detached tree snapshot,
+    // while `Message` is what round-trips the full wire message (see
+    // `v2_round_trip_via_json`).
     let tree = serde_json::to_value(Node(message.tree()))?;
     let pid = tree
         .get("children")

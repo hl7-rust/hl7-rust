@@ -51,6 +51,19 @@ impl Node {
             kids: Vec::new(),
         }
     }
+
+    /// A leaf node from a subcomponent, preserving the HL7 explicit null `""`.
+    fn from_subcomponent(
+        name: impl Into<String>,
+        sub: &Subcomponent,
+        separators: &Separators,
+    ) -> Self {
+        if sub.is_null() {
+            Node::leaf(name, er7::message::NULL)
+        } else {
+            Node::leaf(name, &sub.value(separators))
+        }
+    }
 }
 
 /// Keep only characters that are safe in an XML element name **and** that
@@ -286,13 +299,13 @@ fn repeat_node(
         // sender put there is its text — separators included. Inventing
         // positional children would put elements in the document that the
         // schema has no declaration for.
-        return Node::leaf(name, &rep.to_text(separators));
+        return schema_leaf(name, &rep.components, separators);
     }
     if let [only] = rep.components.as_slice()
         && let [sub] = only.subcomponents.as_slice()
     {
         // Primitive (or unknown) type with a single value.
-        return Node::leaf(name, &sub.value(separators));
+        return Node::from_subcomponent(name, sub, separators);
     }
     // Unknown structure: positional generic names SEG.n.m / SEG.n.m.k.
     let mut node = Node::group(name);
@@ -329,7 +342,8 @@ fn component_node(
             let sname = format!("{cdt}.{number}");
             match comp.subcomponents.get(si) {
                 Some(sub) if !sub.is_empty() => {
-                    node.kids.push(Node::leaf(sname, &sub.value(separators)));
+                    node.kids
+                        .push(Node::from_subcomponent(sname, sub, separators));
                 }
                 _ if schema_shape => node.kids.push(declared_empty(
                     &sname,
@@ -342,10 +356,32 @@ fn component_node(
         }
         return node;
     }
-    if let [sub] = comp.subcomponents.as_slice() {
-        return Node::leaf(cname, &sub.value(separators));
+    if schema_shape {
+        return schema_leaf(cname, std::slice::from_ref(comp), separators);
     }
     generic_component_node(cname, comp, separators)
+}
+
+/// Write all parts of a schema-declared primitive into a single text node.
+fn schema_leaf(name: &str, components: &[Component], separators: &Separators) -> Node {
+    let mut text = String::new();
+    for (i, component) in components.iter().enumerate() {
+        if i > 0 {
+            text.push(separators.component);
+        }
+        for (j, sub) in component.subcomponents.iter().enumerate() {
+            if j > 0 {
+                text.push(separators.subcomponent);
+            }
+            // Decode escapes directly. Subcomponent::value would also erase
+            // a raw null marker embedded in this larger text value.
+            text.push_str(&er7::escape::unescape(&sub.raw, separators));
+        }
+    }
+    Node {
+        text: (!text.is_empty()).then_some(text),
+        ..Node::group(name)
+    }
 }
 
 /// The tree a data type declares, with no values in it.
@@ -389,16 +425,17 @@ fn declared_empty(name: &str, dt: Option<&str>, dictionary: &Dictionary, depth: 
 
 fn generic_component_node(cname: &str, comp: &Component, separators: &Separators) -> Node {
     if let [sub] = comp.subcomponents.as_slice() {
-        return Node::leaf(cname, &sub.value(separators));
+        return Node::from_subcomponent(cname, sub, separators);
     }
     let mut node = Node::group(cname);
     for (number, sub) in (1_usize..).zip(&comp.subcomponents) {
         if sub.is_empty() {
             continue;
         }
-        node.kids.push(Node::leaf(
+        node.kids.push(Node::from_subcomponent(
             format!("{cname}.{number}"),
-            &sub.value(separators),
+            sub,
+            separators,
         ));
     }
     node
@@ -416,27 +453,23 @@ pub fn render_document(root: &Node) -> String {
 /// `pad` is the indentation of this node's lines; each level of children
 /// adds two spaces to it, so no depth is counted.
 fn write_node(node: &Node, pad: &str, is_root: bool, out: &mut String) {
+    let name = xml_name(&node.name);
     let attrs = if is_root {
         format!(" xmlns=\"{V2XML_NAMESPACE}\"")
     } else {
         String::new()
     };
     if !node.kids.is_empty() {
-        let _ = writeln!(out, "{pad}<{}{}>", node.name, attrs);
+        let _ = writeln!(out, "{pad}<{name}{attrs}>");
         let inner = format!("{pad}  ");
         for kid in &node.kids {
             write_node(kid, &inner, false, out);
         }
-        let _ = writeln!(out, "{pad}</{}>", node.name);
+        let _ = writeln!(out, "{pad}</{name}>");
     } else if let Some(text) = &node.text {
-        let _ = writeln!(
-            out,
-            "{pad}<{name}{attrs}>{}</{name}>",
-            escape_xml(text),
-            name = node.name,
-        );
+        let _ = writeln!(out, "{pad}<{name}{attrs}>{}</{name}>", escape_xml(text));
     } else {
-        let _ = writeln!(out, "{pad}<{}{}/>", node.name, attrs);
+        let _ = writeln!(out, "{pad}<{name}{attrs}/>");
     }
 }
 
@@ -447,6 +480,18 @@ fn escape_xml(s: &str) -> String {
             '&' => out.push_str("&amp;"),
             '<' => out.push_str("&lt;"),
             '>' => out.push_str("&gt;"),
+            '\r' => out.push_str("&#13;"),
+            '\t' | '\n' => out.push(c),
+            // XML 1.0 §2.2 forbids C0 controls other than TAB/LF/CR and the
+            // non-characters U+FFFE/U+FFFF even as numeric character references;
+            // re-encode them as HL7 hex escapes so output stays well-formed XML 1.0.
+            c if u32::from(c) < 0x20 || matches!(c, '\u{fffe}' | '\u{ffff}') => {
+                out.push_str("\\X");
+                for byte in c.encode_utf8(&mut [0; 4]).as_bytes() {
+                    let _ = write!(out, "{byte:02X}");
+                }
+                out.push('\\');
+            }
             _ => out.push(c),
         }
     }
@@ -541,5 +586,31 @@ mod tests {
         );
         assert_eq!(positional.kids.len(), 1);
         assert_eq!(positional.kids[0].name, "ZED.1.2");
+    }
+
+    #[test]
+    fn explicit_null_survives_at_component_and_subcomponent_levels_and_controls_escape() {
+        let separators = Separators::default();
+        let dictionary = hl7_2::Version::V2_5.dictionary().unwrap();
+        let raw = er7::parse("MSH|^~\\&|A\rPID|1||123||\"\"&A^\"\"\rZED|a^\"\"&b").unwrap();
+        let pid = segment_to_node(&raw.segments[1], &separators, &dictionary, false);
+        let pid_xml = render_document(&pid);
+        assert!(pid_xml.contains("<FN.1>\"\"</FN.1>"), "{pid_xml}");
+        assert!(pid_xml.contains("<XPN.2>\"\"</XPN.2>"), "{pid_xml}");
+
+        let zed = segment_to_node(&raw.segments[2], &separators, &dictionary, false);
+        let zed_xml = render_document(&zed);
+        assert!(zed_xml.contains("<ZED.1.2.1>\"\"</ZED.1.2.1>"), "{zed_xml}");
+
+        assert_eq!(
+            escape_xml("a\0b\x07c\t\n\r\u{fffe}"),
+            "a\\X00\\b\\X07\\c\t\n&#13;\\XEFBFBE\\"
+        );
+
+        let obx_raw = er7::parse("MSH|^~\\&|A\rOBX|1|ce|X||C1^TEXT").unwrap();
+        let obx = segment_to_node(&obx_raw.segments[1], &separators, &dictionary, false);
+        let obx_xml = render_document(&obx);
+        assert!(obx_xml.contains("<CE.1>C1</CE.1>"), "{obx_xml}");
+        assert!(obx_xml.contains("<CE.2>TEXT</CE.2>"), "{obx_xml}");
     }
 }

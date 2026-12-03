@@ -81,7 +81,7 @@ RUSTDOCFLAGS="-W missing-docs -D warnings" \
   cargo doc --locked --workspace --all-features --no-deps --lib
                                           # every public item documented
 cargo +1.98 check --workspace --all-targets   # the MSRV floor
-./bin/test-coverage                       # 100% of distinct source lines
+./bin/test-coverage                       # at least 99.5% of lines (cargo-tarpaulin)
 ```
 
 The MSRV floor is current stable minus two releases, so the exact
@@ -111,6 +111,24 @@ workspace tests, and the website check, and one launch entry.
   `line-tables-only` would otherwise hide local variables. It runs the
   synthetic sample `hl7-2/samples/vendor.hl7`; never debug against real
   patient data.
+
+### Security review for a new feature
+
+A change that reads input, writes a wire format, or reports an error answers
+these in its pull request. Each one names a class of defect found here before.
+
+- **Injection.** Can input text become a delimiter, segment break, escape,
+  frame byte, or XML markup in the output? Test with hostile values.
+- **Bounds.** Is every allocation, recursion depth, and loop proportional to
+  accepted input, with a typed error past the limit?
+- **Patient data.** Can message content reach an error, `Debug`, or a
+  redacted diagnostic? Update [`spec/phi/index.md`](spec/phi/index.md).
+- **Ambiguity.** Does duplicate or conflicting input (two bodies, two status
+  codes, two headers) fail instead of taking the first match?
+- **Defaults.** Is unreadable input rejected rather than replaced by a
+  default ([`spec/rust-checked-arithmetic/index.md`](spec/rust-checked-arithmetic/index.md))?
+- **Threat model.** Do the boundaries in
+  [`spec/threat-model/index.md`](spec/threat-model/index.md) still hold?
 
 Touching `hl7-rust.github.io/`? Run its own two gates from inside that
 directory before opening the pull request:

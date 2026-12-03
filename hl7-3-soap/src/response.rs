@@ -93,7 +93,11 @@ pub fn evaluate(status: u16, body: &str) -> Outcome {
         return Outcome::Accepted;
     };
 
-    if let Some(fault) = root.find("Fault") {
+    let Some(scope) = body_scope(&root) else {
+        return Outcome::Accepted;
+    };
+
+    if let Some(fault) = scope.find("Fault") {
         let code = fault
             .child("faultcode")
             .map_or_default(|element| element.text.trim());
@@ -108,18 +112,48 @@ pub fn evaluate(status: u16, body: &str) -> Outcome {
         });
     }
 
-    if let Some(acknowledgement) = root.find("acknowledgement") {
-        let code = acknowledgement
-            .child("typeCode")
-            .and_then(|type_code| type_code.attribute("code"))
-            .unwrap_or_default();
-        if ACCEPTED.contains(&code) {
-            return Outcome::Accepted;
+    let mut acks = Vec::new();
+    acknowledgements(scope, &mut acks);
+    for acknowledgement in &acks {
+        match ack_type_code(acknowledgement) {
+            Err(reason) => return Outcome::Rejected(reason.to_string()),
+            Ok(code) if !ACCEPTED.contains(&code) => {
+                return Outcome::Rejected(format!("typeCode {code}"));
+            }
+            Ok(_) => {}
         }
-        return Outcome::Rejected(format!("typeCode {code}"));
+    }
+    if acks.len() > 1 {
+        return Outcome::Rejected("multiple acknowledgement elements".to_string());
     }
 
     Outcome::Accepted
+}
+
+/// The single `typeCode/@code` child of `acknowledgement`, or an error when
+/// multiple `typeCode` children make the acknowledgement ambiguous.
+fn ack_type_code(acknowledgement: &xml::Element) -> Result<&str, &'static str> {
+    let mut codes = acknowledgement.children_named("typeCode");
+    let Some(first) = codes.next() else {
+        return Ok("");
+    };
+    if codes.next().is_some() {
+        return Err("multiple typeCode elements");
+    }
+    Ok(first.attribute("code").unwrap_or_default())
+}
+
+/// The element that carries the SOAP response payload: the unique direct
+/// `Body` child when `root` is a SOAP `Envelope`, or `root` itself for a bare
+/// payload. An `Envelope` with zero or multiple `Body` children yields `None`,
+/// so `<Header>` elements can never masquerade as a body.
+fn body_scope(root: &xml::Element) -> Option<&xml::Element> {
+    if root.local_name() != "Envelope" {
+        return Some(root);
+    }
+    let mut bodies = root.children_named("Body");
+    let body = bodies.next()?;
+    bodies.next().is_none().then_some(body)
 }
 
 /// Which positive acknowledgement a receiver gave.
@@ -154,21 +188,24 @@ pub fn evidence(body: &str) -> Evidence {
     let Ok(root) = xml::parse(body) else {
         return Evidence::default();
     };
+    let Some(scope) = body_scope(&root) else {
+        return Evidence::default();
+    };
+    evidence_in_scope(scope)
+}
+
+fn evidence_in_scope(scope: &xml::Element) -> Evidence {
     // Exactly one `acknowledgement` inside the SOAP `Body`: the code and the
     // target message must come from the same one, and several would leave it
     // open which of them answers the message.
-    let scope = root.find("Body").unwrap_or(&root);
     let mut found = Vec::new();
     acknowledgements(scope, &mut found);
     let [acknowledgement] = found.as_slice() else {
         return Evidence::default();
     };
-    let code = match acknowledgement
-        .child("typeCode")
-        .and_then(|type_code| type_code.attribute("code"))
-    {
-        Some("AA") => Some(AckCode::Application),
-        Some("CA") => Some(AckCode::Commit),
+    let code = match ack_type_code(acknowledgement) {
+        Ok("AA") => Some(AckCode::Application),
+        Ok("CA") => Some(AckCode::Commit),
         _ => None,
     };
     let control_id = acknowledgement
@@ -209,15 +246,26 @@ pub fn evaluate_correlated(status: u16, body: &str, expected: &str) -> Outcome {
     if !(200..300).contains(&status) {
         return Outcome::Rejected(format!("HTTP {status}"));
     }
+    let Ok(root) = xml::parse(body) else {
+        return Outcome::Rejected("no positive acknowledgement in the response".to_string());
+    };
+    let Some(scope) = body_scope(&root) else {
+        return Outcome::Rejected("no positive acknowledgement in the response".to_string());
+    };
     // `evaluate`'s reasons quote the peer's fault and status text, which can
     // echo the message; this API's reasons are fixed strings.
-    if xml::parse(body).is_ok_and(|root| root.find("Fault").is_some()) {
+    if scope.find("Fault").is_some() {
         return Outcome::Rejected("SOAP fault".to_string());
     }
-    if !evaluate(status, body).is_accepted() {
+    let mut acks = Vec::new();
+    acknowledgements(scope, &mut acks);
+    if acks
+        .iter()
+        .any(|ack| !ack_type_code(ack).is_ok_and(|code| ACCEPTED.contains(&code)))
+    {
         return Outcome::Rejected("negative acknowledgement in the response".to_string());
     }
-    let found = evidence(body);
+    let found = evidence_in_scope(scope);
     if found.code.is_none() {
         return Outcome::Rejected("no positive acknowledgement in the response".to_string());
     }
@@ -316,6 +364,28 @@ mod tests {
             evaluate(200, &with_code("AE")),
             Outcome::Rejected("typeCode AE".into())
         );
+        // Missing typeCode, multiple typeCodes, or multiple acknowledgements are rejected.
+        let missing = "<Envelope><Body><MCCI_IN000002UV01><acknowledgement/></MCCI_IN000002UV01></Body></Envelope>";
+        assert_eq!(
+            evaluate(200, missing),
+            Outcome::Rejected("typeCode ".into())
+        );
+        let multi_code = "<Envelope><Body><MCCI_IN000002UV01><acknowledgement>\
+                          <typeCode code=\"AA\"/><typeCode code=\"AR\"/></acknowledgement>\
+                          </MCCI_IN000002UV01></Body></Envelope>";
+        assert_eq!(
+            evaluate(200, multi_code),
+            Outcome::Rejected("multiple typeCode elements".into())
+        );
+        assert_eq!(evidence(multi_code).code, None);
+        let two_acks = "<Envelope><Body><MCCI_IN000002UV01>\
+                        <acknowledgement><typeCode code=\"AA\"/></acknowledgement>\
+                        <acknowledgement><typeCode code=\"AA\"/></acknowledgement>\
+                        </MCCI_IN000002UV01></Body></Envelope>";
+        assert_eq!(
+            evaluate(200, two_acks),
+            Outcome::Rejected("multiple acknowledgement elements".into())
+        );
     }
 
     #[test]
@@ -399,6 +469,19 @@ mod correlated_tests {
         let outside = format!("<Envelope><Header>{one}</Header><Body/></Envelope>");
         assert_eq!(evaluate_correlated(200, &outside, "M1"), none);
         assert_eq!(evidence(one).control_id.as_deref(), Some("M1"));
+        // A nested Body inside Header cannot override a negative Body, and
+        // an Envelope with no Body never falls back to Header.
+        let spoofed = format!(
+            "<Envelope><Header><x:Body>{one}</x:Body></Header>\
+             <Body><MCCI_IN000002UV01><acknowledgement><typeCode code=\"AE\"/>\
+             <targetMessage><id extension=\"M1\"/></targetMessage></acknowledgement>\
+             </MCCI_IN000002UV01></Body></Envelope>"
+        );
+        assert!(!evaluate_correlated(200, &spoofed, "M1").is_accepted());
+        let header_only = format!("<Envelope><Header>{one}</Header></Envelope>");
+        assert_eq!(evidence(&header_only), Evidence::default());
+        assert_eq!(evaluate_correlated(200, &header_only, "M1"), none);
+        assert!(evaluate(200, &header_only).is_accepted());
     }
 
     #[test]

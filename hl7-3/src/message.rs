@@ -83,7 +83,7 @@ pub struct ControlAct {
     /// anything this crate knows in general — decode it with [`crate::rim`]
     /// types yourself, matching what that interaction's schema says to
     /// expect. This crate finds it (the first element under a `subject`
-    /// wrapper, the common case) and stops there; see `spec/index.md` §3
+    /// wrapper, the common case) and stops there; see `spec/index.md` §5
     /// for the exact rule and its limits.
     pub domain: Option<Element>,
 }
@@ -96,7 +96,7 @@ pub struct ControlAct {
 /// does not fail when a wrapper element is missing — an absent `id`,
 /// `interactionId`, `sender`, or `controlActProcess` reads as `None`, the
 /// same way [`hl7-2`](https://crates.io/crates/hl7-2)'s generic mode
-/// degrades rather than rejecting; see `spec/index.md` §3.
+/// degrades rather than rejecting; see `spec/index.md` §5.
 pub fn parse(xml_text: &str) -> Result<Message, Error> {
     let root = hl7_2_xml_lite_helper::parse(xml_text).map_err(Error::Xml)?;
     Ok(Message {
@@ -108,11 +108,11 @@ pub fn parse(xml_text: &str) -> Result<Message, Error> {
         interaction_id: root.child("interactionId").and_then(Ii::from_element),
         sender: root
             .child("sender")
-            .and_then(|wrapper| wrapper.children.first())
+            .and_then(|wrapper| wrapper.child("device").or_else(|| wrapper.children.first()))
             .cloned(),
         receiver: root
             .child("receiver")
-            .and_then(|wrapper| wrapper.children.first())
+            .and_then(|wrapper| wrapper.child("device").or_else(|| wrapper.children.first()))
             .cloned(),
         control_act: root
             .child("controlActProcess")
@@ -202,5 +202,24 @@ mod tests {
     #[test]
     fn malformed_xml_is_an_error() {
         assert!(matches!(parse("<unclosed>"), Err(Error::Xml(_))));
+    }
+
+    #[test]
+    fn sender_and_receiver_prefer_device_over_preceding_telecom() {
+        let xml = r#"<QUQI_IN000001UV01>
+            <sender><telecom value="mailto:a@example"/><device classCode="DEV"/></sender>
+            <receiver><telecom value="mailto:b@example"/><device classCode="DEV"/></receiver>
+        </QUQI_IN000001UV01>"#;
+        let msg = parse(xml).unwrap();
+        assert_eq!(msg.sender.unwrap().local_name(), "device");
+        assert_eq!(msg.receiver.unwrap().local_name(), "device");
+
+        let fallback_xml = "<QUQI_IN000001UV01>
+            <sender><customSender/></sender>
+            <receiver><customReceiver/></receiver>
+        </QUQI_IN000001UV01>";
+        let fallback = parse(fallback_xml).unwrap();
+        assert_eq!(fallback.sender.unwrap().local_name(), "customSender");
+        assert_eq!(fallback.receiver.unwrap().local_name(), "customReceiver");
     }
 }

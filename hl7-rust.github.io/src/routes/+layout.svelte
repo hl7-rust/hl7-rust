@@ -8,7 +8,7 @@
    * pages simply gets none.
    */
   import { page } from '$app/state';
-  import { Footer, Header, NavigationMenu, Sidebar, SkipLink } from 'lily-design-system-svelte-headless';
+  import { Footer, Header, NavigationMenu, Sidebar, SkipLink } from '@lilydesignsystem/svelte-headless';
   import ThemeToggle from '#lib/components/ThemeToggle.svelte';
   import TextSizeControl from '#lib/components/TextSizeControl.svelte';
   import ShareControl from '#lib/components/ShareControl.svelte';

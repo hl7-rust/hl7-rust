@@ -150,7 +150,7 @@ let name = fields[5];`;
   <p>
     The licensing row is the one that decides some evaluations outright. A permissive option matters
     if you are linking into a closed-source product; a copyleft option matters if your organisation
-    prefers one. Offering five is how this project avoids having that conversation with anyone.
+    prefers one. Offering seven is how this project avoids having that conversation with anyone.
   </p>
 
   <h2 id="rust">The other Rust crates</h2>
@@ -268,11 +268,11 @@ let name = fields[5];`;
   </Callout>
   <ol>
     <li>
-      <strong>You need the HL7® FHIR® standard.</strong> Not implemented here, at all. The umbrella crate reserves a
-      module path and nothing more.
+      <strong>You need the HL7® FHIR® standard.</strong> Not implemented here, at all. The umbrella
+      crate does not ship a <code>fhir</code> module.
     </li>
     <li>
-      <strong>You need CDA</strong>, or a substantial HL7 v3 implementation. The v3 crate is a
+      <strong>You need CDA®</strong>, or a substantial HL7 v3 implementation. The v3 crate is a
       foundation — six RIM classes, six data types, a generic envelope — and says so in its own first
       section.
     </li>

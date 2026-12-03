@@ -133,9 +133,10 @@ fn cli_uses_a_dictionary_and_output_file() {
         .arg("--dictionary")
         .arg(&dictionary)
         .arg("--schema-shape")
-        .arg(&input)
         .arg("--output")
         .arg(&output)
+        .arg("--")
+        .arg(&input)
         .output()
         .unwrap();
     assert!(
@@ -359,6 +360,16 @@ fn er7_escapes_decode() {
     assert!(xml.contains("<NTE.3>A&amp;B | C^D</NTE.3>"));
 }
 
+#[test]
+fn field_text_preserves_cr_lf_and_crlf_through_xml_line_ending_normalization() {
+    let message = concat!("MSH|^~\\&|APP\r", r"NTE|1||A\X0D\B\X0A\C\X0D0A\D\T\#13;",);
+    let xml = convert(message).unwrap();
+    assert!(
+        xml.contains("<NTE.3>A&#13;B\nC&#13;\nD&amp;#13;</NTE.3>"),
+        "{xml}"
+    );
+}
+
 /// MSH-9.3, when present, wins as the message structure / root name.
 #[test]
 fn msh9_3_names_the_root() {
@@ -467,6 +478,22 @@ fn a_field_that_cannot_repeat_keeps_its_repetition_separator_as_text() {
 
 fn flat_convert(er7: &str) -> String {
     convert_with_dictionary(er7, &schema_dictionary(), Options::default()).unwrap()
+}
+
+#[test]
+fn schema_primitive_fields_and_components_keep_separators_as_text() {
+    // Custom subcomponent separator @ and escape character !.
+    let message = "MSH#*%!@#APP\rPID#1##A@@B!F!C@";
+    let schema = schema_convert(message);
+    assert!(schema.contains("<CX.1>A@@B#C@</CX.1>"), "{schema}");
+    let table = flat_convert(message);
+    assert!(table.contains("<CX.1.1>A</CX.1.1>"), "{table}");
+    assert!(table.contains("<CX.1.3>B#C</CX.1.3>"), "{table}");
+
+    let message = format!(r#"{HEADER}PID|A^""&B||C&""&D"#);
+    let xml = schema_convert(&message);
+    assert!(xml.contains(r#"<PID.1>A^""&amp;B</PID.1>"#), "{xml}");
+    assert!(xml.contains(r#"<CX.1>C&amp;""&amp;D</CX.1>"#), "{xml}");
 }
 
 #[test]

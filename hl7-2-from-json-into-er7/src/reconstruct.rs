@@ -48,10 +48,30 @@ pub fn reconstruct(document: &Value) -> Result<Message, Hl7Error> {
         return Err(Hl7Error::MissingMsh);
     }
     let separators = header_separators(header_name, header_value)?;
+    for &(name, _) in &flat {
+        if name.is_empty()
+            || name.contains([
+                separators.field,
+                separators.component,
+                separators.repetition,
+                separators.subcomponent,
+                '\r',
+                '\n',
+            ])
+        {
+            return Err(Hl7Error::BadMshHeader(
+                "segment name cannot be empty or contain ER7 delimiters".to_string(),
+            ));
+        }
+    }
+    let mut budget = MAX_TOTAL_SLOTS;
     let segments = flat
         .into_iter()
-        .map(|(name, value)| build_segment(name, value, &separators))
-        .collect();
+        .enumerate()
+        .map(|(index, (name, value))| {
+            build_segment(name, value, &separators, index == 0, &mut budget)
+        })
+        .collect::<Result<Vec<_>, _>>()?;
     Ok(Message {
         separators,
         segments,
@@ -108,12 +128,19 @@ fn is_header_name(name: &str) -> bool {
 /// [`er7::Separators::from_header`] — the same parsing `er7` applies to a
 /// real ER7 header, reused rather than duplicated.
 fn header_separators(name: &str, segment: &Value) -> Result<Separators, Hl7Error> {
-    let field_separator = field_text(name, segment, 1).ok_or_else(|| {
-        Hl7Error::BadMshHeader(format!(
-            "{name} has no {name}.1 field (the field separator)"
-        ))
-    })?;
+    let field_separator = field_text(name, segment, 1)
+        .and_then(|text| text.parse::<char>().ok())
+        .ok_or_else(|| {
+            Hl7Error::BadMshHeader(format!(
+                "{name}.1 must contain one field separator character"
+            ))
+        })?;
     let encoding = field_text(name, segment, 2).unwrap_or_default();
+    if encoding.contains([field_separator, '\r', '\n']) {
+        return Err(Hl7Error::BadMshHeader(format!(
+            "{name}.2 contains a field or segment separator"
+        )));
+    }
     // `Separators::from_header` reads the field separator as the character
     // right after the segment name, then the encoding characters up to the
     // next field separator — so appending the field separator again gives
@@ -125,27 +152,33 @@ fn header_separators(name: &str, segment: &Value) -> Result<Separators, Hl7Error
 
 /// The decoded text of `segment`'s `.n` field, if present, a plain string,
 /// and non-null.
-fn field_text(name: &str, segment: &Value, n: usize) -> Option<String> {
+fn field_text<'a>(name: &str, segment: &'a Value, n: usize) -> Option<&'a str> {
     let Value::Object(entries) = segment else {
         return None;
     };
     let target = format!("{name}.{n}");
     let value = entries.iter().find(|(k, _)| *k == target).map(|(_, v)| v)?;
     match value {
-        Value::String(s) => Some(s.clone()),
+        Value::String(s) => Some(s),
         _ => None,
     }
 }
 
-fn build_segment(name: &str, value: &Value, separators: &Separators) -> Segment {
+fn build_segment(
+    name: &str,
+    value: &Value,
+    separators: &Separators,
+    is_opening_header: bool,
+    budget: &mut usize,
+) -> Result<Segment, Hl7Error> {
     let entries: &[(String, Value)] = match value {
         Value::Object(entries) => entries,
         _ => &[],
     };
-    let mut fields = build_fields(entries, separators);
-    if is_header_name(name) {
-        // Fields 1 and 2 of a header are the delimiters themselves, stored
-        // literally rather than escaped (`er7` spec §3.4) — the generic
+    let mut fields = build_fields(entries, separators, budget)?;
+    if is_opening_header {
+        // Fields 1 and 2 of the opening header are the delimiters themselves,
+        // stored literally rather than escaped (`er7` spec §3.4) — the generic
         // build above cannot know that, so its guesses for these two slots
         // are replaced here.
         for (slot, number) in [(0, 1), (1, 2)] {
@@ -156,10 +189,10 @@ fn build_segment(name: &str, value: &Value, separators: &Separators) -> Segment 
             }
         }
     }
-    Segment {
+    Ok(Segment {
         name: name.to_string(),
         fields,
-    }
+    })
 }
 
 /// A field holding one exact, unescaped string — used only for a header's
@@ -180,9 +213,13 @@ fn literal_field(raw: impl Into<String>) -> Field {
 /// never mentions is absent (`Field::default()`), not empty — matching how
 /// the forward crate omits a key entirely rather than emitting `null` for
 /// an absent field.
-fn build_fields(entries: &[(String, Value)], separators: &Separators) -> Vec<Field> {
+fn build_fields(
+    entries: &[(String, Value)],
+    separators: &Separators,
+    budget: &mut usize,
+) -> Result<Vec<Field>, Hl7Error> {
     let indexed = index_entries(entries);
-    pad_fields(&indexed, separators)
+    pad_fields(&indexed, separators, budget)
 }
 
 /// The highest position this crate will honour, at any level.
@@ -196,17 +233,33 @@ fn build_fields(entries: &[(String, Value)], separators: &Separators) -> Vec<Fie
 /// past it is treated like a name with no position at all (below).
 const MAX_POSITION: usize = 10_000;
 
-fn pad_fields(indexed: &BTreeMap<usize, &Value>, separators: &Separators) -> Vec<Field> {
+/// Cumulative slot budget across all dense field, component, and subcomponent
+/// vectors reconstructed for a single message.
+const MAX_TOTAL_SLOTS: usize = 500_000;
+
+fn reserve_slots(budget: &mut usize, count: usize) -> Result<(), Hl7Error> {
+    *budget = budget.checked_sub(count).ok_or_else(|| {
+        Hl7Error::BadMshHeader("message exceeds maximum reconstructed slot budget".to_string())
+    })?;
+    Ok(())
+}
+
+fn pad_fields(
+    indexed: &BTreeMap<usize, &Value>,
+    separators: &Separators,
+    budget: &mut usize,
+) -> Result<Vec<Field>, Hl7Error> {
     let len = indexed.keys().max().copied().unwrap_or(0);
+    reserve_slots(budget, len)?;
     (1..=len)
         .map(|n| match indexed.get(&n) {
-            Some(value) => Field {
+            Some(value) => Ok(Field {
                 repetitions: occurrences(value)
                     .into_iter()
-                    .map(|occ| build_repetition(occ, separators))
-                    .collect(),
-            },
-            None => Field::default(),
+                    .map(|occ| build_repetition(occ, separators, budget))
+                    .collect::<Result<Vec<_>, _>>()?,
+            }),
+            None => Ok(Field::default()),
         })
         .collect()
 }
@@ -223,15 +276,14 @@ fn index_entries(entries: &[(String, Value)]) -> BTreeMap<usize, &Value> {
         let index = trailing_index(key)
             .filter(|&i| (1..=MAX_POSITION).contains(&i))
             .unwrap_or(next);
-        // RCA-EXC-2: `index` is at most `MAX_POSITION` or the previous `next`,
-        // and `next` grows by one per entry, a slice of at most `isize::MAX`
-        // elements, so `index + 1` stays far below `usize::MAX`.
+        // RCA-EXC-2: explicit indices are at most MAX_POSITION. Beyond
+        // that, only fallback entries advance the position, one per entry.
         #[expect(
             clippy::arithmetic_side_effects,
             reason = "RCA-EXC-2: bounded by MAX_POSITION plus the slice length, proof above"
         )]
         let after = index + 1;
-        next = after;
+        next = next.max(after);
         map.entry(index).or_insert(value);
     }
     map
@@ -240,19 +292,23 @@ fn index_entries(entries: &[(String, Value)]) -> BTreeMap<usize, &Value> {
 /// One field repetition, or one component: an object recurses one level
 /// down (components under a repetition, subcomponents under a component),
 /// a string is a leaf value, and `null` is the explicit HL7 null.
-fn build_repetition(value: &Value, separators: &Separators) -> Repetition {
+fn build_repetition(
+    value: &Value,
+    separators: &Separators,
+    budget: &mut usize,
+) -> Result<Repetition, Hl7Error> {
     match value {
-        Value::Object(entries) => Repetition {
-            components: build_components(entries, separators),
-        },
-        Value::Null => Repetition {
+        Value::Object(entries) => Ok(Repetition {
+            components: build_components(entries, separators, budget)?,
+        }),
+        Value::Null => Ok(Repetition {
             components: vec![null_component()],
-        },
-        other => Repetition {
+        }),
+        other => Ok(Repetition {
             components: vec![Component {
                 subcomponents: vec![leaf_subcomponent(other, separators)],
             }],
-        },
+        }),
     }
 }
 
@@ -260,40 +316,54 @@ fn build_repetition(value: &Value, separators: &Separators) -> Repetition {
 /// way as [`build_fields`] positions fields — but a component number never
 /// repeats within one repetition, so an array here (which should not arise
 /// from this crate's intended input) is read as its first item only.
-fn build_components(entries: &[(String, Value)], separators: &Separators) -> Vec<Component> {
+fn build_components(
+    entries: &[(String, Value)],
+    separators: &Separators,
+    budget: &mut usize,
+) -> Result<Vec<Component>, Hl7Error> {
     let indexed = index_entries(entries);
     let len = indexed.keys().max().copied().unwrap_or(0);
+    reserve_slots(budget, len)?;
     (1..=len)
         .map(|n| match indexed.get(&n) {
-            Some(value) => build_component(first_occurrence(value), separators),
-            None => Component::default(),
+            Some(value) => build_component(first_occurrence(value), separators, budget),
+            None => Ok(Component::default()),
         })
         .collect()
 }
 
-fn build_component(value: &Value, separators: &Separators) -> Component {
+fn build_component(
+    value: &Value,
+    separators: &Separators,
+    budget: &mut usize,
+) -> Result<Component, Hl7Error> {
     match value {
-        Value::Object(entries) => Component {
-            subcomponents: build_subcomponents(entries, separators),
-        },
-        Value::Null => null_component(),
-        other => Component {
+        Value::Object(entries) => Ok(Component {
+            subcomponents: build_subcomponents(entries, separators, budget)?,
+        }),
+        Value::Null => Ok(null_component()),
+        other => Ok(Component {
             subcomponents: vec![leaf_subcomponent(other, separators)],
-        },
+        }),
     }
 }
 
 /// Every subcomponent of one component, 1-based, positioned the same way
 /// as [`build_components`].
-fn build_subcomponents(entries: &[(String, Value)], separators: &Separators) -> Vec<Subcomponent> {
+fn build_subcomponents(
+    entries: &[(String, Value)],
+    separators: &Separators,
+    budget: &mut usize,
+) -> Result<Vec<Subcomponent>, Hl7Error> {
     let indexed = index_entries(entries);
     let len = indexed.keys().max().copied().unwrap_or(0);
-    (1..=len)
+    reserve_slots(budget, len)?;
+    Ok((1..=len)
         .map(|n| match indexed.get(&n) {
             Some(value) => build_subcomponent(first_occurrence(value), separators),
             None => Subcomponent::default(),
         })
-        .collect()
+        .collect())
 }
 
 /// A subcomponent is always a leaf; an object this deep is outside what the
@@ -361,19 +431,48 @@ fn trailing_index(key: &str) -> Option<usize> {
 /// reader cannot parse.
 fn to_raw(text: &str, separators: &Separators) -> String {
     let mut out = String::with_capacity(text.len());
+    if text == NULL {
+        // Two quotation marks in a JSON string are data. Written literally
+        // as an ER7 leaf, they would instruct the reader to clear the value.
+        Escape::Hex("2222").write_er7(&mut out, separators);
+        return out;
+    }
     for token in escapes(text, separators) {
-        match token {
-            // An unterminated escape character can only be data: no
-            // sequence closes it, so writing it back as-is would emit ER7
-            // that no receiver can parse. Escaping it restores the `\E\`
-            // the forward crate decoded away.
-            Escape::Text(run) | Escape::Unterminated(run) => {
-                out.push_str(&escape(run, separators));
-            }
-            other => other.write_er7(&mut out, separators),
+        if is_passthrough_escape(token, separators) {
+            token.write_er7(&mut out, separators);
+        } else {
+            let mut literal = String::new();
+            token.write_er7(&mut literal, separators);
+            out.push_str(&escape(&literal, separators));
         }
     }
     out
+}
+
+/// Only allowlisted non-character HL7 escape sequences whose body carries no
+/// structural delimiter or line break pass through verbatim; everything else
+/// (including `Escape::Unknown`, delimiter escapes, and malformed bodies) is
+/// escaped as literal data so input text cannot inject fields or segments.
+fn is_passthrough_escape(token: Escape<'_>, separators: &Separators) -> bool {
+    let safe = |body: &str| {
+        !body.contains([
+            separators.field,
+            separators.component,
+            separators.repetition,
+            separators.subcomponent,
+            '\r',
+            '\n',
+        ])
+    };
+    match token {
+        Escape::Highlight | Escape::Normal => true,
+        Escape::Formatting(body)
+        | Escape::Local(body)
+        | Escape::SingleByteCharacterSet(body)
+        | Escape::MultiByteCharacterSet(body)
+        | Escape::Hex(body) => safe(body),
+        _ => false,
+    }
 }
 
 #[cfg(test)]
@@ -553,5 +652,57 @@ mod tests {
         assert_eq!(message.query("PID-5.2").unwrap().as_deref(), Some("&x"));
         assert_eq!(message.query("PID-5.3").unwrap().as_deref(), Some(""));
         assert_eq!(message.query("PID-5.4.1").unwrap().as_deref(), Some(""));
+    }
+
+    #[test]
+    fn rejects_delimiter_injection_in_values_segment_names_and_later_headers() {
+        let injected = r#"{"X":{
+            "MSH":{"MSH.1":"|","MSH.2":"^~\\&"},
+            "NTE":{"NTE.3":"\\x\rOBX|1|NM|FAKE||999\\"},
+            "OBX":{"OBX.5":"\\H\\ok\\N\\ \\.br|bad\\"}
+        }}"#;
+        let er7 = reconstruct_er7(injected);
+        let reparsed = er7::parse(&er7).unwrap();
+        assert_eq!(reparsed.segments.len(), 3, "no forged segment: {er7:?}");
+        assert!(er7.contains(r"\H\ok\N\"), "{er7:?}");
+
+        let bad_seg = r#"{"X":{"MSH":{"MSH.1":"|","MSH.2":"^~\\&"},"NTE\rOBX|1":{}}}"#;
+        assert!(matches!(
+            reconstruct(&parse_document(bad_seg).unwrap()),
+            Err(Hl7Error::BadMshHeader(_))
+        ));
+
+        let second_header = r#"{"X":{
+            "MSH":{"MSH.1":"|","MSH.2":"^~\\&"},
+            "BHS":{"BHS.1":"|","BHS.2":"\rOBX|1|NM|FAKE||999"}
+        }}"#;
+        let er7 = reconstruct_er7(second_header);
+        assert_eq!(er7::parse(&er7).unwrap().segments.len(), 2, "{er7:?}");
+    }
+
+    #[test]
+    fn cumulative_slot_budget_blocks_sparse_amplification() {
+        let reps = vec![r#"{"PID.10000":"x"}"#; 51].join(",");
+        let json = format!(r#"{{"X":{{"MSH":{{"MSH.1":"|","MSH.2":"^~\\&"}},"PID":[{reps}]}}}}"#);
+        let err = reconstruct(&parse_document(&json).unwrap()).unwrap_err();
+        assert!(matches!(err, Hl7Error::BadMshHeader(_)), "{err:?}");
+
+        let comp_reps = vec![r#"{"XPN.10000":"x"}"#; 51].join(",");
+        let nested = format!(
+            r#"{{"X":{{"MSH":{{"MSH.1":"|","MSH.2":"^~\\&"}},"PID":{{"PID.5":[{comp_reps}]}}}}}}"#
+        );
+        let err = reconstruct(&parse_document(&nested).unwrap()).unwrap_err();
+        assert!(matches!(err, Hl7Error::BadMshHeader(_)), "{err:?}");
+
+        let sub_reps = vec![r#"{"XPN.1":{"FN.10000":"x"}}"#; 51].join(",");
+        let sub_nested = format!(
+            r#"{{"X":{{"MSH":{{"MSH.1":"|","MSH.2":"^~\\&"}},"PID":{{"PID.5":[{sub_reps}]}}}}}}"#
+        );
+        let err = reconstruct(&parse_document(&sub_nested).unwrap()).unwrap_err();
+        assert!(matches!(err, Hl7Error::BadMshHeader(_)), "{err:?}");
+
+        let dup_sep = r#"{"X":{"MSH":{"MSH.1":"|","MSH.2":"^^\\&"}}}"#;
+        let err = reconstruct(&parse_document(dup_sep).unwrap()).unwrap_err();
+        assert!(matches!(err, Hl7Error::BadMshHeader(_)), "{err:?}");
     }
 }

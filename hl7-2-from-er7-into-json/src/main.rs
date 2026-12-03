@@ -29,41 +29,51 @@ fn main() -> ExitCode {
     let mut require_order = false;
     let mut input: Option<String> = None;
     let mut output: Option<String> = None;
+    let mut end_of_options = false;
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
-        match arg.as_str() {
-            "-h" | "--help" => {
-                println!("{USAGE}");
-                return ExitCode::SUCCESS;
-            }
-            "-V" | "--version" => {
-                println!("hl7-2-from-er7-into-json {}", env!("CARGO_PKG_VERSION"));
-                return ExitCode::SUCCESS;
-            }
-            "--flat" => flat = true,
-            "--compact" => compact = true,
-            "--require-order" => require_order = true,
-            "-o" | "--output" => match args.next() {
-                Some(path) => output = Some(path),
-                None => return fail("missing value for --output"),
-            },
-            // Guarded like any other input argument: without the check, a
-            // second input given as "-" would silently replace the first
-            // and read standard input instead of the named file.
-            "-" => {
-                if input.is_some() {
-                    return fail("more than one input file given");
+        if !end_of_options {
+            match arg.as_str() {
+                "--" => {
+                    end_of_options = true;
+                    continue;
                 }
-                input = Some("-".to_string());
-            }
-            _ if arg.starts_with('-') => return fail(&format!("unknown option: {arg}")),
-            _ => {
-                if input.is_some() {
-                    return fail("more than one input file given");
+                "-h" | "--help" => {
+                    println!("{USAGE}");
+                    return ExitCode::SUCCESS;
                 }
-                input = Some(arg);
+                "-V" | "--version" => {
+                    println!("hl7-2-from-er7-into-json {}", env!("CARGO_PKG_VERSION"));
+                    return ExitCode::SUCCESS;
+                }
+                "--flat" => {
+                    flat = true;
+                    continue;
+                }
+                "--compact" => {
+                    compact = true;
+                    continue;
+                }
+                "--require-order" => {
+                    require_order = true;
+                    continue;
+                }
+                "-o" | "--output" => match args.next() {
+                    Some(path) => {
+                        output = Some(path);
+                        continue;
+                    }
+                    None => return fail("missing value for --output"),
+                },
+                "-" => {}
+                _ if arg.starts_with('-') => return fail(&format!("unknown option: {arg}")),
+                _ => {}
             }
         }
+        if input.is_some() {
+            return fail("more than one input file given");
+        }
+        input = Some(arg);
     }
 
     let text = match input.as_deref() {
@@ -97,7 +107,7 @@ fn main() -> ExitCode {
         {
             return fail(&format!(
                 "message {}: the JSON cannot keep its segments in their original order \
-                 (same-named segments are not adjacent and the message is not grouped); \
+                 (a key repeats after another key in the same JSON object); \
                  keep the ER7 for replay, or drop --require-order",
                 number
             ));

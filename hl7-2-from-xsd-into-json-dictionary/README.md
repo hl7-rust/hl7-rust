@@ -1,5 +1,10 @@
 # hl7-2-from-xsd-into-json-dictionary
 
+[![crates.io](https://img.shields.io/crates/v/hl7-2-from-xsd-into-json-dictionary.svg)](https://crates.io/crates/hl7-2-from-xsd-into-json-dictionary)
+[![docs.rs](https://img.shields.io/docsrs/hl7-2-from-xsd-into-json-dictionary)](https://docs.rs/hl7-2-from-xsd-into-json-dictionary)
+[![CI](https://github.com/hl7-rust/hl7-rust/actions/workflows/ci.yml/badge.svg)](https://github.com/hl7-rust/hl7-rust/actions/workflows/ci.yml)
+[![license](https://img.shields.io/crates/l/hl7-2-from-xsd-into-json-dictionary.svg)](https://github.com/hl7-rust/hl7-rust/blob/main/LICENSE.md)
+
 > HL7®, and FHIR® are the registered trademarks of Health Level Seven International and their use of these trademarks does not constitute an endorsement by HL7.
 >
 > This project uses the HL7® name in its package names, its organization

@@ -48,11 +48,8 @@ fn a_composite_lists_its_component_data_types() {
         document.types.get("HD").map(Vec::as_slice),
         Some(["IS".to_string(), "ST".to_string(), "ID".to_string()].as_slice())
     );
-    // A composite component resolves through complexContent to its own type.
-    assert_eq!(
-        document.types.get("CX").map(Vec::as_slice),
-        Some(["ST".to_string(), "HD".to_string()].as_slice())
-    );
+    // CX.4 resolves through complexContent to HD and stays in position four.
+    assert_eq!(document.types["CX"], ["ST", "", "", "HD"]);
     // The dotted helper types are not data types and are not listed.
     assert!(!document.types.contains_key("HD.1.CONTENT"));
     assert!(!document.types.contains_key("PID.CONTENT"));
@@ -154,8 +151,8 @@ fn the_dictionary_loads_in_the_crate_that_consumes_it() {
     assert_eq!(dictionary.version(), Some("2.5"));
     assert_eq!(dictionary.field_type("PID", 3), Some("CX"));
     assert_eq!(
-        dictionary.composite_components("CX").map(<[String]>::len),
-        Some(2)
+        dictionary.composite_components("CX").unwrap(),
+        ["ST", "", "", "HD"]
     );
 
     // Cardinality survives the round trip, which is what schema mode needs.
@@ -170,6 +167,16 @@ fn the_dictionary_loads_in_the_crate_that_consumes_it() {
     let items = dictionary.structure("ADT_A39").expect("ADT_A39 is defined");
     assert_eq!(items[2].name(), "PATIENT");
     assert!(items[2].can_start("PID"));
+
+    let message = hl7_2::parse_with_options(
+        "MSH|^~\\&|||||20260101||ADT^A39|1|P|2.5\rPID|||123^^^LAB&42&ISO",
+        &hl7_2::Options::new().with_dictionary(std::sync::Arc::new(dictionary)),
+    )
+    .unwrap();
+    let tree = message.tree();
+    let authority = tree.find("CX.4").unwrap();
+    assert_eq!(authority.child("HD.1").unwrap().text(), "LAB");
+    assert_eq!(authority.child("HD.3").unwrap().text(), "ISO");
 }
 
 #[test]
@@ -261,9 +268,10 @@ fn cli_contract_covers_conversion_and_argument_errors() {
         .arg("ADT_A40=ADT_A39")
         .arg("--structure")
         .arg("ADT_A39")
-        .arg(&samples)
         .arg("--output")
         .arg(&output_path)
+        .arg("--")
+        .arg(&samples)
         .output()
         .unwrap();
     assert!(

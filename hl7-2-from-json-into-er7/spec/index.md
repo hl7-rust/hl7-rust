@@ -72,7 +72,7 @@ coerced:
 | string     | its text, re-escaped (§4) |
 | number     | its literal source text (`"3.5e2"`, not a parsed value) |
 | `true` / `false` | `"1"` / `"0"` |
-| object, array, `null` | the explicit HL7 null (§4.4) |
+| object, array, `null` | the explicit HL7 null (§3.4) |
 
 Anything that isn't well-formed JSON by this reader's rules — an unterminated
 string, a missing comma, trailing data after the top-level value — is
@@ -134,6 +134,12 @@ header line (e.g. `MSH|^~\&|`) and hands it to
 [`er7::Separators::from_header`], reusing that crate's own delimiter
 parsing rather than duplicating it.
 
+Before assembling that line, the converter requires exactly one Unicode
+scalar value in the field separator. The encoding text must be free of the
+field separator, carriage returns, and line feeds. Otherwise conversion
+returns `BadMshHeader`, since rendering those characters literally would
+change the header's field or segment boundaries.
+
 ### 3.3 Repetition: JSON arrays instead of repeated siblings
 
 Unlike XML — which has no native way to say "this happened twice" other
@@ -170,7 +176,7 @@ At any of these levels, one value decides its own shape:
 |-------------------|-----------------------------------------------------|
 | an object          | a container: recurse one level down (§3.4)          |
 | a string (or number/bool, coerced per §2) | a leaf holding that text (§3.5) |
-| `null`             | the explicit HL7 null `""` at that position (§4.4)  |
+| `null`             | the explicit HL7 null `""` at that position         |
 
 A gap between mentioned positions (e.g. components 1 and 3 present, 2 not)
 is filled with an empty placeholder at that position — `Component::default()`
@@ -179,6 +185,10 @@ itself omits when a value is blank rather than null (that crate's spec
 §4.5).
 
 ### 3.5 Re-escaping leaf text
+
+A JSON string containing exactly two quotation marks is encoded as the
+hex escape for bytes `22 22` using the header's escape character. This keeps
+the text distinct from the raw ER7 null marker at every level of a field.
 
 The forward crate's leaf string is not fully decoded: `er7`'s `unescape`
 resolves only the five delimiter escape sequences (`\F\ \S\ \T\ \R\ \E\`)
@@ -245,7 +255,8 @@ crate's own philosophy:
   this reason — so this can only arise from another producer's output.
 - **A key with no parseable trailing index** (should not arise from the
   forward crate's own output) is assigned the position right after the
-  highest index already seen at that level, rather than being dropped.
+  highest index already seen at that level. For example, after `PID.3`
+  and then `PID.2`, an unnumbered key becomes field 4.
 - **A position above 10,000** is treated the same way, for the same
   reason and one more: reconstruction is dense, so position `n` costs `n`
   slots at that level, and a key is only text. `"PID.100000000"` — a
@@ -266,12 +277,6 @@ crate's own philosophy:
   *count* after a round trip through both crates may be lower than the
   original message's. This is a limitation of the forward crate's
   encoding, inherited here, not something this crate could recover.
-- **A component- or subcomponent-level explicit null inside an otherwise
-  populated composite** does not round-trip distinctly from a component
-  that was simply blank, for the same reason: the forward crate does not
-  mark that case differently in its output. Only a field-level (whole
-  repetition) or leaf-level explicit null is unambiguous, and both are
-  handled exactly (§3.4's table, §4.4).
 - **One document per conversion.** Unlike ER7, which has an established
   batch-file convention, JSON as this crate reads it holds exactly one
   message per document; converting several means calling [`convert`]

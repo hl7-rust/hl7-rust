@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Enforce spec/docs-budget-and-links/index.md: rules 1 and 2.
+"""Enforce spec/docs-budget-and-links/index.md: rules 1, 2, and 4.
 
 Rule 1: every tracked markdown document is at most 40 KB (40,960 bytes),
 except the explicit SYNCED_EXTERNAL allowlist of verbatim-synced specs.
@@ -10,6 +10,10 @@ before the path is checked. Links inside code fences and inline code
 spans are masked first, so an example of a broken link is not a broken
 link. Symlinked documents (the `README.md -> index.md` spec convention)
 are skipped; their targets are scanned directly.
+Rule 4: catalog and citation metadata stay in sync with Cargo manifests —
+every workspace member's version and spec flag in
+`hl7-rust.github.io/src/lib/data/crates.ts`, plus `CITATION.cff`'s
+version against `hl7/Cargo.toml`.
 
 Run from the workspace root:  bin/check-docs
 """
@@ -102,6 +106,79 @@ for path in files:
     with open(path, encoding="utf-8") as handle:
         check_links(path, mask_code(handle.read()))
 
+def parse_workspace_members(cargo_toml):
+    match = re.search(r"(?ms)^\[workspace\].*?^members\s*=\s*\[(.*?)\]", cargo_toml)
+    if not match:
+        problems.append("Cargo.toml: could not find [workspace] members")
+        return []
+    return re.findall(r'"([^"]+)"', match.group(1))
+
+
+def parse_package_version(path):
+    with open(path, encoding="utf-8") as handle:
+        text = handle.read()
+    match = re.search(r'(?ms)^\[package\].*?^version\s*=\s*"([^"]+)"', text)
+    if not match:
+        problems.append(f"{path}: could not find [package] version")
+        return None
+    return match.group(1)
+
+
+def check_metadata_sync():
+    with open("Cargo.toml", encoding="utf-8") as handle:
+        members = parse_workspace_members(handle.read())
+    versions = {}
+    for member in members:
+        version = parse_package_version(os.path.join(member, "Cargo.toml"))
+        if version is not None:
+            versions[member] = version
+
+    crates_ts = "hl7-rust.github.io/src/lib/data/crates.ts"
+    if os.path.exists(crates_ts):
+        with open(crates_ts, encoding="utf-8") as handle:
+            ts_text = handle.read()
+        catalog = {}
+        entry_re = re.compile(
+            r"(?ms)^    name:\s*'([^']+)',\n"
+            r"    ident:.*?"
+            r"^    version:\s*'([^']+)',\n"
+            r"^    spec:\s*(true|false),",
+        )
+        for name, version, spec_flag in entry_re.findall(ts_text):
+            catalog[name] = (version, spec_flag == "true")
+        for member, version in versions.items():
+            if member not in catalog:
+                problems.append(f"{crates_ts}: missing workspace crate '{member}'")
+                continue
+            cat_version, cat_spec = catalog[member]
+            if cat_version != version:
+                problems.append(
+                    f"{crates_ts}: '{member}' version '{cat_version}' != "
+                    f"{member}/Cargo.toml '{version}'"
+                )
+            has_spec = os.path.exists(os.path.join(member, "spec", "index.md"))
+            if cat_spec != has_spec:
+                problems.append(
+                    f"{crates_ts}: '{member}' spec={str(cat_spec).lower()} != "
+                    f"actual {str(has_spec).lower()}"
+                )
+        for name in sorted(set(catalog) - set(versions)):
+            problems.append(f"{crates_ts}: unknown crate '{name}' not in Cargo.toml members")
+
+    if os.path.exists("CITATION.cff") and "hl7" in versions:
+        with open("CITATION.cff", encoding="utf-8") as handle:
+            cff_text = handle.read()
+        match = re.search(r"(?m)^version:\s*['\"]?([^'\"\s]+)['\"]?\s*$", cff_text)
+        if not match:
+            problems.append("CITATION.cff: could not find top-level version")
+        elif match.group(1) != versions["hl7"]:
+            problems.append(
+                f"CITATION.cff: version '{match.group(1)}' != hl7/Cargo.toml '{versions['hl7']}'"
+            )
+
+
+check_metadata_sync()
+
 if problems:
     print("Docs check failed. See spec/docs-budget-and-links/index.md.\n")
     for problem in problems:
@@ -111,5 +188,6 @@ if problems:
 
 print(
     f"Docs check passed: {len(files)} tracked markdown documents, every one "
-    f"within the {BUDGET}-byte budget, zero broken relative links."
+    f"within the {BUDGET}-byte budget, zero broken relative links, and "
+    "crate/citation versions in sync."
 )

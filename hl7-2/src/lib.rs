@@ -342,9 +342,8 @@ pub fn split_messages(text: &str) -> Vec<String> {
 /// indented first line would otherwise be a missing header rather than a
 /// message.
 pub(crate) fn normalize(text: &str) -> String {
-    text.trim_start_matches('\u{feff}')
-        .split(['\r', '\n'])
-        .map(str::trim)
+    text.split(['\r', '\n'])
+        .map(|line| line.trim_start_matches('\u{feff}').trim())
         .filter(|line| !line.is_empty())
         .collect::<Vec<&str>>()
         .join("\r")

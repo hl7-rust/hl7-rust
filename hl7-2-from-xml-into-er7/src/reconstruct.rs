@@ -36,10 +36,29 @@ pub fn reconstruct(root: &Element) -> Result<Message, Hl7Error> {
         return Err(Hl7Error::MissingMsh);
     }
     let separators = header_separators(header)?;
+    for node in &flat {
+        let name = node.local_name();
+        if name.is_empty()
+            || name.contains([
+                separators.field,
+                separators.component,
+                separators.repetition,
+                separators.subcomponent,
+                '\r',
+                '\n',
+            ])
+        {
+            return Err(Hl7Error::BadMshHeader(
+                "segment name cannot be empty or contain ER7 delimiters".to_string(),
+            ));
+        }
+    }
+    let mut budget = MAX_TOTAL_SLOTS;
     let segments = flat
         .into_iter()
-        .map(|node| build_segment(node, &separators))
-        .collect();
+        .enumerate()
+        .map(|(index, node)| build_segment(node, &separators, index == 0, &mut budget))
+        .collect::<Result<Vec<_>, _>>()?;
     Ok(Message {
         separators,
         segments,
@@ -79,12 +98,19 @@ fn is_header_name(name: &str) -> bool {
 /// real ER7 header, reused rather than duplicated.
 fn header_separators(header: &Element) -> Result<Separators, Hl7Error> {
     let name = header.local_name();
-    let field_separator = field_text(header, 1).ok_or_else(|| {
-        Hl7Error::BadMshHeader(format!(
-            "{name} has no {name}.1 field (the field separator)"
-        ))
-    })?;
+    let field_separator = field_text(header, 1)
+        .and_then(|text| text.parse::<char>().ok())
+        .ok_or_else(|| {
+            Hl7Error::BadMshHeader(format!(
+                "{name}.1 must contain one field separator character"
+            ))
+        })?;
     let encoding = field_text(header, 2).unwrap_or("");
+    if encoding.contains([field_separator, '\r', '\n']) {
+        return Err(Hl7Error::BadMshHeader(format!(
+            "{name}.2 contains a field or segment separator"
+        )));
+    }
     // `Separators::from_header` reads the field separator as the character
     // right after the segment name, then the encoding characters up to the
     // next field separator — so appending the field separator again gives
@@ -104,11 +130,16 @@ fn field_text(segment: &Element, n: usize) -> Option<&str> {
         .and_then(leaf_text)
 }
 
-fn build_segment(node: &Element, separators: &Separators) -> Segment {
-    let mut fields = build_fields(&node.children, separators);
-    if is_header_name(node.local_name()) {
-        // Fields 1 and 2 of a header are the delimiters themselves, stored
-        // literally rather than escaped (`er7` spec §3.4) — the generic
+fn build_segment(
+    node: &Element,
+    separators: &Separators,
+    is_opening_header: bool,
+    budget: &mut usize,
+) -> Result<Segment, Hl7Error> {
+    let mut fields = build_fields(&node.children, separators, budget)?;
+    if is_opening_header {
+        // Fields 1 and 2 of the opening header are the delimiters themselves,
+        // stored literally rather than escaped (`er7` spec §3.4) — the generic
         // build above cannot know that, so its guesses for these two slots
         // are replaced here.
         for (slot, number) in [(0, 1), (1, 2)] {
@@ -119,10 +150,10 @@ fn build_segment(node: &Element, separators: &Separators) -> Segment {
             }
         }
     }
-    Segment {
+    Ok(Segment {
         name: node.local_name().to_owned(),
         fields,
-    }
+    })
 }
 
 /// A field holding one exact, unescaped string — used only for a header's
@@ -143,13 +174,19 @@ fn literal_field(raw: impl Into<String>) -> Field {
 /// number this segment never mentions is absent (`Field::default()`), not
 /// empty — matching how the forward crate omits a field entirely rather
 /// than rendering an empty element for it.
-fn build_fields(kids: &[Element], separators: &Separators) -> Vec<Field> {
+fn build_fields(
+    kids: &[Element],
+    separators: &Separators,
+    budget: &mut usize,
+) -> Result<Vec<Field>, Hl7Error> {
     let groups = group_by_index(kids);
-    pad(groups, |occurrences| Field {
-        repetitions: occurrences
-            .iter()
-            .map(|node| build_repetition(node, separators))
-            .collect(),
+    pad(groups, budget, |(first, rest), budget| {
+        Ok(Field {
+            repetitions: std::iter::once(first)
+                .chain(rest.iter().copied())
+                .map(|node| build_repetition(node, separators, budget))
+                .collect::<Result<Vec<_>, _>>()?,
+        })
     })
 }
 
@@ -157,19 +194,23 @@ fn build_fields(kids: &[Element], separators: &Separators) -> Vec<Field> {
 /// is a leaf value, a childless element with none is *empty* (§4.4), and an
 /// element with children recurses one level down (components under a
 /// repetition, subcomponents under a component).
-fn build_repetition(node: &Element, separators: &Separators) -> Repetition {
+fn build_repetition(
+    node: &Element,
+    separators: &Separators,
+    budget: &mut usize,
+) -> Result<Repetition, Hl7Error> {
     if !node.children.is_empty() {
-        Repetition {
-            components: build_components(&node.children, separators),
-        }
+        Ok(Repetition {
+            components: build_components(&node.children, separators, budget)?,
+        })
     } else if let Some(text) = leaf_text(node) {
-        Repetition {
+        Ok(Repetition {
             components: vec![Component {
                 subcomponents: vec![Subcomponent::new(to_raw(text, separators))],
             }],
-        }
+        })
     } else {
-        Repetition::default()
+        Ok(Repetition::default())
     }
 }
 
@@ -177,41 +218,45 @@ fn build_repetition(node: &Element, separators: &Separators) -> Repetition {
 /// way as [`build_fields`] positions fields — but a component number never
 /// repeats within one repetition, so a duplicate keeps only its first
 /// occurrence rather than becoming a list.
-fn build_components(kids: &[Element], separators: &Separators) -> Vec<Component> {
+fn build_components(
+    kids: &[Element],
+    separators: &Separators,
+    budget: &mut usize,
+) -> Result<Vec<Component>, Hl7Error> {
     let groups = group_by_index(kids);
-    pad(groups, |occurrences| {
-        occurrences
-            .first()
-            .map_or_else(Component::default, |first| {
-                build_component(first, separators)
-            })
+    pad(groups, budget, |(first, _), budget| {
+        build_component(first, separators, budget)
     })
 }
 
-fn build_component(node: &Element, separators: &Separators) -> Component {
+fn build_component(
+    node: &Element,
+    separators: &Separators,
+    budget: &mut usize,
+) -> Result<Component, Hl7Error> {
     if !node.children.is_empty() {
-        Component {
-            subcomponents: build_subcomponents(&node.children, separators),
-        }
+        Ok(Component {
+            subcomponents: build_subcomponents(&node.children, separators, budget)?,
+        })
     } else if let Some(text) = leaf_text(node) {
-        Component {
+        Ok(Component {
             subcomponents: vec![Subcomponent::new(to_raw(text, separators))],
-        }
+        })
     } else {
-        Component::default()
+        Ok(Component::default())
     }
 }
 
 /// Every subcomponent of one component, 1-based, positioned the same way
 /// as [`build_components`].
-fn build_subcomponents(kids: &[Element], separators: &Separators) -> Vec<Subcomponent> {
+fn build_subcomponents(
+    kids: &[Element],
+    separators: &Separators,
+    budget: &mut usize,
+) -> Result<Vec<Subcomponent>, Hl7Error> {
     let groups = group_by_index(kids);
-    pad(groups, |occurrences| {
-        occurrences
-            .first()
-            .map_or_else(Subcomponent::default, |first| {
-                build_subcomponent(first, separators)
-            })
+    pad(groups, budget, |(first, _), _| {
+        Ok(build_subcomponent(first, separators))
     })
 }
 
@@ -251,6 +296,17 @@ fn leaf_text(node: &Element) -> Option<&str> {
 /// past it is treated like a name with no position at all (below).
 const MAX_POSITION: usize = 10_000;
 
+/// Cumulative slot budget across all dense field, component, and subcomponent
+/// vectors reconstructed for a single message.
+const MAX_TOTAL_SLOTS: usize = 500_000;
+
+fn reserve_slots(budget: &mut usize, count: usize) -> Result<(), Hl7Error> {
+    *budget = budget.checked_sub(count).ok_or_else(|| {
+        Hl7Error::BadMshHeader("message exceeds maximum reconstructed slot budget".to_string())
+    })?;
+    Ok(())
+}
+
 /// Group `kids` by the integer after each name's last `.`, preserving
 /// first-appearance order of occurrences within a group. A name with no
 /// parseable trailing index — which should not arise from this crate's
@@ -258,41 +314,45 @@ const MAX_POSITION: usize = 10_000;
 /// seen so far, so malformed input still lands somewhere instead of being
 /// dropped (this crate never fails below the header; see `spec/index.md`
 /// §5).
-fn group_by_index(kids: &[Element]) -> BTreeMap<usize, Vec<&Element>> {
-    let mut groups: BTreeMap<usize, Vec<&Element>> = BTreeMap::new();
+fn group_by_index(kids: &[Element]) -> BTreeMap<usize, (&Element, Vec<&Element>)> {
+    let mut groups: BTreeMap<usize, (&Element, Vec<&Element>)> = BTreeMap::new();
     let mut next = 1usize;
     for kid in kids {
         let index = trailing_index(kid.local_name())
             .filter(|&i| (1..=MAX_POSITION).contains(&i))
             .unwrap_or(next);
-        // RCA-EXC-2: `index` is at most `MAX_POSITION` or the previous `next`,
-        // and `next` grows by one per element of `kids`, a slice of at most
-        // `isize::MAX` elements, so `index + 1` stays far below `usize::MAX`.
+        // RCA-EXC-2: explicit indices are at most MAX_POSITION. Beyond
+        // that, only fallback elements advance the position, one per child.
         #[expect(
             clippy::arithmetic_side_effects,
             reason = "RCA-EXC-2: bounded by MAX_POSITION plus the slice length, proof above"
         )]
         let after = index + 1;
-        next = after;
-        groups.entry(index).or_default().push(kid);
+        next = next.max(after);
+        groups
+            .entry(index)
+            .and_modify(|(_, rest)| rest.push(kid))
+            .or_insert_with(|| (kid, Vec::new()));
     }
     groups
 }
 
 /// Turn an index -> occurrences map into a dense, 1-based `Vec`, filling
 /// any index the map skipped with `T::default()`.
-fn pad<T: Default>(
-    groups: BTreeMap<usize, Vec<&Element>>,
-    mut build: impl FnMut(&[&Element]) -> T,
-) -> Vec<T> {
+fn pad<'a, T: Default>(
+    groups: BTreeMap<usize, (&'a Element, Vec<&'a Element>)>,
+    budget: &mut usize,
+    mut build: impl FnMut((&'a Element, &[&'a Element]), &mut usize) -> Result<T, Hl7Error>,
+) -> Result<Vec<T>, Hl7Error> {
     let len = groups.keys().max().copied().unwrap_or(0);
+    reserve_slots(budget, len)?;
     let mut by_index: BTreeMap<usize, T> = groups
         .into_iter()
-        .map(|(index, occurrences)| (index, build(&occurrences)))
-        .collect();
-    (1..=len)
+        .map(|(index, (first, rest))| Ok((index, build((first, &rest), budget)?)))
+        .collect::<Result<BTreeMap<_, _>, Hl7Error>>()?;
+    Ok((1..=len)
         .map(|i| by_index.remove(&i).unwrap_or_default())
-        .collect()
+        .collect())
 }
 
 /// The integer after `name`'s last `.`, e.g. `5` from `"PID.5"` or `1` from
@@ -319,20 +379,48 @@ fn trailing_index(name: &str) -> Option<usize> {
 /// re-escaped as data, because emitting it raw would produce ER7 the next
 /// reader cannot parse.
 fn to_raw(text: &str, separators: &Separators) -> String {
+    if text == er7::message::NULL {
+        // The XML Encoding Rules write the explicit null as this text
+        // (spec §3.3a). `escape` would encode it as the data `\X2222\`.
+        return text.to_string();
+    }
     let mut out = String::with_capacity(text.len());
     for token in escapes(text, separators) {
-        match token {
-            // An unterminated escape character can only be data: no
-            // sequence closes it, so writing it back as-is would emit ER7
-            // that no receiver can parse. Escaping it restores the `\E\`
-            // the forward crate decoded away.
-            Escape::Text(run) | Escape::Unterminated(run) => {
-                out.push_str(&escape(run, separators));
-            }
-            other => other.write_er7(&mut out, separators),
+        if is_passthrough_escape(token, separators) {
+            token.write_er7(&mut out, separators);
+        } else {
+            let mut literal = String::new();
+            token.write_er7(&mut literal, separators);
+            out.push_str(&escape(&literal, separators));
         }
     }
     out
+}
+
+/// Only allowlisted non-character HL7 escape sequences whose body carries no
+/// structural delimiter or line break pass through verbatim; everything else
+/// (including `Escape::Unknown`, delimiter escapes, and malformed bodies) is
+/// escaped as literal data so input text cannot inject fields or segments.
+fn is_passthrough_escape(token: Escape<'_>, separators: &Separators) -> bool {
+    let safe = |body: &str| {
+        !body.contains([
+            separators.field,
+            separators.component,
+            separators.repetition,
+            separators.subcomponent,
+            '\r',
+            '\n',
+        ])
+    };
+    match token {
+        Escape::Highlight | Escape::Normal => true,
+        Escape::Formatting(body)
+        | Escape::Local(body)
+        | Escape::SingleByteCharacterSet(body)
+        | Escape::MultiByteCharacterSet(body)
+        | Escape::Hex(body) => safe(body),
+        _ => false,
+    }
 }
 
 #[cfg(test)]
@@ -505,5 +593,56 @@ mod tests {
             <ZED><ZED.1><ZED.1.1><ZED.1.1.1><TOO.DEEP>x</TOO.DEEP></ZED.1.1.1></ZED.1.1></ZED.1></ZED></X>"#;
         let message = reconstruct(&parse(xml).unwrap()).unwrap();
         assert_eq!(message.query("ZED-1.1.1").unwrap().as_deref(), Some(""));
+    }
+
+    #[test]
+    fn rejects_delimiter_injection_in_values_segment_names_and_later_headers() {
+        let injected = concat!(
+            r#"<X><MSH><MSH.1>|</MSH.1><MSH.2>^~\&amp;</MSH.2></MSH>"#,
+            r#"<NTE><NTE.3>\x&#13;OBX|1|NM|FAKE||999\</NTE.3></NTE>"#,
+            r#"<OBX><OBX.5>\H\ok\N\ \.br|bad\</OBX.5></OBX></X>"#,
+        );
+        let er7 = reconstruct_er7(injected);
+        assert_eq!(er7::parse(&er7).unwrap().segments.len(), 3, "{er7:?}");
+        assert!(er7.contains(r"\H\ok\N\"), "{er7:?}");
+
+        let bad_seg = r#"<X><MSH><MSH.1>|</MSH.1><MSH.2>^~\&amp;</MSH.2></MSH><PID|1/></X>"#;
+        assert!(matches!(
+            reconstruct(&parse(bad_seg).unwrap()),
+            Err(Hl7Error::BadMshHeader(_))
+        ));
+
+        let second_header = concat!(
+            r#"<X><MSH><MSH.1>|</MSH.1><MSH.2>^~\&amp;</MSH.2></MSH>"#,
+            r#"<BHS><BHS.1>|</BHS.1><BHS.2>&#13;OBX|1|NM|FAKE||999</BHS.2></BHS></X>"#,
+        );
+        let er7 = reconstruct_er7(second_header);
+        assert_eq!(er7::parse(&er7).unwrap().segments.len(), 2, "{er7:?}");
+    }
+
+    #[test]
+    fn cumulative_slot_budget_blocks_sparse_amplification() {
+        let segs = "<PID><PID.10000>x</PID.10000></PID>".repeat(51);
+        let xml = format!(r#"<X><MSH><MSH.1>|</MSH.1><MSH.2>^~\&amp;</MSH.2></MSH>{segs}</X>"#);
+        let err = reconstruct(&parse(&xml).unwrap()).unwrap_err();
+        assert!(matches!(err, Hl7Error::BadMshHeader(_)), "{err:?}");
+
+        let reps = "<PID.5><XPN.10000>x</XPN.10000></PID.5>".repeat(51);
+        let nested = format!(
+            r#"<X><MSH><MSH.1>|</MSH.1><MSH.2>^~\&amp;</MSH.2></MSH><PID>{reps}</PID></X>"#
+        );
+        let err = reconstruct(&parse(&nested).unwrap()).unwrap_err();
+        assert!(matches!(err, Hl7Error::BadMshHeader(_)), "{err:?}");
+
+        let sub_reps = "<PID.5><XPN.1><FN.10000>x</FN.10000></XPN.1></PID.5>".repeat(51);
+        let sub_nested = format!(
+            r#"<X><MSH><MSH.1>|</MSH.1><MSH.2>^~\&amp;</MSH.2></MSH><PID>{sub_reps}</PID></X>"#
+        );
+        let err = reconstruct(&parse(&sub_nested).unwrap()).unwrap_err();
+        assert!(matches!(err, Hl7Error::BadMshHeader(_)), "{err:?}");
+
+        let dup_sep = r#"<X><MSH><MSH.1>|</MSH.1><MSH.2>^^\&amp;</MSH.2></MSH></X>"#;
+        let err = reconstruct(&parse(dup_sep).unwrap()).unwrap_err();
+        assert!(matches!(err, Hl7Error::BadMshHeader(_)), "{err:?}");
     }
 }

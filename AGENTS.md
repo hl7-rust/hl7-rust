@@ -28,7 +28,8 @@ workspace-wide concerns.
 ## Layout
 
 ```
-Cargo.toml          The workspace: [workspace] members, nothing else.
+Cargo.toml          The workspace: [workspace] members, shared rust-version,
+                    checked-arithmetic lints, and release overflow checks.
 <crate>/Cargo.toml   Each member's own package manifest — unchanged from
                      when it was a separate repo, except `repository` now
                      points here and there is no per-crate Cargo.lock.

@@ -90,7 +90,11 @@ pub fn evaluate(status: u16, body: &str) -> Outcome {
         return Outcome::Accepted;
     };
 
-    if let Some(fault) = root.find("Fault") {
+    let Some(scope) = body_scope(&root) else {
+        return Outcome::Accepted;
+    };
+
+    if let Some(fault) = scope.find("Fault") {
         let code = fault
             .child("faultcode")
             .map_or_default(|element| element.text.trim());
@@ -105,15 +109,46 @@ pub fn evaluate(status: u16, body: &str) -> Outcome {
         });
     }
 
-    if let Some(element) = root.find("Status") {
+    let mut statuses = Vec::new();
+    status_elements(scope, &mut statuses);
+    for element in &statuses {
         let value = element.text.trim();
-        if ACCEPTED.contains(&value) || value.eq_ignore_ascii_case("Success") {
-            return Outcome::Accepted;
+        if !is_accepted_status(value) {
+            return Outcome::Rejected(format!("Status {value}"));
         }
-        return Outcome::Rejected(format!("Status {value}"));
+    }
+    if statuses.len() > 1 {
+        return Outcome::Rejected("multiple Status elements".to_string());
     }
 
     Outcome::Accepted
+}
+
+fn is_accepted_status(value: &str) -> bool {
+    ACCEPTED.contains(&value) || value.eq_ignore_ascii_case("Success")
+}
+
+/// Every `Status` element under `element`, itself included.
+fn status_elements<'a>(element: &'a xml::Element, found: &mut Vec<&'a xml::Element>) {
+    if element.local_name() == "Status" {
+        found.push(element);
+    }
+    for child in &element.children {
+        status_elements(child, found);
+    }
+}
+
+/// The element that carries the SOAP response payload: the unique direct
+/// `Body` child when `root` is a SOAP `Envelope`, or `root` itself for a bare
+/// payload. An `Envelope` with zero or multiple `Body` children yields `None`,
+/// so `<Header>` elements can never masquerade as a body.
+fn body_scope(root: &xml::Element) -> Option<&xml::Element> {
+    if root.local_name() != "Envelope" {
+        return Some(root);
+    }
+    let mut bodies = root.children_named("Body");
+    let body = bodies.next()?;
+    bodies.next().is_none().then_some(body)
 }
 
 /// Which positive acknowledgement a receiver gave.
@@ -148,10 +183,16 @@ pub fn evidence(body: &str) -> Evidence {
     let Ok(root) = xml::parse(body) else {
         return Evidence::default();
     };
+    let Some(scope) = body_scope(&root) else {
+        return Evidence::default();
+    };
+    evidence_in_scope(scope)
+}
+
+fn evidence_in_scope(scope: &xml::Element) -> Evidence {
     // Both values come from the one element that carries a `Status`, inside
     // the SOAP `Body`: a code in one place and a control ID in another (a
     // header, an echoed payload) is not an acknowledgement of that message.
-    let scope = root.find("Body").unwrap_or(&root);
     let mut carriers = Vec::new();
     status_carriers(scope, &mut carriers);
     let [carrier] = carriers.as_slice() else {
@@ -202,15 +243,26 @@ pub fn evaluate_correlated(status: u16, body: &str, expected: &str) -> Outcome {
     if !(200..300).contains(&status) {
         return Outcome::Rejected(format!("HTTP {status}"));
     }
+    let Ok(root) = xml::parse(body) else {
+        return Outcome::Rejected("no positive acknowledgement in the response".to_string());
+    };
+    let Some(scope) = body_scope(&root) else {
+        return Outcome::Rejected("no positive acknowledgement in the response".to_string());
+    };
     // `evaluate`'s reasons quote the peer's fault and status text, which can
     // echo the message; this API's reasons are fixed strings.
-    if xml::parse(body).is_ok_and(|root| root.find("Fault").is_some()) {
+    if scope.find("Fault").is_some() {
         return Outcome::Rejected("SOAP fault".to_string());
     }
-    if !evaluate(status, body).is_accepted() {
+    let mut statuses = Vec::new();
+    status_elements(scope, &mut statuses);
+    if statuses
+        .iter()
+        .any(|element| !is_accepted_status(element.text.trim()))
+    {
         return Outcome::Rejected("negative acknowledgement in the response".to_string());
     }
-    let found = evidence(body);
+    let found = evidence_in_scope(scope);
     if found.code.is_none() {
         return Outcome::Rejected("no positive acknowledgement in the response".to_string());
     }
@@ -296,6 +348,16 @@ mod tests {
         assert_eq!(
             evaluate(200, &with_status("AE")),
             Outcome::Rejected("Status AE".into())
+        );
+        // Conflicting or duplicate Status elements are rejected, not accepted by first match.
+        let mixed =
+            "<Envelope><Body><Ack><Status>AA</Status><Status>AR</Status></Ack></Body></Envelope>";
+        assert_eq!(evaluate(200, mixed), Outcome::Rejected("Status AR".into()));
+        let doubled =
+            "<Envelope><Body><Ack><Status>AA</Status><Status>AA</Status></Ack></Body></Envelope>";
+        assert_eq!(
+            evaluate(200, doubled),
+            Outcome::Rejected("multiple Status elements".into())
         );
     }
 
@@ -401,6 +463,21 @@ mod correlated_tests {
         let doubled = "<Envelope><Body><Ack><Status>AA</Status><Status>AR</Status>\
                        <MessageControlId>M1</MessageControlId></Ack></Body></Envelope>";
         assert_eq!(evidence(doubled), Evidence::default());
+        // A nested Body element inside Header cannot override the real Body.
+        let spoofed = "<Envelope>\
+                       <Header><x:Body><Ack><Status>AA</Status><MessageControlId>M1</MessageControlId></Ack></x:Body></Header>\
+                       <Body><Ack><Status>AE</Status><MessageControlId>M1</MessageControlId></Ack></Body>\
+                       </Envelope>";
+        assert!(!evaluate_correlated(200, spoofed, "M1").is_accepted());
+        // An Envelope with no Body never falls back to Header, while a bare
+        // non-Envelope payload is inspected directly.
+        let bare = "<Ack><Status>AA</Status><MessageControlId>M1</MessageControlId></Ack>";
+        assert_eq!(evidence(bare).control_id.as_deref(), Some("M1"));
+        let header_only = "<Envelope><Header><Ack><Status>AA</Status>\
+                           <MessageControlId>M1</MessageControlId></Ack></Header></Envelope>";
+        assert_eq!(evidence(header_only), Evidence::default());
+        assert_eq!(evaluate_correlated(200, header_only, "M1"), none);
+        assert!(evaluate(200, header_only).is_accepted());
     }
 
     #[test]

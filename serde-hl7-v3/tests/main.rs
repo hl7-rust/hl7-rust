@@ -287,7 +287,7 @@ fn the_crate_has_exactly_two_runtime_dependencies() {
         manifest_dependencies("[dependencies]"),
         [
             r#"serde = "1""#,
-            r#"hl7-3 = { version = "0.2.0", path = "../hl7-3", default-features = false }"#
+            r#"hl7-3 = { version = "0.3.0", path = "../hl7-3", default-features = false }"#
         ]
     );
 }

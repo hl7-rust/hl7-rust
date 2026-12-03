@@ -132,6 +132,160 @@ fn every_bundled_release_reads_a_message_that_declares_it() {
     }
 }
 
+#[cfg(feature = "derive")]
+#[test]
+fn derived_fields_use_custom_scalar_conversions() {
+    #[derive(Debug, PartialEq)]
+    struct Identifier(String);
+
+    impl hl7_2::FromHl7Text for Identifier {
+        fn from_hl7_text(text: &str, _path: &str) -> Result<Self, hl7_2::Error> {
+            Ok(Self(text.to_owned()))
+        }
+    }
+
+    impl hl7_2::ToHl7Text for Identifier {
+        fn to_hl7_text(&self) -> Option<String> {
+            Some(self.0.clone())
+        }
+    }
+
+    #[derive(Debug, PartialEq, hl7_2::FromHl7, hl7_2::ToHl7)]
+    struct Identifiers {
+        #[hl7("PID-2")]
+        primary: Identifier,
+        #[hl7("PID-3")]
+        others: Vec<Identifier>,
+        #[hl7("PID-4")]
+        alternate: Option<Identifier>,
+    }
+
+    let header = "MSH|^~\\&|A||||20260814||ADT^A01|1|P|2.5";
+    let source = hl7_2::parse(&format!("{header}\rPID|1|A|B~C\\R\\D")).unwrap();
+    let mut identifiers = source.decode::<Identifiers>().unwrap();
+    assert_eq!(identifiers.primary.0, "A");
+    assert_eq!(
+        identifiers.others,
+        [Identifier("B".into()), Identifier("C~D".into())]
+    );
+    assert_eq!(identifiers.alternate, None);
+
+    identifiers.alternate = Some(Identifier("E".into()));
+    let output = Builder::from_message(hl7_2::parse(&format!("{header}\rPID|1")).unwrap())
+        .encode(&identifiers)
+        .build()
+        .unwrap();
+    assert_eq!(output.to_er7(), format!("{header}\rPID|1|A|B~C\\R\\D|E"));
+    assert_eq!(output.decode::<Identifiers>().unwrap(), identifiers);
+}
+
+#[test]
+fn writing_a_shorter_vector_replaces_existing_repetitions() {
+    use hl7_2::ToHl7Value;
+
+    let header = "MSH|^~\\&|A||||20260814||ADT^A01|1|P|2.5";
+    let mut message = hl7_2::parse(&format!("{header}\rPID|1||A~B~C|keep")).unwrap();
+    vec!["D~E".to_owned()]
+        .to_hl7_value(&mut message, "PID-3")
+        .unwrap();
+    assert_eq!(message.to_er7(), format!("{header}\rPID|1||D\\R\\E|keep"));
+    assert_eq!(message.repetitions("PID-3").unwrap(), ["D~E"]);
+
+    let empty = Vec::<String>::new();
+    empty.to_hl7_value(&mut message, "PID-3").unwrap();
+    empty.to_hl7_value(&mut message, "PID-20").unwrap();
+    empty.to_hl7_value(&mut message, "NK1-2").unwrap();
+    assert_eq!(message.to_er7(), format!("{header}\rPID|1|||keep"));
+    assert!(message.repetitions("PID-3").unwrap().is_empty());
+}
+
+#[test]
+fn writing_a_component_vector_preserves_sibling_values() {
+    use hl7_2::ToHl7Value;
+
+    let header = "MSH|^~\\&|A||||20260814||ADT^A01|1|P|2.5";
+    let mut message = hl7_2::parse(&format!(
+        "{header}\rPID|1||untouched\rPID|2||A&1^x~B&2^y~C^z"
+    ))
+    .unwrap();
+    vec![9_u32]
+        .to_hl7_value(&mut message, "PID[2]-3.1.2")
+        .unwrap();
+    assert_eq!(
+        message.to_er7(),
+        format!("{header}\rPID|1||untouched\rPID|2||A&9^x~B&^y~C^z")
+    );
+
+    Vec::<String>::new()
+        .to_hl7_value(&mut message, "PID[2]-3.1")
+        .unwrap();
+    assert_eq!(
+        message.to_er7(),
+        format!("{header}\rPID|1||untouched\rPID|2||^x~^y~^z")
+    );
+}
+
+#[test]
+fn rejects_malformed_release_numbers_before_selecting_a_dictionary() {
+    for declared in [
+        "2.5beta",
+        "3x.0",
+        "2.5.1x",
+        "2.5.",
+        "3..1",
+        "2.5.1.0",
+        "+3.0",
+        "2.+5",
+        "2.5.-1",
+        "2.5.１",
+        "2.4294967296",
+    ] {
+        let wire = format!("MSH|^~\\&|A||||20260814||ACK^A01|1|P|{declared}\rMSA|AA|1");
+        assert_eq!(Version::nearest(declared), None, "{declared}");
+        for options in [Options::new(), Options::new().with_version(Version::V2_5)] {
+            assert_eq!(
+                hl7_2::parse_with_options(&wire, &options).unwrap_err(),
+                hl7_2::Error::BadVersion(declared.to_owned())
+            );
+        }
+    }
+}
+
+#[test]
+fn message_timestamp_follows_the_declared_release() {
+    for &version in hl7_2::version::ALL {
+        let wire =
+            |timestamp: &str| format!("MSH|^~\\&|||||{timestamp}||ACK|1|P|{version}\rMSA|AA|1");
+        let composite = version < Version::V2_6;
+        let valid = wire("20240229153000+0100");
+        let message = hl7_2::parse_with_options(&valid, &Options::new().strict()).unwrap();
+        assert_eq!(message.to_er7(), valid, "v{version}");
+        assert_eq!(
+            message.type_of("MSH-7").unwrap().as_deref(),
+            Some(if composite { "TS" } else { "DTM" }),
+            "v{version}"
+        );
+
+        let legacy = wire("20240229^D");
+        assert_eq!(
+            hl7_2::parse_with_options(&legacy, &Options::new().strict()).is_ok(),
+            composite,
+            "v{version} timestamp with a precision component"
+        );
+        let invalid = hl7_2::parse(&wire("20260230")).unwrap();
+        let path = if composite {
+            "MSH[1]-7[1].1"
+        } else {
+            "MSH[1]-7[1]"
+        };
+        assert!(
+            matches!(invalid.validate().as_slice(), [finding]
+                if finding.kind == hl7_2::validate::Kind::ValueFormat && finding.path == path),
+            "v{version} invalid calendar date"
+        );
+    }
+}
+
 #[test]
 fn a_release_difference_changes_how_a_field_reads() {
     // MSH-12 is a plain ID before v2.3.1 and the VID composite after, so
@@ -166,6 +320,98 @@ fn reading_modifying_and_writing_round_trips() {
 }
 
 #[test]
+fn whole_field_edits_replace_all_repetitions() {
+    let header = "MSH|^~\\&|A||||20260814||ADT^A01|1|P|2.5";
+    let original = hl7_2::parse(&format!("{header}\rPID|1||old~stale|keep")).unwrap();
+
+    let mut message = original.clone();
+    message.set("PID-3", "new~id").unwrap();
+    assert_eq!(message.repetitions("PID-3").unwrap(), ["new~id"]);
+    assert_eq!(
+        message.to_er7(),
+        format!("{header}\rPID|1||new\\R\\id|keep")
+    );
+
+    let mut message = original.clone();
+    message.set_null("PID-3").unwrap();
+    assert!(message.segment("PID").unwrap().field(3).unwrap().is_null());
+    assert_eq!(message.to_er7(), format!("{header}\rPID|1||\"\"|keep"));
+
+    let mut message = original;
+    message.clear("PID-3").unwrap();
+    assert!(message.repetitions("PID-3").unwrap().is_empty());
+    assert_eq!(message.to_er7(), format!("{header}\rPID|1|||keep"));
+}
+
+#[test]
+fn encoded_field_edits_use_the_declared_separators() {
+    let header = "MSH#*%!&#A####20260814##ADT*A01#1#P#2.5";
+    let mut message = hl7_2::parse(&format!("{header}\rPID#1##old%stale")).unwrap();
+    message
+        .set_er7("PID-3", "first%%id!R!2*code&local%")
+        .unwrap();
+    assert_eq!(
+        message.repetitions("PID-3").unwrap(),
+        ["first", "", "id%2*code&local", ""]
+    );
+    assert_eq!(
+        message.get("PID-3[3].2.2").unwrap().as_deref(),
+        Some("local")
+    );
+
+    message.set_er7("PID-3[2]", "edited*part").unwrap();
+    message.set("PID-3.1", "updated").unwrap();
+    let wire = format!("{header}\rPID#1##updated%edited*part%id!R!2*code&local%");
+    assert_eq!(message.to_er7(), wire);
+    assert_eq!(message.raw(), hl7_2::parse(&wire).unwrap().raw());
+}
+
+#[test]
+fn new_headers_declare_the_active_delimiters() {
+    let first = "MSH#*%!&?#SENDER####20260814##ORU*R01#first#P#2.7";
+    let mut message = hl7_2::parse(first).unwrap();
+    message.append_segment("BHS");
+    message.insert_segment(1, "FHS").unwrap();
+    let message = Builder::from_message(message)
+        .segment("MSH")
+        .set("MSH-3", "NEXT#APP")
+        .set("MSH-12", "2.7")
+        .build()
+        .unwrap();
+    let wire = message.to_er7();
+    assert_eq!(
+        wire,
+        format!("{first}\rFHS#*%!&?\rBHS#*%!&?\rMSH#*%!&?#NEXT!F!APP#########2.7")
+    );
+    let messages = hl7_2::split_messages(&wire);
+    assert_eq!(messages.len(), 2);
+    let second = hl7_2::parse(&messages[1]).unwrap();
+    assert_eq!(second.separators(), message.separators());
+    assert_eq!(second.get("MSH-3").unwrap().as_deref(), Some("NEXT#APP"));
+}
+
+#[test]
+fn two_quotation_marks_round_trip_as_text() {
+    let quotes = "\"\"";
+    let mut message = hl7_2::parse("MSH#*%!&#A####20260814##ADT*A01#1#P#2.5\rZTX").unwrap();
+    message.set("ZTX-1", quotes).unwrap();
+    message.set_null("ZTX-2").unwrap();
+    message.set_er7("ZTX-3", quotes).unwrap();
+    let message = Builder::from_message(message)
+        .message_type(quotes, quotes)
+        .set("ZTX-4.1.2", quotes)
+        .set("ZTX-5", "a\"\"b")
+        .build()
+        .unwrap();
+    let wire = message.to_er7();
+    let reread = hl7_2::parse(&wire).unwrap();
+    for path in ["ZTX-1", "ZTX-4.1.2", "MSH-9.1", "MSH-9.2"] {
+        assert_eq!(reread.get(path).unwrap().as_deref(), Some(quotes), "{path}");
+    }
+    assert!(wire.ends_with(r##"ZTX#!X2222!#""#""#&!X2222!#a""b"##));
+}
+
+#[test]
 fn escaped_text_survives_the_whole_trip() {
     let mut message = hl7_2::parse(ORU).unwrap();
     // Every delimiter at once, in one value.
@@ -195,6 +441,110 @@ fn building_a_reply_to_a_message() {
         "MSH|^~\\&|EHR|CLINIC|LAB|ACME|20260814080100||ACK^R01^ACK|ACK00001|P|2.5\r\
          MSA|AA|MSG00042"
     );
+}
+
+#[test]
+fn acknowledgements_copy_the_complete_processing_id() {
+    for processing_id in ["T*A", "D*", "*R", "P", "", r#""""#, "T*X!S!Y"] {
+        let wire = format!("MSH#*%!&#LAB##EHR##20260814##ORU*R01#MSG1#{processing_id}#2.5");
+        let received = hl7_2::parse(&wire).unwrap();
+        let ack = hl7_2::builder::acknowledge(&received, "AA", "ACK1", "20260815")
+            .unwrap()
+            .build()
+            .unwrap();
+        assert_eq!(
+            ack.to_er7(),
+            format!(
+                "MSH#*%!&#EHR##LAB##20260815##ACK*R01*ACK#ACK1#{processing_id}#2.5\rMSA#AA#MSG1"
+            )
+        );
+    }
+}
+
+#[test]
+fn acknowledgements_use_the_received_messages_dictionary() {
+    let dictionary = Dictionary::from_json(
+        r#"{
+            "inherits": "2.5",
+            "aliases": {"ACK_R01": "LOCAL_ACK"},
+            "structures": {"LOCAL_ACK": ["MSH", "MSA", {"segment": "ZRC", "required": true}]},
+            "segments": {"ZRC": ["SI"]}
+        }"#,
+        "local",
+    )
+    .unwrap();
+    let options = Options::new().with_dictionary(Arc::new(dictionary));
+    let received = hl7_2::parse_with_options(ORU, &options).unwrap();
+    let ack = hl7_2::builder::acknowledge(&received, "AA", "ACK1", "20260814")
+        .unwrap()
+        .build()
+        .unwrap();
+
+    assert_eq!(ack.get("MSH-9.3").unwrap().as_deref(), Some("LOCAL_ACK"));
+    let findings = ack.validate();
+    assert!(matches!(findings.as_slice(), [finding]
+        if finding.kind == hl7_2::validate::Kind::SegmentMissing && finding.path == "ZRC"));
+
+    let complete = Builder::from_message(ack)
+        .segment("ZRC")
+        .set("ZRC-1", "1")
+        .build_valid()
+        .unwrap();
+    let reread = hl7_2::parse_with_options(&complete.to_er7(), &options.strict()).unwrap();
+    assert_eq!(reread.structure_id(), "LOCAL_ACK");
+    assert_eq!(reread.get("MSA-2").unwrap().as_deref(), Some("MSG00042"));
+}
+
+#[test]
+fn strict_mode_checks_z_segments_named_in_the_structure() {
+    let dictionary = Dictionary::from_json(
+        r#"{
+            "inherits": "2.5",
+            "segments": {"ZEX": ["ST"]},
+            "structures": {
+                "REQUIRED": ["MSH", {"group": "LOCAL", "required": true, "items": [
+                    {"segment": "MSA", "required": true}, {"segment": "ZID", "required": true}
+                ]}],
+                "OPTIONAL": ["MSH", "MSA", "ZID"]
+            }
+        }"#,
+        "local",
+    )
+    .unwrap();
+    let options = Options::new().with_dictionary(Arc::new(dictionary));
+    for (structure, segments, expected) in [
+        ("REQUIRED", "MSA|AA|1\rZID|1", None),
+        (
+            "REQUIRED",
+            "MSA|AA|1\rZEX|1\rZID|1",
+            Some(Severity::Warning),
+        ),
+        ("REQUIRED", "MSA|AA|1\rZEX|1", Some(Severity::Error)),
+        ("OPTIONAL", "ZID|1\rMSA|AA|1", Some(Severity::Error)),
+        (
+            "OPTIONAL",
+            "MSA|AA|1\rZID|1\rZEX|1\rZID|2",
+            Some(Severity::Error),
+        ),
+    ] {
+        let text = format!("MSH|^~\\&|A||||20260101||ACK^A01^{structure}|1|P|2.5\r{segments}");
+        let message = hl7_2::parse_with_options(&text, &options).unwrap();
+        let diagnostics = message.validate();
+        assert_eq!(
+            diagnostics
+                .iter()
+                .map(|d| (d.kind, d.severity))
+                .collect::<Vec<_>>(),
+            expected
+                .map(|severity| (hl7_2::validate::Kind::StructureMismatch, severity))
+                .as_slice(),
+            "{segments:?}"
+        );
+        assert_eq!(
+            hl7_2::parse_with_options(&text, &options.clone().strict()).is_ok(),
+            expected != Some(Severity::Error)
+        );
+    }
 }
 
 #[test]
@@ -270,6 +620,55 @@ fn a_builder_makes_a_message_from_nothing_that_parses_back() {
     assert_eq!(reread.to_er7(), text);
 }
 
+#[test]
+fn builder_setters_fill_the_appended_segment() {
+    let header = "MSH|^~\\&|A||||20260814||ORU^R01|1|P|2.5";
+    let original = hl7_2::parse(&format!("{header}\rOBX|1||A\rOBX|2||B")).unwrap();
+    let message = Builder::from_message(original)
+        .set("OBX-3", "original")
+        .segment("OBX")
+        .set("OBX-1", "3")
+        .set_er7("OBX.3", "code^label")
+        .set("OBX[2]-3", "updated")
+        .set("OBX-5[2]", "x|y")
+        .segment("NTE")
+        .set("NTE-1", "1")
+        .set("OBX-2", "ST")
+        .build()
+        .unwrap();
+    assert_eq!(
+        message.to_er7(),
+        format!("{header}\rOBX|1|ST|original\rOBX|2||updated\rOBX|3||code^label||~x\\F\\y\rNTE|1")
+    );
+}
+
+#[test]
+fn whole_message_encoding_ends_the_builders_segment_selection() {
+    struct AppendNote;
+    impl hl7_2::ToHl7 for AppendNote {
+        fn to_hl7(&self, message: &mut hl7_2::Message) -> Result<(), hl7_2::Error> {
+            message.append_segment("NTE");
+            message.set("NTE[3]-1", "3")
+        }
+    }
+
+    let message = Builder::new(Version::V2_5)
+        .unwrap()
+        .segment("NTE")
+        .set("NTE-1", "1")
+        .segment("NTE")
+        .set("NTE-1", "2")
+        .encode(&AppendNote)
+        .set("NTE-3", "first note")
+        .build()
+        .unwrap();
+    assert!(
+        message
+            .to_er7()
+            .ends_with("\rNTE|1||first note\rNTE|2\rNTE|3")
+    );
+}
+
 // ---- command line -------------------------------------------------------
 
 /// Run the CLI binary with `arguments` and this input, returning
@@ -299,6 +698,20 @@ fn cli(arguments: &[&str], input: &str) -> (i32, String) {
         output.status.code().unwrap_or(-1),
         String::from_utf8(output.stdout).unwrap(),
     )
+}
+
+#[test]
+fn the_cli_renders_a_v26_acknowledgement() {
+    let input = "MSH|^~\\&|||||20240229||ACK|1|P|2.6\r\nMSA|AA|1\r\n";
+    let (status, tree) = cli(&["--tree"], input);
+    assert_eq!(status, 0);
+    assert_eq!(
+        tree,
+        include_str!("snapshots/ack-v26-tree.txt").replace("\r\n", "\n")
+    );
+    let (status, er7) = cli(&["--er7", "--set", "MSA-2=A|B"], input);
+    assert_eq!(status, 0);
+    assert_eq!(er7, "MSH|^~\\&|||||20240229||ACK|1|P|2.6\rMSA|AA|A\\F\\B\n");
 }
 
 #[test]
@@ -363,6 +776,13 @@ fn the_cli_reports_bad_usage_without_a_stack_trace() {
     assert_eq!((status, out.as_str()), (1, ""));
     let (status, _) = cli(&["-q", "PID-0"], ORU);
     assert_eq!(status, 1);
+    let (status, _) = cli(&["/nonexistent/hl7-input-file.hl7"], "");
+    assert_eq!(status, 1);
+    let (status, _) = cli(&["-o", "/nonexistent-dir-hl7/out.hl7"], ORU);
+    assert_eq!(status, 1);
+    let (status, tree) = cli(&[], "MSH|^~\\&|A||||20240101||ACK|1|P|2.5\rMSA|AA|1|\"\"");
+    assert_eq!(status, 0);
+    assert!(tree.contains("= \"\""), "{tree}");
     let (status, out) = cli(&["--help"], "");
     assert_eq!(status, 0);
     assert!(out.contains("Usage: hl7-v2"), "{out}");
@@ -422,11 +842,12 @@ fn the_cli_exercises_remaining_options_and_file_io() {
         1
     );
     let result = std::process::Command::new(env!("CARGO_BIN_EXE_hl7-v2"))
-        .arg(&input)
         .arg("--query")
         .arg("MSH-10")
         .arg("--output")
         .arg(&output)
+        .arg("--")
+        .arg(&input)
         .output()
         .unwrap();
     assert!(result.status.success());

@@ -133,6 +133,12 @@ a synthetic header line (e.g. `MSH|^~\&|`) and hands it to
 [`er7::Separators::from_header`], reusing that crate's own delimiter
 parsing rather than duplicating it.
 
+Before assembling that line, the converter requires exactly one Unicode
+scalar value in the field separator. The encoding text must be free of the
+field separator, carriage returns, and line feeds. Otherwise conversion
+returns `BadMshHeader`, since rendering those characters literally would
+change the header's field or segment boundaries.
+
 ### 3.3 Fields, repetitions, components, subcomponents
 
 Within a segment element, each child's local name (§2.1) is `{segment}.n`;
@@ -173,7 +179,7 @@ the receiver should clear it. So:
 - `<HD.2/>` and `<HD.2></HD.2>` reconstruct as an **empty** value — a
   position that exists and carries nothing.
 - `<HD.2>""</HD.2>` reconstructs as the **explicit null** `""`, which is
-  simply its text surviving §3.4 unchanged (`""` holds no delimiter and no
+  simply its text kept unchanged by §3.4 (`""` holds no delimiter and no
   escape character, so there is nothing to re-escape).
 
 Before this rule, an empty element became the explicit null. That is the encoding
@@ -244,7 +250,8 @@ crate's own philosophy:
   this reason — so this can only arise from another producer's output.
 - **An element with no parseable trailing index** (should not arise from
   the forward crate's own output) is assigned the position right after the
-  highest index already seen at that level, rather than being dropped.
+  highest index already seen at that level. For example, after `<PID.3>`
+  and then `<PID.2>`, an unnumbered element becomes field 4.
 - **A position above 10,000** is treated the same way, for the same
   reason and one more: reconstruction is dense, so position `n` costs `n`
   slots at that level, and a name is only text. `<PID.100000000>` — a

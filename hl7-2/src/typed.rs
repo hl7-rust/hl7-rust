@@ -44,7 +44,6 @@
 //! ```
 
 use crate::{Error, Message};
-use std::fmt::Write as _;
 
 /// A type that can be read out of a message — struct mode's entry point.
 ///
@@ -79,8 +78,8 @@ pub trait ToHl7 {
 
 /// A type one struct field can be read from, given a path.
 ///
-/// Implemented for [`String`], the integer and floating-point types,
-/// [`bool`], and for `Option<T>` and `Vec<T>` of those: `Option` for a
+/// Implemented for every [`FromHl7Text`] scalar (including [`String`],
+/// numbers, and [`bool`]), and for `Option<T>` and `Vec<T>` of those: `Option` for a
 /// field that may be absent, `Vec` for one that repeats. A `Vec` reads
 /// through [`Message::repetitions`], so `#[hl7("PID-3")]` on a `Vec` gives
 /// one entry per repetition rather than one string holding all of them.
@@ -93,7 +92,8 @@ pub trait FromHl7Value: Sized {
     fn from_hl7_value(message: &Message, path: &str) -> Result<Self, Error>;
 }
 
-/// The inverse of [`FromHl7Value`].
+/// The inverse of [`FromHl7Value`]. A [`ToHl7Text`] scalar can be written
+/// as a required, optional, or repeating field.
 pub trait ToHl7Value {
     /// Write `self` to `path` in `message`.
     /// # Errors
@@ -138,6 +138,12 @@ impl ToHl7Text for String {
 impl ToHl7Text for str {
     fn to_hl7_text(&self) -> Option<String> {
         Some(self.to_string())
+    }
+}
+
+impl<T: ToHl7Text + ?Sized> ToHl7Text for &T {
+    fn to_hl7_text(&self) -> Option<String> {
+        (**self).to_hl7_text()
     }
 }
 
@@ -186,99 +192,124 @@ macro_rules! numbers {
 }
 
 numbers!(
-    i8, i16, i32, i64, i128, isize, u8, u16, u32, u64, u128, usize, f32, f64
+    i8, i16, i32, i64, i128, isize, u8, u16, u32, u64, u128, usize
 );
 
-/// One value, required: a path that names nothing is an error, because a
-/// struct field that is not `Option` says the interface promises it.
-macro_rules! scalars {
+/// Floating-point numbers must be finite (`RCA-FLT-2`, `RCA-FLT-4`): `NaN`
+/// and infinities are rejected as [`Error::BadValue`].
+macro_rules! floats {
     ($($type:ty),*) => {$(
-        impl FromHl7Value for $type {
-            fn from_hl7_value(message: &Message, path: &str) -> Result<$type, Error> {
-                match message.get(path)?.filter(|text| !text.is_empty()) {
-                    Some(text) => <$type as FromHl7Text>::from_hl7_text(&text, path),
-                    None => Err(Error::MissingField { path: path.to_string() }),
-                }
+        impl FromHl7Text for $type {
+            fn from_hl7_text(text: &str, path: &str) -> Result<$type, Error> {
+                text.trim()
+                    .parse::<$type>()
+                    .ok()
+                    .filter(|value| value.is_finite())
+                    .ok_or_else(|| Error::BadValue {
+                        path: path.to_string(),
+                        expected: stringify!($type).to_string(),
+                        found: text.to_string(),
+                    })
             }
         }
 
-        impl ToHl7Value for $type {
-            fn to_hl7_value(&self, message: &mut Message, path: &str) -> Result<(), Error> {
-                match <$type as ToHl7Text>::to_hl7_text(self) {
-                    Some(text) => message.set(path, &text),
-                    None => message.clear(path),
-                }
-            }
-        }
-
-        /// Absent, empty, and the HL7 explicit null all read as `None`.
-        impl FromHl7Value for Option<$type> {
-            fn from_hl7_value(message: &Message, path: &str) -> Result<Option<$type>, Error> {
-                match message.get(path)?.filter(|text| !text.is_empty()) {
-                    Some(text) => <$type as FromHl7Text>::from_hl7_text(&text, path).map(Some),
-                    None => Ok(None),
-                }
-            }
-        }
-
-        impl ToHl7Value for Option<$type> {
-            fn to_hl7_value(&self, message: &mut Message, path: &str) -> Result<(), Error> {
-                match self {
-                    Some(value) => value.to_hl7_value(message, path),
-                    None => message.clear(path),
-                }
-            }
-        }
-
-        /// Every repetition (or every matching segment, for a path that
-        /// leaves the occurrence open), in message order.
-        impl FromHl7Value for Vec<$type> {
-            fn from_hl7_value(message: &Message, path: &str) -> Result<Vec<$type>, Error> {
-                message
-                    .repetitions(path)?
-                    .iter()
-                    .filter(|text| !text.is_empty())
-                    .map(|text| <$type as FromHl7Text>::from_hl7_text(text, path))
-                    .collect()
-            }
-        }
-
-        impl ToHl7Value for Vec<$type> {
-            fn to_hl7_value(&self, message: &mut Message, path: &str) -> Result<(), Error> {
-                // Repetitions are written as `path[n]`, so the path must
-                // not already fix one.
-                for (repetition, value) in (1_usize..).zip(self.iter()) {
-                    let path = crate::typed::with_repetition(path, repetition)?;
-                    value.to_hl7_value(message, &path)?;
-                }
-                Ok(())
+        impl ToHl7Text for $type {
+            fn to_hl7_text(&self) -> Option<String> {
+                Some(self.to_string())
             }
         }
     )*};
 }
 
-scalars!(
-    String, bool, i8, i16, i32, i64, i128, isize, u8, u16, u32, u64, u128, usize, f32, f64
-);
+floats!(f32, f64);
 
-/// Rewrite `PID-3.1` as `PID-3[2].1` so a `Vec` can write its repetitions.
-pub(crate) fn with_repetition(path: &str, repetition: usize) -> Result<String, Error> {
-    let parsed = er7::Path::parse(path)?;
-    let field = parsed
-        .field
-        .ok_or_else(|| Error::UnwritablePath(format!("{path}: a repeating value needs a field")))?;
-    let mut out = parsed.segment.clone();
-    if let Some(occurrence) = parsed.segment_occurrence {
-        let _ = write!(out, "[{occurrence}]");
+/// A required scalar uses the same conversion as an optional scalar and
+/// reports the path if the field has no value.
+impl<T: FromHl7Text> FromHl7Value for T {
+    fn from_hl7_value(message: &Message, path: &str) -> Result<Self, Error> {
+        Option::<T>::from_hl7_value(message, path)?.ok_or_else(|| Error::MissingField {
+            path: path.to_string(),
+        })
     }
-    let _ = write!(out, "-{field}[{repetition}]");
-    if let Some(component) = parsed.component {
-        let _ = write!(out, ".{component}");
-        if let Some(subcomponent) = parsed.subcomponent {
-            let _ = write!(out, ".{subcomponent}");
+}
+
+impl<T: ToHl7Text> ToHl7Value for T {
+    fn to_hl7_value(&self, message: &mut Message, path: &str) -> Result<(), Error> {
+        match self.to_hl7_text() {
+            Some(text) => message.set(path, &text),
+            None => message.clear(path),
         }
     }
-    Ok(out)
+}
+
+/// Absent, empty, and explicit-null values all read as `None`.
+impl<T: FromHl7Text> FromHl7Value for Option<T> {
+    fn from_hl7_value(message: &Message, path: &str) -> Result<Self, Error> {
+        message
+            .get(path)?
+            .filter(|text| !text.is_empty())
+            .map(|text| T::from_hl7_text(&text, path))
+            .transpose()
+    }
+}
+
+impl<T: ToHl7Text> ToHl7Value for Option<T> {
+    fn to_hl7_value(&self, message: &mut Message, path: &str) -> Result<(), Error> {
+        match self {
+            Some(value) => value.to_hl7_value(message, path),
+            None => message.clear(path),
+        }
+    }
+}
+
+/// Read repetitions in message order, including matching segments when
+/// the path leaves the segment occurrence open.
+impl<T: FromHl7Text> FromHl7Value for Vec<T> {
+    fn from_hl7_value(message: &Message, path: &str) -> Result<Self, Error> {
+        message
+            .repetitions(path)?
+            .iter()
+            .filter(|text| !text.is_empty())
+            .map(|text| T::from_hl7_text(text, path))
+            .collect()
+    }
+}
+
+/// Replace the list at the selected field, component, or subcomponent.
+impl<T: ToHl7Text> ToHl7Value for Vec<T> {
+    fn to_hl7_value(&self, message: &mut Message, path: &str) -> Result<(), Error> {
+        let mut target = er7::Path::parse(path)?;
+        let field_number = target.field.ok_or_else(|| {
+            Error::UnwritablePath(format!("{path}: a repeating value needs a field"))
+        })?;
+        if target.repetition.is_some() {
+            return Err(Error::UnwritablePath(format!(
+                "{path}: a repeating value needs an open repetition index"
+            )));
+        }
+        for (repetition, value) in (1_usize..).zip(self) {
+            target.repetition = Some(repetition);
+            message.write_value(&target, value.to_hl7_text().as_deref())?;
+        }
+        let occurrence = target.segment_occurrence.unwrap_or(1);
+        let Some(field) = message
+            .raw_mut()
+            .segment_at_mut(&target.segment, occurrence)
+            .and_then(|segment| segment.field_mut(field_number))
+        else {
+            return Ok(());
+        };
+        if target.component.is_none() {
+            field.repetitions.truncate(self.len());
+        } else {
+            // Later repetitions may still hold siblings outside the mapped path.
+            for repetition in (1..=field.repetitions.len()).skip(self.len()) {
+                target.repetition = Some(repetition);
+                message.write_value(&target, None)?;
+            }
+        }
+        Ok(())
+    }
 }
 
 /// The whole parsed message, kept alongside typed data.
@@ -351,19 +382,11 @@ mod tests {
     #[derive(Debug)]
     struct Empty;
 
-    impl FromHl7Text for Empty {
-        fn from_hl7_text(_text: &str, _path: &str) -> Result<Empty, Error> {
-            Ok(Empty)
-        }
-    }
-
     impl ToHl7Text for Empty {
         fn to_hl7_text(&self) -> Option<String> {
             None
         }
     }
-
-    scalars!(Empty);
 
     // The shape `#[derive(FromHl7)]` generates, written out so the trait is
     // tested without the derive feature.
@@ -417,7 +440,6 @@ mod tests {
 
     #[test]
     fn writes_scalars_options_and_repetitions_back() {
-        assert!(Empty::from_hl7_text("", "PID-1").is_ok());
         let mut message = crate::parse("MSH|^~\\&|A||||1||ADT^A01|1|P|2.5\rPID|1").unwrap();
         "SMITH"
             .to_string()
@@ -438,11 +460,17 @@ mod tests {
     }
 
     #[test]
-    fn rewrites_a_path_to_address_one_repetition() {
-        assert_eq!(with_repetition("PID-3.1", 2).unwrap(), "PID-3[2].1");
-        assert_eq!(with_repetition("PID-3.1.2", 2).unwrap(), "PID-3[2].1.2");
-        assert_eq!(with_repetition("OBX[2]-5", 1).unwrap(), "OBX[2]-5[1]");
-        assert!(with_repetition("PID", 1).is_err());
+    fn vector_writes_require_a_field_with_an_open_repetition() {
+        let mut message = crate::parse(TEXT).unwrap();
+        for values in [vec![9u32], vec![]] {
+            for path in ["PID", "PID-3[2].1"] {
+                assert!(matches!(
+                    values.to_hl7_value(&mut message, path),
+                    Err(Error::UnwritablePath(reason)) if reason.contains(path)
+                ));
+            }
+        }
+        assert_eq!(message.to_er7(), TEXT);
     }
 
     #[test]
@@ -450,6 +478,47 @@ mod tests {
         for (text, expected) in [("Y", true), ("n", false), ("1", true), ("0", false)] {
             assert_eq!(bool::from_hl7_text(text, "PID-30").unwrap(), expected);
         }
+        assert_eq!(true.to_hl7_text().as_deref(), Some("Y"));
+        assert_eq!(false.to_hl7_text().as_deref(), Some("N"));
         assert!(bool::from_hl7_text("maybe", "PID-30").is_err());
+
+        let mut msg = crate::parse(TEXT).unwrap();
+        assert!(Option::<String>::from_hl7_value(&msg, "BAD[").is_err());
+        assert!(Vec::<String>::from_hl7_value(&msg, "BAD[").is_err());
+        assert!(vec!["a"].to_hl7_value(&mut msg, "BAD[").is_err());
+        assert!(vec!["a"].to_hl7_value(&mut msg, "ZZZ-1").is_err());
+        assert!(
+            Vec::<String>::new()
+                .to_hl7_value(&mut msg, "MSH-2.1")
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn floats_reject_non_finite_values() {
+        assert_eq!(f64::from_hl7_text("3.5", "OBX-5").unwrap(), 3.5_f64);
+        assert_eq!(f32::from_hl7_text("-1.25", "OBX-5").unwrap(), -1.25_f32);
+        assert_eq!(3.5_f64.to_hl7_text().as_deref(), Some("3.5"));
+        let slice = "SMITH";
+        assert_eq!(
+            <&str as ToHl7Text>::to_hl7_text(&slice).as_deref(),
+            Some("SMITH")
+        );
+        for bad in ["NaN", "inf", "-inf", "Infinity", "1e999"] {
+            assert!(
+                matches!(
+                    f64::from_hl7_text(bad, "OBX-5"),
+                    Err(Error::BadValue { .. })
+                ),
+                "{bad}"
+            );
+            assert!(
+                matches!(
+                    f32::from_hl7_text(bad, "OBX-5"),
+                    Err(Error::BadValue { .. })
+                ),
+                "{bad}"
+            );
+        }
     }
 }

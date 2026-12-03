@@ -38,6 +38,11 @@ pub struct Reference {
     pub repeats: bool,
 }
 
+/// The local name of an XML `QName` (`tns:MSH` -> `MSH`, `MSH` -> `MSH`).
+fn qname_local(name: &str) -> &str {
+    name.rsplit_once(':').map_or(name, |(_, local)| local)
+}
+
 /// The `ref`s of a complexType's sequence, with their cardinality.
 #[must_use]
 pub fn sequence_references(complex_type: &Element) -> Vec<Reference> {
@@ -48,7 +53,7 @@ pub fn sequence_references(complex_type: &Element) -> Vec<Reference> {
         .children_named("element")
         .filter_map(|element| {
             Some(Reference {
-                name: element.attribute("ref")?.to_string(),
+                name: qname_local(element.attribute("ref")?).to_string(),
                 required: is_required(element),
                 repeats: repeats(element),
             })
@@ -98,7 +103,7 @@ impl Types {
                 (element.attribute("name"), element.attribute("type"))
             {
                 self.element_type
-                    .insert(name.to_string(), type_name.to_string());
+                    .insert(name.to_string(), qname_local(type_name).to_string());
             }
         }
         for complex_type in root.children_named("complexType") {
@@ -118,7 +123,8 @@ impl Types {
                     .and_then(|content| content.child("extension"))
                     .and_then(|extension| extension.attribute("base"))
                 {
-                    self.base.insert(name.to_string(), base.to_string());
+                    self.base
+                        .insert(name.to_string(), qname_local(base).to_string());
                 }
             }
         }
@@ -146,7 +152,10 @@ impl Types {
             seen.push(current);
             current = next;
         }
-        current
+        match current.as_str() {
+            "varies" | "anyType" => "VAR",
+            other => other,
+        }
     }
 
     /// Composite data types mapped to their component data types.
@@ -160,11 +169,14 @@ impl Types {
         self.children
             .iter()
             .filter(|(name, _)| !name.contains('.'))
-            .map(|(name, refs)| {
-                (
-                    name.clone(),
-                    refs.iter().map(|r| self.data_type(r).to_string()).collect(),
-                )
+            .filter_map(|(name, refs)| {
+                let mut components = Vec::new();
+                for reference in refs {
+                    if let Some(slot) = numbered_slot(reference) {
+                        set_slot(&mut components, slot, self.data_type(reference).to_string());
+                    }
+                }
+                (!components.is_empty()).then(|| (name.clone(), components))
             })
             .collect()
     }
@@ -188,7 +200,7 @@ pub fn segments(root: &Element, types: &Types) -> BTreeMap<String, Vec<Field>> {
         }
         let mut fields: Vec<Field> = Vec::new();
         for reference in sequence_references(complex_type) {
-            let Some(slot) = field_slot(&reference.name) else {
+            let Some(slot) = numbered_slot(&reference.name) else {
                 continue;
             };
             let field = Field {
@@ -196,12 +208,7 @@ pub fn segments(root: &Element, types: &Types) -> BTreeMap<String, Vec<Field>> {
                 required: reference.required,
                 repeats: reference.repeats,
             };
-            if let Some(existing) = fields.get_mut(slot) {
-                *existing = field;
-            } else {
-                fields.resize_with(slot, Field::default);
-                fields.push(field);
-            }
+            set_slot(&mut fields, slot, field);
         }
         if !fields.is_empty() {
             out.insert(name.to_string(), fields);
@@ -210,25 +217,38 @@ pub fn segments(root: &Element, types: &Types) -> BTreeMap<String, Vec<Field>> {
     out
 }
 
-/// The zero-based slot of a field reference such as `PID.5` (slot 4), or
-/// `None` when the suffix is not a field number from 1 to
-/// [`MAX_FIELD_POSITION`] (spec §3.3).
-fn field_slot(reference: &str) -> Option<usize> {
+/// Write a field or component at its wire position, leaving gaps unstated.
+fn set_slot<T: Default>(entries: &mut Vec<T>, slot: usize, value: T) {
+    if let Some(existing) = entries.get_mut(slot) {
+        *existing = value;
+    } else {
+        entries.resize_with(slot, T::default);
+        entries.push(value);
+    }
+}
+
+/// The zero-based slot of a numbered field or component ref (spec §§3.2–3.3).
+fn numbered_slot(reference: &str) -> Option<usize> {
     reference
         .rsplit_once('.')
         .and_then(|(_, tail)| tail.parse::<usize>().ok())
-        .filter(|position| *position <= MAX_FIELD_POSITION)
+        .filter(|position| *position <= MAX_POSITION)
         .and_then(|position| position.checked_sub(1))
 }
 
-/// The highest field number a segment entry may name. The list is sized by
-/// it, so a reference such as `PID.99999999999` must not decide how much is
-/// allocated; HL7's own segments stop far below this.
-const MAX_FIELD_POSITION: usize = 10_000;
+/// Fields and components share this limit because both lists grow to the
+/// highest numbered reference.
+const MAX_POSITION: usize = 10_000;
 
 fn strip_content(name: &str) -> Option<&str> {
     name.strip_suffix(CONTENT)
 }
+
+/// Maximum group nesting depth and total items allowed while expanding a
+/// message structure schema, preventing stack overflow and exponential DAG
+/// blowup from adversarial or malformed schemas.
+const MAX_STRUCTURE_DEPTH: usize = 64;
+const MAX_STRUCTURE_ITEMS: usize = 50_000;
 
 /// One message structure, read from its own schema.
 ///
@@ -247,12 +267,14 @@ pub fn structure(root: &Element, structure_id: &str) -> Option<Vec<Item>> {
         })
         .collect();
     contents.get(structure_id)?;
-    Some(items_of(
+    let mut remaining = MAX_STRUCTURE_ITEMS;
+    items_of(
         structure_id,
         &contents,
         structure_id,
         &mut Vec::new(),
-    ))
+        &mut remaining,
+    )
 }
 
 fn items_of(
@@ -260,39 +282,43 @@ fn items_of(
     contents: &BTreeMap<&str, &Element>,
     structure_id: &str,
     open: &mut Vec<String>,
-) -> Vec<Item> {
+    remaining: &mut usize,
+) -> Option<Vec<Item>> {
+    if open.len() >= MAX_STRUCTURE_DEPTH {
+        return None;
+    }
     let Some(complex_type) = contents.get(owner) else {
-        return Vec::new();
+        return Some(Vec::new());
     };
     open.push(owner.to_string());
-    let items = sequence_references(complex_type)
-        .into_iter()
-        .map(|reference| {
-            let is_group =
-                contents.contains_key(reference.name.as_str()) && !open.contains(&reference.name);
-            if is_group {
-                let group = reference
-                    .name
-                    .strip_prefix(&format!("{structure_id}."))
-                    .unwrap_or(&reference.name)
-                    .to_string();
-                Item::Group {
-                    name: group,
-                    required: reference.required,
-                    repeats: reference.repeats,
-                    items: items_of(&reference.name, contents, structure_id, open),
-                }
-            } else {
-                Item::Segment {
-                    name: reference.name,
-                    required: reference.required,
-                    repeats: reference.repeats,
-                }
-            }
-        })
-        .collect();
+    let mut items = Vec::new();
+    for reference in sequence_references(complex_type) {
+        *remaining = remaining.checked_sub(1)?;
+        let is_group =
+            contents.contains_key(reference.name.as_str()) && !open.contains(&reference.name);
+        if is_group {
+            let group = reference
+                .name
+                .strip_prefix(&format!("{structure_id}."))
+                .unwrap_or(&reference.name)
+                .to_string();
+            let children = items_of(&reference.name, contents, structure_id, open, remaining)?;
+            items.push(Item::Group {
+                name: group,
+                required: reference.required,
+                repeats: reference.repeats,
+                items: children,
+            });
+        } else {
+            items.push(Item::Segment {
+                name: reference.name,
+                required: reference.required,
+                repeats: reference.repeats,
+            });
+        }
+    }
     open.pop();
-    items
+    Some(items)
 }
 
 /// The base-file prefix a structure schema includes, e.g. `2_5_1`.
@@ -307,7 +333,9 @@ pub fn included_prefix(root: &Element) -> Option<String> {
         .filter_map(|include| include.attribute("schemaLocation"))
         .find_map(|location| {
             let file = location.rsplit(['/', '\\']).next().unwrap_or(location);
-            file.strip_suffix("_segments.xsd").map(str::to_string)
+            file.strip_suffix("_segments.xsd")
+                .filter(|prefix| !prefix.is_empty())
+                .map(str::to_string)
         })
 }
 
@@ -318,13 +346,13 @@ mod tests {
 
     #[test]
     fn a_field_number_outside_one_to_the_maximum_has_no_slot() {
-        assert_eq!(field_slot("PID.1"), Some(0));
-        assert_eq!(field_slot("PID.5"), Some(4));
-        assert_eq!(field_slot("PID.10000"), Some(9_999));
-        assert_eq!(field_slot("PID.10001"), None);
-        assert_eq!(field_slot("PID.99999999999999999999"), None);
-        assert_eq!(field_slot("PID.0"), None);
-        assert_eq!(field_slot("PID"), None);
+        assert_eq!(numbered_slot("PID.1"), Some(0));
+        assert_eq!(numbered_slot("PID.5"), Some(4));
+        assert_eq!(numbered_slot("PID.10000"), Some(9_999));
+        assert_eq!(numbered_slot("PID.10001"), None);
+        assert_eq!(numbered_slot("PID.99999999999999999999"), None);
+        assert_eq!(numbered_slot("PID.0"), None);
+        assert_eq!(numbered_slot("PID"), None);
     }
 
     #[test]
@@ -389,6 +417,26 @@ mod tests {
     #[test]
     fn an_unknown_element_has_no_data_type() {
         assert_eq!(types().data_type("ZZZ.9"), "");
+    }
+
+    #[test]
+    fn reordered_components_keep_their_numbers_and_invalid_refs_are_skipped() {
+        let root = parse(
+            r#"<schema>
+                <complexType name="LOCAL"><sequence>
+                    <element ref="LOCAL.3"/><element ref="LOCAL.other"/>
+                    <element ref="LOCAL.1"/><element ref="LOCAL.10001"/>
+                </sequence></complexType>
+                <element name="LOCAL.1" type="ST"/><element name="LOCAL.3" type="HD"/>
+                <complexType name="EMPTY"><sequence><element ref="EMPTY.0"/></sequence></complexType>
+            </schema>"#,
+        )
+        .unwrap();
+        let mut types = Types::default();
+        types.absorb(&root);
+        let composites = types.composites();
+        assert_eq!(composites["LOCAL"], ["ST", "", "HD"]);
+        assert!(!composites.contains_key("EMPTY"));
     }
 
     #[test]
@@ -526,9 +574,66 @@ mod tests {
         assert_eq!(segments["ZED"].len(), 3);
 
         let contents = BTreeMap::new();
+        let mut remaining = MAX_STRUCTURE_ITEMS;
         assert_eq!(
-            items_of("missing", &contents, "X", &mut Vec::new()).len(),
+            items_of("missing", &contents, "X", &mut Vec::new(), &mut remaining)
+                .unwrap()
+                .len(),
             0
         );
+    }
+
+    #[test]
+    fn deep_or_diamond_structures_and_empty_prefixes_are_bounded() {
+        use std::fmt::Write as _;
+
+        let mut chain = String::from("<schema>");
+        for i in 0_usize..=MAX_STRUCTURE_DEPTH {
+            let next = i + 1;
+            let _ = write!(
+                chain,
+                r#"<complexType name="G{i}.CONTENT"><sequence><element ref="G{next}"/></sequence></complexType>"#
+            );
+        }
+        chain.push_str("</schema>");
+        assert!(structure(&parse(&chain).unwrap(), "G0").is_none());
+
+        let mut dag = String::from("<schema>");
+        for i in 0_usize..20_usize {
+            let next = i + 1;
+            let _ = write!(
+                dag,
+                r#"<complexType name="D{i}.CONTENT"><sequence><element ref="D{next}"/><element ref="D{next}"/></sequence></complexType>"#
+            );
+        }
+        dag.push_str("</schema>");
+        assert!(structure(&parse(&dag).unwrap(), "D0").is_none());
+
+        let empty_prefix =
+            parse(r#"<schema><include schemaLocation="_segments.xsd"/></schema>"#).unwrap();
+        assert_eq!(included_prefix(&empty_prefix), None);
+    }
+
+    #[test]
+    fn prefixed_qnames_strip_prefixes_and_variable_types_map_to_var() {
+        let root = parse(
+            r#"<xsd:schema xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:hl7="urn:hl7-org:v2xml">
+                <xsd:element name="OBX.5" type="hl7:OBX.5.CONTENT"/>
+                <xsd:complexType name="OBX.5.CONTENT">
+                    <xsd:simpleContent><xsd:extension base="xsd:anyType"/></xsd:simpleContent>
+                </xsd:complexType>
+                <xsd:element name="VAR.1" type="hl7:varies"/>
+                <xsd:complexType name="OBX.CONTENT">
+                    <xsd:sequence><xsd:element ref="hl7:OBX.5"/></xsd:sequence>
+                </xsd:complexType>
+            </xsd:schema>"#,
+        )
+        .unwrap();
+        let mut types = Types::default();
+        types.absorb(&root);
+        assert_eq!(types.data_type("OBX.5"), "VAR");
+        assert_eq!(types.data_type("VAR.1"), "VAR");
+        let segs = segments(&root, &types);
+        assert_eq!(segs["OBX"][4].data_type, "VAR");
     }
 }

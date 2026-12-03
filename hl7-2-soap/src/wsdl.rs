@@ -61,12 +61,39 @@ pub fn for_address(address: &str) -> String {
 /// ```
 #[must_use]
 pub fn for_address_in(address: &str, target_namespace: &str) -> String {
-    TEMPLATE
-        .replace("@TARGET_NS@", &xml::escape(target_namespace))
-        .replace("@OPERATION@", OPERATION)
-        .replace("@ER7_ELEMENT@", ER7_ELEMENT)
-        .replace("@ACK_ELEMENT@", ACK_ELEMENT)
-        .replace("@ADDRESS@", &xml::escape(address))
+    let escaped_ns = xml::escape(target_namespace);
+    let escaped_address = xml::escape(address);
+    render_template(
+        TEMPLATE,
+        &[
+            ("TARGET_NS", escaped_ns.as_str()),
+            ("OPERATION", OPERATION),
+            ("ER7_ELEMENT", ER7_ELEMENT),
+            ("ACK_ELEMENT", ACK_ELEMENT),
+            ("ADDRESS", escaped_address.as_str()),
+        ],
+    )
+}
+
+/// Replace `@KEY@` placeholders in a single left-to-right pass so a
+/// substituted value containing another `@KEY@` token is never expanded.
+fn render_template(template: &str, replacements: &[(&str, &str)]) -> String {
+    let mut out = String::with_capacity(template.len());
+    let mut rest = template;
+    while let Some((before, after_at)) = rest.split_once('@') {
+        out.push_str(before);
+        if let Some((key, after_key)) = after_at.split_once('@')
+            && let Some(&(_, value)) = replacements.iter().find(|&&(k, _)| k == key)
+        {
+            out.push_str(value);
+            rest = after_key;
+        } else {
+            out.push('@');
+            rest = after_at;
+        }
+    }
+    out.push_str(rest);
+    out
 }
 
 /// The document, with `@NAME@` where a value goes.
@@ -165,6 +192,10 @@ mod tests {
         let wsdl = for_address(r#"http://x/"><evil/>"#);
         assert!(!wsdl.contains("<evil/>"));
         assert!(xml::parse(&wsdl).is_ok());
+
+        let literal_token = for_address_in("https://real.example/soap", "urn:@ADDRESS@");
+        assert!(literal_token.contains(r#"targetNamespace="urn:@ADDRESS@""#));
+        assert_eq!(render_template("a@UNKNOWN@b", &[("X", "1")]), "a@UNKNOWN@b");
     }
 
     #[test]

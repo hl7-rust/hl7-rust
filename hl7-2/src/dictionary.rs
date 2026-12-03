@@ -242,8 +242,9 @@ impl Dictionary {
         separators: &er7::Separators,
     ) -> Option<&str> {
         let named = segment.first_value(2, 1, separators)?;
+        let upper = named.trim().to_ascii_uppercase();
         self.types
-            .get_key_value(named.trim())
+            .get_key_value(&upper)
             .map(|(key, _)| key.as_str())
     }
 
@@ -396,6 +397,7 @@ impl Dictionary {
                 None => return Err(Error::field("version", "a version string", version)),
             }
         }
+        let mut total_slots: usize = 0;
         for section in ["types", "segments"] {
             let Some(members) = value.get(section) else {
                 continue;
@@ -429,6 +431,14 @@ impl Dictionary {
                     inherited_cardinality,
                     &format!("{section}.{key}"),
                 )?;
+                total_slots = total_slots
+                    .checked_add(names.len())
+                    .filter(|&count| count <= MAX_TOTAL_SLOTS)
+                    .ok_or_else(|| Error::Field {
+                        path: format!("{section}.{key}"),
+                        expected: format!("at most {MAX_TOTAL_SLOTS} total positions"),
+                        found: format!("more than {MAX_TOTAL_SLOTS}"),
+                    })?;
                 table.insert(key.clone(), names);
                 // Composite components do not repeat and are not
                 // individually required, so cardinality is kept for
@@ -529,6 +539,10 @@ fn positions(
 /// caller's dictionary must be an error rather than an allocation; no HL7
 /// segment or composite comes near it.
 pub const MAX_POSITION: usize = 10_000;
+
+/// Cumulative slot budget across all types and segments in a single dictionary
+/// document, bounding sparse-override memory amplification.
+const MAX_TOTAL_SLOTS: usize = 200_000;
 
 /// Put `value` at `slot`, growing `table` with `fill` up to it first.
 fn set_slot<T>(table: &mut Vec<T>, slot: usize, value: T, fill: impl FnMut() -> T) {
@@ -1034,5 +1048,30 @@ mod tests {
         assert_eq!(dictionary.structure_id("A", "Z01"), "A_Z01");
         assert!(!dictionary.structure("B").unwrap()[0].can_start("BBB"));
         assert!(Error::UnknownBase("9.9".into()).to_string().contains("9.9"));
+    }
+
+    #[test]
+    fn cumulative_slot_budget_blocks_sparse_override_amplification() {
+        let entries: Vec<String> = (0_u32..21_u32)
+            .map(|i| format!(r#""S{i:03}":{{"{MAX_POSITION}":"ST"}}"#))
+            .collect();
+        let json = format!(r#"{{"segments":{{{}}}}}"#, entries.join(","));
+        let error = Dictionary::from_json(&json, "boom").unwrap_err();
+        assert!(error.to_string().contains("total positions"), "{error}");
+
+        let base = Dictionary::from_json(r#"{"segments":{"AAA":["ST"]}}"#, "base").unwrap();
+        for bad in [
+            "{",
+            "[]",
+            r#"{"segments":{"ZZZ":{"1":{"type":"ST","repeats":1}}}}"#,
+            r#"{"structures":{"X":[{"segment":"MSH","required":1}]}}"#,
+            r#"{"structures":{"X":[{"segment":"MSH","repeats":1}]}}"#,
+            r#"{"structures":{"X":[{"group":"G","items":1}]}}"#,
+        ] {
+            assert!(
+                Dictionary::from_json_over(bad, "bad", &base).is_err(),
+                "{bad}"
+            );
+        }
     }
 }

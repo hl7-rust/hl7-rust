@@ -25,7 +25,7 @@ cargo install hl7-2-from-er7-into-json   # also -into-xml, hl7-2-from-json-into-
 
 ```toml
 [dependencies]
-hl7 = "0.3"          # umbrella: hl7::v2 + hl7::v3 (hl7-2 is 0.4.x, hl7-3 0.2.x, versioned per crate)
+hl7 = "0.3"          # umbrella: hl7::v2 + hl7::v3 (hl7-2 is 0.4.x, hl7-3 0.3.x, versioned per crate)
 # hl7-2-mllp, hl7-2-soap, serde-hl7 are separate opt-in crates
 ```
 

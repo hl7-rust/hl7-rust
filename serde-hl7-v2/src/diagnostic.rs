@@ -91,11 +91,11 @@ impl Serialize for Diagnostic {
 /// collector or a metrics pipeline.
 ///
 /// Serializes as an object with three fields, `"severity"`, `"kind"` and
-/// `"path"`, and **no `"detail"`**: for a `ValueFormat`, `StructureUnknown`
-/// or `SegmentUnknown` finding the detail quotes the message. The path is
-/// [`hl7_2::Diagnostic::redacted_path`], so a sender's segment name in an
-/// unknown-segment finding becomes `?`. Serialize-only: it is a view, and a
-/// finding cannot be rebuilt from it.
+/// `"path"`, and **no `"detail"`**: for a `Header`, `ValueFormat`,
+/// `StructureUnknown` or `SegmentUnknown` finding the detail can quote the
+/// message. The path is [`hl7_2::Diagnostic::redacted_path`], so a sender's
+/// segment name in an unknown-segment finding becomes `?`. Serialize-only:
+/// it is a view, and a finding cannot be rebuilt from it.
 ///
 /// ```
 /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -199,8 +199,8 @@ impl<'de> Visitor<'de> for DiagnosticVisitor {
         let mut path: Option<String> = None;
         let mut detail: Option<String> = None;
 
-        while let Some(key) = map.next_key::<String>()? {
-            match key.as_str() {
+        while let Some(key) = map.next_key::<MapKey<'de>>()? {
+            match key.0.as_ref() {
                 "severity" => {
                     if severity.is_some() {
                         return Err(de::Error::duplicate_field("severity"));
@@ -226,7 +226,7 @@ impl<'de> Visitor<'de> for DiagnosticVisitor {
                     detail = Some(map.next_value()?);
                 }
                 _ if self.strict => {
-                    return Err(de::Error::unknown_field(&key, FIELDS));
+                    return Err(de::Error::unknown_field(key.0.as_ref(), FIELDS));
                 }
                 _ => {
                     let _ = map.next_value::<de::IgnoredAny>()?;
@@ -260,6 +260,35 @@ impl<'de> Visitor<'de> for DiagnosticVisitor {
             path,
             detail,
         }))
+    }
+}
+
+/// A struct field name that borrows from the deserializer input when possible,
+/// avoiding a heap allocation per key on self-describing formats like JSON.
+pub(crate) struct MapKey<'de>(pub(crate) std::borrow::Cow<'de, str>);
+
+impl<'de> Deserialize<'de> for MapKey<'de> {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        struct KeyVisitor;
+        impl<'de> Visitor<'de> for KeyVisitor {
+            type Value = MapKey<'de>;
+
+            fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
+                formatter.write_str("a field name")
+            }
+
+            fn visit_borrowed_str<E: de::Error>(self, value: &'de str) -> Result<Self::Value, E> {
+                Ok(MapKey(std::borrow::Cow::Borrowed(value)))
+            }
+
+            fn visit_str<E: de::Error>(self, value: &str) -> Result<Self::Value, E> {
+                Ok(MapKey(std::borrow::Cow::Owned(value.to_owned())))
+            }
+        }
+        deserializer.deserialize_identifier(KeyVisitor)
     }
 }
 
@@ -439,5 +468,38 @@ mod tests {
         assert_eq!(diagnostic.to_string(), diagnostic.0.to_string());
         let error = serde_json::from_str::<Diagnostic>("[]").unwrap_err();
         assert!(error.to_string().contains("Diagnostic object"), "{error}");
+        assert!(serde_json::from_str::<MapKey>("1").is_err());
+        let escaped: MapKey = serde_json::from_str(r#""\u006b""#).unwrap();
+        assert_eq!(escaped.0.as_ref(), "k");
+    }
+
+    #[test]
+    fn covers_serialization_and_deserialization_error_paths() {
+        let diag = sample();
+        let full = serde_json::to_vec(&diag).unwrap();
+        for limit in 0..full.len() {
+            let mut buf = vec![0_u8; limit];
+            assert!(serde_json::to_writer(buf.as_mut_slice(), &diag).is_err());
+        }
+        let redacted = RedactedDiagnostic(diag.0.clone());
+        let full_red = serde_json::to_vec(&redacted).unwrap();
+        for limit in 0..full_red.len() {
+            let mut buf = vec![0_u8; limit];
+            assert!(serde_json::to_writer(buf.as_mut_slice(), &redacted).is_err());
+        }
+
+        for bad in [
+            "{1:2}",
+            r#"{"severity":1}"#,
+            r#"{"kind":1}"#,
+            r#"{"path":1}"#,
+            r#"{"detail":1}"#,
+            r#"{"extra":invalid}"#,
+            r#"{"severity":"Error","kind":"Header","detail":"x"}"#,
+            r#"["Error","Header"]"#,
+            r#"["Error","Header","P"]"#,
+        ] {
+            assert!(serde_json::from_str::<Diagnostic>(bad).is_err(), "{bad}");
+        }
     }
 }

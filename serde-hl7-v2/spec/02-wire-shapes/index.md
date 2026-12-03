@@ -10,7 +10,7 @@ change (see [§8](../08-versioning-and-compatibility/index.md), rule S10).
 
 | Type | Shape | Example | Deserializes |
 |------|-------|---------|--------------|
-| `Message` | object, fields `"version"`, `"er7"` | `{"version": "2.5", "er7": "MSH\|^~\\&\|LAB\rPID\|1"}` | yes (S3) |
+| `Message` | object, fields `"version"`, `"er7"` | `{"version": "2.5", "er7": "MSH\|^~\\&\|LAB\|\|\|\|\|\|\|1\|P\|2.5\rPID\|1"}` | yes (S3) |
 | `Node` | object, fields `"name"`, `"path"`, `"kind"`, `"text"`, `"null"`, `"children"` | `{"name": "PID.5", "path": "PID[1]-5[1]", "kind": "Field", "text": "SMITH^JOHN", "null": false, "children": [...]}` | yes (S4) |
 | `NodeKind` | one of the strings `"Group"`, `"Segment"`, `"Field"`, `"Component"`, `"Subcomponent"` | `"Field"` | yes |
 | `Diagnostic` | object, fields `"severity"`, `"kind"`, `"path"`, `"detail"` | `{"severity": "Error", "kind": "ValueFormat", "path": "OBX[1]-5[1]", "detail": "..."}` | yes (S5) |
@@ -53,11 +53,11 @@ change (see [§8](../08-versioning-and-compatibility/index.md), rule S10).
 - **S16**: `RedactedDiagnostic` is the log-safe view of a finding. It writes
   `severity` and `kind` as `Diagnostic` does (S7) and `path` through
   `hl7_2::Diagnostic::redacted_path`, and writes no `detail`, because
-  `ValueFormat`, `StructureUnknown` and `SegmentUnknown` details quote the
-  message (`spec/phi/index.md`). It has no `Deserialize`: a finding cannot be
-  rebuilt from a view that dropped its detail. Its shape is part of the SemVer
-  contract (S10) like every other. Its `Debug` writes the same three fields
-  (redacted path, no detail), and its `Display` is
+  `Header`, `ValueFormat`, `StructureUnknown` and `SegmentUnknown` details can
+  quote the message (`spec/phi/index.md`). It has no `Deserialize`: a finding
+  cannot be rebuilt from a view that dropped its detail. Its shape is part of
+  the SemVer contract (S10) like every other. Its `Debug` writes the same
+  three fields (redacted path, no detail), and its `Display` is
   `hl7_2::Diagnostic::redacted`, so formatting it for a log is as safe as
   serializing it.
 

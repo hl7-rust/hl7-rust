@@ -24,7 +24,7 @@ include = [
 # here: it writes one document shape and nothing else, which is not worth
 # a crate. See spec/index.md §6.
 [dependencies]
-hl7-2-xml-lite-helper = { version = "0.2", path = "../hl7-2-xml-lite-helper" }
+hl7-2-xml-lite-helper = { version = "0.2.2", path = "../hl7-2-xml-lite-helper" }
 
 [dev-dependencies]
 # The dictionaries this crate writes have to load in the crate that reads

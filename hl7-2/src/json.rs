@@ -382,14 +382,49 @@ impl Reader<'_> {
             .rest
             .split_at_checked(self.rest.len().abs_diff(tail.len()))
             .map_or("", |(text, _)| text);
+        if !is_json_number(text) {
+            return Err(self.error("expected a value"));
+        }
         match text.parse::<f64>() {
-            Ok(number) => {
+            Ok(number) if number.is_finite() => {
                 self.rest = tail;
                 Ok(Value::Number(number))
             }
-            Err(_) => Err(self.error("expected a value")),
+            _ => Err(self.error("expected a value")),
         }
     }
+}
+
+/// Validate RFC 8259 number grammar (`-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?`).
+fn is_json_number(text: &str) -> bool {
+    let rest = text.strip_prefix('-').unwrap_or(text);
+    let rest = if let Some(after_zero) = rest.strip_prefix('0') {
+        after_zero
+    } else if rest.starts_with(|c: char| ('1'..='9').contains(&c)) {
+        rest.trim_start_matches(|c: char| c.is_ascii_digit())
+    } else {
+        return false;
+    };
+    let rest = if let Some(after_dot) = rest.strip_prefix('.') {
+        let after_digits = after_dot.trim_start_matches(|c: char| c.is_ascii_digit());
+        if after_digits.len() == after_dot.len() {
+            return false;
+        }
+        after_digits
+    } else {
+        rest
+    };
+    let rest = if let Some(after_exp) = rest.strip_prefix(['e', 'E']) {
+        let after_sign = after_exp.strip_prefix(['+', '-']).unwrap_or(after_exp);
+        let after_digits = after_sign.trim_start_matches(|c: char| c.is_ascii_digit());
+        if after_digits.len() == after_sign.len() {
+            return false;
+        }
+        after_digits
+    } else {
+        rest
+    };
+    rest.is_empty()
 }
 
 #[cfg(test)]
@@ -466,6 +501,14 @@ mod tests {
             "fals",
             "nul",
             "-",
+            "+1",
+            "01",
+            "-01",
+            ".5",
+            "1.",
+            "1e",
+            "1e+",
+            "1e999",
             "[1 2]",
             "[1,]",
             "{1:2}",
@@ -528,5 +571,9 @@ break""#,
         let depth = 64;
         let text = format!("{}1{}", "[".repeat(depth), "]".repeat(depth));
         assert!(parse(&text).is_ok());
+        assert_eq!(parse("0").unwrap(), Value::Number(0.0_f64));
+        assert_eq!(parse("-1.25e+2").unwrap(), Value::Number(-125.0_f64));
+        assert!(parse(r#"{"\uZZZZ":1}"#).is_err());
+        assert!(parse(r#""\uD800\uZZZZ""#).is_err());
     }
 }

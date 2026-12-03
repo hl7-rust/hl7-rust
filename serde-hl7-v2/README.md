@@ -1,5 +1,10 @@
 # serde-hl7-v2
 
+[![crates.io](https://img.shields.io/crates/v/serde-hl7-v2.svg)](https://crates.io/crates/serde-hl7-v2)
+[![docs.rs](https://img.shields.io/docsrs/serde-hl7-v2)](https://docs.rs/serde-hl7-v2)
+[![CI](https://github.com/hl7-rust/hl7-rust/actions/workflows/ci.yml/badge.svg)](https://github.com/hl7-rust/hl7-rust/actions/workflows/ci.yml)
+[![license](https://img.shields.io/crates/l/serde-hl7-v2.svg)](https://github.com/hl7-rust/hl7-rust/blob/main/LICENSE.md)
+
 > HL7®, and FHIR® are the registered trademarks of Health Level Seven International and their use of these trademarks does not constitute an endorsement by HL7.
 >
 > This project uses the HL7® name in its package names, its organization
@@ -68,6 +73,7 @@ cargo add serde-hl7-v2
 | `Node` | `Node` | `{"name": "PID.5", "path": "PID[1]-5[1]", "kind": "Field", "text": "SMITH^JOHN", "null": false, "children": [...]}` | yes: recursively, as a detached snapshot |
 | `generic::Kind` | `NodeKind` | `"Group"`, `"Segment"`, `"Field"`, `"Component"`, `"Subcomponent"` | yes |
 | `Diagnostic` | `Diagnostic` | `{"severity": "Error", "kind": "ValueFormat", "path": "OBX[1]-5[1]", "detail": "…"}` | yes |
+| `Diagnostic` | `RedactedDiagnostic` | `{"severity": "Warning", "kind": "SegmentUnknown", "path": "?[1]"}` | no (log-safe view) |
 | `Severity` | `Severity` | `"Error"` or `"Warning"` | yes |
 | `validate::Kind` | `DiagnosticKind` | the variant name, e.g. `"SegmentMissing"` | yes |
 | `Version` | `Version` | `"2.5.1"`, as MSH-12 spells it | yes |

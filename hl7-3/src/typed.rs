@@ -117,6 +117,16 @@ impl FromElementValue for bool {
     }
 }
 
+impl FromElementValue for Option<bool> {
+    fn from_attribute(name: &str, value: Option<&str>) -> Result<Option<bool>, Error> {
+        value.map(|v| parse_bool(name, Some(v))).transpose()
+    }
+
+    fn from_child_text(name: &str, text: Option<&str>) -> Result<Option<bool>, Error> {
+        text.map(|v| parse_bool(name, Some(v))).transpose()
+    }
+}
+
 fn parse_bool(name: &str, value: Option<&str>) -> Result<bool, Error> {
     match value.map(str::trim) {
         Some("true" | "1") => Ok(true),
@@ -152,12 +162,67 @@ macro_rules! numbers {
                 <$type as FromElementValue>::from_attribute(name, text)
             }
         }
+
+        impl FromElementValue for Option<$type> {
+            fn from_attribute(name: &str, value: Option<&str>) -> Result<Option<$type>, Error> {
+                value
+                    .map(|text| <$type as FromElementValue>::from_attribute(name, Some(text)))
+                    .transpose()
+            }
+
+            fn from_child_text(name: &str, text: Option<&str>) -> Result<Option<$type>, Error> {
+                <Option<$type> as FromElementValue>::from_attribute(name, text)
+            }
+        }
     )*};
 }
 
 numbers!(
-    i8, i16, i32, i64, i128, isize, u8, u16, u32, u64, u128, usize, f32, f64
+    i8, i16, i32, i64, i128, isize, u8, u16, u32, u64, u128, usize
 );
+
+/// Floating-point numbers must be finite (`RCA-FLT-2`, `RCA-FLT-4`): `NaN`
+/// and infinities are rejected as [`Error::InvalidValue`].
+macro_rules! floats {
+    ($($type:ty),*) => {$(
+        impl FromElementValue for $type {
+            fn from_attribute(name: &str, value: Option<&str>) -> Result<$type, Error> {
+                match value {
+                    // RCA-IN-3: absent only. hl7-3 spec section 8.1: an absent number reads as 0.
+                    None => Ok(<$type as Default>::default()),
+                    Some(text) => text
+                        .trim()
+                        .parse::<$type>()
+                        .ok()
+                        .filter(|parsed| parsed.is_finite())
+                        .ok_or_else(|| Error::InvalidValue {
+                            name: name.to_string(),
+                            value: text.to_string(),
+                            expected: stringify!($type),
+                        }),
+                }
+            }
+
+            fn from_child_text(name: &str, text: Option<&str>) -> Result<$type, Error> {
+                <$type as FromElementValue>::from_attribute(name, text)
+            }
+        }
+
+        impl FromElementValue for Option<$type> {
+            fn from_attribute(name: &str, value: Option<&str>) -> Result<Option<$type>, Error> {
+                value
+                    .map(|text| <$type as FromElementValue>::from_attribute(name, Some(text)))
+                    .transpose()
+            }
+
+            fn from_child_text(name: &str, text: Option<&str>) -> Result<Option<$type>, Error> {
+                <Option<$type> as FromElementValue>::from_attribute(name, text)
+            }
+        }
+    )*};
+}
+
+floats!(f32, f64);
 
 /// Absent, or a code this crate doesn't recognize as one of its
 /// [`crate::vocabulary::NullFlavor`] variants, both read as `None` — the
@@ -171,14 +236,21 @@ impl FromElementValue for Option<crate::vocabulary::NullFlavor> {
         _name: &str,
         value: Option<&str>,
     ) -> Result<Option<crate::vocabulary::NullFlavor>, Error> {
-        Ok(value.map(crate::vocabulary::NullFlavor::parse))
+        Ok(parse_known_null_flavor(value))
     }
 
     fn from_child_text(
         _name: &str,
         text: Option<&str>,
     ) -> Result<Option<crate::vocabulary::NullFlavor>, Error> {
-        Ok(text.map(crate::vocabulary::NullFlavor::parse))
+        Ok(parse_known_null_flavor(text))
+    }
+}
+
+fn parse_known_null_flavor(value: Option<&str>) -> Option<crate::vocabulary::NullFlavor> {
+    match value.map(crate::vocabulary::NullFlavor::parse) {
+        Some(crate::vocabulary::NullFlavor::Unrecognized(_)) | None => None,
+        known => known,
     }
 }
 
@@ -335,6 +407,18 @@ mod tests {
             f64::from_attribute("n", Some("")),
             Err(invalid("n", "", "f64"))
         );
+        assert_eq!(f64::from_attribute("n", None), Ok(0.0_f64));
+        assert_eq!(f32::from_child_text("n", None), Ok(0.0_f32));
+        for bad in ["NaN", "inf", "-inf", "Infinity", "1e999"] {
+            assert_eq!(
+                f64::from_attribute("n", Some(bad)),
+                Err(invalid("n", bad, "f64"))
+            );
+            assert_eq!(
+                f32::from_child_text("n", Some(bad)),
+                Err(invalid("n", bad, "f32"))
+            );
+        }
         assert_eq!(bool::from_attribute("b", Some("true")), Ok(true));
         assert_eq!(bool::from_attribute("b", Some(" 1 ")), Ok(true));
         assert_eq!(bool::from_attribute("b", Some("0")), Ok(false));
@@ -375,6 +459,9 @@ mod tests {
                 let eight: $type = "8".parse().unwrap();
                 assert_eq!(<$type>::from_attribute("n", Some(" 7 ")), Ok(seven));
                 assert_eq!(<$type>::from_child_text("n", Some(" 8 ")), Ok(eight));
+                assert_eq!(Option::<$type>::from_attribute("n", None), Ok(None));
+                assert_eq!(Option::<$type>::from_attribute("n", Some("7")), Ok(Some(seven)));
+                assert_eq!(Option::<$type>::from_child_text("n", Some("8")), Ok(Some(eight)));
             })*};
         }
         assert_number!(
@@ -382,6 +469,16 @@ mod tests {
         );
         assert_eq!(bool::from_child_text("n", Some("true")), Ok(true));
         assert_eq!(bool::from_child_text("n", Some("false")), Ok(false));
+        assert_eq!(Option::<bool>::from_attribute("n", None), Ok(None));
+        assert_eq!(
+            Option::<bool>::from_attribute("n", Some("0")),
+            Ok(Some(false))
+        );
+        assert_eq!(
+            Option::<bool>::from_child_text("n", Some("1")),
+            Ok(Some(true))
+        );
+        assert!(Option::<bool>::from_attribute("n", Some("yes")).is_err());
         assert_eq!(String::from_child_text("n", Some("text")).unwrap(), "text");
         assert_eq!(
             Option::<String>::from_attribute("n", Some("text"))
@@ -398,6 +495,11 @@ mod tests {
             Option::<NullFlavor>::from_child_text("n", Some("NA")),
             Ok(Some(NullFlavor::NotApplicable))
         );
+        assert_eq!(
+            Option::<NullFlavor>::from_attribute("n", Some("MSK")),
+            Ok(None)
+        );
+        assert_eq!(Option::<NullFlavor>::from_attribute("n", None), Ok(None));
     }
 
     #[test]

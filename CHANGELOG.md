@@ -18,18 +18,103 @@ The full release runbook — the inter-crate version-requirement check, the
 tag-and-sign step, and who may decide a release is warranted — is
 [`spec/release-process/index.md`](spec/release-process/index.md).
 
-## Unreleased
+## 2026-12-03, twelfth release
+
+All seventeen crates release. This release also carries everything listed
+under the eleventh release below, which was prepared but never published.
+
+| Crate | Version |
+|---|---|
+| `hl7` | 0.3.0 |
+| `hl7-2` | 0.4.0 |
+| `hl7-2-derive` | 0.3.0 |
+| `hl7-2-from-er7-into-json` | 0.6.0 |
+| `hl7-2-from-er7-into-xml` | 0.8.0 |
+| `hl7-2-from-json-into-er7` | 0.6.0 |
+| `hl7-2-from-xml-into-er7` | 0.8.0 |
+| `hl7-2-from-xsd-into-json-dictionary` | 0.2.2 |
+| `hl7-2-mllp` | 0.3.0 |
+| `hl7-2-soap` | 0.2.2 |
+| `hl7-2-xml-lite-helper` | 0.2.2 |
+| `hl7-3` | 0.3.0 |
+| `hl7-3-derive` | 0.3.0 |
+| `hl7-3-soap` | 0.2.2 |
+| `serde-hl7` | 0.2.0 |
+| `serde-hl7-v2` | 0.2.0 |
+| `serde-hl7-v3` | 0.2.0 |
+
+### Security
+
+Upgrade is recommended for anything that handles input from another system.
+
+- Redacted diagnostics could repeat message text from a malformed segment
+  name.
+- The JSON and XML to ER7 converters could let a value or name add fields
+  or segments to their output.
+- `hl7-2` writers, MLLP acknowledgements, and SOAP response evaluation now
+  reject input that could inject delimiters or frame bytes, or be read as
+  accepted when it is ambiguous.
+- Allocation and recursion limits were added to the dictionary, XSD, XML,
+  MLLP, and Serde readers.
 
 ### Changed (breaking)
 
+- **`hl7-2`** reads and validates MSH-7 as a scalar `DTM` from v2.6.
+  Strict parsing now rejects invalid message timestamps and legacy
+  precision components in those releases. Through v2.5.1 MSH-7 remains
+  a composite `TS`.
+
+- **`hl7-2`** plain-text setters now preserve a value of exactly two
+  quotation marks across an ER7 round trip. Use `set_null` or pass the
+  bare null marker to `set_er7` to request an explicit null.
+
+- **`hl7-2`** acknowledgements now use the received message's dictionary
+  to resolve the reply's structure ID and validate its segments. Callers
+  using a vendor schema can add any segments it requires before `build_valid()`.
+
+- **`hl7-2`** strict validation now enforces the order and repetition
+  rules for Z-segments named in a vendor's message structure. Additional
+  Z-segments outside that structure still produce only a warning when
+  the rest of the message fits.
+
+- **`hl7-2`** now directs `Builder::set` and `Builder::set_er7` to the
+  just-appended segment when its name matches an unindexed path. When
+  building repeated observations, use `OBX[1]-5` to edit the first one
+  explicitly. Whole-message `encode` ends the segment selection.
+
+- **`hl7-2-from-json-into-er7` and `hl7-2-from-xml-into-er7`** now return
+  `BadMshHeader` if the opening header declares a field separator other
+  than one character, or its encoding text contains a field separator,
+  carriage return, or line feed. These declarations could shift later
+  values into a different field or segment when the output was read back.
+
+- **`hl7-2`** now removes stale values when writing a shorter or empty
+  `Vec<T>` to an existing message. Component and subcomponent mappings
+  preserve sibling data in every repetition. Vector mappings must leave
+  the repetition index open (for example, `PID-3` or `PID-3.1`).
+
+- **`hl7-2`** now checks the whole release number in MSH-12.1 before
+  selecting a dictionary. Declarations such as `2.5beta`, `2.5.`, and
+  `2.5.1.0` return `Error::BadVersion`, including with a version override.
+  Numeric releases such as `2.5.2` still use the nearest older dictionary.
+
+- **`hl7-2`** now provides `FromHl7Value` for types that implement
+  `FromHl7Text`, and `ToHl7Value` for types that implement `ToHl7Text`.
+  Derived structs can use these types in required, optional, and repeating
+  fields. If your type implements both traits for the same direction, keep
+  the text implementation for scalar conversion or the value implementation
+  for custom message access.
+
 - **`hl7-2`, `hl7-2-from-er7-into-json`, `hl7-2-from-er7-into-xml`,
   `hl7-2-from-json-into-er7`, `hl7-2-from-xml-into-er7`**: the `er7`
-  requirement moves from 0.2.2 to 0.3.0, which is across `er7`'s own breaking
-  boundary. Each crate re-exports `er7` or exposes its types
-  (`er7::Message`, `er7::RenderOptions`), so each takes a minor bump at
-  release, as does any crate that re-exports one of them (`hl7`,
-  `hl7-2-mllp`, `serde-hl7-v2`). `er7` 0.3.0 has no API or behavior change;
-  it raises its MSRV to Rust 1.98, which this workspace already requires.
+  requirement moves from 0.2.2 to 0.4.0. Each crate re-exports `er7` or
+  exposes its types, so each takes a minor bump, as does any crate that
+  re-exports one of them. From `er7` 0.4.0, text that is exactly two
+  quotation marks is escaped as `\X2222\` rather than written as an explicit
+  null, and an MSH-2 with more than five encoding characters is rejected.
+
+- **`hl7-2-derive`** rejects a malformed `#[hl7("...")]` path at compile
+  time, and **`serde-hl7-v3`** takes `hl7-3` 0.3.0.
 
 - **`hl7-3`**: `FromElement::from_element` now returns
   `Result<Self, Error>`, and `FromElementValue::from_attribute` /
@@ -42,11 +127,50 @@ tag-and-sign step, and who may decide a release is warranted — is
 
 ### Changed
 
+- **`hl7-2`** now initializes delimiter fields when inserting or appending
+  an MSH, FHS, or BHS segment, including through `Builder::segment`.
+
+- **`hl7-2`** acknowledgements now copy MSH-11 in full, preserving the
+  incoming processing mode (MSH-11.2) alongside the processing ID.
+
+- **`hl7-2`** now replaces the entire MSH-9 field when
+  `Builder::message_type` changes a message type. This clears stale
+  repetitions and components, including a previous structure ID on v2.3
+  and earlier messages.
+
+- **`hl7-2-from-json-into-er7` and `hl7-2-from-xml-into-er7`** preserve
+  unnumbered values after out-of-order fields, components, and subcomponents.
+  Each such value follows the highest sibling position seen so far.
+
 - **`hl7-2-mllp`**: the optional `jiff` dependency (feature `clock`) moves from
   0.2 to 1.0; `now()` uses the renamed `jiff::ZonedDateTime`. No `jiff` type is
   in the public API and output is unchanged, so this is a patch-level change.
 
+### Fixed
+
+- **`hl7-2-from-xsd-into-json-dictionary`** preserves component numbers
+  when a schema skips or reorders them. Regenerate dictionaries from
+  affected schemas to place each component type at its declared position.
+
+- **`hl7-2-from-er7-into-xml`** keeps subcomponent separators as text
+  inside schema-declared primitives. For example, `--schema-shape` writes
+  `A&B` as `<CX.1>A&amp;B</CX.1>` for an identifier's text component.
+
+- **`hl7-2-from-er7-into-xml`** preserves carriage returns in field text
+  when the generated XML is read by a parser. Previously both CR and CRLF
+  were read back as a single LF.
+
+- The typed JSON converters preserve a pair of literal quotation marks
+  through an ER7 round trip, including in repetitions and composite fields.
+  Previously the converters could turn that text into an explicit null.
+
+- **`hl7-2-from-er7-into-json`** now detects segment reordering in grouped
+  messages, including ADT_A01 roles on either side of PV1. The library and
+  `--require-order` also check local segment names using their emitted JSON keys.
+
 ## 2026-11-25, eleventh release
+
+**Prepared but not published.** These changes ship in the twelfth release.
 
 Eleven crates release. `hl7-2` takes a minor bump to 0.4.0 because it carries
 the breaking changes listed below. Every crate that raises its `hl7-2`

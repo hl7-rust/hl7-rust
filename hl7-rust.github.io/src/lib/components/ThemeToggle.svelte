@@ -1,7 +1,7 @@
 <script lang="ts">
   /**
    * Light/dark switch — thin site wiring around the published
-   * lily-design-system-svelte-theme-picker package (icon button, WAI-ARIA
+   * @lilydesignsystem/svelte-theme-picker package (icon button, WAI-ARIA
    * APG listbox, localStorage persistence) instead of a hand-rolled toggle.
    *
    * THEMES and the attribute-based, multi-stylesheet convention it
@@ -19,7 +19,7 @@
    * choice, the way the pure-CSS fallback used to — an explicit choice,
    * once resolved, is what every other themed site does too.)
    */
-  import { ThemePicker } from 'lily-design-system-svelte-theme-picker';
+  import { ThemePicker } from '@lilydesignsystem/svelte-theme-picker';
   import { THEMES } from '#lib/data/theme.js';
 </script>
 

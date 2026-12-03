@@ -11,15 +11,15 @@ toolchain the code in this workspace may assume.
 
 - Let `1.N.0` be the latest stable Rust release published by the Rust project.
 - The MSRV MUST be `1.(N-2).0`.
-- Code, tests, benchmarks, fuzz targets, and examples MUST compile with the
-  MSRV toolchain. A language or standard-library feature stabilized after the
-  MSRV MUST NOT be used.
+- Code, tests, benchmarks, and examples in the workspace MUST compile with
+  the MSRV toolchain. A language or standard-library feature stabilized after
+  the MSRV MUST NOT be used.
 - Only the minor version is pinned. Patch releases of the MSRV minor version
   (`1.(N-2).x`) are all acceptable; the recorded value uses `.0`.
 - Pre-release channels (beta, nightly) are never the MSRV and MUST NOT be
-  required by any workspace target, including the fuzz targets — see
-  [rust-fuzz/index.md](../rust-fuzz/index.md), which keeps the nightly-only fuzz crates outside
-  the workspace precisely so this rule holds.
+  required by any workspace target. Standalone fuzz crates live outside the
+  workspace (see [rust-fuzz/index.md](../rust-fuzz/index.md)) because running
+  `libfuzzer-sys` requires nightly sanitizer instrumentation.
 
 ## Where the MSRV is recorded
 
@@ -76,6 +76,6 @@ uses their own nightly workflow.
 
 ## Current value
 
-The repository pins Rust **1.100.0** for development and **1.98** as the
+The repository pins Rust **1.100.1** for development and **1.98** as the
 workspace MSRV. The release rule above determines when those pins need to
 move. [Development toolchain](../../rust-toolchain.toml) · [Workspace manifest](../../Cargo.toml)

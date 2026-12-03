@@ -7,7 +7,7 @@
    * Lily's WarningCallout.
    */
   import type { Snippet } from 'svelte';
-  import { InformationCallout, WarningCallout } from 'lily-design-system-svelte-headless';
+  import { InformationCallout, WarningCallout } from '@lilydesignsystem/svelte-headless';
 
   let {
     type = 'note',
