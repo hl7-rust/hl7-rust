@@ -16,7 +16,7 @@ categories = ["encoding", "parser-implementations"]
 # want v2 with no umbrella indirection.
 serde-hl7-v2 = { version = "0.2.0", path = "../serde-hl7-v2", optional = true }
 # Serde support for HL7 v3, re-exported as `serde_hl7::v3`, same reasoning.
-serde-hl7-v3 = { version = "0.1.2", path = "../serde-hl7-v3", optional = true }
+serde-hl7-v3 = { version = "0.2.0", path = "../serde-hl7-v3", optional = true }
 
 [features]
 # Both standards on by default, mirroring the `hl7` umbrella crate, which

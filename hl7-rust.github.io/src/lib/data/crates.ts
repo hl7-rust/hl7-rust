@@ -105,7 +105,7 @@ export const CRATES: Crate[] = [
     summary:
       'The Reference Information Model backbone classes, the data types they are built from, and the three-level message envelope — a foundation, not a complete implementation. It is the part of v3 that is the same in every domain, which is what CDA and national registries such as NHS England’s Personal Demographics Service are built on.',
     category: 'core',
-    version: '0.2.1',
+    version: '0.3.0',
     spec: true,
     features: [
       { name: 'derive', default: false, effect: 'Adds `#[derive(FromElement)]`; pulls in `hl7-3-derive`.' }
@@ -179,7 +179,7 @@ export const CRATES: Crate[] = [
     summary:
       'The inverse of the crate above, and it needs no HL7 v2.5 dictionary at all: every element name the forward crate writes already carries its own position as the number after the last dot, so reversal is a purely structural rebuild.',
     category: 'conversion',
-    version: '0.7.2',
+    version: '0.8.0',
     spec: true,
     binary: 'hl7-2-from-xml-into-er7',
     dependencies: ['er7', 'hl7-2-xml-lite-helper'],
@@ -193,7 +193,7 @@ export const CRATES: Crate[] = [
     summary:
       'There is no official "v2.json" to target, so this crate defines its own mapping — designed to preserve everything v2.xml preserves while using idiomatic JSON (real arrays, real `null`) instead of XML’s constructs. Same ER7 parser, same data-type tables, and same grammars as the XML sibling.',
     category: 'conversion',
-    version: '0.5.3',
+    version: '0.6.0',
     spec: true,
     binary: 'hl7-2-from-er7-into-json',
     dependencies: ['er7'],
@@ -207,7 +207,7 @@ export const CRATES: Crate[] = [
     summary:
       'The inverse of the JSON forward crate, on the same position-carries-the-name principle as the XML reverse crate, plus a minimal dependency-free JSON reader covering the full RFC 8259 grammar.',
     category: 'conversion',
-    version: '0.5.2',
+    version: '0.6.0',
     spec: true,
     binary: 'hl7-2-from-json-into-er7',
     dependencies: ['er7'],
@@ -221,7 +221,7 @@ export const CRATES: Crate[] = [
     summary:
       'Map a struct’s fields to HL7 v2 message paths once, in the type definition, instead of writing the same accessor calls at every call site. You do not depend on this crate directly — it arrives through `hl7-2`’s `derive` feature, which is what keeps the default `hl7-2` build to exactly one dependency.',
     category: 'tooling',
-    version: '0.2.1',
+    version: '0.3.0',
     spec: false,
     dependencies: ['proc-macro2', 'quote', 'syn'],
     related: ['hl7-2', 'hl7-3-derive']
@@ -234,7 +234,7 @@ export const CRATES: Crate[] = [
     summary:
       'Maps struct fields to XML element attributes and children. Like its v2 cousin it arrives through a feature rather than a direct dependency; an absent attribute reads as that field’s `Default`, while a present but malformed value returns `Error::InvalidValue`.',
     category: 'tooling',
-    version: '0.2.1',
+    version: '0.3.0',
     spec: false,
     dependencies: ['proc-macro2', 'quote', 'syn'],
     related: ['hl7-3', 'hl7-2-derive']
@@ -261,7 +261,7 @@ export const CRATES: Crate[] = [
     summary:
       'Elements, attributes, text, and nesting, for documents whose shape you already know. It exists because three crates in this family had each written their own version of exactly this, and three copies of a parser is three places for a bug. Namespace prefixes are ignored rather than resolved — deliberately.',
     category: 'tooling',
-    version: '0.2.1',
+    version: '0.2.2',
     spec: true,
     dependencies: [],
     related: ['hl7-2-soap', 'hl7-3-soap', 'hl7-2-from-xml-into-er7', 'hl7-2-from-xsd-into-json-dictionary']
@@ -304,7 +304,7 @@ export const CRATES: Crate[] = [
     summary:
       'A Serde wrapper for every public `hl7-3` type — the three-level envelope, the six RIM backbone classes, the data types, and the raw XML element tree beneath them — with keys that are HL7 v3\'s own attribute and element names. Every value round-trips to an equal value; `Strict<T>` catches an unknown key at any depth. Two dependencies, `serde` and `hl7-3`.',
     category: 'serde',
-    version: '0.1.2',
+    version: '0.2.0',
     spec: true,
     dependencies: ['serde', 'hl7-3'],
     related: ['serde-hl7', 'hl7-3', 'hl7-2-xml-lite-helper']

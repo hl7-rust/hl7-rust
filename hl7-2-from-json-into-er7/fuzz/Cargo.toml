@@ -18,7 +18,7 @@ cargo-fuzz = true
 libfuzzer-sys = "0.4"
 hl7-2-from-json-into-er7 = { path = ".." }
 hl7-2-from-er7-into-json = { path = "../../hl7-2-from-er7-into-json" }
-er7 = "0.3.0"
+er7 = "0.4.0"
 
 [[bin]]
 name = "convert"

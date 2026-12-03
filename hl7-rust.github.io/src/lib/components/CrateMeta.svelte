@@ -7,7 +7,7 @@
    * Everything here is read from the catalog in $lib/data/crates.ts, so a crate
    * page cannot drift out of step with the crate list.
    */
-  import { Badge, Table, TableBody, TableHead, TableRow, TableTD, TableTH } from 'lily-design-system-svelte-headless';
+  import { Badge, Table, TableBody, TableHead, TableRow, TableTD, TableTH } from '@lilydesignsystem/svelte-headless';
   import {
     CATEGORIES,
     CRATES,

@@ -1,5 +1,10 @@
 # HL7® v2
 
+[![crates.io](https://img.shields.io/crates/v/hl7-2.svg)](https://crates.io/crates/hl7-2)
+[![docs.rs](https://img.shields.io/docsrs/hl7-2)](https://docs.rs/hl7-2)
+[![CI](https://github.com/hl7-rust/hl7-rust/actions/workflows/ci.yml/badge.svg)](https://github.com/hl7-rust/hl7-rust/actions/workflows/ci.yml)
+[![license](https://img.shields.io/crates/l/hl7-2.svg)](https://github.com/hl7-rust/hl7-rust/blob/main/LICENSE.md)
+
 > HL7®, and FHIR® are the registered trademarks of Health Level Seven International and their use of these trademarks does not constitute an endorsement by HL7.
 >
 > This project uses the HL7® name in its package names, its organization
@@ -123,7 +128,7 @@ the library. A `Raw` field keeps the whole parsed message beside the typed
 data, so the fallback is a method call. Requires the `derive` feature:
 
 ```toml
-hl7-2 = { version = "0.3", features = ["derive"] }
+hl7-2 = { version = "0.4", features = ["derive"] }
 ```
 
 ## Walkthrough: from a message you have never seen to a typed struct

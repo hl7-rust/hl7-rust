@@ -179,7 +179,7 @@ the receiver should clear it. So:
 - `<HD.2/>` and `<HD.2></HD.2>` reconstruct as an **empty** value — a
   position that exists and carries nothing.
 - `<HD.2>""</HD.2>` reconstructs as the **explicit null** `""`, which is
-  simply its text surviving §3.4 unchanged (`""` holds no delimiter and no
+  simply its text kept unchanged by §3.4 (`""` holds no delimiter and no
   escape character, so there is nothing to re-escape).
 
 Before this rule, an empty element became the explicit null. That is the encoding

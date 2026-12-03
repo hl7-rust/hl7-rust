@@ -379,6 +379,11 @@ fn trailing_index(name: &str) -> Option<usize> {
 /// re-escaped as data, because emitting it raw would produce ER7 the next
 /// reader cannot parse.
 fn to_raw(text: &str, separators: &Separators) -> String {
+    if text == er7::message::NULL {
+        // The XML Encoding Rules write the explicit null as this text
+        // (spec §3.3a). `escape` would encode it as the data `\X2222\`.
+        return text.to_string();
+    }
     let mut out = String::with_capacity(text.len());
     for token in escapes(text, separators) {
         if is_passthrough_escape(token, separators) {

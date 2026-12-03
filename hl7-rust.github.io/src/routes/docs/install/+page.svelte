@@ -39,7 +39,7 @@ cargo add serde-hl7-v2`;
 hl7 = { version = "0.3", features = ["derive"] }
 
 # Or, taking v2 directly:
-hl7-2 = { version = "0.3", features = ["derive"] }`;
+hl7-2 = { version = "0.4", features = ["derive"] }`;
 
   const mllp = `# Everything: framing, streaming, transport, acknowledgement
 cargo add hl7-2-mllp

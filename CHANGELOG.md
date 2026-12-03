@@ -18,7 +18,44 @@ The full release runbook — the inter-crate version-requirement check, the
 tag-and-sign step, and who may decide a release is warranted — is
 [`spec/release-process/index.md`](spec/release-process/index.md).
 
-## Unreleased
+## 2026-12-03, twelfth release
+
+All seventeen crates release. This release also carries everything listed
+under the eleventh release below, which was prepared but never published.
+
+| Crate | Version |
+|---|---|
+| `hl7` | 0.3.0 |
+| `hl7-2` | 0.4.0 |
+| `hl7-2-derive` | 0.3.0 |
+| `hl7-2-from-er7-into-json` | 0.6.0 |
+| `hl7-2-from-er7-into-xml` | 0.8.0 |
+| `hl7-2-from-json-into-er7` | 0.6.0 |
+| `hl7-2-from-xml-into-er7` | 0.8.0 |
+| `hl7-2-from-xsd-into-json-dictionary` | 0.2.2 |
+| `hl7-2-mllp` | 0.3.0 |
+| `hl7-2-soap` | 0.2.2 |
+| `hl7-2-xml-lite-helper` | 0.2.2 |
+| `hl7-3` | 0.3.0 |
+| `hl7-3-derive` | 0.3.0 |
+| `hl7-3-soap` | 0.2.2 |
+| `serde-hl7` | 0.2.0 |
+| `serde-hl7-v2` | 0.2.0 |
+| `serde-hl7-v3` | 0.2.0 |
+
+### Security
+
+Upgrade is recommended for anything that handles input from another system.
+
+- Redacted diagnostics could repeat message text from a malformed segment
+  name.
+- The JSON and XML to ER7 converters could let a value or name add fields
+  or segments to their output.
+- `hl7-2` writers, MLLP acknowledgements, and SOAP response evaluation now
+  reject input that could inject delimiters or frame bytes, or be read as
+  accepted when it is ambiguous.
+- Allocation and recursion limits were added to the dictionary, XSD, XML,
+  MLLP, and Serde readers.
 
 ### Changed (breaking)
 
@@ -70,12 +107,14 @@ tag-and-sign step, and who may decide a release is warranted — is
 
 - **`hl7-2`, `hl7-2-from-er7-into-json`, `hl7-2-from-er7-into-xml`,
   `hl7-2-from-json-into-er7`, `hl7-2-from-xml-into-er7`**: the `er7`
-  requirement moves from 0.2.2 to 0.3.0, which is across `er7`'s own breaking
-  boundary. Each crate re-exports `er7` or exposes its types
-  (`er7::Message`, `er7::RenderOptions`), so each takes a minor bump at
-  release, as does any crate that re-exports one of them (`hl7`,
-  `hl7-2-mllp`, `serde-hl7-v2`). `er7` 0.3.0 has no API or behavior change;
-  it raises its MSRV to Rust 1.98, which this workspace already requires.
+  requirement moves from 0.2.2 to 0.4.0. Each crate re-exports `er7` or
+  exposes its types, so each takes a minor bump, as does any crate that
+  re-exports one of them. From `er7` 0.4.0, text that is exactly two
+  quotation marks is escaped as `\X2222\` rather than written as an explicit
+  null, and an MSH-2 with more than five encoding characters is rejected.
+
+- **`hl7-2-derive`** rejects a malformed `#[hl7("...")]` path at compile
+  time, and **`serde-hl7-v3`** takes `hl7-3` 0.3.0.
 
 - **`hl7-3`**: `FromElement::from_element` now returns
   `Result<Self, Error>`, and `FromElementValue::from_attribute` /
@@ -130,6 +169,8 @@ tag-and-sign step, and who may decide a release is warranted — is
   `--require-order` also check local segment names using their emitted JSON keys.
 
 ## 2026-11-25, eleventh release
+
+**Prepared but not published.** These changes ship in the twelfth release.
 
 Eleven crates release. `hl7-2` takes a minor bump to 0.4.0 because it carries
 the breaking changes listed below. Every crate that raises its `hl7-2`

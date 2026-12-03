@@ -566,18 +566,36 @@ exist). Items not already covered above or elsewhere in this file:
       checks MSH-7 type, validation, and round trips across all 14 releases.
 - [ ] Performance regression tests and memory-usage benchmarks (record in
       `spec/benchmark/`).
-- [ ] Security review checklist for new features. (`cargo-deny` and SBOM
+- [x] Security review checklist for new features (2026-12-03,
+      `CONTRIBUTING.md`). (`cargo-deny` and SBOM
       generation already run in CI; `security.txt` landed 2026-11-27 at
       `hl7-rust.github.io/static/.well-known/security.txt`, **expiring
       2027-05-27 — refresh it before then** — and not yet verified served
       once the site is published.)
 - [ ] Website: in-browser "paste a message, see the parse" demo, glossary,
       "which crate do I need?" decision tree, expanded FAQ.
-- [ ] README badges (CI, crates.io, docs.rs, license) on each crate.
-- [ ] Maintainer onboarding checklist and ADRs for major design choices.
+- [x] README badges (CI, crates.io, docs.rs, license) on each crate
+      (2026-12-03).
+- [x] Maintainer onboarding checklist (2026-12-03, `MAINTAINERS.md`).
+- [ ] ADRs for major design choices.
 - [ ] Async MLLP and WebAssembly exploration (low priority).
 - Promotion items (outreach, curated lists, Show HN, etc.) stay gated on
   trademark resolution per `help/outreach/index.md`; not re-listed here.
+
+### Follow-ups from the 2026-11-30 audit and 2026-12-03 update
+
+The audit's findings are fixed and released in the twelfth release. Left:
+
+- [ ] Redesign the SOAP WSDL wire contracts (maintainer sign-off).
+- [ ] Clinical review of `oru_r01` samples and
+      `request-prpa-in201305uv02.xml`.
+- [ ] Fuzz targets for the MLLP framer, `hl7_2::parse`/`validate`, both SOAP
+      crates, and the Serde crates.
+- [ ] Move `hl7-2-from-er7-into-json` onto `hl7_2::Dictionary`.
+- [ ] Re-measure `BENCHMARKS.md` on an idle machine. The 2026-12-03
+      `make test-benchmarks` run passed, but under load, so no figure moved.
+- [ ] Four converter versions published 2026-11-15 have no tags.
+- [ ] Move to TypeScript 7 on the site once `svelte-check` supports it.
 
 ## Work in progress (handoff 2026-11-20)
 

@@ -21,6 +21,13 @@ readers rather than for a repository, is at
 | HL7® FHIR® standard | Not implemented |
 | License | MIT OR Apache-2.0 OR BSD-3-Clause OR GPL-2.0-only OR GPL-3.0-only OR OGL-UK-3.0 OR CC-BY-SA-4.0 |
 
+## 2026-12-03 — Security hardening across all seventeen crates
+
+A full release that fixes injection, redaction, validation, SOAP
+correlation, and resource-limit defects, and moves to `er7` 0.4.0. It
+includes breaking changes; read [`CHANGELOG.md`](CHANGELOG.md) before
+upgrading, and upgrade if you handle input from another system.
+
 ## 2026-09-10 — Serde support, as three opt-in crates
 
 `serde-hl7-v2`, `serde-hl7-v3`, and the `serde-hl7` umbrella, each at

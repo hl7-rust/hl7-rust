@@ -1,5 +1,10 @@
 # HL7® message tooling implementation using Rust
 
+[![crates.io](https://img.shields.io/crates/v/hl7.svg)](https://crates.io/crates/hl7)
+[![docs.rs](https://img.shields.io/docsrs/hl7)](https://docs.rs/hl7)
+[![CI](https://github.com/hl7-rust/hl7-rust/actions/workflows/ci.yml/badge.svg)](https://github.com/hl7-rust/hl7-rust/actions/workflows/ci.yml)
+[![license](https://img.shields.io/crates/l/hl7.svg)](https://github.com/hl7-rust/hl7-rust/blob/main/LICENSE.md)
+
 A Cargo workspace: parse, navigate, validate, modify, and render Health
 Level Seven (HL7) messages in Rust. One crate per layer, one module per
 standard.

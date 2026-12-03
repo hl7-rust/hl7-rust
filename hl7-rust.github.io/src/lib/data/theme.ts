@@ -13,7 +13,7 @@
  * request on switch, and adding a theme later means adding a stylesheet
  * and a slug here, not rewiring how switching works.
  *
- * lily-design-system-svelte-theme-picker's own model doesn't assume
+ * @lilydesignsystem/svelte-theme-picker's own model doesn't assume
  * this: its API is built around fetching one theme's stylesheet on
  * demand and swapping it in. ThemeToggle.svelte uses THEMES below to
  * drive the picker, but points its `themesUrl` at placeholder files

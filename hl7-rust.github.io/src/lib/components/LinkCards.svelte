@@ -4,7 +4,7 @@
    * documentation hub, a guide index, and the crate list all look and behave
    * the same way.
    */
-  import { Card } from 'lily-design-system-svelte-headless';
+  import { Card } from '@lilydesignsystem/svelte-headless';
   import type { NavLink } from '#lib/data/navigation.js';
 
   let {

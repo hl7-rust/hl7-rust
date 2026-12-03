@@ -114,11 +114,11 @@ src/lib/components/CrateMeta.svelte  The facts panel on a crate page.
 src/lib/components/Callout.svelte    Note and warning.
 src/lib/components/LinkCards.svelte  The card grid every index page uses.
 src/lib/components/ThemeToggle.svelte     Site wiring around the published
-                                          lily-design-system-svelte-theme-picker.
+                                          @lilydesignsystem/svelte-theme-picker.
 src/lib/components/TextSizeControl.svelte Site wiring around the published
-                                          lily-design-system-svelte-text-size-picker.
+                                          @lilydesignsystem/svelte-text-size-picker.
 src/lib/components/ShareControl.svelte    Site wiring around the published
-                                          lily-design-system-svelte-share-picker.
+                                          @lilydesignsystem/svelte-share-picker.
 
 static/lily-light.css            Lily "light" theme, copied verbatim from
                                  lily-design-system/themes/light.css.
@@ -190,7 +190,7 @@ stylesheet. `$lib/data/theme.ts` names this convention and is where `THEMES`
 lives; add a theme by adding a stylesheet there and a slug to `THEMES`, not by
 changing how switching works. See that file's own comment for why
 `ThemeToggle`'s `themesUrl` points at placeholder files under `static/themes/`
-rather than real theme CSS — the published `lily-design-system-svelte-theme-picker`
+rather than real theme CSS — the published `@lilydesignsystem/svelte-theme-picker`
 package's own model assumes one theme fetched on demand, which this site's
 convention deliberately does not use.
 

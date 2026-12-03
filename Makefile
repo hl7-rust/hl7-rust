@@ -76,7 +76,7 @@ github-pages: github-pages-remote
 ci-minimum-supported-rust-version:
 	bin/make-ci-minimum-supported-rust-version
 
-# Enforce the workspace coverage floor with cargo-llvm-cov.
+# Enforce the workspace coverage floor with cargo-tarpaulin.
 .PHONY: test-coverage
 test-coverage:
 	bin/test-coverage

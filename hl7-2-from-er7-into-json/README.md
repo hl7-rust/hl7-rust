@@ -1,5 +1,10 @@
 # HL7® v2 from ER7 into JSON
 
+[![crates.io](https://img.shields.io/crates/v/hl7-2-from-er7-into-json.svg)](https://crates.io/crates/hl7-2-from-er7-into-json)
+[![docs.rs](https://img.shields.io/docsrs/hl7-2-from-er7-into-json)](https://docs.rs/hl7-2-from-er7-into-json)
+[![CI](https://github.com/hl7-rust/hl7-rust/actions/workflows/ci.yml/badge.svg)](https://github.com/hl7-rust/hl7-rust/actions/workflows/ci.yml)
+[![license](https://img.shields.io/crates/l/hl7-2-from-er7-into-json.svg)](https://github.com/hl7-rust/hl7-rust/blob/main/LICENSE.md)
+
 > HL7®, and FHIR® are the registered trademarks of Health Level Seven International and their use of these trademarks does not constitute an endorsement by HL7.
 >
 > This project uses the HL7® name in its package names, its organization

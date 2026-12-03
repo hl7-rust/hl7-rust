@@ -8,7 +8,7 @@
    * highlight in an HL7 sample is worse than none, because `|^~\&` and `\X0A\`
    * are values, not punctuation.
    */
-  import { ClipboardCopyButton, CodeBlock } from 'lily-design-system-svelte-headless';
+  import { ClipboardCopyButton, CodeBlock } from '@lilydesignsystem/svelte-headless';
 
   let {
     code,

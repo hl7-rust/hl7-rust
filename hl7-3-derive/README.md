@@ -1,5 +1,10 @@
 # HL7® v3 derive
 
+[![crates.io](https://img.shields.io/crates/v/hl7-3-derive.svg)](https://crates.io/crates/hl7-3-derive)
+[![docs.rs](https://img.shields.io/docsrs/hl7-3-derive)](https://docs.rs/hl7-3-derive)
+[![CI](https://github.com/hl7-rust/hl7-rust/actions/workflows/ci.yml/badge.svg)](https://github.com/hl7-rust/hl7-rust/actions/workflows/ci.yml)
+[![license](https://img.shields.io/crates/l/hl7-3-derive.svg)](https://github.com/hl7-rust/hl7-rust/blob/main/LICENSE.md)
+
 > HL7®, and FHIR® are the registered trademarks of Health Level Seven International and their use of these trademarks does not constitute an endorsement by HL7.
 >
 > This project uses the HL7® name in its package names, its organization
@@ -14,7 +19,7 @@ You do not depend on this crate directly. `hl7-3` re-exports the macro
 behind its `derive` feature:
 
 ```toml
-hl7-3 = { version = "0.2", features = ["derive"] }
+hl7-3 = { version = "0.3", features = ["derive"] }
 ```
 
 Keeping the macro in a crate of its own is what lets the default build of
