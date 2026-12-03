@@ -48,6 +48,8 @@ jobs:
         uses: actions/upload-pages-artifact@v5
         with:
           path: build/
+          # .well-known/security.txt is in a dot-directory.
+          include-hidden-files: true
 
   deploy:
     needs: build
