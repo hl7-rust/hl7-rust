@@ -6,14 +6,8 @@ coverage alone proves correctness.
 
 ## 1. Required threshold
 
-Workspace line coverage MUST be at least **99.5%** with every workspace feature
-enabled, as measured by `cargo-tarpaulin`. CI MUST fail below that floor.
-
-The floor was 100% under `cargo-llvm-cov` until 2026-12-03, when the maintainer
-directed the move to `cargo-tarpaulin`. The first tarpaulin measurement covered
-5,455 of 5,479 lines: **99.56%**. Tarpaulin counts lines differently, and it
-reports procedural-macro code, which runs at compile time, as uncovered. The two
-figures are therefore not comparable. The history below is llvm-cov history.
+Workspace line coverage MUST be **100%** with every workspace feature
+enabled. CI MUST fail when the measured value is below that threshold.
 
 The first conforming measurement, on 2026-11-19, covered 8,529 of 8,964
 lines: **95.15%**.
@@ -28,26 +22,43 @@ covered 9,540 of 9,540 lines: **100.00%**.
 
 ## 2. Denominator
 
-The denominator is every line `cargo-tarpaulin` instruments in the workspace,
-including libraries, binaries, and procedural macros. Files below a `tests/`,
-`benches/`, `examples/`, or `fuzz/` directory are excluded by path. Unit-test
-modules written inside a `src/` file are handled as tarpaulin handles them by
-default.
+The denominator is every distinct instrumented line in every Rust source file
+in the Cargo workspace, including libraries, binaries, and procedural macros.
+Files below a `tests/`, `benches/`, or `examples/` directory are excluded by
+path. Unit-test modules written inside a `src/` file remain part of that file
+and therefore remain in the denominator.
 
-The gate measures lines, not regions, functions, or branches.
+Rust can compile the same physical source line into several compilation units,
+particularly for generic code, procedural macros, and a library that has both
+unit and integration tests. LCOV records for the same source path and line
+number are therefore unioned: the line is covered when any instrumented copy
+executes. This prevents compiler compilation strategy from changing the
+denominator or treating one source line as several source lines.
+
+The gate measures lines, not regions, functions, or branches. Those other
+figures remain useful diagnostics but are not release thresholds.
 
 ## 3. Reproducible command
 
-Use `cargo-tarpaulin` 0.37.6 with the LLVM engine and the toolchain pinned in
-`rust-toolchain.toml`:
+Use `cargo-llvm-cov` 0.9.1 with Rust 1.100.1. Start from a clean instrumented
+target so profiles or objects produced under a different path mapping cannot
+be merged into the report:
 
 ```sh
-./bin/test-coverage   # or: make test-coverage
+./bin/test-coverage
 ```
 
-The script pins its own target directory and disables compiler-cache wrappers,
-which can remap source paths. CI runs the same script on every push and pull
-request. The LCOV report is written to `target/tarpaulin/lcov.info`.
+The script starts from a clean instrumented target, produces LCOV with
+`cargo llvm-cov --workspace --all-features`, unions records by source path and
+line number, and fails unless every distinct line has a nonzero execution
+count.
+
+An environment that sets a compiler cache wrapper MUST disable that wrapper
+unless the wrapper is known to preserve coverage source paths. This workspace's
+`kache` wrapper remaps cached source paths, so `bin/test-coverage` disables
+`RUSTC_WRAPPER` for the clean measurement.
+
+CI runs the same clean build and threshold on every push and pull request.
 
 ---
 

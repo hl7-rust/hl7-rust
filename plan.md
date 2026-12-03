@@ -168,8 +168,7 @@ The cross-platform CI job passed on Windows and macOS. It covers file and
 stdin conversion, CR and CRLF rendering, and a loopback MLLP exchange with
 default features. The installation guide records only those tested surfaces.
 
-Workspace line coverage is now enforced at 99.5% or more of lines (cargo-tarpaulin since
-2026-12-03; 100% of distinct lines under cargo-llvm-cov before that)
+Workspace line coverage is now enforced at 100% distinct shipped source lines
 with all features enabled from a clean instrumented target; tests, benches,
 and examples are excluded from the denominator by path.
 [Coverage contract](spec/test-coverage/index.md)

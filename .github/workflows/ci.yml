@@ -120,7 +120,7 @@ jobs:
         run: cargo check --locked --workspace --all-targets --all-features
 
   coverage:
-    name: workspace line coverage (99.5% required)
+    name: workspace line coverage (100% required)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -131,11 +131,11 @@ jobs:
           toolchain: "1.100.1"
       - uses: Swatinem/rust-cache@v2
         with:
-          key: cargo-tarpaulin-0.37.6
+          key: cargo-llvm-cov-0.9.1
           cache-targets: false
-      - name: Install cargo-tarpaulin 0.37.6
-        run: cargo install cargo-tarpaulin --version 0.37.6 --locked
-      - name: Enforce 99.5% workspace line coverage
+      - name: Install cargo-llvm-cov 0.9.1
+        run: cargo install cargo-llvm-cov --version 0.9.1 --locked
+      - name: Enforce 100% workspace line coverage
         run: ./bin/test-coverage
 
   interoperability:

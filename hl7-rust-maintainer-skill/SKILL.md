@@ -111,7 +111,7 @@ cargo rustdoc -p <crate> --lib -- -W missing-docs   # per crate — root is a vi
 cargo +1.98 check --workspace --all-targets   # the MSRV floor (moves with the policy)
 ./bin/check-trademarks                        # HL7®/FHIR®/CDA® fair-use rules, T1–T3
 ./bin/check-docs                              # doc size budget + relative-link integrity
-./bin/test-coverage                           # at least 99.5% line coverage (cargo-tarpaulin)
+./bin/test-coverage                           # 100% distinct shipped source line coverage
 ```
 
 Touched `hl7-rust.github.io/`? Run its own two gates from inside that
@@ -226,7 +226,7 @@ or trademark posture stay the maintainer's call, never delegated.
 ## What CI actually gates
 
 `.github/workflows/ci.yml`: `cargo fmt --check` / `clippy` / `test` / `rustdoc`
-(`checks`), at least 99.5% line coverage (`coverage`), cross-platform
+(`checks`), 100% distinct source line coverage (`coverage`), cross-platform
 macOS/Windows regressions (`interoperability`), a full workspace `cargo check`
 pinned to the MSRV toolchain (`msrv`), `bin/check-trademarks` (`trademarks`),
 `bin/check-docs` (`docs`), a CycloneDX SBOM generated per crate (`sbom`,

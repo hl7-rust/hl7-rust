@@ -81,7 +81,7 @@ RUSTDOCFLAGS="-W missing-docs -D warnings" \
   cargo doc --locked --workspace --all-features --no-deps --lib
                                           # every public item documented
 cargo +1.98 check --workspace --all-targets   # the MSRV floor
-./bin/test-coverage                       # at least 99.5% of lines (cargo-tarpaulin)
+./bin/test-coverage                       # 100% of distinct source lines
 ```
 
 The MSRV floor is current stable minus two releases, so the exact
