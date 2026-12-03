@@ -571,8 +571,8 @@ exist). Items not already covered above or elsewhere in this file:
       `CONTRIBUTING.md`). (`cargo-deny` and SBOM
       generation already run in CI; `security.txt` landed 2026-11-27 at
       `hl7-rust.github.io/static/.well-known/security.txt`, **expiring
-      2027-05-27 — refresh it before then** — and not yet verified served
-      once the site is published.)
+      2027-05-27 — refresh it before then** — and verified served on
+      2026-12-03.)
 - [ ] Website: in-browser "paste a message, see the parse" demo, glossary,
       "which crate do I need?" decision tree, expanded FAQ.
 - [x] README badges (CI, crates.io, docs.rs, license) on each crate
