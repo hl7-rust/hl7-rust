@@ -512,7 +512,8 @@ not yet published: crates.io still serves `hl7-2` 0.3.3). Each finding
 below was re-checked against the source before being listed here; the
 audit file itself was removed once its content lived here.
 
-- [ ] **Release evidence gaps the audit could not close** — record
+- [x] **Release evidence gaps the audit could not close** (closed
+      2026-12-03, see Twelfth release) — record
       hosted-CI status and `cargo package --workspace` verification (offline
       verification hit a temporary-registry hash error) in the release
       record before publishing.
@@ -596,6 +597,16 @@ The audit's findings are fixed and released in the twelfth release. Left:
       `make test-benchmarks` run passed, but under load, so no figure moved.
 - [ ] Four converter versions published 2026-11-15 have no tags.
 - [ ] Move to TypeScript 7 on the site once `svelte-check` supports it.
+
+### Twelfth release (2026-12-03)
+
+- [x] All 17 crates published from commit `8c6b8ed` (CI and security green),
+      at the maintainer's direction; versions in `CHANGELOG.md`.
+      `cargo publish --workspace --dry-run` verified every package first.
+      17 signed `<crate>-v<version>` tags pushed. Site deployed.
+- [ ] This release changed PHI-handling code (diagnostic redaction). The
+      maintainer directed the release; review that change after the fact, per
+      `spec/release-process/index.md`.
 
 ## Work in progress (handoff 2026-11-20)
 
