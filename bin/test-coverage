@@ -1,6 +1,8 @@
 #!/bin/sh
 set -eu
 
+cd "$(dirname "$0")/.."
+
 # cargo-llvm-cov's summary can count one source line more than once when Rust
 # compiles it into several test or generic compilation units.  The workspace
 # specification instead defines coverage over distinct shipped source lines,
@@ -40,6 +42,9 @@ awk '
     for (key in seen) {
       if (hits[key] > 0) {
         covered++
+      } else {
+        split(key, parts, SUBSEP)
+        uncovered[uncovered_count++] = parts[1] ":" parts[2]
       }
     }
     if (total == 0) {
@@ -49,6 +54,9 @@ awk '
     printf "workspace source line coverage: %d/%d (%.2f%%)\n", \
       covered, total, 100 * covered / total
     if (covered != total) {
+      for (i = 0; i < uncovered_count; i++) {
+        printf "uncovered: %s\n", uncovered[i] > "/dev/stderr"
+      }
       exit 1
     }
   }

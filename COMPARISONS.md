@@ -76,7 +76,7 @@ Where this project differs, stated as trade-offs rather than wins:
 
 The license row decides some evaluations outright. A permissive option
 matters if you are linking into a closed-source product; a copyleft option
-matters if your organisation prefers one. Offering five is how this project
+matters if your organisation prefers one. Offering seven is how this project
 avoids having that conversation with anyone.
 
 ## The other Rust crates
@@ -163,8 +163,7 @@ Stated without adjectives, so each one can be checked:
 Read this before adopting, not after.
 
 1. **You need the HL7® FHIR® standard.** Not implemented here, at all. The
-   umbrella crate
-   reserves a module path and nothing more.
+   umbrella crate does not ship a `fhir` module.
 2. **You need the Clinical Document Architecture**, or a substantial
    HL7 v3 implementation. The v3 crate
    is a foundation — six RIM classes, six data types, a generic envelope —

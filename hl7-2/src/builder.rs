@@ -11,6 +11,7 @@
 //! both are the caller's, because a message that made up its own would be
 //! untraceable and untestable.
 
+use crate::message::{SegmentSelection, encode_text};
 use crate::{Error, Message, Options, Version};
 use std::sync::Arc;
 
@@ -41,6 +42,7 @@ use std::sync::Arc;
 pub struct Builder {
     message: Message,
     failures: Vec<Error>,
+    selection: SegmentSelection,
 }
 
 impl Builder {
@@ -59,12 +61,7 @@ impl Builder {
     /// release. Either would mean the crate shipped a defect; it is
     /// reported, never a panic.
     pub fn new(version: Version) -> Result<Builder, Error> {
-        let header = format!("MSH|^~\\&|||||||||P|{version}");
-        let message = crate::parse_with_options(&header, &Options::new().with_version(version))?;
-        Ok(Builder {
-            message,
-            failures: Vec::new(),
-        })
+        Self::with_dictionary(version, version.dictionary()?)
     }
 
     /// Start a message for `version`, read through `dictionary` — the
@@ -82,10 +79,7 @@ impl Builder {
             .with_version(version)
             .with_dictionary(dictionary);
         let message = crate::parse_with_options(&header, &options)?;
-        Ok(Builder {
-            message,
-            failures: Vec::new(),
-        })
+        Ok(Builder::from_message(message))
     }
 
     /// Start from an existing message, to add to it or answer it.
@@ -94,95 +88,108 @@ impl Builder {
         Builder {
             message,
             failures: Vec::new(),
+            selection: SegmentSelection::ByPath,
         }
     }
 
-    /// Set MSH-9: the message code and trigger event, e.g. `("ADT",
+    /// Replace MSH-9 using the message code and trigger event, e.g. `("ADT",
     /// "A01")`. The structure ID (MSH-9.3) is filled in from the
     /// dictionary, so `ADT^A04` correctly declares `ADT_A01` — but only
     /// for a release whose MSH-9 has a third component (2.3.1 onwards);
     /// 2.1, 2.2, and 2.3 get the two-component form they define.
     #[must_use]
-    pub fn message_type(mut self, code: &str, trigger: &str) -> Builder {
+    pub fn message_type(self, code: &str, trigger: &str) -> Builder {
         let dictionary = self.message.dictionary();
         let has_structure = dictionary
             .field_type("MSH", 9)
             .and_then(|data_type| dictionary.composite_components(data_type))
             .is_some_and(|components| components.len() >= 3);
         let structure = has_structure.then(|| dictionary.structure_id(code, trigger));
-        self = self.set("MSH-9.1", code);
-        self = self.set("MSH-9.2", trigger);
-        match structure {
-            Some(structure) => self.set("MSH-9.3", &structure),
-            None => self,
+        let separators = self.message.separators();
+        let mut field = encode_text(code, separators).into_owned();
+        if !trigger.is_empty() || structure.is_some() {
+            field.push(separators.component);
+            field.push_str(&encode_text(trigger, separators));
+            if let Some(structure) = structure.as_deref() {
+                field.push(separators.component);
+                field.push_str(&encode_text(structure, separators));
+            }
         }
+        self.set_er7("MSH[1]-9", &field)
     }
 
     /// Set MSH-10, the message control ID: the sender's own identifier for
     /// this message, which the receiver echoes in its acknowledgement.
     #[must_use]
     pub fn control_id(self, id: &str) -> Builder {
-        self.set("MSH-10", id)
+        self.set("MSH[1]-10", id)
     }
 
     /// Set MSH-7, the date and time the message was sent, as HL7 writes it
     /// (`YYYYMMDDHHMMSS`, optionally with a fraction and an offset).
     #[must_use]
     pub fn timestamp(self, timestamp: &str) -> Builder {
-        self.set("MSH-7.1", timestamp)
+        self.set("MSH[1]-7", timestamp)
     }
 
     /// Set MSH-3 and MSH-4, the sending application and facility.
     #[must_use]
     pub fn sending(self, application: &str, facility: &str) -> Builder {
-        self.set("MSH-3.1", application).set("MSH-4.1", facility)
+        self.set("MSH[1]-3.1", application)
+            .set("MSH[1]-4.1", facility)
     }
 
     /// Set MSH-5 and MSH-6, the receiving application and facility.
     #[must_use]
     pub fn receiving(self, application: &str, facility: &str) -> Builder {
-        self.set("MSH-5.1", application).set("MSH-6.1", facility)
+        self.set("MSH[1]-5.1", application)
+            .set("MSH[1]-6.1", facility)
     }
 
-    /// Set MSH-11, the processing ID: `P` production, `T` training, `D`
-    /// debugging. A builder starts at `P`.
+    /// Set the processing ID in MSH-11.1 (`P` production, `T` training, or
+    /// `D` debugging), preserving the processing mode in MSH-11.2.
     #[must_use]
     pub fn processing_id(self, id: &str) -> Builder {
-        self.set("MSH-11.1", id)
+        self.set("MSH[1]-11.1", id)
     }
 
-    /// Append an empty segment. Subsequent [`Builder::set`] calls that name
-    /// this segment address this occurrence, because paths without an
-    /// explicit `[n]` mean the first — so add a segment, fill it, then add
-    /// the next.
+    /// Append a segment with [`Message::append_segment`]. Until the next
+    /// `segment` or [`Builder::encode`],
+    /// [`Builder::set`] and [`Builder::set_er7`] write to this occurrence
+    /// when the path names it without an index. An explicit occurrence such
+    /// as `OBX[1]-5` always selects the specified segment.
     #[must_use]
     pub fn segment(mut self, name: &str) -> Builder {
         self.message.append_segment(name);
+        self.selection = SegmentSelection::Appended;
         self
     }
 
     /// Set a value, escaping delimiters in it; see [`Message::set`].
     #[must_use]
-    pub fn set(mut self, path: &str, value: &str) -> Builder {
-        if let Err(error) = self.message.set(path, value) {
-            self.failures.push(error);
-        }
-        self
+    pub fn set(self, path: &str, value: &str) -> Builder {
+        let encoded = encode_text(value, self.message.separators());
+        self.set_er7(path, &encoded)
     }
 
     /// Set a value from text that is already ER7-encoded; see
     /// [`Message::set_er7`].
     #[must_use]
     pub fn set_er7(mut self, path: &str, er7_text: &str) -> Builder {
-        self.failures
-            .extend(self.message.set_er7(path, er7_text).err());
+        self.failures.extend(
+            self.message
+                .set_er7_with_selection(path, er7_text, self.selection)
+                .err(),
+        );
         self
     }
 
     /// Write a [`crate::ToHl7`] value's fields into the message being
-    /// built — struct mode's other direction.
+    /// built. Encoding uses whole-message paths and ends the current segment
+    /// selection, since an encoder can also add or remove segments.
     #[must_use]
     pub fn encode(mut self, value: &impl crate::ToHl7) -> Builder {
+        self.selection = SegmentSelection::ByPath;
         if let Err(error) = value.to_hl7(&mut self.message) {
             self.failures.push(error);
         }
@@ -226,15 +233,16 @@ impl Builder {
 
 /// Build an `ACK` acknowledging `message`, in the release `message` speaks.
 ///
-/// The reply uses the received message's separators and swaps its complete
-/// sending and receiving application and facility fields. MSA-2 echoes the
-/// received control ID so the sender can match the reply to the request.
+/// The reply uses the received message's dictionary and separators. It swaps
+/// the complete sending and receiving application and facility fields and
+/// copies the complete processing ID (MSH-11). MSA-2 echoes the received
+/// control ID so the sender can match the reply to the request.
 /// The caller supplies the reply's own control ID and timestamp.
 ///
 /// # Errors
 ///
 /// [`Error::MissingMsh`] if `message` has no MSH header, which a parsed
-/// message always has; and the errors of [`Builder::new`].
+/// message always has, or an error from [`Builder::with_dictionary`].
 ///
 /// ```
 /// let message = hl7_2::parse("MSH|^~\\&|LAB|L|EPIC|E|20240101||ORU^R01|99|P|2.5\rPID|1")?;
@@ -252,29 +260,32 @@ pub fn acknowledge(
 ) -> Result<Builder, Error> {
     let value = |path: &str| message.get(path).ok().flatten().unwrap_or_default();
     let version = message.version();
-    let mut builder = Builder::new(version)?;
     let received = message.raw().header().ok_or(Error::MissingMsh)?;
+    let mut builder = Builder::with_dictionary(version, message.shared_dictionary())?;
     let reply = builder.message.raw_mut();
     reply.separators = *message.separators();
-    // Copy the delimiter declaration and the swapped routing fields as
-    // parsed ER7, preserving component boundaries and escapes.
-    let header = reply
-        .segments
-        .first_mut()
-        .into_iter()
-        .flat_map(|header| header.fields.iter_mut());
-    for (slot, field) in header.zip([1, 2, 5, 6, 3, 4]) {
-        *slot = received.field(field).cloned().unwrap_or_default();
+    // Copy the parsed fields so that routing identities and the processing
+    // mode retain their original component boundaries and escapes.
+    let header = reply.segments.first_mut().ok_or(Error::MissingMsh)?;
+    for (number, field) in (1..).zip(&mut header.fields) {
+        let source = match number {
+            1 | 2 | 11 => number,
+            3 => 5,
+            4 => 6,
+            5 => 3,
+            6 => 4,
+            _ => continue,
+        };
+        *field = received.field(source).cloned().unwrap_or_default();
     }
-    builder = builder.set("MSH-12", &version.to_string());
+    builder = builder.set("MSH[1]-12", &version.to_string());
     Ok(builder
-        .message_type("ACK", &value("MSH-9.2"))
+        .message_type("ACK", &value("MSH[1]-9.2"))
         .control_id(control_id)
         .timestamp(timestamp)
-        .processing_id(&value("MSH-11.1"))
         .segment("MSA")
         .set("MSA-1", code)
-        .set("MSA-2", &value("MSH-10")))
+        .set("MSA-2", &value("MSH[1]-10")))
 }
 
 #[cfg(test)]
@@ -304,6 +315,61 @@ mod tests {
         // And they parse back to themselves.
         let text = message.to_er7();
         assert_eq!(crate::parse(&text).unwrap().to_er7(), text);
+    }
+
+    #[test]
+    fn header_helpers_always_edit_the_opening_msh() {
+        let message = Builder::new(Version::V2_5)
+            .unwrap()
+            .segment("MSH")
+            .set("MSH-10", "second")
+            .sending("sender", "origin")
+            .receiving("receiver", "destination")
+            .message_type("ACK", "A01")
+            .control_id("first")
+            .timestamp("20260814")
+            .processing_id("T")
+            .build()
+            .unwrap();
+        assert_eq!(
+            message.segment("MSH").unwrap().to_er7(message.separators()),
+            "MSH|^~\\&|sender|origin|receiver|destination|20260814||ACK^A01^ACK|first|T|2.5"
+        );
+        assert_eq!(message.get("MSH[2]-10").unwrap().as_deref(), Some("second"));
+    }
+
+    #[test]
+    fn changing_message_type_replaces_the_entire_field() {
+        for (version, expected_type) in [("2.3", "ADT_A08"), ("2.3.1", "ADT_A08_ADT!S!A01")] {
+            // The component separator is also a literal character in the structure ID.
+            let header = |message_type: &str| {
+                format!("MSH#_%!@#LAB####20260814##{message_type}#CTRL#P#{version}")
+            };
+            let original = crate::parse(&header("ORU_R01_OLD_extra%other")).unwrap();
+            let edited = Builder::from_message(original)
+                .message_type("ADT", "A08")
+                .build()
+                .unwrap();
+            assert_eq!(edited.structure_id(), "ADT_A01", "v{version}");
+            assert_eq!(edited.to_er7(), header(expected_type), "v{version}");
+            assert_eq!(
+                crate::parse(&edited.to_er7()).unwrap().structure_id(),
+                "ADT_A01"
+            );
+        }
+    }
+
+    #[test]
+    fn message_type_escapes_code_and_trigger_as_separate_values() {
+        let edited = Builder::new(Version::V2_5)
+            .unwrap()
+            .message_type("X~Y", "A^B")
+            .build()
+            .unwrap();
+        let reread = crate::parse(&edited.to_er7()).unwrap();
+        assert_eq!(reread.get("MSH-9.1").unwrap().as_deref(), Some("X~Y"));
+        assert_eq!(reread.get("MSH-9.2").unwrap().as_deref(), Some("A^B"));
+        assert_eq!(reread.structure_id(), "X~Y_A^B");
     }
 
     #[test]
@@ -436,5 +502,33 @@ mod tests {
             .unwrap();
         assert_eq!(ack.version(), Version::V2_3);
         assert_eq!(ack.get("MSH-12").unwrap().as_deref(), Some("2.3"));
+    }
+
+    #[test]
+    fn message_type_omits_trailing_caret_and_timestamp_replaces_whole_msh_7() {
+        let bare = Builder::new(Version::V2_3)
+            .unwrap()
+            .message_type("ACK", "")
+            .build()
+            .unwrap();
+        assert_eq!(bare.get("MSH-9").unwrap().as_deref(), Some("ACK"));
+
+        let existing =
+            crate::parse("MSH|^~\\&|A||B||20240101^S||ADT^A01|1|P|2.5\rEVN|A01").unwrap();
+        let updated = Builder::from_message(existing)
+            .timestamp("20260814120000")
+            .build()
+            .unwrap();
+        assert_eq!(
+            updated.get("MSH-7").unwrap().as_deref(),
+            Some("20260814120000")
+        );
+        assert!(
+            Builder::new(Version::V2_5)
+                .unwrap()
+                .set("BAD[", "x")
+                .build_valid()
+                .is_err()
+        );
     }
 }

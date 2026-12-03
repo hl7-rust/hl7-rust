@@ -89,83 +89,100 @@ fn run() -> Result<ExitCode, String> {
     let mut flat = false;
     let mut show_paths = false;
     let mut redact = false;
+    let mut end_of_options = false;
 
     while let Some(argument) = arguments.next() {
-        let mut want = |what: &str| {
-            arguments
-                .next()
-                .ok_or_else(|| format!("{argument} needs {what}"))
-        };
-        match argument.as_str() {
-            "-h" | "--help" => {
-                print!("{USAGE}");
-                return Ok(ExitCode::SUCCESS);
-            }
-            "-V" | "--version" => {
-                println!("hl7-v2 {}", env!("CARGO_PKG_VERSION"));
-                return Ok(ExitCode::SUCCESS);
-            }
-            "-t" | "--tree" => output.get_or_insert(Output::Tree),
-            "-c" | "--check" => output.get_or_insert(Output::Check),
-            "-e" | "--er7" => output.get_or_insert(Output::Er7),
-            "-q" | "--query" => output.get_or_insert(Output::Query(want("a path")?)),
-            "-f" | "--flat" => {
-                flat = true;
-                continue;
-            }
-            "-p" | "--paths" => {
-                show_paths = true;
-                continue;
-            }
-            "-R" | "--redact" => {
-                redact = true;
-                continue;
-            }
-            "-S" | "--strict" => {
-                options.strict = true;
-                continue;
-            }
-            "-s" | "--set" => {
-                let assignment = want("PATH=VALUE")?;
-                let (path, value) = assignment
-                    .split_once('=')
-                    .ok_or_else(|| format!("--set needs PATH=VALUE, got {assignment:?}"))?;
-                edits.push(Edit::Set(path.to_string(), value.to_string()));
-                continue;
-            }
-            "-n" | "--null" => {
-                edits.push(Edit::Null(want("a path")?));
-                continue;
-            }
-            "-v" | "--hl7-version" => {
-                let text = want("an HL7 version")?;
-                let version: Version = text.parse().map_err(|error| format!("{error}"))?;
-                options.version = Some(version);
-                continue;
-            }
-            "-d" | "--dictionary" => {
-                dictionary_path = Some(want("a file")?);
-                continue;
-            }
-            "-o" | "--output" => {
-                output_path = Some(want("a file")?);
-                continue;
-            }
-            "-" => {
-                input_path = None;
-                continue;
-            }
-            other if other.starts_with('-') && other.len() > 1 => {
-                return Err(format!("unknown option {other:?}; try --help"));
-            }
-            _ => {
-                if input_path.is_some() {
-                    return Err("only one input file may be given".to_string());
+        if !end_of_options {
+            let mut want = |what: &str| {
+                arguments
+                    .next()
+                    .ok_or_else(|| format!("{argument} needs {what}"))
+            };
+            match argument.as_str() {
+                "--" => {
+                    end_of_options = true;
+                    continue;
                 }
-                input_path = Some(argument);
-                continue;
+                "-h" | "--help" => {
+                    print!("{USAGE}");
+                    return Ok(ExitCode::SUCCESS);
+                }
+                "-V" | "--version" => {
+                    println!("hl7-v2 {}", env!("CARGO_PKG_VERSION"));
+                    return Ok(ExitCode::SUCCESS);
+                }
+                "-t" | "--tree" => {
+                    output.get_or_insert(Output::Tree);
+                    continue;
+                }
+                "-c" | "--check" => {
+                    output.get_or_insert(Output::Check);
+                    continue;
+                }
+                "-e" | "--er7" => {
+                    output.get_or_insert(Output::Er7);
+                    continue;
+                }
+                "-q" | "--query" => {
+                    output.get_or_insert(Output::Query(want("a path")?));
+                    continue;
+                }
+                "-f" | "--flat" => {
+                    flat = true;
+                    continue;
+                }
+                "-p" | "--paths" => {
+                    show_paths = true;
+                    continue;
+                }
+                "-R" | "--redact" => {
+                    redact = true;
+                    continue;
+                }
+                "-S" | "--strict" => {
+                    options.strict = true;
+                    continue;
+                }
+                "-s" | "--set" => {
+                    let assignment = want("PATH=VALUE")?;
+                    let (path, value) = assignment
+                        .split_once('=')
+                        .ok_or_else(|| format!("--set needs PATH=VALUE, got {assignment:?}"))?;
+                    edits.push(Edit::Set(path.to_string(), value.to_string()));
+                    continue;
+                }
+                "-n" | "--null" => {
+                    edits.push(Edit::Null(want("a path")?));
+                    continue;
+                }
+                "-v" | "--hl7-version" => {
+                    let text = want("an HL7 version")?;
+                    let version: Version = text.parse().map_err(|error| format!("{error}"))?;
+                    options.version = Some(version);
+                    continue;
+                }
+                "-d" | "--dictionary" => {
+                    dictionary_path = Some(want("a file")?);
+                    continue;
+                }
+                "-o" | "--output" => {
+                    output_path = Some(want("a file")?);
+                    continue;
+                }
+                "-" => {
+                    input_path = None;
+                    continue;
+                }
+                other if other.starts_with('-') && other.len() > 1 => {
+                    return Err(format!("unknown option {other:?}; try --help"));
+                }
+                _ => {}
             }
-        };
+        }
+        if input_path.is_some() {
+            return Err("only one input file may be given".to_string());
+        }
+        input_path = Some(argument);
     }
 
     if let Some(path) = dictionary_path {
@@ -198,7 +215,6 @@ fn run() -> Result<ExitCode, String> {
     }
     for (number, one) in (1_usize..).zip(&messages) {
         let mut message = hl7_2::parse_with_options(one, &options).map_err(|error| {
-            found_problems = true;
             if redact {
                 redacted_error(number, &error)
             } else {

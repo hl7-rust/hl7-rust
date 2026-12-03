@@ -33,60 +33,86 @@ fn main() -> ExitCode {
     let mut options = Options::default();
     let mut directory: Option<String> = None;
     let mut output: Option<String> = None;
+    let mut end_of_options = false;
     let mut args = std::env::args().skip(1);
 
     while let Some(arg) = args.next() {
-        match arg.as_str() {
-            "-h" | "--help" => {
-                println!("{USAGE}");
-                return ExitCode::SUCCESS;
-            }
-            "-V" | "--version" => {
-                println!(
-                    "hl7-2-from-xsd-into-json-dictionary {}",
-                    env!("CARGO_PKG_VERSION")
-                );
-                return ExitCode::SUCCESS;
-            }
-            "-o" | "--output" => match args.next() {
-                Some(value) => output = Some(value),
-                None => return fail("missing value for --output"),
-            },
-            "--name" => match args.next() {
-                Some(value) => options.name = Some(value),
-                None => return fail("missing value for --name"),
-            },
-            "--version-id" => match args.next() {
-                Some(value) => options.version = Some(value),
-                None => return fail("missing value for --version-id"),
-            },
-            "--inherits" => match args.next() {
-                Some(value) => options.inherits = Some(value),
-                None => return fail("missing value for --inherits"),
-            },
-            "--structure" => match args.next() {
-                Some(value) => options.structures.push(value),
-                None => return fail("missing value for --structure"),
-            },
-            "--alias" => match args.next() {
-                Some(value) => match value.split_once('=') {
-                    Some((from, to)) if !from.is_empty() && !to.is_empty() => {
-                        options.aliases.insert(from.to_string(), to.to_string());
-                    }
-                    _ => return fail(&format!("expected CODE_TRIGGER=STRUCTURE, got {value:?}")),
-                },
-                None => return fail("missing value for --alias"),
-            },
-            _ if arg.starts_with('-') && arg != "-" => {
-                return fail(&format!("unknown option: {arg}"));
-            }
-            _ => {
-                if directory.is_some() {
-                    return fail("more than one directory given");
+        if !end_of_options {
+            match arg.as_str() {
+                "--" => {
+                    end_of_options = true;
+                    continue;
                 }
-                directory = Some(arg);
+                "-h" | "--help" => {
+                    println!("{USAGE}");
+                    return ExitCode::SUCCESS;
+                }
+                "-V" | "--version" => {
+                    println!(
+                        "hl7-2-from-xsd-into-json-dictionary {}",
+                        env!("CARGO_PKG_VERSION")
+                    );
+                    return ExitCode::SUCCESS;
+                }
+                "-o" | "--output" => match args.next() {
+                    Some(value) => {
+                        output = Some(value);
+                        continue;
+                    }
+                    None => return fail("missing value for --output"),
+                },
+                "--name" => match args.next() {
+                    Some(value) => {
+                        options.name = Some(value);
+                        continue;
+                    }
+                    None => return fail("missing value for --name"),
+                },
+                "--version-id" => match args.next() {
+                    Some(value) => {
+                        options.version = Some(value);
+                        continue;
+                    }
+                    None => return fail("missing value for --version-id"),
+                },
+                "--inherits" => match args.next() {
+                    Some(value) => {
+                        options.inherits = Some(value);
+                        continue;
+                    }
+                    None => return fail("missing value for --inherits"),
+                },
+                "--structure" => match args.next() {
+                    Some(value) => {
+                        options.structures.push(value);
+                        continue;
+                    }
+                    None => return fail("missing value for --structure"),
+                },
+                "--alias" => match args.next() {
+                    Some(value) => match value.split_once('=') {
+                        Some((from, to)) if !from.is_empty() && !to.is_empty() => {
+                            options.aliases.insert(from.to_string(), to.to_string());
+                            continue;
+                        }
+                        _ => {
+                            return fail(&format!(
+                                "expected CODE_TRIGGER=STRUCTURE, got {value:?}"
+                            ));
+                        }
+                    },
+                    None => return fail("missing value for --alias"),
+                },
+                _ if arg.starts_with('-') && arg != "-" => {
+                    return fail(&format!("unknown option: {arg}"));
+                }
+                _ => {}
             }
         }
+        if directory.is_some() {
+            return fail("more than one directory given");
+        }
+        directory = Some(arg);
     }
 
     let Some(directory) = directory else {

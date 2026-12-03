@@ -22,6 +22,7 @@
 use crate::Message;
 use crate::dictionary::{Dictionary, Item, VARIABLE};
 use er7::{Segment, Separators};
+use std::collections::BTreeSet;
 use std::fmt;
 
 /// How much a diagnostic matters; see the module documentation.
@@ -133,11 +134,16 @@ impl Diagnostic {
     pub fn redacted_path(&self) -> String {
         match self.kind {
             Kind::SegmentUnknown => {
-                // Everything from the first `[` on is the position; before it
-                // is the sender's segment name, which is what is masked.
+                // Split from the right: an arbitrary segment name can contain
+                // `[` (for example from an unescaped line break in free text),
+                // so only a trailing `[<digits>]` occurrence suffix is kept.
                 self.path
-                    .split_once('[')
-                    .map_or_else(|| "?".to_string(), |(_, position)| format!("?[{position}"))
+                    .rsplit_once('[')
+                    .and_then(|(_, rest)| rest.strip_suffix(']'))
+                    .filter(|digits| {
+                        !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit())
+                    })
+                    .map_or_else(|| "?".to_string(), |digits| format!("?[{digits}]"))
             }
             _ => self.path.clone(),
         }
@@ -194,12 +200,12 @@ pub fn validate(message: &Message) -> Vec<Diagnostic> {
 
 /// The header fields a receiver cannot route without.
 fn header(message: &Message, found: &mut Vec<Diagnostic>) {
-    for (path, what) in [
-        ("MSH-9.1", "the message type"),
-        ("MSH-10", "the message control ID"),
+    for (query, path, what) in [
+        ("MSH[1]-9.1", "MSH-9.1", "the message type"),
+        ("MSH[1]-10", "MSH-10", "the message control ID"),
     ] {
         let empty = message
-            .get(path)
+            .get(query)
             .ok()
             .flatten()
             .is_none_or(|value| value.trim().is_empty());
@@ -211,7 +217,11 @@ fn header(message: &Message, found: &mut Vec<Diagnostic>) {
             ));
         }
     }
-    let declared = message.get("MSH-12.1").ok().flatten().unwrap_or_default();
+    let declared = message
+        .get("MSH[1]-12.1")
+        .ok()
+        .flatten()
+        .unwrap_or_default();
     if declared.trim().is_empty() {
         found.push(Diagnostic::warning(
             Kind::Header,
@@ -271,23 +281,23 @@ fn structure(message: &Message, dictionary: &Dictionary, found: &mut Vec<Diagnos
         }
     }
     if !missing && message.layout().is_none() {
-        // A local Z-segment is a legal extension that no standard structure
-        // describes, and most real interfaces carry one. If the standard
-        // segments fit on their own, the message is conformant and only the
-        // grouping suffers, so say that instead of rejecting it.
-        let standard: Vec<&str> = message
+        // A site can include Z-segments in its grammar. Keep those in the
+        // retry so their position and repetition constraints still apply.
+        let mut declared = BTreeSet::new();
+        collect_z_segments(items, &mut declared);
+        let retained: Vec<&str> = message
             .segments()
             .map(|segment| segment.name.as_str())
-            .filter(|name| !name.starts_with('Z'))
+            .filter(|name| !is_z_segment(name) || declared.contains(name))
             .collect();
-        let extensions = standard.len() < message.segments().count();
-        if extensions && crate::structure::group(items, &standard).is_some() {
+        let extensions = retained.len() < message.segments().count();
+        if extensions && crate::structure::group(items, &retained).is_some() {
             found.push(Diagnostic::warning(
                 Kind::StructureMismatch,
                 "",
                 format!(
-                    "the standard segments fit structure {id}, but the message also carries \
-                     local Z-segments, which no structure describes; segments are read flat"
+                    "the segments fit structure {id} after omitting local Z-segments \
+                     absent from its grammar; segments are read flat"
                 ),
             ));
         } else {
@@ -299,6 +309,28 @@ fn structure(message: &Message, dictionary: &Dictionary, found: &mut Vec<Diagnos
                      of order, or one repeated where the structure does not allow it"
                 ),
             ));
+        }
+    }
+}
+
+/// True when `name` is an HL7 v2 Z-segment ID: three ASCII uppercase letters
+/// or digits starting with `'Z'`.
+fn is_z_segment(name: &str) -> bool {
+    name.len() == 3
+        && name.starts_with('Z')
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit())
+}
+
+fn collect_z_segments<'a>(items: &'a [Item], names: &mut BTreeSet<&'a str>) {
+    for item in items {
+        match item {
+            Item::Segment { name, .. } if is_z_segment(name) => {
+                names.insert(name);
+            }
+            Item::Segment { .. } => {}
+            Item::Group { items, .. } => collect_z_segments(items, names),
         }
     }
 }
@@ -326,7 +358,7 @@ fn check_segment(
     let Some(fields) = dictionary.segment_fields(&segment.name) else {
         // A Z-segment is a local extension by definition — the standard
         // says nothing about it, so neither does this.
-        if !segment.name.starts_with('Z') {
+        if !is_z_segment(&segment.name) {
             found.push(Diagnostic::warning(
                 Kind::SegmentUnknown,
                 &base,
@@ -437,8 +469,8 @@ fn check_segment(
 /// would otherwise skip validation entirely (spec §4.4).
 fn checkable_primitive(segment: &Segment, separators: &Separators) -> Option<String> {
     let named = segment.first_value(2, 1, separators)?;
-    let named = named.trim();
-    matches!(named, "SI" | "NM" | "DT" | "TM" | "DTM").then(|| named.to_string())
+    let upper = named.trim().to_ascii_uppercase();
+    matches!(upper.as_str(), "SI" | "NM" | "DT" | "TM" | "DTM" | "TS").then_some(upper)
 }
 
 /// Does `text` look like a `data_type` value?
@@ -457,7 +489,10 @@ fn check_value(data_type: &str, text: &str, path: &str, found: &mut Vec<Diagnost
         "NM" => is_number(value),
         "DT" => is_date(value),
         "TM" => is_time(value),
-        "DTM" => is_datetime(value),
+        // From v2.7 `TS` is withdrawn as a composite in favour of scalar `DTM`;
+        // checking scalar `TS` here keeps all remaining `TS`-typed fields and
+        // `DR` subcomponents validated as timestamps.
+        "DTM" | "TS" => is_datetime(value),
         _ => return,
     };
     if !ok {
@@ -478,7 +513,7 @@ fn is_number(value: &str) -> bool {
     };
     !whole.is_empty()
         && whole.bytes().all(|b| b.is_ascii_digit())
-        && fraction.is_none_or(|f| f.bytes().all(|b| b.is_ascii_digit()))
+        && fraction.is_none_or(|f| !f.is_empty() && f.bytes().all(|b| b.is_ascii_digit()))
 }
 
 /// `DT`: `YYYY`, `YYYYMM`, or `YYYYMMDD`, naming a real calendar date.
@@ -548,7 +583,8 @@ fn calendar_ok(digits: &str) -> bool {
         Some(Some(month)) => month,
         Some(None) => return false,
     };
-    let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+    let leap = year.checked_rem(4) == Some(0)
+        && (year.checked_rem(100) != Some(0) || year.checked_rem(400) == Some(0));
     let longest = match month {
         1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
         4 | 6 | 9 | 11 => 30,
@@ -971,5 +1007,95 @@ mod tests {
         let found = diagnostics(text);
         assert!(!found.iter().any(|item| item.path.contains("PID-3[1]")));
         assert!(!found.iter().any(|item| item.path.contains("PID-3[2]")));
+    }
+
+    #[test]
+    fn redacted_path_never_leaks_bracketed_segment_names() {
+        let text = "MSH|^~\\&|A||||20240101||ACK^A01|1|P|2.5\rMSA|AA|1\rNOTE[SMITH, JOHN]|x";
+        let found = diagnostics(text);
+        let unknown = found
+            .iter()
+            .find(|item| item.kind == Kind::SegmentUnknown)
+            .unwrap();
+        assert_eq!(unknown.redacted_path(), "?[1]");
+        assert!(
+            !unknown.redacted().contains("SMITH"),
+            "{}",
+            unknown.redacted()
+        );
+
+        let manual = Diagnostic::warning(Kind::SegmentUnknown, "X[BAD]", "detail");
+        assert_eq!(manual.redacted_path(), "?");
+    }
+
+    #[test]
+    fn scalar_ts_fields_still_validate_as_timestamps_in_v27_through_v29() {
+        for version in ["2.7", "2.8", "2.9"] {
+            let text = format!(
+                "MSH|^~\\&|A||||20260101||ADT^A01|1|P|{version}\rEVN|A01\rPID|1||||||NOT-A-DOB\rPV1|1"
+            );
+            let found = diagnostics(&text);
+            assert!(
+                found
+                    .iter()
+                    .any(|item| item.kind == Kind::ValueFormat && item.path == "PID[1]-7[1]"),
+                "v{version}: {found:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn header_validation_pins_the_opening_msh_when_a_second_msh_is_present() {
+        let text = concat!(
+            "MSH|^~\\&|A||||20240101||||P|2.5\r",
+            "MSH|^~\\&|B||||20240101||ACK^A01|CTRL2|P|2.5\r",
+            "MSA|AA|CTRL2"
+        );
+        let found = diagnostics(text);
+        assert!(
+            found
+                .iter()
+                .any(|item| item.kind == Kind::Header && item.path == "MSH-9.1")
+        );
+        assert!(
+            found
+                .iter()
+                .any(|item| item.kind == Kind::Header && item.path == "MSH-10")
+        );
+    }
+
+    #[test]
+    fn validates_trailing_decimal_lowercase_obx2_and_strict_z_segment_names() {
+        assert!(!is_number("1."));
+        assert!(!is_number("-0."));
+        assert!(is_number("1.0"));
+
+        let text = concat!(
+            "MSH|^~\\&|A||||20240101||ORU^R01|1|P|2.5\r",
+            "PID|1\r",
+            "OBR|1\r",
+            "OBX|1|nm|X||1.\r",
+            "Z_CORRUPT_PHI|1"
+        );
+        let found = diagnostics(text);
+        assert!(
+            found
+                .iter()
+                .any(|item| item.kind == Kind::ValueFormat && item.path == "OBX[1]-5[1]"),
+            "{found:?}"
+        );
+        assert!(
+            found
+                .iter()
+                .any(|item| item.kind == Kind::SegmentUnknown && item.path == "Z_CORRUPT_PHI[1]"),
+            "{found:?}"
+        );
+        assert!(
+            found.iter().any(
+                |item| item.kind == Kind::StructureMismatch && item.severity == Severity::Error
+            ),
+            "{found:?}"
+        );
+        assert_eq!(digit_value("9999999999999999"), None);
     }
 }

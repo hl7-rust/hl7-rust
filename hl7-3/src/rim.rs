@@ -240,7 +240,11 @@ impl ActRelationship {
                 .to_string(),
             inversion_ind: element
                 .attribute("inversionInd")
-                .map(|value| value == "true"),
+                .and_then(|value| match value.trim() {
+                    "true" | "1" => Some(true),
+                    "false" | "0" => Some(false),
+                    _ => None,
+                }),
         }
     }
 }
@@ -338,12 +342,19 @@ mod tests {
 
     #[test]
     fn act_relationship_reads_type_and_inversion() {
-        let element =
-            hl7_2_xml_lite_helper::parse(r#"<component typeCode="COMP" inversionInd="true"/>"#)
-                .unwrap();
-        let relationship = ActRelationship::from_element(&element);
-        assert_eq!(relationship.type_code, "COMP");
-        assert_eq!(relationship.inversion_ind, Some(true));
+        for (raw, expected) in [
+            ("true", Some(true)),
+            (" 1 ", Some(true)),
+            ("false", Some(false)),
+            ("0", Some(false)),
+            ("invalid", None),
+        ] {
+            let xml = format!(r#"<component typeCode="COMP" inversionInd="{raw}"/>"#);
+            let element = hl7_2_xml_lite_helper::parse(&xml).unwrap();
+            let relationship = ActRelationship::from_element(&element);
+            assert_eq!(relationship.type_code, "COMP");
+            assert_eq!(relationship.inversion_ind, expected, "raw={raw:?}");
+        }
     }
 
     #[test]

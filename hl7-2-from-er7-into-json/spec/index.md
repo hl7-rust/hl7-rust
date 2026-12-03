@@ -121,17 +121,21 @@ Identical to the sibling crate:
 
 ### 3.1 When segment order is lost
 
-A JSON object collapses same-named siblings into one array at the position of
-the first. A grouped rendering keeps each segment inside its group, so it
-preserves order. A flat rendering — forced by `--flat`, or the fallback for a
-message that does not fit its grammar, including any message with a local
-Z-segment — preserves it only when every segment name occurs in one
-adjacent run. Otherwise `OBX NTE OBX NTE` becomes all `OBX` then all `NTE`,
-and a comment attaches to the wrong observation when the JSON is turned back
-into ER7. `preserves_segment_order(er7, options)` reports this without
-changing the output, and `--require-order` (§8) turns it into a failure.
-Callers that need the exact sequence should keep the ER7 for replay. Tests:
+A JSON object collects same-named siblings into one array at the position of
+the first. Segment order survives when each segment or group key occurs in
+one adjacent run within its own parent. The check uses the emitted keys,
+including the removal of dots from segment names (§4.2).
+
+For example, grouping an ORU keeps each observation's notes inside its own
+group. Flattening `OBX NTE OBX NTE` collects both observations before both
+notes. Even with grouping enabled, an ADT_A01 can have a patient role before
+`PV1` and a visit role after it. Both use the root-level key `ROL`, so the
+visit role moves ahead of `PV1`. Call `preserves_segment_order(er7, options)`
+to detect this case or pass `--require-order` (§8) to reject the conversion.
+Callers that need the exact sequence should keep the ER7 for replay. The
+regression tests are
 `order_loss_is_reported_for_flat_and_for_ungroupable_messages`,
+`grouped_adt_roles_across_a_visit_lose_order`, `order_uses_rendered_segment_keys`,
 `require_order_fails_the_cli_only_when_order_would_be_lost`.
 
 ## 4. JSON key naming and rendering (`src/json.rs`, `src/types.rs`)
@@ -214,8 +218,7 @@ Given a field's data type `DT`:
   `PID` entries keep their order relative to each other, but the two
   segments that sat *between* them no longer do. A JSON object cannot carry
   the same key twice, so there is nowhere else to put the second `PID`.
-  Adjacent repeats — the common case, and every repeat inside a group the
-  grammar knows — are unaffected.
+  Adjacent repeats keep their order, as do repeats in separate group objects.
 
 ### 4.4 OBX-5 variable typing
 
@@ -226,11 +229,10 @@ the primitive/generic rules in §4.2.
 
 ### 4.5 HL7 null and absent fields
 
-- The explicit HL7 null (`""`) becomes JSON **`null`** — not the two-
-  character string `"\"\""`, and not an empty object or omitted key. This
-  is the one place JSON expresses something XML cannot represent as
-  directly (XML uses a self-closing empty element for the same case; see
-  the XML sibling's spec §4.4).
+- A leaf whose ER7 escape sequences decode to two quotation marks is a
+  JSON string containing those two characters. For example, `\X2222\` is
+  text even when it appears beside an explicit null in a repeating field.
+- The raw ER7 null marker (`""`) becomes JSON **`null`**.
 - A field, repetition, or component with no value at all (`||`, not `""`)
   is **omitted** from its parent object entirely, not present as `null`
   and not present as an empty string. `null` always means "explicit HL7

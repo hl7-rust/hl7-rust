@@ -68,6 +68,7 @@ cargo add serde-hl7-v2
 | `Node` | `Node` | `{"name": "PID.5", "path": "PID[1]-5[1]", "kind": "Field", "text": "SMITH^JOHN", "null": false, "children": [...]}` | yes: recursively, as a detached snapshot |
 | `generic::Kind` | `NodeKind` | `"Group"`, `"Segment"`, `"Field"`, `"Component"`, `"Subcomponent"` | yes |
 | `Diagnostic` | `Diagnostic` | `{"severity": "Error", "kind": "ValueFormat", "path": "OBX[1]-5[1]", "detail": "…"}` | yes |
+| `Diagnostic` | `RedactedDiagnostic` | `{"severity": "Warning", "kind": "SegmentUnknown", "path": "?[1]"}` | no (log-safe view) |
 | `Severity` | `Severity` | `"Error"` or `"Warning"` | yes |
 | `validate::Kind` | `DiagnosticKind` | the variant name, e.g. `"SegmentMissing"` | yes |
 | `Version` | `Version` | `"2.5.1"`, as MSH-12 spells it | yes |

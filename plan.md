@@ -8,7 +8,7 @@ settings where a wrong claim has clinical cost.
 
 Method: **specification-driven development.** Behavior is written down in the
 per-crate `spec/` directories before it is implemented, and repository-level
-policy lives in the workspace `spec/` (21 policy documents, including
+policy lives in the workspace `spec/` (24 policy documents, including
 [`spec/hl7-trademarks-fair-use/`](spec/hl7-trademarks-fair-use/index.md) and
 [`spec/phi/`](spec/phi/index.md)). Nothing in this file is a claim of what
 works — that is what the crates' specs and tests are for. Day-to-day execution
@@ -67,7 +67,7 @@ posture. Open items for each are in `tasks.md`.
    crate names, and domain use the HL7 mark beyond fair use, and the written
    permission request (sent 2026-08-25) has no answer yet. Both provable
    compliance artifacts a legal review asks for are now present:
-   `LICENSES/` with all five full license texts (2026-08-26), and
+   `LICENSES/` with all seven full license texts, and
    `spec/schema-data-provenance/index.md` for the bundled
    `hl7-2/schemas/v2.*.json` table data (2026-08-27), which traces the
    tables through the `git subtree`-preserved history of the two former
@@ -168,9 +168,9 @@ The cross-platform CI job passed on Windows and macOS. It covers file and
 stdin conversion, CR and CRLF rendering, and a loopback MLLP exchange with
 default features. The installation guide records only those tested surfaces.
 
-Workspace line coverage is now 95.25% (8,737 of 9,173 lines) with all
-features enabled. CI enforces a 95% minimum from a clean instrumented target;
-tests, benches, and examples are excluded from the denominator by path.
+Workspace line coverage is now enforced at 100% distinct shipped source lines
+with all features enabled from a clean instrumented target; tests, benches,
+and examples are excluded from the denominator by path.
 [Coverage contract](spec/test-coverage/index.md)
 
 ## Open decisions (awaiting a call, not code)

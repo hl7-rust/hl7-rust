@@ -15,6 +15,7 @@
 //!   beneath them. Behind the `v3` feature, on by default.
 //!
 //! ```
+//! # #[cfg(feature = "v2")]
 //! # fn main() -> Result<(), Box<dyn std::error::Error>> {
 //! use serde_hl7::v2;
 //!
@@ -27,6 +28,8 @@
 //! assert_eq!(back.to_er7(), text);
 //! # Ok(())
 //! # }
+//! # #[cfg(not(feature = "v2"))]
+//! # fn main() {}
 //! ```
 //!
 //! Each module is its own crate underneath, so a caller who wants only one

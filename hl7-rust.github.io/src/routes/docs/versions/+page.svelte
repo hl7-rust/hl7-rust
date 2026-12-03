@@ -45,10 +45,11 @@ cargo +1.98 check --workspace --all-targets`;
     },
     { release: '2.4', note: 'ERR one-field form; no SFT, no SPM; pre-2.5 ACK.' },
     { release: '2.5', note: 'The complete base dictionary. Everything else is stated relative to it.' },
-    { release: '2.5.1, 2.6', note: 'Nothing this crate models changed.' },
+    { release: '2.5.1', note: 'Nothing this crate models changed.' },
+    { release: '2.6', note: 'MSH-7 becomes a scalar DTM timestamp.' },
     {
       release: '2.7, 2.8, 2.9',
-      note: 'TS is withdrawn in favour of the primitive DTM, so a TS-typed field holds a scalar timestamp rather than a value^precision pair.'
+      note: 'MSH-7 remains DTM. The dictionary drops the TS composite.'
     },
     {
       release: '2.7.1, 2.8.1, 2.8.2',
@@ -158,9 +159,10 @@ cargo +1.98 check --workspace --all-targets`;
   </p>
   <CodeSample language="sh" code={msrv} />
   <p>
-    Raising the floor is routine and expected, not a breaking change to be avoided — it happens in
-    the same change that observes a new stable release. If a crate here fails to build on a Rust
-    version at or above its declared <code>rust-version</code>, that is a bug worth reporting.
+    Raising the floor is treated as a breaking change and takes a minor version bump (never a
+    patch) — see <a href={`${REPO}/blob/main/spec/rust-msrv-n-minus-2/index.md`}>the MSRV policy</a>.
+    If a crate here fails to build on a Rust version at or above its declared
+    <code>rust-version</code>, that is a bug worth reporting.
   </p>
 
   <h2 id="editions">Rust edition</h2>

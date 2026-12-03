@@ -84,9 +84,14 @@ impl Element {
         local_name(&self.name)
     }
 
-    /// An attribute's value, by local name, ignoring any prefix.
+    /// An attribute's value, by local name, preferring an exact unprefixed
+    /// match before falling back to any prefixed attribute with the same local
+    /// name.
     #[must_use]
     pub fn attribute(&self, name: &str) -> Option<&str> {
+        if let Some(value) = self.attributes.get(name) {
+            return Some(value.as_str());
+        }
         self.attributes
             .iter()
             .find(|(key, _)| local_name(key) == name)
@@ -335,16 +340,58 @@ impl<'a> Cursor<'a> {
     fn skip_prolog(&mut self) -> Result<(), Error> {
         loop {
             self.skip_whitespace();
-            if self.starts_with("<?") {
+            if self.eat("<?") {
                 self.take_through("?>")?;
-            } else if self.starts_with("<!--") {
+            } else if self.eat("<!--") {
                 self.take_through("-->")?;
-            } else if self.starts_with("<!") {
-                self.take_through(">")?;
+            } else if self.eat("<!") {
+                self.skip_declaration()?;
             } else {
                 return Ok(());
             }
         }
+    }
+
+    /// Skip a prolog declaration (`<!DOCTYPE ...>`), respecting quoted strings,
+    /// comments, and `[ ... ]` internal subsets so `>` inside an entity literal
+    /// or subset declaration cannot terminate the `DOCTYPE` early.
+    fn skip_declaration(&mut self) -> Result<(), Error> {
+        let mut subset_depth: usize = 0;
+        while let Some(ch) = self.rest.chars().next() {
+            if self.eat("<!--") {
+                self.take_through("-->")?;
+                continue;
+            }
+            if let Some(quote) = ['"', '\''].into_iter().find(|&q| self.rest.starts_with(q)) {
+                self.rest = self.rest.strip_prefix(quote).unwrap_or(self.rest);
+                let (_, tail) = self
+                    .rest
+                    .split_once(quote)
+                    .ok_or_else(|| self.malformed("unterminated \">\""))?;
+                self.rest = tail;
+                continue;
+            }
+            if self.eat("[") {
+                if subset_depth >= MAX_DEPTH {
+                    return Err(
+                        self.malformed(&format!("declaration nested more than {MAX_DEPTH} deep"))
+                    );
+                }
+                subset_depth = subset_depth.checked_add(1).unwrap_or(MAX_DEPTH);
+                continue;
+            }
+            if self.eat("]") {
+                subset_depth = subset_depth
+                    .checked_sub(1)
+                    .ok_or_else(|| self.malformed("unexpected ']' in declaration"))?;
+                continue;
+            }
+            if subset_depth == 0 && self.eat(">") {
+                return Ok(());
+            }
+            self.rest = self.rest.strip_prefix(ch).unwrap_or("");
+        }
+        Err(self.malformed("unterminated \">\""))
     }
 
     fn parse_element(&mut self) -> Result<Element, Error> {
@@ -379,8 +426,8 @@ impl<'a> Cursor<'a> {
         let name = self
             .take_until(|c| c.is_whitespace() || c == '/' || c == '>')
             .ok_or_else(|| self.malformed("unterminated tag"))?;
-        if name.is_empty() {
-            return Err(self.malformed("empty element name"));
+        if name.is_empty() || name.contains('<') {
+            return Err(self.malformed("invalid element name"));
         }
         Ok(name.to_string())
     }
@@ -401,9 +448,12 @@ impl<'a> Cursor<'a> {
                 return Err(self.malformed("unterminated tag"));
             }
             let name = self
-                .take_until(|c| c.is_whitespace() || c == '=')
-                .ok_or_else(|| self.malformed("malformed attribute"))?
-                .to_string();
+                .take_until(|c| c.is_whitespace() || matches!(c, '=' | '<' | '>' | '/'))
+                .ok_or_else(|| self.malformed("malformed attribute"))?;
+            if name.is_empty() {
+                return Err(self.malformed("empty attribute name"));
+            }
+            let name = name.to_string();
             self.skip_whitespace();
             if !self.eat("=") {
                 return Err(self.malformed("attribute without a value"));
@@ -451,11 +501,11 @@ impl<'a> Cursor<'a> {
                 }
                 return Ok((text, children));
             }
-            if self.starts_with("<!--") {
+            if self.eat("<!--") {
                 self.take_through("-->")?;
                 continue;
             }
-            if self.starts_with("<?") {
+            if self.eat("<?") {
                 self.take_through("?>")?;
                 continue;
             }
@@ -496,10 +546,21 @@ fn decode(text: &str) -> String {
     let mut rest = text;
     while let Some((before, after_ampersand)) = rest.split_once('&') {
         out.push_str(before);
-        let Some((entity, after)) = after_ampersand.split_once(';') else {
+        let Some((entity, tail)) = after_ampersand
+            .find([';', '&'])
+            .and_then(|pos| after_ampersand.split_at_checked(pos))
+        else {
             out.push('&');
             out.push_str(after_ampersand);
             return out;
+        };
+        let Some(after) = tail.strip_prefix(';') else {
+            // A stray `&` followed later by another `&`: emit the first
+            // literally so a subsequent entity like `&lt;` still decodes.
+            out.push('&');
+            out.push_str(entity);
+            rest = tail;
+            continue;
         };
         let decoded = match entity {
             "amp" => Some('&'),
@@ -510,10 +571,16 @@ fn decode(text: &str) -> String {
             _ => entity
                 .strip_prefix('#')
                 .and_then(|number| match number.strip_prefix(['x', 'X']) {
-                    Some(hex) => u32::from_str_radix(hex, 16).ok(),
-                    None => number.parse().ok(),
+                    Some(hex) if !hex.is_empty() && hex.bytes().all(|b| b.is_ascii_hexdigit()) => {
+                        u32::from_str_radix(hex, 16).ok()
+                    }
+                    None if !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit()) => {
+                        number.parse().ok()
+                    }
+                    _ => None,
                 })
-                .and_then(char::from_u32),
+                .and_then(char::from_u32)
+                .filter(|&c| is_xml_char(c)),
         };
         if let Some(c) = decoded {
             out.push(c);
@@ -526,4 +593,13 @@ fn decode(text: &str) -> String {
     }
     out.push_str(rest);
     out
+}
+
+/// XML 1.0 Fifth Edition `Char` production: forbids NUL, other C0 controls
+/// outside tab/LF/CR, and `U+FFFE`/`U+FFFF`.
+fn is_xml_char(c: char) -> bool {
+    matches!(
+        c,
+        '\t' | '\n' | '\r' | '\u{20}'..='\u{D7FF}' | '\u{E000}'..='\u{FFFD}' | '\u{10000}'..='\u{10FFFF}'
+    )
 }

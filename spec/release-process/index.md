@@ -47,15 +47,15 @@ each time.
    exact commit being released, and confirm it is already pushed and green
    on CI (`.github/workflows/ci.yml` and `security.yml`), not merely green
    on a laptop. A release is never cut against unpushed or unverified work.
-5. **`cargo publish` each affected crate**, in dependency order (a
-   dependent cannot publish against a version its dependency has not
-   published yet).
-6. **`cargo package` each published crate and confirm the manifest carries
+5. **`cargo package` each crate to be published and confirm the manifest carries
    the literal values it should** — a `rust-version` that reads
    `"1.98"`, not `rust-version.workspace = true`, is the check the fifth
    release's own verification used; the same principle applies to any
    value a workspace-level mechanism could otherwise leave unresolved in
-   the published `Cargo.toml`.
+   the published `Cargo.toml`. Verify this *before* uploading to crates.io.
+6. **`cargo publish` each affected crate**, in dependency order (a
+   dependent cannot publish against a version its dependency has not
+   published yet).
 7. **Tag and sign.** One annotated `<crate>-v<version>` tag per released
    crate, SSH-signed per [`MAINTAINERS.md`](../../MAINTAINERS.md)'s signing
    section, pushed to all three remotes.

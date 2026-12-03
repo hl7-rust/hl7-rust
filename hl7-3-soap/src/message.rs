@@ -36,7 +36,11 @@ pub fn interaction_id(payload: &Element) -> &str {
 /// when you need the assigning scheme too.
 #[must_use]
 pub fn control_id(payload: &Element) -> Option<&str> {
-    payload.child("id")?.attribute("extension")
+    payload
+        .child("id")?
+        .attribute("extension")
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
 }
 
 /// The system this message claims to be from.
@@ -44,20 +48,27 @@ pub fn control_id(payload: &Element) -> Option<&str> {
 /// Tried in the order an interface agreement usually states them: the
 /// message's own `id/@root` (the OID naming the system or domain that
 /// assigned this message's identifier), then the `sender`'s device `id`
-/// child's `root`. The first that carries a value wins — a message naming
-/// neither cannot be attributed to a system, which is a question of
-/// authorization rather than of formatting.
+/// children's `root`. The first that carries a non-empty value wins — a
+/// message naming neither cannot be attributed to a system, which is a
+/// question of authorization rather than of formatting.
 #[must_use]
 pub fn assigning_authority(payload: &Element) -> Option<&str> {
     payload
         .child("id")
         .and_then(|id| id.attribute("root"))
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
         .or_else(|| {
             payload
                 .child("sender")
                 .and_then(|sender| sender.child("device"))
-                .and_then(|device| device.child("id"))
-                .and_then(|id| id.attribute("root"))
+                .and_then(|device| {
+                    device.children_named("id").find_map(|id| {
+                        id.attribute("root")
+                            .map(str::trim)
+                            .filter(|v| !v.is_empty())
+                    })
+                })
         })
 }
 
@@ -169,6 +180,18 @@ mod tests {
 
         let from_nowhere = payload_of(r#"<Envelope><Body><PRPA_IN201305UV02/></Body></Envelope>"#);
         assert_eq!(assigning_authority(&from_nowhere), None);
+
+        let blank_root = payload_of(
+            r#"<Envelope><Body><PRPA_IN201305UV02>
+                 <id root="  " extension="  "/>
+                 <sender><device><id nullFlavor="NI"/><id root=" 2.16.840.1.113883.19.6 "/></device></sender>
+               </PRPA_IN201305UV02></Body></Envelope>"#,
+        );
+        assert_eq!(control_id(&blank_root), None);
+        assert_eq!(
+            assigning_authority(&blank_root),
+            Some("2.16.840.1.113883.19.6")
+        );
     }
 
     #[test]
@@ -196,6 +219,7 @@ mod tests {
     #[test]
     fn a_payload_with_no_authority_cannot_be_authorised() {
         let payload = payload_of(r#"<Envelope><Body><PRPA_IN201305UV02/></Body></Envelope>"#);
+        assert_eq!(control_id(&payload), None);
         let error = check(&payload, &[], &["2.16.840.1.113883.19.5".to_string()]).unwrap_err();
         assert!(
             error

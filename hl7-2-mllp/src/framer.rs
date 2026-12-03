@@ -93,6 +93,8 @@ impl Default for Tolerance {
 #[derive(Debug, Clone)]
 pub struct Framer {
     buffer: Vec<u8>,
+    offset: usize,
+    discarded: usize,
     limit: usize,
     tolerance: Tolerance,
 }
@@ -104,6 +106,8 @@ impl Framer {
     pub fn new() -> Framer {
         Framer {
             buffer: Vec::new(),
+            offset: 0,
+            discarded: 0,
             limit: DEFAULT_LIMIT,
             tolerance: Tolerance::default(),
         }
@@ -132,10 +136,26 @@ impl Framer {
         self.tolerance
     }
 
+    /// The unconsumed slice of the internal buffer.
+    fn unread(&self) -> &[u8] {
+        self.buffer.get(self.offset..).unwrap_or(&[])
+    }
+
+    /// Advance the read cursor by `count` bytes, clearing the buffer once empty.
+    fn advance(&mut self, count: usize) {
+        let next = self.offset.checked_add(count).unwrap_or(self.buffer.len());
+        if next >= self.buffer.len() {
+            self.buffer.clear();
+            self.offset = 0;
+        } else {
+            self.offset = next;
+        }
+    }
+
     /// How many bytes are held, waiting for the rest of a frame.
     #[must_use]
     pub fn buffered(&self) -> usize {
-        self.buffer.len()
+        self.unread().len()
     }
 
     /// Whether anything is buffered. A connection closing while this is
@@ -143,16 +163,22 @@ impl Framer {
     /// message it was sending is lost.
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.buffer.is_empty()
+        self.unread().is_empty()
     }
 
     /// Discard whatever is buffered, after an error or a reconnect.
     pub fn reset(&mut self) {
-        self.buffer.clear();
+        self.buffer = Vec::new();
+        self.offset = 0;
+        self.discarded = 0;
     }
 
     /// Add bytes as they arrive.
     pub fn push(&mut self, bytes: &[u8]) {
+        if self.offset > 0 && self.unread().len() <= self.offset {
+            self.buffer.drain(..self.offset);
+            self.offset = 0;
+        }
         self.buffer.extend_from_slice(bytes);
     }
 
@@ -170,31 +196,38 @@ impl Framer {
     /// limit buffered without an end block. Framing cannot be resynchronised
     /// after any of these, so the connection is the caller's to close.
     pub fn next_frame(&mut self) -> Result<Option<Vec<u8>>, Error> {
-        let Some(start) = self.buffer.iter().position(|&byte| byte == START_BLOCK) else {
+        let unread = self.unread();
+        let Some(start) = unread.iter().position(|&byte| byte == START_BLOCK) else {
             // No frame has begun. Everything buffered is outside a frame.
-            if self.buffer.is_empty() {
+            if unread.is_empty() {
                 return Ok(None);
             }
             if self.tolerance.allows_leading_bytes() {
+                let count = unread.len();
                 self.buffer.clear();
+                self.offset = 0;
+                self.discard_leading(count)?;
                 return Ok(None);
             }
-            return Err(self.fail(Error::LeadingBytes(self.buffer.len())));
+            return Err(self.fail(Error::LeadingBytes(unread.len())));
         };
         if start > 0 {
             if !self.tolerance.allows_leading_bytes() {
                 return Err(self.fail(Error::LeadingBytes(start)));
             }
-            self.buffer.drain(..start);
+            self.discard_leading(start)?;
+            self.advance(start);
         }
+        self.discarded = 0;
 
         // The frame runs from the start block to the first end block after
         // it. A second start block before that means the sender began a
         // frame without finishing the last one.
-        // The buffer now starts with the start block; `body` is what follows.
-        // Splitting and slice patterns, not offsets, find the parts
+        // The unread slice now starts with the start block; `body` is what
+        // follows. Splitting and slice patterns, not offsets, find the parts
         // (RCA-LEN-2).
-        let body = self.buffer.split_first().map_or(&[][..], |(_, body)| body);
+        let unread = self.unread();
+        let body = unread.split_first().map_or(&[][..], |(_, body)| body);
         let Some((payload, trailer)) = body
             .iter()
             .position(|&byte| byte == END_BLOCK)
@@ -215,19 +248,31 @@ impl Framer {
         // `trailer` starts with `<FS>`; its `<CR>` follows.
         match trailer {
             [_, CARRIAGE_RETURN, rest @ ..] => {
-                let (payload, rest) = (payload.to_vec(), rest.to_vec());
-                self.buffer = rest;
+                let consumed = unread.len().abs_diff(rest.len());
+                if consumed > self.limit {
+                    return Err(self.fail(Error::TooLarge {
+                        buffered: consumed,
+                        limit: self.limit,
+                    }));
+                }
+                let payload = payload.to_vec();
+                self.advance(consumed);
                 Ok(Some(payload))
             }
-            [_, rest @ ..]
-                if !rest.is_empty() && self.tolerance.allows_missing_carriage_return() =>
-            {
-                let (payload, rest) = (payload.to_vec(), rest.to_vec());
-                self.buffer = rest;
+            [_, rest @ ..] if self.tolerance.allows_missing_carriage_return() => {
+                let consumed = unread.len().abs_diff(rest.len());
+                if consumed > self.limit {
+                    return Err(self.fail(Error::TooLarge {
+                        buffered: consumed,
+                        limit: self.limit,
+                    }));
+                }
+                let payload = payload.to_vec();
+                self.advance(consumed);
                 Ok(Some(payload))
             }
             [_, _, ..] => Err(self.fail(Error::NoCarriageReturn)),
-            // The end block arrived but its carriage return has not yet.
+            // Strict mode: the end block arrived but its carriage return has not yet.
             _ => {
                 self.check_limit()?;
                 Ok(None)
@@ -235,10 +280,27 @@ impl Framer {
         }
     }
 
+    fn discard_leading(&mut self, count: usize) -> Result<(), Error> {
+        let Some(total) = self
+            .discarded
+            .checked_add(count)
+            .filter(|&total| total <= self.limit)
+        else {
+            let buffered = self.discarded.checked_add(count).unwrap_or(count);
+            return Err(self.fail(Error::TooLarge {
+                buffered,
+                limit: self.limit,
+            }));
+        };
+        self.discarded = total;
+        Ok(())
+    }
+
     /// Every frame that has finished arriving, in order.
     ///
-    /// Convenient when a read is expected to carry several messages. Stops
-    /// at the first error, having already yielded the frames before it.
+    /// Convenient when a read is expected to carry several messages. Call
+    /// [`Framer::next_frame`] in a loop instead if you need frames pulled
+    /// before a later framing error to survive that error.
     /// # Errors
     ///
     /// The same conditions as [`Framer::next_frame`]; frames already pulled
@@ -255,14 +317,15 @@ impl Framer {
     /// dependable way to find the next boundary, and guessing would be
     /// worse than reporting.
     fn fail(&mut self, error: Error) -> Error {
-        self.buffer.clear();
+        self.reset();
         error
     }
 
     fn check_limit(&mut self) -> Result<(), Error> {
-        if self.buffer.len() > self.limit {
+        let buffered = self.unread().len();
+        if buffered > self.limit {
             let error = Error::TooLarge {
-                buffered: self.buffer.len(),
+                buffered,
                 limit: self.limit,
             };
             return Err(self.fail(error));
@@ -348,6 +411,15 @@ mod tests {
         let mut framer = Framer::new().with_tolerance(Tolerance::Lenient);
         framer.push(b"garbage\x0bMSH|\x1cX");
         assert_eq!(framer.next_frame().unwrap().unwrap(), b"MSH|");
+
+        // Lenient mode yields immediately on `<FS>` even when no trailing byte
+        // has arrived yet, and discards a late `<CR>` before the next frame.
+        let mut framer = Framer::new().with_tolerance(Tolerance::Lenient);
+        framer.push(b"\x0bMSH|\x1c");
+        assert_eq!(framer.next_frame().unwrap().unwrap(), b"MSH|");
+        assert!(framer.is_empty());
+        framer.push(b"\r\x0bMSH|2\x1c");
+        assert_eq!(framer.next_frame().unwrap().unwrap(), b"MSH|2");
 
         let mut framer = Framer::new().with_tolerance(Tolerance::Lenient);
         framer.push(b"garbage");
@@ -435,5 +507,56 @@ mod tests {
         framer.reset();
         assert!(framer.is_empty());
         assert_eq!(framer.next_frame().unwrap(), None);
+    }
+
+    #[test]
+    fn limit_applies_to_complete_frames_and_lenient_discarded_bytes() {
+        let mut framer = strict().with_limit(8);
+        framer.push(b"\x0b1234567\x1c\r"); // 10 bytes > limit 8
+        assert_eq!(
+            framer.next_frame(),
+            Err(Error::TooLarge {
+                buffered: 10,
+                limit: 8,
+            })
+        );
+
+        let mut lenient = Framer::new()
+            .with_tolerance(Tolerance::Lenient)
+            .with_limit(8);
+        lenient.push(b"\x0b1234567\x1c"); // 9 bytes > limit 8
+        assert_eq!(
+            lenient.next_frame(),
+            Err(Error::TooLarge {
+                buffered: 9,
+                limit: 8,
+            })
+        );
+
+        // Consecutive leading garbage in lenient mode is bounded by limit.
+        lenient.push(b"12345");
+        assert_eq!(lenient.next_frame(), Ok(None));
+        lenient.push(b"6789");
+        assert_eq!(
+            lenient.next_frame(),
+            Err(Error::TooLarge {
+                buffered: 9,
+                limit: 8,
+            })
+        );
+
+        // Leading garbage before a start block also respects the limit.
+        lenient.push(b"123456789\x0bA\x1c\r");
+        assert_eq!(
+            lenient.next_frame(),
+            Err(Error::TooLarge {
+                buffered: 9,
+                limit: 8,
+            })
+        );
+
+        // Strict mode waiting on CR after FS still checks the limit, and `frames()` propagates errors.
+        framer.push(b"\x0b12345678\x1c");
+        assert!(matches!(framer.frames(), Err(Error::TooLarge { .. })));
     }
 }

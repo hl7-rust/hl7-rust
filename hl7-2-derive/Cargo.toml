@@ -14,7 +14,7 @@ categories = ["parser-implementations", "development-tools::procedural-macro-hel
 proc-macro = true
 
 [dependencies]
-# The two crates every derive macro is built on. They are this crate's only
+# The three crates every derive macro is built on. They are this crate's only
 # dependencies, and they are compiled only when a caller opts in to the
 # `derive` feature of `hl7-2` — the default build of that crate still has
 # exactly one dependency.

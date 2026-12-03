@@ -15,7 +15,15 @@ use crate::structure::{self, Layout};
 use crate::validate::{Diagnostic, Severity};
 use crate::{Error, Options, Version, generic};
 use er7::{Path, Segment, Separators};
+use std::borrow::Cow;
 use std::sync::Arc;
+
+/// How a write resolves a segment path without an occurrence index.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum SegmentSelection {
+    ByPath,
+    Appended,
+}
 
 /// One parsed HL7 v2 message.
 ///
@@ -33,10 +41,13 @@ impl Message {
     /// which is the same call under the name callers reach for.
     pub(crate) fn parse(text: &str, options: &Options) -> Result<Message, Error> {
         let raw = er7::parse(&crate::normalize(text))?;
+        if raw.segments.first().is_none_or(|s| s.name != "MSH") {
+            return Err(Error::MissingMsh);
+        }
         // RCA-IN-2, RCA-IN-6: a message must say what release it speaks.
         // MSH-12 is required even when `Options::version` is set; the
         // option only chooses which release reads a message that has one.
-        let declared = raw.version().unwrap_or_default();
+        let declared = raw.query("MSH[1]-12.1").ok().flatten().unwrap_or_default();
         if declared.trim().is_empty() {
             return Err(Error::MissingVersion);
         }
@@ -77,6 +88,10 @@ impl Message {
         &self.dictionary
     }
 
+    pub(crate) fn shared_dictionary(&self) -> Arc<Dictionary> {
+        Arc::clone(&self.dictionary)
+    }
+
     /// The message structure ID: MSH-9.3 when the sender supplied one,
     /// otherwise derived from MSH-9.1 and MSH-9.2 through the dictionary —
     /// `ORU_R01`, `ADT_A01`, `ACK`.
@@ -86,11 +101,12 @@ impl Message {
     /// [`crate::Builder`] — reports what it now says it is.
     #[must_use]
     pub fn structure_id(&self) -> String {
-        match self.raw.message_structure().filter(|id| !id.is_empty()) {
+        let query = |path: &str| self.raw.query(path).ok().flatten();
+        match query("MSH[1]-9.3").filter(|id| !id.is_empty()) {
             Some(id) => id,
             None => self.dictionary.structure_id(
-                &self.raw.message_code().unwrap_or_default(),
-                &self.raw.trigger_event().unwrap_or_default(),
+                &query("MSH[1]-9.1").unwrap_or_default(),
+                &query("MSH[1]-9.2").unwrap_or_default(),
             ),
         }
     }
@@ -336,12 +352,18 @@ impl Message {
             return Ok(None);
         };
         Ok(match self.dictionary.field_type(&path.segment, field) {
-            Some(crate::dictionary::VARIABLE) => {
-                self.dictionary.variable_type(segment, &self.raw.separators)
-            }
-            other => other,
-        }
-        .map(str::to_string))
+            Some(crate::dictionary::VARIABLE) => self
+                .dictionary
+                .variable_type(segment, &self.raw.separators)
+                .map(str::to_string)
+                .or_else(|| {
+                    segment
+                        .first_value(2, 1, &self.raw.separators)
+                        .map(|v| v.trim().to_ascii_uppercase())
+                        .filter(|v| !v.is_empty())
+                }),
+            other => other.map(str::to_string),
+        })
     }
 
     // ---- writing --------------------------------------------------------
@@ -351,9 +373,12 @@ impl Message {
     ///
     /// `value` is data, not wire format: delimiters inside it are escaped,
     /// so setting `SMITH^JOHN` writes one component containing a literal
-    /// caret. Use [`Message::set_er7`] to write text that is already
+    /// caret. A value of exactly two quotation marks is escaped as literal
+    /// text. Use [`Message::set_null`] to write the explicit null.
+    /// Use [`Message::set_er7`] to write text that is already
     /// encoded, and note that setting a level replaces everything beneath
-    /// it — `set("PID-5", ...)` discards the components PID-5 had.
+    /// it — `set("PID-5", ...)` replaces all repetitions of PID-5, while
+    /// `set("PID-5[1]", ...)` replaces only the first.
     ///
     /// The segment must already exist; [`Message::append_segment`] and
     /// [`crate::Builder`] create segments.
@@ -370,9 +395,7 @@ impl Message {
     /// [`Error::Path`] when `path` is not a valid HL7 path, or names a
     /// position that cannot be written.
     pub fn set(&mut self, path: &str, value: &str) -> Result<(), Error> {
-        let separators = self.raw.separators;
-        let encoded = er7::escape::escape(value, &separators).into_owned();
-        self.write(path, &encoded, Create::Yes)
+        self.write_value(&Path::parse(path)?, Some(value))
     }
 
     /// Set the value at `path` to text that is already ER7-encoded, so its
@@ -387,7 +410,16 @@ impl Message {
     /// [`Error::Path`] when `path` is not a valid HL7 path, or names a
     /// position that cannot be written.
     pub fn set_er7(&mut self, path: &str, er7_text: &str) -> Result<(), Error> {
-        self.write(path, er7_text, Create::Yes)
+        self.set_er7_with_selection(path, er7_text, SegmentSelection::ByPath)
+    }
+
+    pub(crate) fn set_er7_with_selection(
+        &mut self,
+        path: &str,
+        er7_text: &str,
+        selection: SegmentSelection,
+    ) -> Result<(), Error> {
+        self.write(&Path::parse(path)?, er7_text, Create::Yes, selection)
     }
 
     /// Set the value at `path` to the HL7 explicit null `""`, which tells
@@ -398,7 +430,7 @@ impl Message {
     /// [`Error::Path`] when `path` is not a valid HL7 path, or names a
     /// position that cannot be written.
     pub fn set_null(&mut self, path: &str) -> Result<(), Error> {
-        self.write(path, er7::message::NULL, Create::Yes)
+        self.set_er7(path, er7::message::NULL)
     }
 
     /// Empty the value at `path`, as if the sender had never populated it.
@@ -414,21 +446,54 @@ impl Message {
     /// [`Error::Path`] when `path` is not a valid HL7 path, or names a
     /// position that cannot be written.
     pub fn clear(&mut self, path: &str) -> Result<(), Error> {
-        self.write(path, "", Create::No)
+        self.write_value(&Path::parse(path)?, None)
+    }
+
+    /// Set plain text or clear an existing value at an already-parsed path.
+    pub(crate) fn write_value(&mut self, path: &Path, value: Option<&str>) -> Result<(), Error> {
+        match value {
+            Some(text) => {
+                let encoded = encode_text(text, &self.raw.separators);
+                self.write(path, &encoded, Create::Yes, SegmentSelection::ByPath)
+            }
+            None => self.write(path, "", Create::No, SegmentSelection::ByPath),
+        }
     }
 
     /// Write already-encoded text at `path`, growing the message to fit
     /// when `create` says to and stopping quietly when it does not.
-    fn write(&mut self, path: &str, encoded: &str, create: Create) -> Result<(), Error> {
+    fn write(
+        &mut self,
+        path: &Path,
+        encoded: &str,
+        create: Create,
+        selection: SegmentSelection,
+    ) -> Result<(), Error> {
         let separators = self.raw.separators;
-        let path = Path::parse(path)?;
         let Some(number) = path.field else {
             return Err(Error::UnwritablePath(
                 "a path must name a field to be written".to_string(),
             ));
         };
+        if encoded.contains([separators.field, '\r', '\n']) {
+            return Err(Error::UnwritablePath(
+                "encoded value may not contain a field separator or line break".to_string(),
+            ));
+        }
         let occurrence = path.segment_occurrence.unwrap_or(1);
-        let segment = match self.raw.segment_at_mut(&path.segment, occurrence) {
+        let selected = if selection == SegmentSelection::Appended
+            && path.segment_occurrence.is_none()
+            && self
+                .raw
+                .segments
+                .last()
+                .is_some_and(|last| last.name == path.segment)
+        {
+            self.raw.segments.last_mut()
+        } else {
+            self.raw.segment_at_mut(&path.segment, occurrence)
+        };
+        let segment = match selected {
             Some(segment) => segment,
             None if create == Create::No => return Ok(()),
             None => {
@@ -438,9 +503,26 @@ impl Message {
                 });
             }
         };
+        if segment.is_header() && number <= 2 {
+            return Err(Error::UnwritablePath(format!(
+                "{}-{number} declares the message delimiters and cannot be rewritten",
+                segment.name
+            )));
+        }
         let Some(field) = grow(&mut segment.fields, number, create, "field")? else {
             return Ok(());
         };
+        if path.repetition.is_none() && path.component.is_none() {
+            field.repetitions.clear();
+            if !encoded.is_empty() {
+                field.repetitions.extend(
+                    encoded
+                        .split(separators.repetition)
+                        .map(|text| repetition_from(text, &separators)),
+                );
+            }
+            return Ok(());
+        }
         let repetition = path.repetition.unwrap_or(1);
         let Some(repetition) = grow(&mut field.repetitions, repetition, create, "repetition")?
         else {
@@ -452,10 +534,7 @@ impl Message {
         // the caret first — writes one.
         match (path.component, path.subcomponent) {
             (None, _) => {
-                repetition.components = encoded
-                    .split(separators.component)
-                    .map(|text| component_from(text, &separators))
-                    .collect();
+                *repetition = repetition_from(encoded, &separators);
             }
             (Some(component), None) => {
                 let Some(slot) = grow(&mut repetition.components, component, create, "component")?
@@ -485,7 +564,8 @@ impl Message {
         Ok(())
     }
 
-    /// Append an empty segment named `name` and return it for populating.
+    /// Append a segment named `name` and return it for populating. Header
+    /// segments start with the active delimiters in fields 1 and 2.
     ///
     /// ```
     /// let mut message = hl7_2::parse("MSH|^~\\&|A||||1||ADT^A01|1|P|2.5")?;
@@ -495,13 +575,11 @@ impl Message {
     /// # Ok::<(), hl7_2::Error>(())
     /// ```
     pub fn append_segment(&mut self, name: &str) -> &mut Segment {
-        self.raw.segments.push_mut(Segment {
-            name: name.to_string(),
-            fields: Vec::new(),
-        })
+        let segment = self.new_segment(name);
+        self.raw.segments.push_mut(segment)
     }
 
-    /// Insert an empty segment named `name` at `index` in the segment list.
+    /// Insert a segment at `index`, initialized as in [`Self::append_segment`].
     /// Inserting is how a segment lands in the place its structure expects
     /// rather than after everything else.
     ///
@@ -517,13 +595,32 @@ impl Message {
                 "segment index {index} is outside 1..={count}"
             )));
         }
-        Ok(self.raw.segments.insert_mut(
-            index,
-            Segment {
-                name: name.to_string(),
-                fields: Vec::new(),
-            },
-        ))
+        let segment = self.new_segment(name);
+        Ok(self.raw.segments.insert_mut(index, segment))
+    }
+
+    fn new_segment(&self, name: &str) -> Segment {
+        let mut segment = Segment {
+            name: name.to_string(),
+            fields: Vec::new(),
+        };
+        if segment.is_header() {
+            let separators = self.separators();
+            // The declaration itself is literal ER7. Keep each field in one leaf.
+            for raw in [
+                separators.field.to_string(),
+                separators.encoding_characters(),
+            ] {
+                segment.fields.push(er7::Field {
+                    repetitions: vec![er7::Repetition {
+                        components: vec![er7::Component {
+                            subcomponents: vec![er7::Subcomponent::new(raw)],
+                        }],
+                    }],
+                });
+            }
+        }
+        segment
     }
 
     /// Remove the `occurrence`-th (1-based) segment named `name`, returning
@@ -628,6 +725,12 @@ fn grow<'a, T: Default>(
     let index = position
         .checked_sub(1)
         .ok_or_else(|| Error::UnwritablePath(format!("{level} positions start at 1, not 0")))?;
+    if position > crate::dictionary::MAX_POSITION {
+        return Err(Error::UnwritablePath(format!(
+            "{level} position {position} exceeds maximum {}",
+            crate::dictionary::MAX_POSITION
+        )));
+    }
     if list.len() <= index {
         if create == Create::No {
             return Ok(None);
@@ -635,6 +738,39 @@ fn grow<'a, T: Default>(
         list.resize_with(position, Default::default);
     }
     Ok(list.get_mut(index))
+}
+
+/// Encode plain text for one value, including the literal spelling of the null marker
+/// and MLLP framing control bytes (`0x0B` / `0x1C`).
+pub(crate) fn encode_text<'a>(text: &'a str, separators: &Separators) -> Cow<'a, str> {
+    if text == er7::message::NULL {
+        let mut encoded = String::new();
+        er7::escape::Escape::Hex("2222").write_er7(&mut encoded, separators);
+        return Cow::Owned(encoded);
+    }
+    let escaped = er7::escape::escape(text, separators);
+    if !escaped.contains(['\x0b', '\x1c']) {
+        return escaped;
+    }
+    let mut out = String::with_capacity(escaped.len());
+    for ch in escaped.chars() {
+        match ch {
+            '\x0b' => er7::escape::Escape::Hex("0B").write_er7(&mut out, separators),
+            '\x1c' => er7::escape::Escape::Hex("1C").write_er7(&mut out, separators),
+            _ => out.push(ch),
+        }
+    }
+    Cow::Owned(out)
+}
+
+/// Split already-encoded text into one repetition's components.
+fn repetition_from(text: &str, separators: &Separators) -> er7::Repetition {
+    er7::Repetition {
+        components: text
+            .split(separators.component)
+            .map(|text| component_from(text, separators))
+            .collect(),
+    }
 }
 
 /// Split already-encoded text into one component's subcomponents.
@@ -714,8 +850,9 @@ mod tests {
     fn reads_the_version_from_msh_12() {
         let message = crate::parse("MSH|^~\\&|A||||1||ACK|1|P|2.3.1\rMSA|AA|1").unwrap();
         assert_eq!(message.version(), Version::V2_3_1);
-        // An unmodelled point release reads as the nearest older one.
-        let message = crate::parse("MSH|^~\\&|A||||1||ACK|1|P|2.5.2\rMSA|AA|1").unwrap();
+        // Only MSH-12.1 selects the release. Later VID components carry
+        // other text even when the release needs the nearest-older fallback.
+        let message = crate::parse("MSH|^~\\&|A||||1||ACK|1|P|2.5.2^LOCAL\rMSA|AA|1").unwrap();
         assert_eq!(message.version(), Version::V2_5_1);
     }
 
@@ -893,5 +1030,65 @@ mod tests {
         let tree = message.tree();
         assert_eq!(tree.name(), "ADT_A01");
         assert!(tree.child("PID").is_some(), "segments must stay reachable");
+    }
+
+    #[test]
+    fn parse_rejects_batch_headers_and_pins_opening_msh_version() {
+        assert!(matches!(
+            crate::parse("FHS|^~\\&|A|||||||||2.5"),
+            Err(Error::MissingMsh)
+        ));
+        assert!(matches!(
+            crate::parse("MSH|^~\\&|A\rMSH|^~\\&|B||||20240101||ACK|1|P|2.5"),
+            Err(Error::MissingVersion)
+        ));
+    }
+
+    #[test]
+    fn mutation_guards_protect_header_delimiters_injection_and_position_bounds() {
+        let mut msg = message();
+        assert!(matches!(
+            msg.set("MSH-1", "|"),
+            Err(Error::UnwritablePath(_))
+        ));
+        assert!(matches!(
+            msg.set("MSH-2", "^~\\&"),
+            Err(Error::UnwritablePath(_))
+        ));
+        assert!(matches!(
+            msg.set_er7("PID-5", "SMITH|INJECT\rOBX|1|NM|GLU||999"),
+            Err(Error::UnwritablePath(_))
+        ));
+        assert!(matches!(
+            msg.set("PID-10001", "x"),
+            Err(Error::UnwritablePath(_))
+        ));
+        msg.set("PID-5.1", "a\x0bb\x1cc").unwrap();
+        assert!(!msg.to_er7().as_bytes().contains(&0x0b));
+        assert!(!msg.to_er7().as_bytes().contains(&0x1c));
+        assert_eq!(msg.get("PID-5.1").unwrap().as_deref(), Some("a\x0bb\x1cc"));
+    }
+
+    #[test]
+    fn type_of_resolves_primitive_and_lowercase_obx_2_values() {
+        let text = concat!(
+            "MSH|^~\\&|A||||20240101||ORU^R01|1|P|2.5\r",
+            "OBX|1|NM|X||7\r",
+            "OBX|2|ce|X||A^B\r",
+            "OBX|3||X||blank"
+        );
+        let msg = crate::parse(text).unwrap();
+        assert_eq!(msg.type_of("OBX[1]-5").unwrap().as_deref(), Some("NM"));
+        assert_eq!(msg.type_of("OBX[2]-5").unwrap().as_deref(), Some("CE"));
+        assert_eq!(msg.type_of("OBX[3]-5").unwrap(), None);
+        assert!(msg.type_of("BAD[").is_err());
+        assert!(msg.repetitions("BAD[").is_err());
+        let mut msg = message();
+        assert!(msg.clear("BAD[").is_err());
+        assert!(msg.set("PID-5[10001]", "x").is_err());
+        assert!(msg.set("PID-5.10001", "x").is_err());
+        assert!(msg.set("PID-5.10001.1", "x").is_err());
+        assert!(msg.set("PID-5.1.10001", "x").is_err());
+        assert!(msg.remove_segment("PID", 0).is_none());
     }
 }

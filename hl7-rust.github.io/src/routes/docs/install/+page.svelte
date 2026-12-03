@@ -102,9 +102,9 @@ fn main() -> Result<(), v2::Error> {
   <p>
     The minimum supported Rust version is <strong>current stable minus two releases</strong>,
     pinned once in the workspace root and inherited by every member. At the time of
-    writing that is <code>1.98</code>. Raising the floor is routine and expected, not a breaking
-    change to be avoided. See <a href="/docs/versions/">Versions and compatibility</a> for the
-    policy in full.
+    writing that is <code>1.98</code>. Raising the floor is treated as a breaking change and takes
+    a minor version bump (never a patch). See <a href="/docs/versions/">Versions and compatibility</a>
+    for the policy in full.
   </p>
 
   <h2 id="library">As a library</h2>

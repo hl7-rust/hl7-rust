@@ -96,15 +96,17 @@ All fourteen published releases resolve: **2.1, 2.2, 2.3, 2.3.1, 2.4, 2.5,
 | 2.3.1 | `ERR` one-field form; no `SFT`, no `SPM`; pre-2.5 `ACK`. MSH-9.3 and the `VID` composite arrived here, so both are inherited |
 | 2.4 | `ERR` one-field form; no `SFT`, no `SPM`; pre-2.5 `ACK` |
 | 2.5 | The complete base |
-| 2.5.1, 2.6 | Nothing this project models changed |
-| 2.7, 2.8, 2.9 | `TS` is withdrawn in favour of the primitive `DTM`, so a `TS`-typed field holds a scalar timestamp rather than a `value^precision` pair |
+| 2.5.1 | Nothing this project models changed |
+| 2.6 | MSH-7 becomes a scalar `DTM` |
+| 2.7, 2.8, 2.9 | MSH-7 remains `DTM`. The dictionary drops the `TS` composite. |
+
+MSH-7 accepts a timestamp with a degree-of-precision component through
+v2.5.1. From v2.6 the validator checks the entire field as a single timestamp.
+[v2.5.1 §2.15.9.7](https://www.hl7.eu/HL7v2x/v251/std251/ch02.html)
+and [v2.6 §2.14.9.7](https://www.hl7.eu/HL7v2x/v26/std26/ch02.html).
 
 Where a release differs from v2.5 in a way not listed, it currently reads as
-v2.5 would. That is stated rather than hidden: three of those differences
-change how a message *reads* rather than only what a field is called, and
-they are the three worth remembering — the `MSH-9` structure component
-before 2.3.1, the one-field `ERR` before 2.5, and `TS` becoming `DTM` from
-2.7.
+v2.5 would.
 
 ## HL7 v2: the dictionary, exactly
 
@@ -188,8 +190,8 @@ the structure; an `SI`, `NM`, `DT`, `TM`, or `DTM` value that is not one.
 
 **Warnings — the dictionary does not cover the message:** MSH-12 naming an
 unmodelled release, or emptied by hand after parsing (an empty or unreadable
-MSH-12 fails parsing, whatever `Options::version` says); no grammar for the structure; standard
-segments fit but Z-segments do not; an unknown segment, field, or
+MSH-12 fails parsing, whatever `Options::version` says); no grammar for the structure;
+segments fit after omitting Z-segments absent from that structure; an unknown segment, field, or
 component.
 
 **Deliberately not checked:** `ST`, `TX`, `ID`, `IS`, and every other type

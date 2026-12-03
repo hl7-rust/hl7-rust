@@ -312,3 +312,49 @@ fn errors_still_report_the_byte_offset_they_stopped_at() {
     let error = hl7_2_xml_lite_helper::parse("<a b=c/>").unwrap_err();
     assert_eq!(error.to_string(), "unquoted attribute value at byte 5");
 }
+
+#[test]
+fn unprefixed_attribute_takes_precedence_over_prefixed_collision() {
+    let root = parse(r#"<id a:root="SPOOF" root="REAL"/>"#).unwrap();
+    assert_eq!(root.attribute("root"), Some("REAL"));
+}
+
+#[test]
+fn doctype_internal_subset_cannot_smuggle_a_root_element() {
+    let xml = concat!(
+        r#"<!DOCTYPE ORU_R01 [ <!ENTITY x "><ORU_R01>SPOOF</ORU_R01>"> <!-- > --> ]>"#,
+        "<ORU_R01>REAL</ORU_R01>"
+    );
+    let root = parse(xml).unwrap();
+    assert_eq!(root.local_name(), "ORU_R01");
+    assert_eq!(root.text, "REAL");
+
+    for bad in [
+        "<!DOCTYPE a [ <!ENTITY x 'unterminated>",
+        "<!DOCTYPE a [",
+        "<!DOCTYPE a ]><a/>",
+        "<!--><a/>",
+        "<?><a/>",
+        "<a><!--></a>",
+        "<a><?></a>",
+        "<a<b/>",
+        r#"<a ="1"/>"#,
+        "<a b<c='1'/>",
+    ] {
+        assert!(matches!(parse(bad), Err(Error::Malformed(..))), "{bad:?}");
+    }
+    let deep_decl = format!("<!DOCTYPE a {}>", "[".repeat(257));
+    assert!(matches!(
+        parse(&deep_decl),
+        Err(Error::Malformed(msg, _)) if msg.contains("declaration nested")
+    ));
+}
+
+#[test]
+fn stray_ampersands_and_illegal_numeric_char_refs_are_handled_safely() {
+    let root = parse("<a>A & B &lt; C</a>").unwrap();
+    assert_eq!(root.text, "A & B < C");
+
+    let illegal = parse("<a>&#0;&#x0B;&#+65;&#xFFFF;&#x41;</a>").unwrap();
+    assert_eq!(illegal.text, "&#0;&#x0B;&#+65;&#xFFFF;A");
+}

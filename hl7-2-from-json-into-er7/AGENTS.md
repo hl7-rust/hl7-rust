@@ -109,10 +109,16 @@ round trips, the CLI contract) is covered in `tests/main.rs` instead.
 - Preserve Unicode scalar values and numeric spelling. The public tests exercise
   multilingual text in literal and escaped form, numeric spelling, and
   the errors for input that cannot be represented faithfully (§2).
+- Check the opening header's two delimiter fields individually before
+  joining their text for `er7::Separators::from_header` (spec §3.2).
+- Keep a JSON string containing two quotation marks distinct from JSON
+  `null` when encoding ER7 leaves (spec §3.5).
 - Fallback-first design: this crate never fails on unrecognized input below
   the header (unknown segments, unparseable positions, deeper nesting than
   the forward crate ever produces, an unexpected number/boolean scalar all
   degrade gracefully — see `spec/index.md` §5). Preserve that property.
+  Test positional fallback with out-of-order keys. Its starting point is
+  the highest sibling position assigned so far.
 - **Regenerating samples**: `samples/*.json` are the literal output of
   running the sibling `hl7-2-from-er7-into-json` crate against its own
   `samples/*.hl7` (and, for `misc.json`, an ad hoc ER7 message exercising

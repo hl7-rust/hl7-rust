@@ -91,6 +91,8 @@ splitting, the CLI contract) is covered in `tests/main.rs` instead.
 - Every public item must have a doc comment; `src/lib.rs` carries
   `#![warn(missing_docs)]` to enforce it. Run `cargo doc --no-deps` (or the
   check below) after adding public API.
+- Check null on the parsed ER7 leaf before decoding escapes. A decoded
+  pair of quotation marks can be ordinary text (spec §4.5).
 - Match the existing doc style: a one-paragraph summary of *what* and,
   where the *why* isn't obvious from the code, a short rationale — see any
   existing `///` comment for the register to match.

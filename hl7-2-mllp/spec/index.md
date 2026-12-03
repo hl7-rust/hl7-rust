@@ -114,9 +114,9 @@ Two readings, chosen by `Tolerance`:
 
 | | `Strict` | `Lenient` |
 |---|---|---|
-| `<FS>` with no `<CR>` | `Incomplete` | accepted |
-| bytes before `<VT>` | `LeadingBytes` | discarded |
-| no `<VT>` at all | `NoStartBlock` | `NoStartBlock` |
+| `<FS>` with no `<CR>` | `Incomplete` (`decode`) / wait (`Framer`) | accepted |
+| bytes before `<VT>` (`Framer`) | `LeadingBytes` | discarded (bounded by `limit`) |
+| no `<VT>` at byte 0 (`decode`) | `NoStartBlock` | `NoStartBlock` |
 | `<VT>` inside the payload | `EmbeddedStartBlock` | `EmbeddedStartBlock` |
 
 Lenient forgives exactly the two sins real senders commit, and nothing
@@ -172,9 +172,11 @@ is to log and close the connection.
 
 MLLP has no length field, so a peer that never sends `<FS>` — a broken
 sender, another protocol, a port scanner — would otherwise grow the buffer
-until the process dies. Exceeding the limit is `TooLarge`; the default is
-`DEFAULT_LIMIT`, 16 MiB, and `Framer::with_limit` sets it to whatever the
-interface can legitimately send.
+until the process dies. Exceeding the limit on an incomplete frame, on a
+complete frame, or across consecutive discarded leading bytes in `Lenient`
+mode is `TooLarge`; the default is `DEFAULT_LIMIT`, 16 MiB, and
+`Framer::with_limit` sets it to whatever the interface can legitimately
+send.
 
 ## 5. Acknowledgement (`src/ack.rs`, feature `ack`)
 

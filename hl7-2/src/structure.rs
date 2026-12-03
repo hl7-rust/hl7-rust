@@ -3,7 +3,7 @@
 //! HL7 sends a flat list of segments and expects the receiver to know that
 //! in an `ORU_R01` the third `OBX` belongs to the second `OBR`. The
 //! grammars that say so live in the dictionary ([`crate::dictionary::Item`]);
-//! this module is the greedy recursive-descent matcher that applies one to
+//! this module is the memoized backtracking matcher that applies one to
 //! a segment list and reports the nesting it found.
 //!
 //! Matching is all-or-nothing and never rewrites the message: either the
@@ -15,6 +15,7 @@
 //! instead of hiding it.
 
 use crate::dictionary::Item;
+use std::collections::HashSet;
 
 /// Where one segment, or one group of segments, sits in the matched
 /// structure. Segments are named by their index into the list that was
@@ -46,75 +47,164 @@ impl Layout {
     }
 }
 
+/// Bytecode for an iterative, memoized backtracking match of a grammar tree.
+///
+/// Running iteratively over a flat instruction slice avoids stack overflow on
+/// large messages, and memoizing visited `(pc, pos, non_empty)` states keeps
+/// worst-case work polynomial even on grammars with overlapping FIRST sets.
+enum Op<'a> {
+    Segment(&'a str),
+    Enter(&'a str),
+    Exit,
+    Split(usize, usize),
+    Jump(usize),
+    Accept,
+}
+
+enum Event<'a> {
+    Segment(usize),
+    Enter(&'a str),
+    Exit,
+}
+
+struct Choice {
+    pc: usize,
+    pos: usize,
+    trace_len: usize,
+    group_starts_len: usize,
+}
+
 /// Arrange `segments` (their names, in message order) into `items`.
 ///
 /// Returns `None` unless every segment is consumed by the grammar, which
 /// is what makes an unknown or misplaced segment fall back to a flat
-/// reading rather than being silently dropped.
+/// reading rather than being silently dropped. Greedy-first with full
+/// backtracking so optional or repeating items sharing a leading segment
+/// still match valid messages.
 #[must_use]
 pub fn group(items: &[Item], segments: &[&str]) -> Option<Vec<Layout>> {
-    let mut position = 0;
-    let mut out = Vec::new();
-    if match_items(items, segments, &mut position, &mut out) && position == segments.len() {
-        Some(out)
-    } else {
-        None
+    let mut ops = Vec::new();
+    compile(items, 0, &mut ops);
+    ops.push(Op::Accept);
+
+    let mut visited: HashSet<(usize, usize, bool)> = HashSet::new();
+    let mut choices: Vec<Choice> = Vec::new();
+    let mut trace: Vec<Event<'_>> = Vec::new();
+    let mut group_starts: Vec<usize> = Vec::new();
+    let mut pc = 0_usize;
+    let mut pos = 0_usize;
+
+    loop {
+        let non_empty = group_starts.last().is_none_or(|&start| start < pos);
+        if visited.insert((pc, pos, non_empty)) {
+            match ops.get(pc) {
+                Some(Op::Accept) if pos == segments.len() => return build_layout(&trace),
+                Some(Op::Segment(expected)) if segments.get(pos) == Some(expected) => {
+                    trace.push(Event::Segment(pos));
+                    pos = pos.checked_add(1)?;
+                    pc = pc.checked_add(1)?;
+                    continue;
+                }
+                Some(Op::Enter(name)) => {
+                    trace.push(Event::Enter(name));
+                    group_starts.push(pos);
+                    pc = pc.checked_add(1)?;
+                    continue;
+                }
+                Some(Op::Exit) if non_empty => {
+                    trace.push(Event::Exit);
+                    group_starts.pop();
+                    pc = pc.checked_add(1)?;
+                    continue;
+                }
+                Some(Op::Split(first, second)) => {
+                    choices.push(Choice {
+                        pc: *second,
+                        pos,
+                        trace_len: trace.len(),
+                        group_starts_len: group_starts.len(),
+                    });
+                    pc = *first;
+                    continue;
+                }
+                Some(Op::Jump(target)) => {
+                    pc = *target;
+                    continue;
+                }
+                _ => {}
+            }
+        }
+        let choice = choices.pop()?;
+        trace.truncate(choice.trace_len);
+        group_starts.truncate(choice.group_starts_len);
+        pc = choice.pc;
+        pos = choice.pos;
     }
 }
 
-/// Match `items` against `segments` starting at `position`, appending what
-/// matched to `out`. Greedy: a repeating item consumes as many occurrences
-/// as it can before the next item is tried.
-fn match_items(
-    items: &[Item],
-    segments: &[&str],
-    position: &mut usize,
-    out: &mut Vec<Layout>,
-) -> bool {
+fn compile<'a>(items: &'a [Item], base: usize, ops: &mut Vec<Op<'a>>) {
     for item in items {
-        let mut matched = false;
-        loop {
-            let before = *position;
-            if segments
-                .get(*position)
-                .is_some_and(|segment| item.can_start(segment))
-            {
-                match item {
-                    Item::Segment { .. } => {
-                        out.push(Layout::Segment(*position));
-                        // RCA-EXC-2: `segments.get(*position)` just succeeded, so
-                        // `*position < segments.len() <= isize::MAX`.
-                        #[expect(
-                            clippy::arithmetic_side_effects,
-                            reason = "RCA-EXC-2: position indexes segments, proof above"
-                        )]
-                        let after = *position + 1;
-                        *position = after;
-                    }
-                    Item::Group { name, items, .. } => {
-                        let mut contents = Vec::new();
-                        if !match_items(items, segments, position, &mut contents) {
-                            return false;
-                        }
-                        out.push(Layout::Group {
-                            name: name.clone(),
-                            items: contents,
-                        });
-                    }
-                }
-                matched = true;
+        let start = base.checked_add(ops.len()).unwrap_or(base);
+        match (item.required(), item.repeats()) {
+            (true, false) => compile_one(item, base, ops),
+            (false, false) => {
+                let body_start = start.checked_add(1).unwrap_or(start);
+                let mut body = Vec::new();
+                compile_one(item, body_start, &mut body);
+                let after = body_start.checked_add(body.len()).unwrap_or(body_start);
+                ops.push(Op::Split(body_start, after));
+                ops.extend(body);
             }
-            // A group whose leading items are all optional can match while
-            // consuming nothing; stop rather than loop forever on it.
-            if *position == before || !item.repeats() {
-                break;
+            (true, true) => {
+                compile_one(item, base, ops);
+                let after = base
+                    .checked_add(ops.len())
+                    .and_then(|n| n.checked_add(1))
+                    .unwrap_or(start);
+                ops.push(Op::Split(start, after));
             }
-        }
-        if !matched && item.required() {
-            return false;
+            (false, true) => {
+                let body_start = start.checked_add(1).unwrap_or(start);
+                let mut body = Vec::new();
+                compile_one(item, body_start, &mut body);
+                body.push(Op::Jump(start));
+                let after = body_start.checked_add(body.len()).unwrap_or(body_start);
+                ops.push(Op::Split(body_start, after));
+                ops.extend(body);
+            }
         }
     }
-    true
+}
+
+fn compile_one<'a>(item: &'a Item, base: usize, ops: &mut Vec<Op<'a>>) {
+    match item {
+        Item::Segment { name, .. } => ops.push(Op::Segment(name)),
+        Item::Group { name, items, .. } => {
+            ops.push(Op::Enter(name));
+            compile(items, base, ops);
+            ops.push(Op::Exit);
+        }
+    }
+}
+
+fn build_layout(trace: &[Event<'_>]) -> Option<Vec<Layout>> {
+    let mut stack: Vec<(String, Vec<Layout>)> = Vec::new();
+    let mut root: Vec<Layout> = Vec::new();
+    for event in trace {
+        match *event {
+            Event::Segment(index) => {
+                let target = stack.last_mut().map_or(&mut root, |(_, items)| items);
+                target.push(Layout::Segment(index));
+            }
+            Event::Enter(name) => stack.push((name.to_string(), Vec::new())),
+            Event::Exit => {
+                let (name, items) = stack.pop()?;
+                let target = stack.last_mut().map_or(&mut root, |(_, kids)| kids);
+                target.push(Layout::Group { name, items });
+            }
+        }
+    }
+    Some(root)
 }
 
 #[cfg(test)]
@@ -169,5 +259,67 @@ mod tests {
                 Layout::Segment(3)
             ]
         );
+    }
+
+    #[test]
+    fn backtracks_across_shared_first_sets_and_skips_empty_groups() {
+        let seg = |name: &str, required: bool, repeats: bool| Item::Segment {
+            name: name.to_string(),
+            required,
+            repeats,
+        };
+        let grp = |name: &str, required: bool, repeats: bool, items: Vec<Item>| Item::Group {
+            name: name.to_string(),
+            required,
+            repeats,
+            items,
+        };
+
+        // Shared FIRST set across optional and required groups: [G1(A, B)?, G2(A, C)]
+        let shared = vec![
+            grp(
+                "FIRST",
+                false,
+                false,
+                vec![seg("A", true, false), seg("B", true, false)],
+            ),
+            grp(
+                "SECOND",
+                true,
+                false,
+                vec![seg("A", true, false), seg("C", true, false)],
+            ),
+        ];
+        let found = group(&shared, &["A", "C"]).unwrap();
+        assert_eq!(
+            found,
+            [Layout::Group {
+                name: "SECOND".to_string(),
+                items: vec![Layout::Segment(0), Layout::Segment(1)],
+            }]
+        );
+
+        // Repeating segment followed by a required segment of the same name: [A*, A]
+        let repeating = vec![seg("A", false, true), seg("A", true, false)];
+        assert_eq!(
+            group(&repeating, &["A", "A"]),
+            Some(vec![Layout::Segment(0), Layout::Segment(1)])
+        );
+
+        // All-optional repeating group never loops forever or emits an empty group.
+        let nullable = vec![
+            grp("OPT", false, true, vec![seg("A", false, false)]),
+            seg("B", true, false),
+        ];
+        assert_eq!(group(&nullable, &["B"]), Some(vec![Layout::Segment(0)]));
+
+        // Overlapping repeating items memoize rejected states without blowup.
+        let ambiguous = vec![
+            seg("A", false, true),
+            seg("A", false, true),
+            seg("B", true, false),
+        ];
+        let many_a = vec!["A"; 40];
+        assert_eq!(group(&ambiguous, &many_a), None);
     }
 }

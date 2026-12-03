@@ -49,7 +49,7 @@ pub mod types;
 /// that decode on demand rather than pre-decoded `String`s).
 pub use er7;
 
-use std::fmt;
+use std::{collections::HashSet, fmt};
 
 /// Errors that can occur while turning ER7 text into a [`er7::Message`]
 /// or, in turn, into JSON.
@@ -133,7 +133,13 @@ pub fn convert(er7_text: &str) -> Result<String, Hl7Error> {
 /// cannot be read. Everything below the header degrades rather than
 /// failing.
 pub fn convert_with_options(er7_text: &str, options: Options) -> Result<String, Hl7Error> {
-    render(er7_text, options).map(|(json, _)| json)
+    let (root_name, nodes) = message_nodes(er7_text, options.flat)?;
+    let root = json::Value::Object(vec![(root_name, json::nodes_to_object(&nodes))]);
+    Ok(if options.compact {
+        json::render_compact(&root)
+    } else {
+        json::render_pretty(&root)
+    })
 }
 
 /// Whether converting `er7_text` with `options` keeps every segment in its
@@ -141,22 +147,21 @@ pub fn convert_with_options(er7_text: &str, options: Options) -> Result<String, 
 /// the same sequence from the JSON.
 ///
 /// JSON objects collapse same-named siblings into one array at the position
-/// of the first, so a rendering that is not grouped loses the order of
-/// segments whenever a segment name reappears after a different one — for
-/// example `OBX`, `NTE`, `OBX`, `NTE` flattened to all `OBX` then all `NTE`,
-/// which moves a comment from one observation to the next. A grouped
-/// rendering keeps each segment inside its group and is always order
-/// preserving.
+/// of the first. Order is lost when a segment or group key reappears after
+/// a different key in the same object. For example, grouping keeps notes
+/// in their respective ORU observation groups, but an ADT patient role and
+/// visit role can both render under the same root-level `ROL` key.
 ///
 /// # Errors
 ///
 /// The same [`Hl7Error`] as [`convert_with_options`].
 pub fn preserves_segment_order(er7_text: &str, options: Options) -> Result<bool, Hl7Error> {
-    render(er7_text, options).map(|(_, preserved)| preserved)
+    let (_, nodes) = message_nodes(er7_text, options.flat)?;
+    Ok(segment_order_is_preserved(&nodes))
 }
 
-/// Convert, and report whether segment order survives the rendering.
-fn render(er7_text: &str, options: Options) -> Result<(String, bool), Hl7Error> {
+/// Build the segment and group layout used by both rendering and order checks.
+fn message_nodes(er7_text: &str, flat: bool) -> Result<(String, Vec<json::Node>), Hl7Error> {
     let message = er7::parse(&normalize(er7_text))?;
     let root_name = root_name(&message);
     let separators = &message.separators;
@@ -165,36 +170,30 @@ fn render(er7_text: &str, options: Options) -> Result<(String, bool), Hl7Error> 
         .iter()
         .map(|s| (s.name.clone(), json::segment_to_node(s, separators)))
         .collect();
-    let grouped = if options.flat {
+    let grouped = if flat {
         None
     } else {
         structure::structure_for(&root_name)
             .and_then(|items| structure::group_segments(&root_name, items, &seg_nodes))
     };
-    let preserved = grouped.is_some() || names_are_contiguous(&seg_nodes);
-    let top_level: Vec<json::Node> =
-        grouped.unwrap_or_else(|| seg_nodes.into_iter().map(|(_, n)| n).collect());
-    let root = json::Value::Object(vec![(root_name, json::nodes_to_object(&top_level))]);
-    let rendered = if options.compact {
-        json::render_compact(&root)
-    } else {
-        json::render_pretty(&root)
-    };
-    Ok((rendered, preserved))
+    let nodes = grouped.unwrap_or_else(|| seg_nodes.into_iter().map(|(_, n)| n).collect());
+    Ok((root_name, nodes))
 }
 
-/// Does every segment name occur in one unbroken run?
-fn names_are_contiguous(segments: &[(String, json::Node)]) -> bool {
-    let mut seen: Vec<&str> = Vec::new();
-    let mut previous: Option<&str> = None;
-    for (name, _) in segments {
-        if previous != Some(name.as_str()) {
-            if seen.contains(&name.as_str()) {
-                return false;
-            }
-            seen.push(name);
+fn segment_order_is_preserved(nodes: &[json::Node]) -> bool {
+    let mut seen = HashSet::new();
+    let mut previous = None;
+    for node in nodes {
+        let key = node.name.as_str();
+        if previous != Some(key) && !seen.insert(key) {
+            return false;
         }
-        previous = Some(name);
+        previous = Some(key);
+        // Only group keys contain a dot at this level (§4.2). Fields below
+        // a segment cannot affect its position.
+        if key.contains('.') && !segment_order_is_preserved(&node.kids) {
+            return false;
+        }
     }
     true
 }
@@ -211,9 +210,8 @@ fn names_are_contiguous(segments: &[(String, json::Node)]) -> bool {
 /// message into a `MissingMsh` error. So the trimming this crate has always
 /// documented happens here instead.
 fn normalize(text: &str) -> String {
-    text.trim_start_matches('\u{feff}')
-        .split(['\r', '\n'])
-        .map(str::trim)
+    text.split(['\r', '\n'])
+        .map(|line| line.trim_start_matches('\u{feff}').trim())
         .filter(|line| !line.is_empty())
         .collect::<Vec<&str>>()
         .join("\r")
@@ -254,6 +252,15 @@ fn root_name(message: &er7::Message) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn checks_each_occurrence_of_a_repeating_group() {
+        let mut group = json::Node::group("X.GROUP");
+        group.kids = vec![json::Node::group("AAA"), json::Node::group("BBB")];
+        let mut second = group.clone();
+        second.kids.push(json::Node::group("AAA"));
+        assert!(!segment_order_is_preserved(&[group, second]));
+    }
 
     #[test]
     fn normalizes_before_parsing() {

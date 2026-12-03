@@ -228,9 +228,8 @@ pub fn convert_with_dictionary(
 /// message into a `MissingMsh` error. So the trimming this crate has always
 /// documented happens here instead.
 fn normalize(text: &str) -> String {
-    text.trim_start_matches('\u{feff}')
-        .split(['\r', '\n'])
-        .map(str::trim)
+    text.split(['\r', '\n'])
+        .map(|line| line.trim_start_matches('\u{feff}').trim())
         .filter(|line| !line.is_empty())
         .collect::<Vec<&str>>()
         .join("\r")

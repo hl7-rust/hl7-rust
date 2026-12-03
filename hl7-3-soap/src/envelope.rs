@@ -62,11 +62,18 @@ impl Envelope {
     ///
     /// # Errors
     ///
-    /// A `Client` fault when the envelope has no `Body`.
+    /// A `Client` fault when the envelope has no `Body` or more than one.
     pub fn body(&self) -> Result<&Element, Fault> {
-        self.root
-            .child("Body")
-            .ok_or_else(|| Fault::client("SOAP Body element is missing."))
+        let mut bodies = self.root.children_named("Body");
+        let body = bodies
+            .next()
+            .ok_or_else(|| Fault::client("SOAP Body element is missing."))?;
+        if bodies.next().is_some() {
+            return Err(Fault::client(
+                "SOAP Envelope must contain a single Body element.",
+            ));
+        }
+        Ok(body)
     }
 
     /// The single business payload element inside the body — for this
@@ -109,8 +116,23 @@ pub fn wrap_xml(payload_xml: &str) -> String {
             "<soapenv:Body>{}</soapenv:Body>",
             "</soapenv:Envelope>",
         ),
-        SOAP_NS, payload_xml
+        SOAP_NS,
+        strip_xml_declaration(payload_xml),
     )
+}
+
+/// Strip a leading UTF-8 BOM and `<?xml ...?>` declaration before embedding a
+/// document inside `<soapenv:Body>`, so wrapping standalone XML documents
+/// produces well-formed SOAP.
+fn strip_xml_declaration(xml: &str) -> &str {
+    let trimmed = xml.trim_start_matches('\u{feff}').trim_start();
+    if let Some(after) = trimmed.strip_prefix("<?xml")
+        && after.starts_with(|c: char| c.is_whitespace() || c == '?')
+        && let Some((_, rest)) = after.split_once("?>")
+    {
+        return rest.trim_start();
+    }
+    trimmed
 }
 
 #[cfg(test)]
@@ -168,6 +190,11 @@ mod tests {
     fn a_missing_body_is_a_fault() {
         let envelope = parse(r#"<Envelope><Header/></Envelope>"#).unwrap();
         assert!(envelope.body().unwrap_err().reason.contains("Body"));
+
+        let duplicate =
+            parse(r#"<Envelope><Body><A/></Body><Body><B/></Body></Envelope>"#).unwrap();
+        assert!(duplicate.body().unwrap_err().reason.contains("single Body"));
+        assert!(duplicate.payload().is_err());
     }
 
     #[test]
@@ -193,5 +220,20 @@ mod tests {
         );
         let parsed = parse(&envelope).unwrap();
         assert_eq!(parsed.payload().unwrap().local_name(), "PRPA_IN201305UV02");
+
+        let with_prolog =
+            wrap_xml("\u{feff}<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<PRPA_IN201305UV02/>");
+        let parsed = parse(&with_prolog).unwrap();
+        assert_eq!(parsed.payload().unwrap().local_name(), "PRPA_IN201305UV02");
+        assert_eq!(with_prolog.matches("<?xml").count(), 1);
+        let minimal_prolog = wrap_xml("<?xml?><PRPA_IN201305UV02/>");
+        assert_eq!(
+            parse(&minimal_prolog)
+                .unwrap()
+                .payload()
+                .unwrap()
+                .local_name(),
+            "PRPA_IN201305UV02"
+        );
     }
 }

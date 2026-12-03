@@ -22,7 +22,7 @@
     { not: 'No telemetry, analytics, or phone-home', check: 'No HTTP client anywhere; no network dependency of any kind' },
     { not: 'No filesystem access from library code that touches patient messages', check: 'std::fs appears in the CLI and in one named exception, hl7-2-from-xsd-into-json-dictionary, which reads XSD schema files from disk to build a dictionary — never a patient message' },
     { not: 'No environment variables', check: 'std::env appears in no library source, only in the CLI’s argument parsing' },
-    { not: 'No sockets opened', check: 'std::net appears in no library source; MLLP is generic over a byte stream you supply' },
+    { not: 'No sockets opened', check: 'No library source opens a socket; MLLP is generic over a byte stream you supply (std::net appears once in hl7-2-mllp/src/lib.rs, inside a rustdoc example only)' },
     { not: 'No subprocesses', check: 'std::process appears in no library source' },
     { not: 'No serialization framework', check: 'No serde in any of the fourteen parsing, transport, conversion, and helper crates; the JSON reader is hand-written and reads only dictionaries. The one exception is opt-in and separate: the three serde-hl7 bridge crates depend on serde and nothing else beyond the crate each wraps, so a caller who never adds them never carries it' }
   ];
@@ -86,9 +86,10 @@ grep -rn "^log = \\|^tracing" --include=Cargo.toml .  # nothing`;
   <p>
     The whole runtime dependency surface of the workspace is <code>er7</code>, plus
     <code>jiff</code> in <a href="/crates/hl7-2-mllp/"><code>hl7-2-mllp</code></a> — optional, off
-    by default, used only to stamp a generated acknowledgement with the wall clock. The macro crates
-    run at compile time only. Criterion and the fuzzing harness are development dependencies and are
-    never linked into anything you ship.
+    by default, used only to stamp a generated acknowledgement with the wall clock — and
+    <code>serde</code> in the three opt-in <code>serde-hl7</code> bridge crates. The macro crates
+    run at compile time only. Criterion, proptest, and the fuzzing harness are development
+    dependencies and are never linked into anything you ship.
   </p>
   <p>
     The release dictionaries are compiled into the binary and parsed on first use, so no file is
@@ -108,12 +109,20 @@ grep -rn "^log = \\|^tracing" --include=Cargo.toml .  # nothing`;
       message, verbatim.
     </li>
     <li><code>Error::BadMshHeader</code> — the detail can quote part of the malformed header.</li>
+    <li>
+      <code>Error::BadVersion</code> — carries the rejected <code>MSH-12.1</code> text, including
+      any non-numeric content.
+    </li>
     <li><code>Error::Invalid</code> — carries every error-severity diagnostic, with the caveat below.</li>
   </ul>
   <p>
-    <strong>Diagnostics that carry message content:</strong> a <code>ValueFormat</code> finding
-    formats the offending value into its <code>detail</code> string. Every other diagnostic kind
-    reports a location and a description of the problem, not the content at that location.
+    <strong>Diagnostics that carry message content:</strong> <code>ValueFormat</code> quotes the
+    offending value in <code>detail</code>, <code>StructureUnknown</code> quotes the structure ID
+    from <code>MSH-9</code>, <code>SegmentUnknown</code> puts the sender's segment name into both
+    <code>path</code> and <code>detail</code>, and the <code>MSH-12</code> <code>Header</code>
+    warning quotes an unmodelled version string in <code>detail</code>. Use
+    <code>Diagnostic::redacted()</code>, <code>hl7-v2 --check --redact</code>, or
+    <code>serde_hl7_v2::RedactedDiagnostic</code> when writing diagnostics to logs.
   </p>
   <p>
     <code>Display</code> for both types reproduces those strings — so <code>to_string()</code>,
@@ -123,8 +132,9 @@ grep -rn "^log = \\|^tracing" --include=Cargo.toml .  # nothing`;
   </p>
   <p>
     <strong>A path is not a value, but it is not nothing.</strong> <code>OBX[200]-5</code> says
-    nothing about a patient. The <code>path</code> on a diagnostic is safe to log in a way the
-    <code>detail</code> is not.
+    nothing about a patient. Diagnostic paths are safe to log except for
+    <code>SegmentUnknown</code>, whose path carries the sender's segment name;
+    <code>Diagnostic::redacted_path()</code> masks that name as <code>?</code>.
   </p>
   <p>
     If your logs are less trusted than your message store — which is usual, because logs are shipped,
@@ -132,8 +142,9 @@ grep -rn "^log = \\|^tracing" --include=Cargo.toml .  # nothing`;
   </p>
   <CodeSample language="rust" code={logging} />
   <p>
-    The same applies to <a href="/guides/validating/"><code>validate</code></a>: filter on severity
-    and kind, log the path, and treat the detail as message content.
+    The same applies to <a href="/guides/validating/"><code>validate</code></a>: log
+    <code>diagnostic.redacted()</code> (severity, kind, and redacted path), and treat
+    <code>detail</code> as message content.
   </p>
 
   <h2 id="not-defended">What is not defended against</h2>
@@ -180,12 +191,15 @@ grep -rn "^log = \\|^tracing" --include=Cargo.toml .  # nothing`;
 
   <h2 id="transports">The transports</h2>
   <p>
-    Both transport crates are deliberately narrower than they sound.
+    All three transport crates are deliberately narrower than they sound.
     <a href="/crates/hl7-2-mllp/"><code>hl7-2-mllp</code></a> implements framing over any byte
     stream; it does not open, bind, connect, or configure anything. MLLP by itself provides no
     confidentiality, integrity, or authentication — a property of the protocol as specified, not a
-    shortcut taken here. <a href="/crates/hl7-2-soap/"><code>hl7-2-soap</code></a> builds and parses
-    envelopes and contains no HTTP client or server.
+    shortcut taken here. <a href="/crates/hl7-2-soap/"><code>hl7-2-soap</code></a> and
+    <a href="/crates/hl7-3-soap/"><code>hl7-3-soap</code></a> build and parse envelopes and contain
+    no HTTP client or server. A peer's SOAP fault or status text can echo rejected content:
+    <code>response::evaluate</code> returns that text in <code>Outcome::Rejected</code>, whereas
+    <code>response::evaluate_correlated</code> returns fixed strings only and is the form to log.
   </p>
   <p>
     So the network posture of a system built on these crates is decided entirely by the code around

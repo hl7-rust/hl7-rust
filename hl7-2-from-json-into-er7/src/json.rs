@@ -311,7 +311,7 @@ impl Cursor<'_> {
         let Some((digits, tail)) = self.rest.split_at_checked(4) else {
             return Err(self.err("truncated \\u escape"));
         };
-        if !digits.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+        if digits.starts_with(['+', '-']) {
             return Err(self.err("invalid \\u escape"));
         }
         let value = u16::from_str_radix(digits, 16).map_err(|_| self.err("invalid \\u escape"))?;
@@ -481,8 +481,11 @@ mod tests {
         for text in ["-", "1.", "1e", "1e+", "-x", ".5"] {
             assert!(parse_document(text).is_err(), "{text:?}");
         }
-        // A pair whose second unit is not a low surrogate is rejected.
+        // A pair whose second unit is not a low surrogate or invalid hex is rejected.
         assert!(parse_document(r#""\uD83D\u0041""#).is_err());
+        assert!(parse_document(r#""\uD83D\uZZZZ""#).is_err());
+        assert!(parse_document(r#""\u+001""#).is_err());
+        assert!(parse_document("{1:2}").is_err());
     }
 
     #[test]

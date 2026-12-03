@@ -139,8 +139,9 @@ is what the round-trip properties in §13 assert.
 
 ### 2.2 Errors
 
-Only a message with no usable MSH header fails to parse: `Error::Empty`,
-`Error::MissingMsh`, `Error::BadMshHeader`. Everything below the header
+Only a message with no usable MSH header or unreadable MSH-12 release fails
+to parse: `Error::Empty`, `Error::MissingMsh`, `Error::BadMshHeader`,
+`Error::MissingVersion`, `Error::BadVersion`. Everything below the header
 degrades (§4.2, §8) rather than failing. `er7::Error::BadPath` surfaces as
 `Error::Path` from the call that used the path, not from parsing.
 
@@ -256,8 +257,9 @@ crate models today, and inherits the rest.** What is modelled:
 | 2.1, 2.2, 2.3 | MSH-9 has no message-structure component; MSH-12 is a plain `ID`; `ERR` is the one-field form; no `SFT`, no `SPM`; the pre-2.5 `ACK` structure |
 | 2.3.1 | `ERR` one-field form; no `SFT`, no `SPM`; pre-2.5 `ACK`. MSH-9.3 and the `VID` composite arrived here, so both are inherited |
 | 2.4 | `ERR` one-field form; no `SFT`, no `SPM`; pre-2.5 `ACK` |
-| 2.5.1, 2.6 | nothing this crate models changed |
-| 2.7, 2.8, 2.9 | `TS` is withdrawn in favour of the primitive `DTM`, so a `TS`-typed field holds a scalar timestamp rather than a `value^precision` pair |
+| 2.5.1 | nothing this crate models changed |
+| 2.6 | MSH-7 becomes a scalar `DTM` (§8) |
+| 2.7, 2.8, 2.9 | MSH-7 remains `DTM`. The `TS` composite is withdrawn, so other fields inherited as `TS` no longer expand into named components. |
 
 This is honest incompleteness, not a claim of full per-release fidelity:
 where a release differs from v2.5 in a way not listed above, this crate
@@ -273,7 +275,11 @@ speculatively.
 MSH-12 is always required, even under `Options::version`. MSH-12.1 is
 resolved by `Version::nearest`: an exact match if there is one, otherwise the newest
 known release no newer than what was declared (so `2.5.2` reads as `2.5.1`
-and `3.0` as `2.9`). A version older than 2.1 or an unreadable one fails
+and `3.0` as `2.9`). After trimming surrounding whitespace, the resolver
+accepts one to three dot-separated unsigned decimal components (ASCII
+digits, each fitting in a `u32`). Omitted trailing components compare as
+zero. Empty components, signs, suffixes, and extra components are errors.
+A version older than 2.1 or an unreadable one fails
 parsing with `Error::BadVersion`, and an absent or empty MSH-12 fails with
 `Error::MissingVersion`; there is no default release (RCA-IN-2, RCA-IN-6). `Options::version`, when
 set, then replaces the release the message is read as, but it never stands
@@ -399,15 +405,9 @@ both from one attribute per field:
 | `#[hl7(raw)]` | a `Raw` holding the whole message | skipped |
 | none | `Default::default()` | skipped |
 
-One attribute is written on the **struct** rather than a field:
-`#[hl7(crate = ...)]`, taking a path either bare (`crate = hl7`) or quoted
-(`crate = "::vendor::hl7_2"`). The generated code names this crate
-absolutely, as `::hl7_2`, so that a derived type compiles wherever it is
-defined without its author importing anything; a caller who renames the
-dependency (`hl7 = { package = "hl7-2" }`) has no `::hl7_2` for the macro to
-reach, and cannot patch generated code from their side. The attribute is how
-they say where it went. It defaults to `::hl7_2`, which is what almost every
-caller wants.
+Generated code uses the absolute path `::hl7_2` by default. For a renamed
+dependency, set `#[hl7(crate = ...)]` on the struct. The attribute accepts
+a bare path (`crate = hl7`) or a quoted path (`crate = "::vendor::hl7_2"`).
 
 ### 6.1 Value conversion
 
@@ -423,17 +423,23 @@ floating-point types, and `Option<T>` and `Vec<T>` of those:
 - a value that does not fit its Rust type is `Error::BadValue`, naming the
   path.
 
-`FromHl7Text` is the extension point for a caller's own scalar type; once
-implemented, `Option<T>` and `Vec<T>` of it follow.
+A caller can implement `FromHl7Text` to read a custom scalar, or
+`ToHl7Text` to write it. In each direction the corresponding value trait
+then supports required (`T`), optional (`Option<T>`), and repeating
+(`Vec<T>`) fields, including fields on derived structs.
+
+Writing a `Vec<T>` to a field such as `PID-3` replaces its repetitions in
+order. An empty vector clears the field. For a component or subcomponent
+path such as `PID-3.1`, the writer clears that position in any remaining
+repetitions and preserves their other data. These edits apply to the
+selected segment occurrence (the first by default). A vector write needs
+a field path with an open repetition index, even if the vector is empty.
 
 ### 6.2 Multi-modal access
 
-A `#[hl7(raw)]` field of type `Raw` holds the parsed message alongside the
-typed data, so the escape hatch is a method call on the object the caller
-already has — no second parse, no rewriting the library — which is the
-whole point of having three modes rather than three libraries.
-`Message::raw` is the same escape hatch one level down, reaching the
-`er7::Message` itself.
+A `#[hl7(raw)]` field of type `Raw` gives the caller access to the parsed
+message alongside its typed fields. `Message::raw` exposes the underlying
+`er7::Message`. Both reuse the parsed data.
 
 ## 7. Mutation and building (`src/message.rs`, `src/builder.rs`)
 
@@ -448,7 +454,10 @@ the message lacks — fields, repetitions, components, subcomponents — but
 `Error::NoSuchSegment`, because inventing one silently would put it in the
 wrong place.
 
-Writing at a level replaces everything beneath it.
+Writing at a level replaces everything beneath it. A write to `PID-3`
+replaces all its repetitions. At that path, `set_er7` splits encoded text
+on the message's repetition separator, while `set` escapes a separator in
+plain text. A write to `PID-3[2]` replaces only the second repetition.
 
 ### 7.2 Clearing versus nulling
 
@@ -458,17 +467,16 @@ is already absent does nothing and succeeds: it does not create the empty
 field it would then be emptying, which is what keeps writing an
 `Option::None` in struct mode from filling a message with empty components.
 
-Reading the difference back needs a reader that keeps it. `get` and
-`get_all` return *decoded* text, and decoded, `""` is the empty string, so
-a nulled field and an empty one both read as `Some("")`. The tree (§4.3) is
-where they stay apart: the null is a node with `is_null()` true, and an
-empty field is no node at all. `raw().query_path_raw()` is the other way,
-one level down. This is a property of decoding rather than a gap — but it
-is worth knowing before a caller reads `Some("")` as "nothing was sent".
+Plain-text writes encode a value of exactly two quotation marks with the
+hex escape `X2222`, so it reads back as two quotation marks. In encoded
+ER7, bare `""` denotes null. Both null and empty fields read as `Some("")`
+through `get`. The tree (§4.3) marks null nodes with `is_null()` and
+omits empty fields. `raw().query_path_raw()` also preserves the distinction.
 
 ### 7.3 Segments
 
-`append_segment`, `insert_segment`, `remove_segment`, `remove_segments`.
+New MSH, FHS, and BHS segments start with the message's active delimiter
+set in fields 1 and 2. Other segment types start empty.
 `insert_segment` returns `Err(Error::UnwritablePath)` for an index of `0` or
 past the end of the segment list; it never clamps.
 The MSH header is never removed: it carries the delimiters, so a message
@@ -481,30 +489,27 @@ without it is not a message.
 empty. Failures are collected and reported by `build`, so a chain of calls
 stays a chain; `build_valid` additionally refuses a message that fails §8.
 
-The builder takes no timestamp from the clock and invents no control ID:
-both are the caller's, because a message that made up its own would be
-untraceable and untestable. `builder::acknowledge` builds an `ACK` for a
-received message using its ER7 separators. It copies the complete routing
-fields MSH-3 and MSH-4 to MSH-5 and MSH-6, and MSH-5 and MSH-6 to MSH-3
-and MSH-4. This preserves namespace IDs, universal IDs, universal ID types,
-empty components, and escape sequences. MSA-2 echoes the received control ID.
+After `Builder::segment`, `set` and `set_er7` write to the appended segment
+when its name matches and the path omits the occurrence. An explicit index
+always selects that occurrence. Other names select their first occurrence.
+`from_message` and whole-message `encode` leave no segment selected.
+
+The caller supplies timestamps and control IDs. `builder::acknowledge` builds
+an `ACK` using the received message's resolved release, dictionary, and ER7
+separators. The dictionary governs the reply's MSH-9 and validation. The
+reply swaps the complete routing fields MSH-3/MSH-4 with MSH-5/MSH-6
+and copies MSH-11, including its processing mode. These copies preserve
+component boundaries, empty components, and escapes. MSA-2 echoes MSH-10.
 
 `Builder::new`, `Builder::with_dictionary`, `builder::acknowledge`, and
-`Version::dictionary` return `Result`, never panic. Each depends on
-something the crate itself supplies — the builder's own header, a bundled
-dictionary file, the MSH a parsed `Message` always has — which
-`bundled_dictionaries_all_load` and the builder tests prove sound, so the
-`Err` would mean the crate shipped a defect; it is still an error the caller
-can report, not a panic (`spec/rust-checked-arithmetic`, RCA-P-1).
-`Version::dictionary` caches the outcome, so a file that failed to load
-fails the same way on every call.
+`Version::dictionary` report header or dictionary failures through `Result`
+(`spec/rust-checked-arithmetic`, RCA-P-1). `Version::dictionary` caches
+both success and failure.
 
-`Builder::message_type` writes MSH-9.3 (the structure ID) only when the
-release's dictionary gives MSH-9 a third component — 2.3.1 onwards. A 2.1,
-2.2, or 2.3 message, including an acknowledgement of one, carries
-`code^trigger` and nothing more, because those releases define no
-structure component and a reply that adds one is not in the sender's
-release.
+`Builder::message_type` replaces all of MSH-9 with one repetition.
+It writes the code and trigger, then the resolved structure ID if the
+dictionary defines MSH-9.3 (bundled releases from 2.3.1 onwards). Earlier
+releases use only the code and trigger, including on acknowledgements.
 
 ## 8. Validation (`src/validate.rs`)
 
@@ -526,7 +531,7 @@ diagnostics. It never fails and never changes the message.
 |---|---|
 | `Header` | MSH-12 names an unmodelled release, or was emptied by hand after parsing (parsing itself rejects an empty MSH-12) |
 | `StructureUnknown` | no grammar for this structure ID |
-| `StructureMismatch` | the standard segments fit, but local Z-segments do not (§8.1) |
+| `StructureMismatch` | removing only Z-segments absent from the structure gives a match (§8.1) |
 | `SegmentUnknown` | a segment the dictionary does not define |
 | `FieldUnknown` | a field past the end of the segment's definition |
 | `ComponentUnknown` | a component past the end of the data type's definition |
@@ -550,8 +555,8 @@ valid and are never padded. Test: `validate::tests::rejects_impossible_dates_and
 `Diagnostic::detail` quotes the message for `ValueFormat` (the value),
 `StructureUnknown` (the structure ID from MSH-9), `SegmentUnknown` (the
 sender's segment name, which is also in `path`); the `Header` warning about
-an unmodelled MSH-12 also quotes the declared version, which parsing limits
-to version-shaped text. `Diagnostic::redacted()` returns
+an unmodelled MSH-12 also quotes the declared version, including edits made
+after parsing. `Diagnostic::redacted()` returns
 `"{severity} {kind} {path}"` using the fixed `Kind::as_str` names and the
 numeric position, with a `SegmentUnknown` segment name replaced by `?`
 (`warning segment-unknown ?[1]`). It never contains message text, so an
@@ -563,12 +568,10 @@ see `spec/phi/index.md`. The CLI's `--redact` (§12) uses it. Test:
 
 ### 8.1 Z-segments
 
-A segment whose name begins with `Z` is a local extension that the standard
-says nothing about, so neither does this crate: no `SegmentUnknown` for it.
-And when a message fails its structure *only* because of Z-segments — the
-standard segments fit on their own — the mismatch is a warning, not an
-error. Most real interfaces carry one, and rejecting them all would make
-strict mode useless.
+Local Z-segments never produce `SegmentUnknown`. Validation enforces the
+order and cardinality of every Z-segment named in the selected structure,
+including inside groups. A mismatch earns a warning if omitting the
+Z-segments absent from that structure makes the remaining segments fit.
 
 ### 8.2 Strict mode
 
@@ -584,29 +587,26 @@ independent, with its own delimiters and its own release.
 
 ## 10. Errors
 
-Every failure is one `Error` variant. The list is short on purpose: reading
-is lenient (§2.2, §4.2, §8), so most of what can be *wrong* with a message
-is reported rather than raised.
+Every failure is one `Error` variant; below MSH, reading degrades (§2.2, §4.2, §8).
 
 | variant | raised by | when |
 |---|---|---|
-| `Empty` | parsing | the input held no segments |
-| `MissingMsh` | parsing | the first segment is not MSH, so no delimiters were declared |
-| `BadMshHeader` | parsing | MSH declared a delimiter set that cannot be used |
-| `Path` | any call taking a path | the path is not a path (`PID-0`, an empty segment name) |
-| `NoSuchSegment` | `set`, `set_er7`, `set_null` | the path names a segment the message does not have (§7.1) |
-| `UnwritablePath` | `set`, `set_er7`, `set_null` | the path names no field, so there is nothing to write |
-| `MissingField` | struct mode | a non-optional field's path names nothing (§6.1) |
-| `BadValue` | struct mode | a value is present but does not fit the Rust type (§6.1) |
-| `Dictionary` | loading a dictionary | the JSON is malformed, or a member is the wrong shape (§3.1) |
-| `Invalid` | strict parsing, `build_valid` | validation found `Severity::Error` diagnostics (§8.2) |
+| `Empty` | parsing | no segments in input |
+| `MissingMsh` | parsing | first segment is not MSH |
+| `BadMshHeader` | parsing | unusable MSH delimiters |
+| `MissingVersion` | parsing | MSH-12 absent or empty (§3.5) |
+| `BadVersion` | parsing | MSH-12.1 unreadable or `< 2.1` (§3.5) |
+| `Path` | path calls | invalid path (`PID-0`, empty segment) |
+| `NoSuchSegment` | `set`/`set_er7`/`set_null` | segment absent (§7.1) |
+| `UnwritablePath` | writes | no field, or vector write on one repetition |
+| `MissingField` | struct mode | required field absent (§6.1) |
+| `BadValue` | struct mode | value does not fit Rust type (§6.1) |
+| `Dictionary` | dictionary load | malformed JSON or wrong shape (§3.1) |
+| `Invalid` | strict parse, `build_valid` | validation `Severity::Error` (§8.2) |
 
-`Error::Dictionary` carries a `dictionary::Error` naming the position in the
-document (`segments.PID[0]`) and, for a syntax error, the byte offset;
-`Error::Invalid` carries every error-level diagnostic, not just the first.
-Notably absent: nothing about an unknown segment, an unknown data type, an
-unmodelled release, or a message that does not fit its structure — all four
-are ordinary readings with a diagnostic attached.
+`Error::Dictionary` reports position (`segments.PID[0]`) and syntax byte offset;
+`Error::Invalid` carries every error-level diagnostic. Unknown segments, unknown
+types, unmodelled releases, and structure mismatches produce diagnostics, not errors.
 
 ## 11. Limitations
 
@@ -663,10 +663,7 @@ problem while still parsing and rendering successfully.
 
 ## 13. Traceability
 
-Every section above is pinned by at least one test. This table is the
-contract that keeps this document honest: a rule with no test is a rule
-nobody is holding, and a test whose name no longer describes what it checks
-is a rule that has quietly changed.
+This table names the tests that exercise each section.
 
 Unit tests live in their module's `#[cfg(test)] mod tests`; integration
 tests in `tests/main.rs`, property tests (proptest, generated inputs that
@@ -681,7 +678,8 @@ shrink to a minimal failing case) in `tests/main/properties.rs`; derive tests in
 | 3.2 | list replaces, object overrides positions | `dictionary::tests::a_sparse_delta_restates_one_position_and_keeps_the_rest` |
 | 3.3 | `inherits`: replace, remove, inherit | `dictionary::tests::a_delta_adds_removes_and_inherits`, `dictionary::tests::layering_over_an_explicit_base_ignores_inherits` |
 | 3.4 | every bundled release loads and reads | `version::tests::bundled_dictionaries_all_load`, `integration::every_bundled_release_reads_a_message_that_declares_it`, `integration::a_release_difference_changes_how_a_field_reads` |
-| 3.5 | release choice and nearest-older fallback | `version::tests::falls_back_to_the_nearest_older_release`, `message::tests::reads_the_version_from_msh_12`, `message::tests::rejects_an_absent_empty_or_unreadable_msh_12`, `tests::forcing_a_version_overrides_the_header`, `message::tests::rejects_an_absent_empty_or_unreadable_msh_12` (forced version does not waive MSH-12) |
+| 3.4, 8 | MSH-7 changes from TS to DTM | `integration::message_timestamp_follows_the_declared_release` |
+| 3.5 | release choice and nearest-older fallback | `version::tests::falls_back_to_the_nearest_older_release`, `message::tests::reads_the_version_from_msh_12`, `message::tests::rejects_an_absent_empty_or_unreadable_msh_12`, `tests::forcing_a_version_overrides_the_header`, `integration::rejects_malformed_release_numbers_before_selecting_a_dictionary` |
 | 4.1 | structure ID, aliases, MSH-9.3 | `message::tests::reads_version_and_structure_off_the_header` |
 | 4.2 | node names, typed and positional | `generic::tests::names_known_types_after_the_type_and_the_rest_positionally` |
 | 4.2 | every node carries its path | `generic::tests::every_node_carries_the_path_that_reads_it_back` |
@@ -693,14 +691,18 @@ shrink to a minimal failing case) in `tests/main/properties.rs`; derive tests in
 | 5 | schema mode end to end | `integration::schema_mode_teaches_the_parser_one_vendors_dialect` |
 | 6 | the four attributes | `derive::reads_each_annotated_field_from_its_path`, `derive::nests_structs_and_keeps_the_raw_message` |
 | 6.1 | required, optional, repeating, bad values | `typed::tests::reads_scalars_repetitions_and_absences`, `typed::tests::a_required_field_that_is_absent_is_an_error`, `typed::tests::a_value_of_the_wrong_shape_names_the_path`, `typed::tests::booleans_read_the_spellings_senders_use` |
+| 6.1 | custom scalar conversion on derived fields | `integration::derived_fields_use_custom_scalar_conversions` |
+| 6.1 | vector writes replace existing values at the selected path | `integration::writing_a_shorter_vector_replaces_existing_repetitions`, `integration::writing_a_component_vector_preserves_sibling_values`, `typed::tests::vector_writes_require_a_field_with_an_open_repetition` |
 | 6.2 | the raw escape hatch | `integration::struct_mode_keeps_the_generic_escape_hatch_on_the_same_object` |
 | 7.1 | set escapes, `set_er7` does not; creation | `message::tests::set_escapes_and_set_er7_does_not`, `message::tests::writes_values_creating_what_is_missing`, `integration::escaped_text_survives_the_whole_trip` |
-| 7.2 | clearing versus nulling | `message::tests::distinguishes_clearing_from_nulling` |
-| 7.3 | segment add and remove; MSH is kept | `message::tests::adds_and_removes_segments` |
+| 7.2 | empty, null, and literal quotes | `message::tests::distinguishes_clearing_from_nulling`, `integration::two_quotation_marks_round_trip_as_text` |
+| 7.1, 7.2 | replacing, nulling, and clearing repeating fields | `integration::whole_field_edits_replace_all_repetitions`, `integration::encoded_field_edits_use_the_declared_separators` |
+| 7.3 | segment edits and header delimiters | `message::tests::adds_and_removes_segments`, `integration::new_headers_declare_the_active_delimiters` |
 | 7.4 | building, and `acknowledge` | `builder::tests::*`, `integration::building_a_reply_to_a_message`, `integration::a_builder_makes_a_message_from_nothing_that_parses_back` |
-| 7.4 | complete routing fields swap using the received separators | `builder::tests::swaps_complete_routing_fields` |
+| 7.4 | builder write selection | `integration::builder_setters_fill_the_appended_segment`, `integration::whole_message_encoding_ends_the_builders_segment_selection` |
+| 7.4 | reply routing, processing ID, and dictionary | `builder::tests::swaps_complete_routing_fields`, `integration::acknowledgements_copy_the_complete_processing_id`, `integration::acknowledgements_use_the_received_messages_dictionary` |
 | 8 | every diagnostic kind | `validate::tests::*` |
-| 8.1 | Z-segment leniency | `validate::tests::unknown_segments_and_fields_are_warnings_not_errors`, `integration::the_samples_parse_and_report_what_they_should` |
+| 8.1 | Z-segment leniency | `validate::tests::unknown_segments_and_fields_are_warnings_not_errors`, `integration::the_samples_parse_and_report_what_they_should`, `integration::strict_mode_checks_z_segments_named_in_the_structure` |
 | 8.2 | strict mode | `tests::strict_mode_turns_diagnostics_into_a_failure`, `integration::strict_mode_is_the_difference_between_reporting_and_refusing` |
 | 9 | batch splitting | `tests::splits_batches_into_messages`, `integration::a_batch_file_becomes_one_message_each` |
 | 10 | error variants | `message::tests::reads_values_by_path`, `message::tests::writes_values_creating_what_is_missing`, `dictionary::tests::reports_where_a_malformed_dictionary_is_wrong` |

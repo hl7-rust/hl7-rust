@@ -113,9 +113,10 @@ fn cli_reads_and_writes_named_files() {
     let output = directory.join("output.json");
     std::fs::write(&input, "MSH|^~\\&|APP||||20260814||XXX^X01|1|P|2.5\rPID|1").unwrap();
     let result = Command::new(env!("CARGO_BIN_EXE_hl7-2-from-er7-into-json"))
-        .arg(&input)
         .arg("--output")
         .arg(&output)
+        .arg("--")
+        .arg(&input)
         .output()
         .unwrap();
     assert!(
@@ -338,6 +339,33 @@ fn explicit_null_becomes_json_null() {
     assert!(json.contains("\"PID.2\": null"));
 }
 
+#[test]
+fn escaped_quote_pairs_stay_text_at_every_leaf_depth() {
+    let message = concat!(
+        "MSH|^~\\&|APP\r",
+        r#"ZTX|\X2222\~""|\X2222\^""|""&\X2222\"#,
+        "\r",
+        r#"PID|||\X2222\^^^""&\X2222\"#,
+    );
+    let json = convert_with_options(
+        message,
+        Options {
+            compact: true,
+            flat: true,
+        },
+    )
+    .unwrap();
+    for expected in [
+        r#""ZTX.1":["\"\"",null]"#,
+        r#""ZTX.2":{"ZTX.2.1":"\"\"","ZTX.2.2":null}"#,
+        r#""ZTX.3.1":{"ZTX.3.1.1":null,"ZTX.3.1.2":"\"\""}"#,
+        r#""CX.1":"\"\"""#,
+        r#""CX.4":{"HD.1":null,"HD.2":"\"\""}"#,
+    ] {
+        assert!(json.contains(expected), "{expected} missing from {json}");
+    }
+}
+
 /// Escape sequences decode to delimiter characters; JSON needs no escaping
 /// for `&`, `^`, `~` (unlike XML, which must escape `&`).
 #[test]
@@ -432,6 +460,39 @@ fn order_loss_is_reported_for_flat_and_for_ungroupable_messages() {
         .unwrap()
     );
     assert!(preserves_segment_order("", defaults).is_err());
+}
+
+#[test]
+fn grouped_adt_roles_across_a_visit_lose_order() {
+    let message = "MSH|^~\\&|APP||||20260814||ADT^A01|1|P|2.5\rEVN|1\rPID|1\rROL|patient\rPV1|1\rROL|visit\rPR1|1\rROL|procedure";
+    let json = convert(message).unwrap();
+    assert!(json.contains("\"ADT_A01.PROCEDURE\""));
+    assert!(json.find("\"visit\"").unwrap() < json.find("\"PV1\"").unwrap());
+    assert!(!preserves_segment_order(message, Options::default()).unwrap());
+
+    let output = run_cli(&["--require-order"], message);
+    assert!(!output.status.success());
+    assert!(output.stdout.is_empty());
+    assert!(
+        String::from_utf8(output.stderr)
+            .unwrap()
+            .contains("message 1")
+    );
+}
+
+#[test]
+fn order_uses_rendered_segment_keys() {
+    let header = "MSH|^~\\&|APP||||20260814||XXX^X01|1|P|2.5";
+    for (segments, preserved) in [
+        ("Z.1|first\rZZZ|middle\rZ1|last", false),
+        ("Z.1|first\rZ1|second\rZ.1|third", true),
+    ] {
+        let message = format!("{header}\r{segments}");
+        assert_eq!(
+            preserves_segment_order(&message, Options::default()).unwrap(),
+            preserved
+        );
+    }
 }
 
 #[test]

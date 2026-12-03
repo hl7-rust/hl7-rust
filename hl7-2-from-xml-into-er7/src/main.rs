@@ -27,46 +27,59 @@ fn main() -> ExitCode {
     let mut trailing_terminator = false;
     let mut input: Option<String> = None;
     let mut output: Option<String> = None;
+    let mut end_of_options = false;
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
-        match arg.as_str() {
-            "-h" | "--help" => {
-                println!("{USAGE}");
-                return ExitCode::SUCCESS;
-            }
-            "-V" | "--version" => {
-                println!("hl7-2-from-xml-into-er7 {}", env!("CARGO_PKG_VERSION"));
-                return ExitCode::SUCCESS;
-            }
-            "--trailing-terminator" => trailing_terminator = true,
-            "-t" | "--terminator" => match args.next().as_deref() {
-                Some("cr") => terminator = er7::Terminator::Cr,
-                Some("lf") => terminator = er7::Terminator::Lf,
-                Some("crlf") => terminator = er7::Terminator::CrLf,
-                Some(other) => return fail(&format!("unknown terminator: {other}")),
-                None => return fail("missing value for --terminator"),
-            },
-            "-o" | "--output" => match args.next() {
-                Some(path) => output = Some(path),
-                None => return fail("missing value for --output"),
-            },
-            // Guarded like any other input argument: without the check, a
-            // second input given as "-" would silently replace the first
-            // and read standard input instead of the named file.
-            "-" => {
-                if input.is_some() {
-                    return fail("more than one input file given");
+        if !end_of_options {
+            match arg.as_str() {
+                "--" => {
+                    end_of_options = true;
+                    continue;
                 }
-                input = Some("-".to_string());
-            }
-            _ if arg.starts_with('-') => return fail(&format!("unknown option: {arg}")),
-            _ => {
-                if input.is_some() {
-                    return fail("more than one input file given");
+                "-h" | "--help" => {
+                    println!("{USAGE}");
+                    return ExitCode::SUCCESS;
                 }
-                input = Some(arg);
+                "-V" | "--version" => {
+                    println!("hl7-2-from-xml-into-er7 {}", env!("CARGO_PKG_VERSION"));
+                    return ExitCode::SUCCESS;
+                }
+                "--trailing-terminator" => {
+                    trailing_terminator = true;
+                    continue;
+                }
+                "-t" | "--terminator" => match args.next().as_deref() {
+                    Some("cr") => {
+                        terminator = er7::Terminator::Cr;
+                        continue;
+                    }
+                    Some("lf") => {
+                        terminator = er7::Terminator::Lf;
+                        continue;
+                    }
+                    Some("crlf") => {
+                        terminator = er7::Terminator::CrLf;
+                        continue;
+                    }
+                    Some(other) => return fail(&format!("unknown terminator: {other}")),
+                    None => return fail("missing value for --terminator"),
+                },
+                "-o" | "--output" => match args.next() {
+                    Some(path) => {
+                        output = Some(path);
+                        continue;
+                    }
+                    None => return fail("missing value for --output"),
+                },
+                "-" => {}
+                _ if arg.starts_with('-') => return fail(&format!("unknown option: {arg}")),
+                _ => {}
             }
         }
+        if input.is_some() {
+            return fail("more than one input file given");
+        }
+        input = Some(arg);
     }
 
     let text = match input.as_deref() {

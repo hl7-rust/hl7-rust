@@ -46,14 +46,15 @@
 //!
 //! The generated code names the crate absolutely, as `::hl7_2`, so that it
 //! works wherever the type is defined without the caller importing
-//! anything. A caller who renames the dependency —
-//! `hl7 = { package = "hl7-2" }` in `Cargo.toml`, or a workspace that
-//! aliases it — has no `::hl7_2` for the macro to reach, and the generated
-//! code stops compiling. Say where it is instead, once, on the struct:
+//! anything. A caller who reaches `hl7-2` through the `hl7` umbrella crate
+//! (`hl7 = { version = "0.3", features = ["derive"] }`) or renames the
+//! dependency (`hl7 = { package = "hl7-2" }`) has no `::hl7_2` for the macro
+//! to reach, and the generated code stops compiling. Say where it is
+//! instead, once, on the struct:
 //!
 //! ```ignore
 //! #[derive(FromHl7)]
-//! #[hl7(crate = hl7)]        // or `crate = "::some::path::to::hl7_2"`
+//! #[hl7(crate = hl7::v2)]    // or `crate = "::some::path::to::hl7_2"`
 //! struct Patient {
 //!     #[hl7("PID-5.1")] family: String,
 //! }
@@ -124,7 +125,9 @@ fn from_hl7(input: &DeriveInput) -> syn::Result<proc_macro2::TokenStream> {
                 #ident: <#ty as #krate::FromHl7>::from_hl7(message)?
             },
             Mapping::Raw => quote! {
-                #ident: #krate::Raw::new(::core::clone::Clone::clone(message)).into()
+                #ident: ::core::convert::Into::into(
+                    #krate::Raw::new(::core::clone::Clone::clone(message))
+                )
             },
             Mapping::None => quote! {
                 #ident: ::core::default::Default::default()
@@ -135,6 +138,7 @@ fn from_hl7(input: &DeriveInput) -> syn::Result<proc_macro2::TokenStream> {
         #[automatically_derived]
         impl #impl_generics #krate::FromHl7 for #name #type_generics #where_clause {
             fn from_hl7(message: &#krate::Message) -> ::core::result::Result<Self, #krate::Error> {
+                let _ = message;
                 ::core::result::Result::Ok(#name { #(#reads),* })
             }
         }
@@ -167,6 +171,7 @@ fn to_hl7(input: &DeriveInput) -> syn::Result<proc_macro2::TokenStream> {
                 &self,
                 message: &mut #krate::Message,
             ) -> ::core::result::Result<(), #krate::Error> {
+                let _ = message;
                 #(#writes)*
                 ::core::result::Result::Ok(())
             }
@@ -209,26 +214,35 @@ fn named_fields(input: &DeriveInput) -> syn::Result<impl Iterator<Item = (&Ident
 /// (`crate = "::vendor::hl7_2"`); the quoted form is there because that is
 /// how the rest of the ecosystem spells it.
 fn crate_path(input: &DeriveInput) -> syn::Result<Path> {
+    let mut resolved: Option<Path> = None;
     for attribute in &input.attrs {
         if !attribute.path().is_ident("hl7") {
             continue;
         }
-        return attribute.parse_args_with(|stream: syn::parse::ParseStream| {
-            stream.parse::<Token![crate]>().map_err(|_| {
-                syn::Error::new(
-                    attribute.span(),
-                    "the only #[hl7(...)] option on a struct is `crate = ...`; \
-                     path attributes belong on fields",
-                )
-            })?;
-            stream.parse::<Token![=]>()?;
-            if stream.peek(LitStr) {
-                return stream.parse::<LitStr>()?.parse();
-            }
-            stream.parse()
-        });
+        if resolved.is_some() {
+            return Err(syn::Error::new(
+                attribute.span(),
+                "a struct takes at most one #[hl7(...)] attribute",
+            ));
+        }
+        resolved = Some(
+            attribute.parse_args_with(|stream: syn::parse::ParseStream| {
+                stream.parse::<Token![crate]>().map_err(|_| {
+                    syn::Error::new(
+                        attribute.span(),
+                        "the only #[hl7(...)] option on a struct is `crate = ...`; \
+                         path attributes belong on fields",
+                    )
+                })?;
+                stream.parse::<Token![=]>()?;
+                if stream.peek(LitStr) {
+                    return stream.parse::<LitStr>()?.parse();
+                }
+                stream.parse()
+            })?,
+        );
     }
-    Ok(syn::parse_quote!(::hl7_2))
+    Ok(resolved.unwrap_or_else(|| syn::parse_quote!(::hl7_2)))
 }
 
 fn mapping(field: &Field) -> syn::Result<Mapping> {
@@ -246,7 +260,14 @@ fn mapping(field: &Field) -> syn::Result<Mapping> {
         // Three spellings: a path literal, `nested`, or `raw`.
         found = attribute.parse_args_with(|input: syn::parse::ParseStream| {
             if input.peek(LitStr) {
-                return Ok(Mapping::Path(input.parse()?));
+                let lit: LitStr = input.parse()?;
+                if let Err(reason) = validate_path(&lit.value()) {
+                    return Err(syn::Error::new(
+                        lit.span(),
+                        format!("invalid HL7 path {:?}: {reason}", lit.value()),
+                    ));
+                }
+                return Ok(Mapping::Path(lit));
             }
             let word: syn::Ident = input.parse()?;
             match word.to_string().as_str() {
@@ -263,6 +284,62 @@ fn mapping(field: &Field) -> syn::Result<Mapping> {
         })?;
     }
     Ok(found)
+}
+
+/// Compile-time check for `er7::Path` syntax: `SEG([occ])?(-field([rep])?(.comp(.sub)?)?)?`
+/// with 1-based positive indices, catching typos before runtime.
+fn validate_path(path: &str) -> Result<(), &'static str> {
+    let (seg_part, rest) = match path.split_once('-') {
+        Some((seg, tail)) => (seg, Some(tail)),
+        None => (path, None),
+    };
+    let (seg_name, _) = split_optional_index(seg_part)?;
+    if seg_name.is_empty()
+        || !seg_name
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_')
+    {
+        return Err("expected a non-empty ASCII segment name");
+    }
+    let Some(rest) = rest else {
+        return Ok(());
+    };
+    let mut dots = rest.split('.');
+    let field_part = dots.next().unwrap_or("");
+    let (field_num, _) = split_optional_index(field_part)?;
+    parse_positive(field_num)?;
+    if let Some(comp) = dots.next() {
+        parse_positive(comp)?;
+    }
+    if let Some(sub) = dots.next() {
+        parse_positive(sub)?;
+    }
+    if dots.next().is_some() {
+        return Err("path has more than segment, field, component, and subcomponent");
+    }
+    Ok(())
+}
+
+fn split_optional_index(part: &str) -> Result<(&str, Option<usize>), &'static str> {
+    if let Some((head, tail)) = part.split_once('[') {
+        let index = tail.strip_suffix(']').ok_or("unclosed '[' in index")?;
+        Ok((head, Some(parse_positive(index)?)))
+    } else if part.contains(']') {
+        Err("unexpected ']' without '['")
+    } else {
+        Ok((part, None))
+    }
+}
+
+fn parse_positive(digits: &str) -> Result<usize, &'static str> {
+    if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
+        return Err("expected a 1-based positive integer");
+    }
+    let value: usize = digits.parse().map_err(|_| "index is out of range")?;
+    if value == 0 {
+        return Err("indices are 1-based and cannot be 0");
+    }
+    Ok(value)
 }
 
 #[cfg(test)]
@@ -311,6 +388,14 @@ mod tests {
             .err()
             .expect("attribute must be rejected");
         assert!(error.to_string().contains("belong on fields"), "{error}");
+
+        let duplicate: DeriveInput =
+            syn::parse_str("#[hl7(crate = hl7)] #[hl7(crate = hl7)] struct S { f: u32 }")
+                .expect("test input parses");
+        let error = crate_path(&duplicate)
+            .err()
+            .expect("duplicate attribute must be rejected");
+        assert!(error.to_string().contains("at most one"), "{error}");
     }
 
     #[test]
@@ -318,14 +403,33 @@ mod tests {
         for source in ["struct S(u32);", "enum S { A }", "union S { a: u32 }"] {
             let input: DeriveInput = syn::parse_str(source).unwrap();
             assert!(named_fields(&input).is_err(), "accepted {source}");
+            assert!(from_hl7(&input).is_err());
+            assert!(to_hl7(&input).is_err());
         }
         for source in [
+            r"#[hl7(crate)] struct S { f: u32 }",
+            r#"#[hl7(crate = "123")] struct S { f: u32 }"#,
+            r"struct S { #[hl7(123)] f: u32 }",
             r"struct S { #[hl7(raw)] #[hl7(nested)] f: u32 }",
             r"struct S { #[hl7(other)] f: u32 }",
+            r#"struct S { #[hl7("")] f: u32 }"#,
+            r#"struct S { #[hl7("PID[0]-1")] f: u32 }"#,
+            r#"struct S { #[hl7("PID-1[0]")] f: u32 }"#,
+            r#"struct S { #[hl7("PID-0")] f: u32 }"#,
+            r#"struct S { #[hl7("PID-5.0")] f: u32 }"#,
+            r#"struct S { #[hl7("PID-5.1.0")] f: u32 }"#,
+            r#"struct S { #[hl7("PID-5.1.2.3")] f: u32 }"#,
+            r#"struct S { #[hl7("PID[1")] f: u32 }"#,
+            r#"struct S { #[hl7("PID1]")] f: u32 }"#,
+            r#"struct S { #[hl7("PID-999999999999999999999999")] f: u32 }"#,
+            r#"struct S { #[hl7("PID-abc")] f: u32 }"#,
         ] {
             let input: DeriveInput = syn::parse_str(source).unwrap();
-            let (_, field) = named_fields(&input).unwrap().next().unwrap();
-            assert!(mapping(field).is_err(), "accepted {source}");
+            assert!(from_hl7(&input).is_err(), "from_hl7 accepted {source}");
+            assert!(to_hl7(&input).is_err(), "to_hl7 accepted {source}");
+        }
+        for valid in ["PID", "PID[2]", "PID-5", "OBX[1]-5[2].1.2"] {
+            assert!(validate_path(valid).is_ok(), "rejected {valid}");
         }
     }
 

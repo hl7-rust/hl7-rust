@@ -243,8 +243,8 @@ impl<'de> Visitor<'de> for MessageVisitor<'_> {
         let mut version: Option<Version> = None;
         let mut er7: Option<String> = None;
 
-        while let Some(key) = map.next_key::<String>()? {
-            match key.as_str() {
+        while let Some(key) = map.next_key::<crate::diagnostic::MapKey<'de>>()? {
+            match key.0.as_ref() {
                 "version" => {
                     if version.is_some() {
                         return Err(de::Error::duplicate_field("version"));
@@ -258,7 +258,7 @@ impl<'de> Visitor<'de> for MessageVisitor<'_> {
                     er7 = Some(map.next_value()?);
                 }
                 _ if self.strict => {
-                    return Err(de::Error::unknown_field(&key, FIELDS));
+                    return Err(de::Error::unknown_field(key.0.as_ref(), FIELDS));
                 }
                 _ => {
                     let _ = map.next_value::<de::IgnoredAny>()?;
@@ -504,5 +504,21 @@ mod tests {
 
         let error = serde_json::from_str::<Message>("[]").unwrap_err();
         assert!(error.to_string().contains("Message object"), "{error}");
+
+        let msg = Message::parse(ADT).unwrap();
+        let full = serde_json::to_vec(&msg).unwrap();
+        for limit in 0..full.len() {
+            let mut buf = vec![0_u8; limit];
+            assert!(serde_json::to_writer(buf.as_mut_slice(), &msg).is_err());
+        }
+        for bad in [
+            "{1:2}",
+            r#"{"version":1}"#,
+            r#"{"er7":1}"#,
+            r#"{"extra":invalid}"#,
+            r#"["2.5"]"#,
+        ] {
+            assert!(serde_json::from_str::<Message>(bad).is_err(), "{bad}");
+        }
     }
 }

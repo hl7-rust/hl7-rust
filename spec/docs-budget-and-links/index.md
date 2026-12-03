@@ -36,13 +36,21 @@ root document.
    anchors are stripped before the path is checked, so a wrong fragment on
    a correct path is **not** caught; that is a stated limitation, not an
    oversight.
-3. **`bin/check-docs` enforces rules 1 and 2 and runs in CI** (the `docs`
+3. **`bin/check-docs` enforces rules 1, 2, and 4 and runs in CI** (the `docs`
    job in `.github/workflows/ci.yml`) on every push and pull request, per
    rule 4 of [`spec/professionalization/index.md`](../professionalization/index.md):
    a laptop-only check is a claim, not a guarantee. The checker scans the
    files `git ls-files` reports, so untracked and generated trees are out
    of scope by construction; symlinked documents are skipped, since their
    target is scanned once already.
+4. **Catalog and citation versions stay in sync with Cargo manifests.**
+   Every workspace member listed in the root `Cargo.toml` must appear in
+   `hl7-rust.github.io/src/lib/data/crates.ts` with the same `version` as
+   its `<crate>/Cargo.toml` and a `spec` boolean matching whether
+   `<crate>/spec/index.md` exists, and `CITATION.cff` must match
+   `hl7/Cargo.toml`'s `version`. Keeping version sync mechanical prevents
+   release metadata drift between the workspace, the documentation site,
+   and citation metadata.
 
 ## What the checker deliberately does not do
 

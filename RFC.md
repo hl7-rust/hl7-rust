@@ -154,7 +154,7 @@ GPL-2.0-only, GPL-3.0-only, OGL-UK-3.0, or CC-BY-SA-4.0, at your option, so that
 and a public-sector project can both adopt without asking.
 
 **Why it is open.** The intent is to remove a conversation. The risk is
-that it creates one: a legal reviewer who has never seen a five-way `OR`
+that it creates one: a legal reviewer who has never seen a seven-way `OR`
 may treat unfamiliar as suspicious, where a plain `MIT OR Apache-2.0` would
 have passed without comment.
 

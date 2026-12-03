@@ -3,8 +3,9 @@
 # These crates parse untrusted input in clinical settings, so the dependency
 # tree is evidence someone will be asked to produce. Keeping this green
 # continuously is far cheaper than reconstructing it during an audit. The
-# runtime surface is deliberately tiny — `er7`, plus `serde` in the three
-# opt-in `serde-hl7` bridge crates — but cargo-deny scans the whole graph,
+# runtime surface is deliberately tiny — `er7`, optional `jiff` for
+# `hl7-2-mllp`'s `clock` feature, plus `serde` in the three opt-in
+# `serde-hl7` bridge crates — but cargo-deny scans the whole graph,
 # dev-dependencies included, because a compromised build-time crate
 # compromises the build.
 #
@@ -18,10 +19,11 @@ yanked = "deny"
 ignore = []
 
 [licenses]
-# The workspace's own crates are five-way `MIT OR Apache-2.0 OR
-# BSD-3-Clause OR GPL-2.0-only OR GPL-3.0-only` (LICENSE.md); an OR
-# expression satisfies this allowlist through its permissive arms, so the
-# GPL options do not need to be — and deliberately are not — allowed here.
+# The workspace's own crates are seven-way `MIT OR Apache-2.0 OR
+# BSD-3-Clause OR GPL-2.0-only OR GPL-3.0-only OR OGL-UK-3.0 OR
+# CC-BY-SA-4.0` (LICENSE.md); an OR expression satisfies this allowlist
+# through its permissive arms, so the copyleft and share-alike options do
+# not need to be — and deliberately are not — allowed here.
 # A *dependency* that offered only copyleft terms would change the licensing
 # of a downstream deployment we do not control, and should fail this check.
 allow = [

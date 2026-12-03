@@ -111,7 +111,7 @@ pub fn wrap_er7(er7_text: &str) -> String {
         SOAP_NS,
         OPERATION,
         ER7_ELEMENT,
-        xml::escape(er7_text),
+        xml::escape(er7_text).replace('\r', "&#xD;"),
         ER7_ELEMENT,
         OPERATION,
     )
@@ -242,8 +242,10 @@ mod tests {
 
     #[test]
     fn escaping_survives_the_round_trip() {
-        let message = "MSH|^~\\&|A&B|<x>|\"q\"";
-        let payload = payload_of(&wrap_er7(message));
+        let message = "MSH|^~\\&|A&B|<x>|\"q\"\rPID|1";
+        let wrapped = wrap_er7(message);
+        assert!(wrapped.contains("&#xD;"), "{wrapped}");
+        let payload = payload_of(&wrapped);
         assert_eq!(er7(&payload), Some(message));
     }
 

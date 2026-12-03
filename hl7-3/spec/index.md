@@ -265,7 +265,7 @@ actually defines.
 | §5.2 missing wrappers read as `None`, malformed XML is the only error | `message::tests::missing_wrappers_read_as_none_not_an_error`, `malformed_xml_is_an_error` |
 | §8 struct mode reads attributes, child text, and nested types | `typed::tests::reads_attributes_child_text_and_nested_types` |
 | §8 struct mode degrades to defaults, total like §4/§5 | `typed::tests::missing_attributes_and_children_degrade_to_defaults` |
-| §8 numbers and `bool` default silently on bad input | `typed::tests::numbers_and_bool_default_silently_on_bad_input` |
+| §8 numbers and `bool` reject malformed input and default only when absent | `typed::tests::numbers_and_bool_reject_malformed_input_and_default_only_when_absent` |
 
 ## 8. Struct mode (`src/typed.rs`, feature `derive`)
 

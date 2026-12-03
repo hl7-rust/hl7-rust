@@ -168,8 +168,10 @@ Fidelity degrades gracefully instead of failing:
 - A segment name that repeats *non-adjacently* is grouped at its first
   occurrence, so segments that sat between the two occurrences lose their
   place in the sequence — a JSON object cannot carry the same key twice.
-  Adjacent repeats, and repeats inside a group the grammar knows, are
-  unaffected (`spec/index.md` §4.3).
+  This also applies to grouped messages. For example, ADT_A01 patient and
+  visit roles can fall on opposite sides of PV1 and share one root-level
+  `ROL` key. Use `--require-order` to reject a conversion that would move
+  a segment (`spec/index.md` §3.1).
 - ORM_O01 order detail supports the common OBR choice; RQD/RQ1/RXO/ODS/ODT
   detail segments cause a flat rendering.
 - Formatting escape sequences are preserved as literal text rather than

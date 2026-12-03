@@ -108,6 +108,20 @@ pub enum Error {
     Framing(FrameError),
 }
 
+impl Error {
+    /// A log-safe summary that never quotes message content from `NotHl7` or
+    /// `Build` errors (`spec/phi/index.md`).
+    #[must_use]
+    pub fn redacted(&self) -> &'static str {
+        match self {
+            Error::NotText => "the received payload is not valid UTF-8",
+            Error::NotHl7(_) => "the received payload is not a valid HL7 message",
+            Error::Build(_) => "could not build the acknowledgement",
+            Error::Framing(_) => "the received bytes are not a valid MLLP frame",
+        }
+    }
+}
+
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -331,6 +345,30 @@ mod tests {
             acknowledge_message(&message, AckCode::Error, "N1", "20260814080100").unwrap();
         nack.set("MSA-3", "OBR-4 is required").unwrap();
         assert!(nack.to_er7().contains("MSA|AE|99|OBR-4 is required"));
+    }
+
+    #[test]
+    fn hex_escaped_mllp_control_bytes_in_control_id_cannot_split_the_ack_frame() {
+        let received =
+            "MSH|^~\\&|LAB|ACME|EHR|CLINIC|20260814||ORU^R01|99\\X1C\\\\X0B\\|P|2.5\rPID|1";
+        let frame =
+            acknowledge(received.as_bytes(), AckCode::Accept, "A\x1c1", "20260814").unwrap();
+        let decoded = crate::decode(&frame).unwrap();
+        let ack = parse(decoded).unwrap();
+        assert_eq!(ack.get("MSA-2").unwrap().as_deref(), Some("99\x1c\x0b"));
+
+        assert_ne!(Error::NotText.redacted(), "");
+        assert!(
+            !Error::NotHl7(v2::Error::BadVersion("PHI_SECRET".into()))
+                .redacted()
+                .contains("PHI")
+        );
+        assert!(
+            !Error::Build(v2::Error::BadMshHeader("PHI_SECRET".into()))
+                .redacted()
+                .contains("PHI")
+        );
+        assert_ne!(Error::Framing(FrameError::Incomplete).redacted(), "");
     }
 
     #[cfg(feature = "clock")]

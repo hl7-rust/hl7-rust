@@ -560,7 +560,10 @@ exist). Items not already covered above or elsewhere in this file:
       uploads every crate's `mutants.out` and fails if more than the 8
       accepted mutants survive. YAML parses; **not yet observed running on
       GitHub**, like the other workflows' first run.)
-- [ ] Snapshot tests for message rendering; cross-version compatibility tests.
+- [x] Snapshot tests for message rendering and cross-version compatibility
+      (2026-11-28). `the_cli_renders_a_v26_acknowledgement` checks the full
+      tree and edited ER7 output. `message_timestamp_follows_the_declared_release`
+      checks MSH-7 type, validation, and round trips across all 14 releases.
 - [ ] Performance regression tests and memory-usage benchmarks (record in
       `spec/benchmark/`).
 - [ ] Security review checklist for new features. (`cargo-deny` and SBOM

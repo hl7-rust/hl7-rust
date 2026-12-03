@@ -111,6 +111,7 @@ cargo rustdoc -p <crate> --lib -- -W missing-docs   # per crate — root is a vi
 cargo +1.98 check --workspace --all-targets   # the MSRV floor (moves with the policy)
 ./bin/check-trademarks                        # HL7®/FHIR®/CDA® fair-use rules, T1–T3
 ./bin/check-docs                              # doc size budget + relative-link integrity
+./bin/test-coverage                           # 100% distinct shipped source line coverage
 ```
 
 Touched `hl7-rust.github.io/`? Run its own two gates from inside that
@@ -121,13 +122,13 @@ pnpm run check   # svelte-kit sync && svelte-check
 pnpm run build   # vite build
 ```
 
-The seven local checks above (plus the site pair when relevant) map to
-five of `.github/workflows/ci.yml`'s six jobs: `checks` covers fmt,
-clippy, test, and rustdoc in one job; `msrv`, `trademarks`, and `docs`
-each match one local check; `site` matches the site pair. The sixth CI
-job, `sbom`, generates a CycloneDX SBOM with `cargo-cyclonedx` — it isn't
-something a contributor is expected to run before every PR, so there's no
-local step for it above.
+The eight local checks above (plus the site pair when relevant) map to
+six of `.github/workflows/ci.yml`'s eight jobs: `checks` covers fmt,
+clippy, test, and rustdoc in one job; `coverage`, `msrv`, `trademarks`,
+and `docs` each match one local check; `site` matches the site pair. The
+other two CI jobs — `interoperability` (cross-platform macOS/Windows
+regressions) and `sbom` (CycloneDX SBOM via `cargo-cyclonedx`) — run in
+CI rather than as a per-PR local step.
 
 ## Conventions a reviewer will otherwise ask about
 
@@ -224,20 +225,21 @@ or trademark posture stay the maintainer's call, never delegated.
 
 ## What CI actually gates
 
-`.github/workflows/ci.yml`: `cargo fmt --check` / `clippy` / `test`
-(one job), a full workspace `cargo check` pinned to the MSRV toolchain,
-`bin/check-trademarks`, `bin/check-docs`, a CycloneDX SBOM generated per
-crate (`sbom` job, uploaded as a workflow artifact — not attached to a
-release), and the website's `pnpm install --frozen-lockfile` → `check` →
-`build`.
+`.github/workflows/ci.yml`: `cargo fmt --check` / `clippy` / `test` / `rustdoc`
+(`checks`), 100% distinct source line coverage (`coverage`), cross-platform
+macOS/Windows regressions (`interoperability`), a full workspace `cargo check`
+pinned to the MSRV toolchain (`msrv`), `bin/check-trademarks` (`trademarks`),
+`bin/check-docs` (`docs`), a CycloneDX SBOM generated per crate (`sbom`,
+uploaded as a workflow artifact — not attached to a release), and the website's
+`pnpm install --frozen-lockfile` → `check` → `build` (`site`).
 `.github/workflows/security.yml` runs `cargo deny --all-features check`
-against [`deny.toml`](../deny.toml) weekly and on demand — the dependency
-tree is small and audited on purpose; see that file's own comments before
-adding a dependency.
+against [`deny.toml`](../deny.toml) on push, weekly, and on demand — the
+dependency tree is small and audited on purpose; see that file's own comments
+before adding a dependency.
 
 ## Make targets and bin scripts
 
-`make test-coverage` (`bin/test-coverage`), `make test-mutants` (`bin/test-mutants`, cargo-mutants; weekly/on-demand `.github/workflows/mutation.yml`), `make test-benchmarks`, `make ci-minimum-supported-rust-version`, and `make website-remote` / `make github-pages-remote` (publish aliases `publish`, `github-pages`). Toolchain pinned in `rust-toolchain.toml` (1.100.0); workspace `rust-version = "1.98"`. Workspace `[workspace.lints]` enforce checked arithmetic (spec/rust-checked-arithmetic); members opt in with `[lints] workspace = true` as converted, tracked in `tasks.md`. Open work: `plan.md`, `tasks.md` (older items in `tasks-archive*.md`). Other policy specs under `spec/`: release-process, trusted-publishing, mutation-testing, rust-fuzz, threat-model, phi, schema-data-provenance, docs-budget-and-links, agent-skills.
+`make test-coverage` (`bin/test-coverage`), `make test-mutants` (`bin/test-mutants`, cargo-mutants; weekly/on-demand `.github/workflows/mutation.yml`), `make test-benchmarks`, `make ci-minimum-supported-rust-version`, and `make website-remote` / `make github-pages-remote` (publish aliases `publish`, `github-pages`). Toolchain pinned in `rust-toolchain.toml` (1.100.0); workspace `rust-version = "1.98"`. Workspace `[workspace.lints]` enforce checked arithmetic (spec/rust-checked-arithmetic), and all 17 members inherit them via `[lints] workspace = true`. Open work: `plan.md`, `tasks.md` (older items in `tasks-archive*.md`). Other policy specs under `spec/`: release-process, trusted-publishing, mutation-testing, rust-fuzz, threat-model, phi, schema-data-provenance, docs-budget-and-links, agent-skills.
 
 ## Where the rest of the detail lives
 

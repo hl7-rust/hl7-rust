@@ -102,10 +102,14 @@ CLI contract) is covered in `tests/main.rs` instead.
   for parsing/reconstruction rules, and an integration test in
   `tests/main.rs` for anything that touches the public API surface,
   the CLI contract, or a full-document round trip.
+- Check the opening header's two delimiter fields individually before
+  joining their text for `er7::Separators::from_header` (spec §3.2).
 - Fallback-first design: this crate never fails on unrecognized input below
   the header (unknown segments, unparseable positions, deeper nesting than
   the forward crate ever produces all degrade gracefully — see
   `spec/index.md` §5). Preserve that property.
+  Test positional fallback with out-of-order elements. Its starting point
+  is the highest sibling position assigned so far.
 - **Regenerating samples**: `samples/*.xml` are the literal output of
   running the sibling `hl7-2-from-er7-into-xml` crate against its own
   `samples/*.hl7` (and, for `misc.xml`, an ad hoc ER7 message exercising

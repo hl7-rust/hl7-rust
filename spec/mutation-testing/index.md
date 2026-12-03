@@ -49,8 +49,12 @@ bin/test-mutants hl7-2-mllp    # one crate
 
 `bin/test-mutants` runs `cargo mutants -p <crate> -j 4` per crate with the
 lean `mutants` build profile from the root `Cargo.toml`, then prints one
-summary line per crate. `mutants.out/missed.txt` in each crate's output
-directory lists what survived.
+summary line per completed crate. Misses and mutant timeouts count as
+completed measurements. If the baseline fails, the tool fails to run, or
+an outcome file cannot be read, the script reports the affected crate,
+continues with the remaining crates, and exits unsuccessfully. CI compares
+the survivor count with the accepted count only after a successful run.
+`mutants.out/missed.txt` in each crate's output directory lists what survived.
 
 ## The score
 
@@ -102,20 +106,20 @@ These survive because no input can tell them from the original, or because
 only the other feature configuration can. Each is accepted by name here
 rather than silenced in the code (rule 4).
 
-- `hl7-2/src/validate.rs:372`, `:382` and `:416` — `||` for `&&` in the
+- `hl7-2/src/validate.rs:404`, `:414` and `:448` — `||` for `&&` in the
   guards that skip an empty or explicitly null repetition, component or
   subcomponent. Checking a null value as text yields the empty string, which
   every data type accepts, so the guard only saves work.
-- `hl7-2/src/validate.rs:283` — `<` for `<=` in `structure`. When a message has
+- `hl7-2/src/validate.rs:293` — `<` for `<=` in `structure`. When a message has
   no local Z-segments its standard segments *are* all its segments, so a
   structure that did not fit the whole message cannot fit them either, and
   both readings report the same error.
-- `hl7-2/src/validate.rs:591` — `!time.is_empty()` replaced by `true` in
+- `hl7-2/src/validate.rs:627` — `!time.is_empty()` replaced by `true` in
   `split_offset`: a value that is only an offset (`-0500`) is rejected by
   either path, one for its length and the other for its sign.
 - `hl7-2/src/main.rs:158` — `>` for `>=` on the option length: a lone `-` is
   matched by the arm above it first.
-- `hl7-2-from-er7-into-xml/src/xml.rs:155` — `>` for `>=` on a field's
+- `hl7-2-from-er7-into-xml/src/xml.rs:168` — `>` for `>=` on a field's
   repetition count: with exactly one repetition the joined text is the
   repetition itself.
 - `hl7-2-mllp/src/framer.rs:55` — `Tolerance::lenient` returning

@@ -147,6 +147,7 @@ fn from_element(input: &DeriveInput) -> syn::Result<proc_macro2::TokenStream> {
             fn from_element(
                 element: &#krate::xml::Element,
             ) -> ::core::result::Result<Self, #krate::Error> {
+                let _ = element;
                 ::core::result::Result::Ok(#name { #(#reads),* })
             }
         }
@@ -189,26 +190,35 @@ fn named_fields(input: &DeriveInput) -> syn::Result<impl Iterator<Item = (&Ident
 /// (`crate = "::vendor::hl7_3"`); the quoted form is there because that is
 /// how the rest of the ecosystem spells it.
 fn crate_path(input: &DeriveInput) -> syn::Result<Path> {
+    let mut resolved: Option<Path> = None;
     for attribute in &input.attrs {
         if !attribute.path().is_ident("element") {
             continue;
         }
-        return attribute.parse_args_with(|stream: syn::parse::ParseStream| {
-            stream.parse::<Token![crate]>().map_err(|_| {
-                syn::Error::new(
-                    attribute.span(),
-                    "the only #[element(...)] option on a struct is `crate = ...`; \
-                     name attributes belong on fields",
-                )
-            })?;
-            stream.parse::<Token![=]>()?;
-            if stream.peek(LitStr) {
-                return stream.parse::<LitStr>()?.parse();
-            }
-            stream.parse()
-        });
+        if resolved.is_some() {
+            return Err(syn::Error::new(
+                attribute.span(),
+                "a struct takes at most one #[element(...)] attribute",
+            ));
+        }
+        resolved = Some(
+            attribute.parse_args_with(|stream: syn::parse::ParseStream| {
+                stream.parse::<Token![crate]>().map_err(|_| {
+                    syn::Error::new(
+                        attribute.span(),
+                        "the only #[element(...)] option on a struct is `crate = ...`; \
+                         name attributes belong on fields",
+                    )
+                })?;
+                stream.parse::<Token![=]>()?;
+                if stream.peek(LitStr) {
+                    return stream.parse::<LitStr>()?.parse();
+                }
+                stream.parse()
+            })?,
+        );
     }
-    Ok(syn::parse_quote!(::hl7_3))
+    Ok(resolved.unwrap_or_else(|| syn::parse_quote!(::hl7_3)))
 }
 
 fn mapping(field: &Field) -> syn::Result<Mapping> {
@@ -299,6 +309,14 @@ mod tests {
             .err()
             .expect("attribute must be rejected");
         assert!(error.to_string().contains("belong on fields"), "{error}");
+
+        let duplicate: DeriveInput =
+            syn::parse_str("#[element(crate = hl7)] #[element(crate = hl7)] struct S { f: u32 }")
+                .expect("test input parses");
+        let error = crate_path(&duplicate)
+            .err()
+            .expect("duplicate attribute must be rejected");
+        assert!(error.to_string().contains("at most one"), "{error}");
     }
 
     #[test]
@@ -306,14 +324,21 @@ mod tests {
         for source in ["struct S(u32);", "enum S { A }", "union S { a: u32 }"] {
             let input: DeriveInput = syn::parse_str(source).unwrap();
             assert!(named_fields(&input).is_err(), "accepted {source}");
+            assert!(from_element(&input).is_err());
         }
         for source in [
+            r"#[element(crate)] struct S { f: u32 }",
+            r#"#[element(crate = "123")] struct S { f: u32 }"#,
+            r"struct S { #[element(123)] f: u32 }",
+            r"struct S { #[element(child)] f: u32 }",
+            r"struct S { #[element(child = 123)] f: u32 }",
+            r"struct S { #[element(nested)] f: u32 }",
+            r"struct S { #[element(nested = 123)] f: u32 }",
             r#"struct S { #[allow(dead_code)] #[element(raw)] #[element("name")] f: u32 }"#,
             r"struct S { #[element(other)] f: u32 }",
         ] {
             let input: DeriveInput = syn::parse_str(source).unwrap();
-            let (_, field) = named_fields(&input).unwrap().next().unwrap();
-            assert!(mapping(field).is_err(), "accepted {source}");
+            assert!(from_element(&input).is_err(), "accepted {source}");
         }
     }
 

@@ -26,6 +26,281 @@
         "required": false,
         "repeats": true
       }
+    ],
+    "ADT_A01": [
+      {
+        "segment": "MSH",
+        "required": true,
+        "repeats": false
+      },
+      {
+        "segment": "EVN",
+        "required": true,
+        "repeats": false
+      },
+      {
+        "segment": "PID",
+        "required": true,
+        "repeats": false
+      },
+      {
+        "segment": "PD1",
+        "required": false,
+        "repeats": false
+      },
+      {
+        "segment": "ROL",
+        "required": false,
+        "repeats": true
+      },
+      {
+        "segment": "NK1",
+        "required": false,
+        "repeats": true
+      },
+      {
+        "segment": "PV1",
+        "required": true,
+        "repeats": false
+      },
+      {
+        "segment": "PV2",
+        "required": false,
+        "repeats": false
+      },
+      {
+        "segment": "ROL",
+        "required": false,
+        "repeats": true
+      },
+      {
+        "segment": "DB1",
+        "required": false,
+        "repeats": true
+      },
+      {
+        "segment": "OBX",
+        "required": false,
+        "repeats": true
+      },
+      {
+        "segment": "AL1",
+        "required": false,
+        "repeats": true
+      },
+      {
+        "segment": "DG1",
+        "required": false,
+        "repeats": true
+      },
+      {
+        "segment": "DRG",
+        "required": false,
+        "repeats": false
+      },
+      {
+        "group": "PROCEDURE",
+        "required": false,
+        "repeats": true,
+        "items": [
+          {
+            "segment": "PR1",
+            "required": true,
+            "repeats": false
+          },
+          {
+            "segment": "ROL",
+            "required": false,
+            "repeats": true
+          }
+        ]
+      },
+      {
+        "segment": "GT1",
+        "required": false,
+        "repeats": true
+      },
+      {
+        "group": "INSURANCE",
+        "required": false,
+        "repeats": true,
+        "items": [
+          {
+            "segment": "IN1",
+            "required": true,
+            "repeats": false
+          },
+          {
+            "segment": "IN2",
+            "required": false,
+            "repeats": false
+          },
+          {
+            "segment": "IN3",
+            "required": false,
+            "repeats": true
+          },
+          {
+            "segment": "ROL",
+            "required": false,
+            "repeats": true
+          }
+        ]
+      },
+      {
+        "segment": "ACC",
+        "required": false,
+        "repeats": false
+      },
+      {
+        "segment": "UB1",
+        "required": false,
+        "repeats": false
+      },
+      {
+        "segment": "UB2",
+        "required": false,
+        "repeats": false
+      },
+      {
+        "segment": "PDA",
+        "required": false,
+        "repeats": false
+      }
+    ],
+    "ORU_R01": [
+      {
+        "segment": "MSH",
+        "required": true,
+        "repeats": false
+      },
+      {
+        "group": "PATIENT_RESULT",
+        "required": true,
+        "repeats": true,
+        "items": [
+          {
+            "group": "PATIENT",
+            "required": false,
+            "repeats": false,
+            "items": [
+              {
+                "segment": "PID",
+                "required": true,
+                "repeats": false
+              },
+              {
+                "segment": "PD1",
+                "required": false,
+                "repeats": false
+              },
+              {
+                "segment": "NTE",
+                "required": false,
+                "repeats": true
+              },
+              {
+                "segment": "NK1",
+                "required": false,
+                "repeats": true
+              },
+              {
+                "group": "VISIT",
+                "required": false,
+                "repeats": false,
+                "items": [
+                  {
+                    "segment": "PV1",
+                    "required": true,
+                    "repeats": false
+                  },
+                  {
+                    "segment": "PV2",
+                    "required": false,
+                    "repeats": false
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "group": "ORDER_OBSERVATION",
+            "required": true,
+            "repeats": true,
+            "items": [
+              {
+                "segment": "ORC",
+                "required": false,
+                "repeats": false
+              },
+              {
+                "segment": "OBR",
+                "required": true,
+                "repeats": false
+              },
+              {
+                "segment": "NTE",
+                "required": false,
+                "repeats": true
+              },
+              {
+                "group": "TIMING_QTY",
+                "required": false,
+                "repeats": true,
+                "items": [
+                  {
+                    "segment": "TQ1",
+                    "required": true,
+                    "repeats": false
+                  },
+                  {
+                    "segment": "TQ2",
+                    "required": false,
+                    "repeats": true
+                  }
+                ]
+              },
+              {
+                "segment": "CTD",
+                "required": false,
+                "repeats": false
+              },
+              {
+                "group": "OBSERVATION",
+                "required": false,
+                "repeats": true,
+                "items": [
+                  {
+                    "segment": "OBX",
+                    "required": true,
+                    "repeats": false
+                  },
+                  {
+                    "segment": "NTE",
+                    "required": false,
+                    "repeats": true
+                  }
+                ]
+              },
+              {
+                "segment": "FT1",
+                "required": false,
+                "repeats": true
+              },
+              {
+                "segment": "CTI",
+                "required": false,
+                "repeats": true
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "segment": "DSC",
+        "required": false,
+        "repeats": false
+      }
     ]
   }
 }

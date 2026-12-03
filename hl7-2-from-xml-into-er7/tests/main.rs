@@ -12,6 +12,65 @@
 )]
 use hl7_2_from_xml_into_er7::{convert, convert_with_options, er7::RenderOptions, er7::Terminator};
 
+#[test]
+fn rejects_delimiters_that_change_header_boundaries() {
+    for (header, field, encoding) in [
+        ("MSH", "|", "^~|"),
+        ("FHS", "||", "*%"),
+        ("BHS", "", "*%"),
+        ("MSH", "|", "*%?@!&#13;"),
+        ("MSH", "|", "*%?@!&#10;"),
+    ] {
+        let document = format!(
+            "<X><{header}><{header}.1>{field}</{header}.1><{header}.2>{encoding}</{header}.2>\
+             <{header}.3>APP</{header}.3></{header}></X>"
+        );
+        assert!(
+            matches!(
+                convert(&document),
+                Err(hl7_2_from_xml_into_er7::Hl7Error::BadMshHeader(_))
+            ),
+            "{document}"
+        );
+    }
+}
+
+#[test]
+fn custom_header_delimiters_preserve_field_positions_on_the_wire() {
+    for encoding in ["", "*", "*%?@!"] {
+        let document = format!(
+            "<X><MSH><MSH.1>§</MSH.1><MSH.2>{encoding}</MSH.2><MSH.3>APP</MSH.3></MSH></X>"
+        );
+        let wire = convert(&document).unwrap();
+        assert_eq!(wire, format!("MSH§{encoding}§APP"));
+        let reparsed = hl7_2_from_xml_into_er7::er7::parse(&wire).unwrap();
+        assert_eq!(reparsed, hl7_2_from_xml_into_er7::parse(&document).unwrap());
+        assert_eq!(reparsed.query("MSH-3").unwrap().as_deref(), Some("APP"));
+    }
+}
+
+#[test]
+fn unnumbered_values_follow_the_highest_sibling_position() {
+    let xml = r"<X>
+        <MSH><MSH.1>|</MSH.1><MSH.2>^~\&amp;</MSH.2></MSH>
+        <ZXX>
+            <ZXX.3>third</ZXX.3>
+            <ZXX.2>B</ZXX.2><ZXX.2>b</ZXX.2>
+            <extra>
+                <T.2>Y</T.2>
+                <T.1><S.2>b</S.2><S.1>a</S.1><extra>c</extra></T.1>
+                <extra>Z</extra>
+            </extra>
+            <ZXX.1>first</ZXX.1>
+            <ZXX.10001>last</ZXX.10001>
+        </ZXX>
+    </X>";
+    assert_eq!(
+        convert(xml).unwrap(),
+        "MSH|^~\\&\rZXX|first|B~b|third|a&b&c^Y^Z|last"
+    );
+}
+
 /// The exact v2.xml document the sibling `hl7-2-from-er7-into-xml`
 /// crate's own golden test produces from
 /// `MSH|^~\&|hphis||EPIC||20131011093851||ORM^O01|14AAACVDD|P|2.5\r\
@@ -179,6 +238,7 @@ fn cli_converts_the_same_sample_from_a_file_and_stdin() {
 
     let binary = env!("CARGO_BIN_EXE_hl7-2-from-xml-into-er7");
     let from_file = Command::new(binary)
+        .arg("--")
         .arg("samples/orm_o01.xml")
         .output()
         .expect("failed to run the CLI with a file");

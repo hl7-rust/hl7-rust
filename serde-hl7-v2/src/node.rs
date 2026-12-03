@@ -92,9 +92,14 @@ impl Serialize for Node {
 
 const FIELDS: &[&str] = &["name", "path", "kind", "text", "null", "children"];
 
+/// Maximum tree nesting depth accepted during deserialization, guarding
+/// against stack overflow on formats without a built-in recursion limit.
+const MAX_DEPTH: usize = 128;
+
 #[derive(Clone, Copy)]
 struct NodeSeed {
     strict: bool,
+    depth: usize,
 }
 
 impl<'de> DeserializeSeed<'de> for NodeSeed {
@@ -104,11 +109,15 @@ impl<'de> DeserializeSeed<'de> for NodeSeed {
     where
         D: Deserializer<'de>,
     {
+        let Some(remaining) = self.depth.checked_sub(1) else {
+            return Err(de::Error::custom("node nesting depth limit exceeded"));
+        };
         deserializer.deserialize_struct(
             "Node",
             FIELDS,
             NodeVisitor {
                 strict: self.strict,
+                depth: remaining,
             },
         )
     }
@@ -116,6 +125,7 @@ impl<'de> DeserializeSeed<'de> for NodeSeed {
 
 struct NodeVisitor {
     strict: bool,
+    depth: usize,
 }
 
 impl<'de> Visitor<'de> for NodeVisitor {
@@ -138,8 +148,8 @@ impl<'de> Visitor<'de> for NodeVisitor {
         let mut null: Option<bool> = None;
         let mut children: Option<Vec<Node>> = None;
 
-        while let Some(key) = map.next_key::<String>()? {
-            match key.as_str() {
+        while let Some(key) = map.next_key::<crate::diagnostic::MapKey<'de>>()? {
+            match key.0.as_ref() {
                 "name" => read_once(&mut name, "name", &mut map)?,
                 "path" => read_once(&mut path, "path", &mut map)?,
                 "kind" => read_once(&mut kind, "kind", &mut map)?,
@@ -151,9 +161,10 @@ impl<'de> Visitor<'de> for NodeVisitor {
                     }
                     children = Some(map.next_value_seed(ChildrenSeed {
                         strict: self.strict,
+                        depth: self.depth,
                     })?);
                 }
-                _ if self.strict => return Err(de::Error::unknown_field(&key, FIELDS)),
+                _ if self.strict => return Err(de::Error::unknown_field(key.0.as_ref(), FIELDS)),
                 _ => {
                     let _ = map.next_value::<de::IgnoredAny>()?;
                 }
@@ -184,6 +195,7 @@ impl<'de> Visitor<'de> for NodeVisitor {
         let children = sequence
             .next_element_seed(ChildrenSeed {
                 strict: self.strict,
+                depth: self.depth,
             })?
             .ok_or_else(|| de::Error::invalid_length(5, &self))?;
         Ok(NodeVisitor::finish(name, path, kind, text, null, children))
@@ -229,6 +241,7 @@ where
 #[derive(Clone, Copy)]
 struct ChildrenSeed {
     strict: bool,
+    depth: usize,
 }
 
 impl<'de> DeserializeSeed<'de> for ChildrenSeed {
@@ -240,12 +253,14 @@ impl<'de> DeserializeSeed<'de> for ChildrenSeed {
     {
         deserializer.deserialize_seq(ChildrenVisitor {
             strict: self.strict,
+            depth: self.depth,
         })
     }
 }
 
 struct ChildrenVisitor {
     strict: bool,
+    depth: usize,
 }
 
 impl<'de> Visitor<'de> for ChildrenVisitor {
@@ -259,9 +274,11 @@ impl<'de> Visitor<'de> for ChildrenVisitor {
     where
         A: SeqAccess<'de>,
     {
-        let mut children = Vec::with_capacity(sequence.size_hint().unwrap_or(0));
+        // Do not preallocate from untrusted `size_hint()` on binary streams (RCA-LEN-4).
+        let mut children = Vec::new();
         while let Some(child) = sequence.next_element_seed(NodeSeed {
             strict: self.strict,
+            depth: self.depth,
         })? {
             children.push(child);
         }
@@ -274,7 +291,11 @@ impl<'de> Deserialize<'de> for Node {
     where
         D: Deserializer<'de>,
     {
-        NodeSeed { strict: false }.deserialize(deserializer)
+        NodeSeed {
+            strict: false,
+            depth: MAX_DEPTH,
+        }
+        .deserialize(deserializer)
     }
 }
 
@@ -284,9 +305,12 @@ impl<'de> Deserialize<'de> for Strict<Node> {
     where
         D: Deserializer<'de>,
     {
-        NodeSeed { strict: true }
-            .deserialize(deserializer)
-            .map(Strict)
+        NodeSeed {
+            strict: true,
+            depth: MAX_DEPTH,
+        }
+        .deserialize(deserializer)
+        .map(Strict)
     }
 }
 
@@ -294,19 +318,29 @@ impl<'de> Deserialize<'de> for Strict<Node> {
 /// every subtree into an owning [`Node`] at each level.
 struct NodeRef<'a>(&'a hl7_2::Node);
 
+struct ChildrenRef<'a>(&'a [hl7_2::Node]);
+
+impl Serialize for ChildrenRef<'_> {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        serializer.collect_seq(self.0.iter().map(NodeRef))
+    }
+}
+
 impl Serialize for NodeRef<'_> {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: Serializer,
     {
-        let children: Vec<NodeRef<'_>> = self.0.children().iter().map(NodeRef).collect();
         let mut state = serializer.serialize_struct("Node", 6)?;
         state.serialize_field("name", self.0.name())?;
         state.serialize_field("path", self.0.path())?;
         state.serialize_field("kind", &NodeKind(self.0.kind()))?;
         state.serialize_field("text", self.0.text())?;
         state.serialize_field("null", &self.0.is_null())?;
-        state.serialize_field("children", &children)?;
+        state.serialize_field("children", &ChildrenRef(self.0.children()))?;
         state.end()
     }
 }
@@ -464,5 +498,45 @@ mod tests {
         let json = r#"{"name":"ROOT","path":"","kind":"Group","text":"X","null":false,"children":[{"name":"PID.5","path":"PID[1]-5[1]","kind":"Field","text":"X","null":false,"children":[],"future":1}]}"#;
         let error = serde_json::from_str::<Strict<Node>>(json).unwrap_err();
         assert!(error.to_string().contains("future"), "{error}");
+    }
+
+    #[test]
+    fn deeply_nested_nodes_are_rejected_without_stack_overflow() {
+        let mut node = hl7_2::Node::new("L", "", hl7_2::generic::Kind::Group, "", false, vec![]);
+        for _ in 0..=MAX_DEPTH {
+            node = hl7_2::Node::new("G", "", hl7_2::generic::Kind::Group, "", false, vec![node]);
+        }
+        let bytes = postcard::to_allocvec(&Node(node)).unwrap();
+        let error = postcard::from_bytes::<Node>(&bytes).unwrap_err();
+        assert_eq!(error, postcard::Error::SerdeDeCustom);
+    }
+
+    #[test]
+    fn covers_node_serialization_and_deserialization_error_paths() {
+        let node = Node(hl7_2::Node::new(
+            "PID.5",
+            "PID[1]-5[1]",
+            hl7_2::generic::Kind::Field,
+            "SMITH",
+            false,
+            vec![],
+        ));
+        let full = serde_json::to_vec(&node).unwrap();
+        for limit in 0..full.len() {
+            let mut buf = vec![0_u8; limit];
+            assert!(serde_json::to_writer(buf.as_mut_slice(), &node).is_err());
+        }
+        for bad in [
+            "{1:2}",
+            r#"{"name":1}"#,
+            r#"{"extra":invalid}"#,
+            r#"["A"]"#,
+            r#"["A","B"]"#,
+            r#"["A","B","Field"]"#,
+            r#"["A","B","Field","x"]"#,
+            r#"["A","B","Field","x",false]"#,
+        ] {
+            assert!(serde_json::from_str::<Node>(bad).is_err(), "{bad}");
+        }
     }
 }
