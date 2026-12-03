@@ -607,6 +607,12 @@ The audit's findings are fixed and released in the twelfth release. Left:
 - [ ] This release changed PHI-handling code (diagnostic redaction). The
       maintainer directed the release; review that change after the fact, per
       `spec/release-process/index.md`.
+- [ ] Decide whether to yank the versions before this release, or file a
+      security advisory (maintainer only).
+- [ ] Decide the fate of the untracked `doc/audits/antigravity.md`. It
+      describes exploits of the older versions, so it was not committed.
+- [ ] `make test-mutants` has not been run on the released code; the score
+      in `spec/mutation-testing/index.md` predates the audit fixes.
 
 ## Work in progress (handoff 2026-11-20)
 
