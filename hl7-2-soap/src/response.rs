@@ -90,6 +90,11 @@ pub fn evaluate(status: u16, body: &str) -> Outcome {
         return Outcome::Accepted;
     };
 
+    // Which of two bodies the peer meant is unknowable, and one may be a
+    // refusal.
+    if root.local_name() == "Envelope" && root.children_named("Body").nth(1).is_some() {
+        return Outcome::Rejected("multiple Body elements".to_string());
+    }
     let Some(scope) = body_scope(&root) else {
         return Outcome::Accepted;
     };
@@ -314,7 +319,7 @@ mod tests {
         let body = crate::Fault::validation("bad structure").to_envelope();
         assert_eq!(
             evaluate(200, &body),
-            Outcome::Rejected("Client.Validation: bad structure".into())
+            Outcome::Rejected("soapenv:Client.Validation: bad structure".into())
         );
         assert_eq!(
             evaluate(200, "<Envelope><Body><Fault/></Body></Envelope>"),
@@ -500,5 +505,20 @@ mod correlated_tests {
             evaluate_correlated(503, "", "M1"),
             Outcome::Rejected("HTTP 503".into())
         );
+    }
+}
+
+#[cfg(test)]
+mod two_body_tests {
+    use super::*;
+
+    #[test]
+    fn an_envelope_with_two_bodies_is_not_accepted() {
+        let body = "<Envelope><Body/><Body><Fault/></Body></Envelope>";
+        assert_eq!(
+            evaluate(200, body),
+            Outcome::Rejected("multiple Body elements".into())
+        );
+        assert!(!evaluate_correlated(200, body, "1").is_accepted());
     }
 }

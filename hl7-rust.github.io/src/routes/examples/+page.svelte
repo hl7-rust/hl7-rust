@@ -51,7 +51,7 @@ message.set("PID-5.2", "EVELYN")?;       // delimiters in the value are escaped
 message.set_null("PID-11")?;             // the explicit HL7 null
 message.clear("PID-12")?;                // remove the value entirely`;
 
-  const addSegment = `message.append_segment("NTE");
+  const addSegment = `message.append_segment("NTE")?;
 message.set("NTE[2]-1", "2")?;
 message.set("NTE[2]-3", "Amended after review.")?;
 let er7 = message.to_er7();`;

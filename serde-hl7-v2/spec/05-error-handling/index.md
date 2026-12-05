@@ -20,9 +20,11 @@ This crate sits between two error domains that must not be conflated:
 The one place the two meet is `Message::deserialize` (S3): the ER7 text on
 the wire is parsed, and if `hl7_2::parse_with_options` rejects it, that
 `hl7_2::Error` is surfaced as a Serde error through
-`serde::de::Error::custom`, carrying `hl7-2`'s own message text. A
-`Deserialize` call therefore never returns an `hl7_2::Error` as such, but
-its text is not lost.
+`serde::de::Error::custom`. A Serde error is only a string, so a caller could
+not redact it: the text quotes nothing from the message. Validation failures
+list `Diagnostic::redacted()` lines, and other errors that would quote the
+input say that details are withheld. A caller that needs them parses the
+`er7` text with `hl7-2` and gets the structured error.
 
 ## 5.2 Rule S8: unknown fields are ignored, not rejected
 

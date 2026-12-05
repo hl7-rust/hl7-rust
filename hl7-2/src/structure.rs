@@ -71,7 +71,7 @@ struct Choice {
     pc: usize,
     pos: usize,
     trace_len: usize,
-    group_starts_len: usize,
+    group_starts: Vec<usize>,
 }
 
 /// Arrange `segments` (their names, in message order) into `items`.
@@ -96,6 +96,9 @@ pub fn group(items: &[Item], segments: &[&str]) -> Option<Vec<Layout>> {
 
     loop {
         let non_empty = group_starts.last().is_none_or(|&start| start < pos);
+        // Whether the innermost group holds a segment is all of the stack that
+        // matters from here: while it is empty nothing can close before a
+        // segment is consumed, and after that every open group is filled.
         if visited.insert((pc, pos, non_empty)) {
             match ops.get(pc) {
                 Some(Op::Accept) if pos == segments.len() => return build_layout(&trace),
@@ -122,7 +125,7 @@ pub fn group(items: &[Item], segments: &[&str]) -> Option<Vec<Layout>> {
                         pc: *second,
                         pos,
                         trace_len: trace.len(),
-                        group_starts_len: group_starts.len(),
+                        group_starts: group_starts.clone(),
                     });
                     pc = *first;
                     continue;
@@ -136,7 +139,7 @@ pub fn group(items: &[Item], segments: &[&str]) -> Option<Vec<Layout>> {
         }
         let choice = choices.pop()?;
         trace.truncate(choice.trace_len);
-        group_starts.truncate(choice.group_starts_len);
+        group_starts = choice.group_starts;
         pc = choice.pc;
         pos = choice.pos;
     }

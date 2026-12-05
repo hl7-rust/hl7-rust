@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| Version | 2.1.0 |
-| Effective date | 2026-09-02 |
+| Version | 2.1.1 |
+| Effective date | 2026-12-04 |
 | Status | Active |
 | Author and owner | Joel Parker Henderson, maintainer |
 | Canonical location | `AI_STATEMENT.md` at the workspace root |
@@ -167,12 +167,9 @@ cargo +1.98 check --workspace --all-targets   # the MSRV floor
   fixed 2026-08-20 — was exactly the kind a confident-looking
   implementation produces, and the round trip is the assertion that now
   catches it.
-- **Fuzz targets**, in the four crates whose parsing surface takes
-  untrusted structured input — `hl7-2-xml-lite-helper`,
-  `hl7-2-from-xml-into-er7`, `hl7-2-from-json-into-er7`, and — since
-  2026-09-01 — `hl7-2` itself, for its JSON dictionary reader. Four of
-  seventeen is not coverage; it is the surfaces where malformed input is the
-  realistic threat, and the rest is an open gap rather than a decision.
+- **Fuzz targets**, in the nine crates whose surfaces take untrusted input
+  ([`spec/rust-fuzz/index.md`](spec/rust-fuzz/index.md)). Nine of seventeen
+  is not full coverage, no CI job runs them, and short runs are no proof.
 - **Benchmarks with a published method**
   ([`spec/benchmark/index.md`](spec/benchmark/index.md)), so a performance
   claim is a measurement rather than an impression.
@@ -363,6 +360,7 @@ model for this one.
 | 1.2.0 | 2026-09-01 | §7's fuzz-targets row updated: a fourth crate, `hl7-2` itself (its JSON dictionary reader), gained a fuzz target, closing the gap `SECURITY.md` and this file both named. The header table's "Review" row corrected from "§12" to "§13" — the trigger list it points at has always lived in §13, not §12. |
 | 2.0.0 | 2026-09-02 | Major, not minor: §5's table gained an `autonomous` row for the first time since 1.0.0 — the maintainer authorized an agentic tool to decide, on its own judgment, that a specific already-landed change warrants a crates.io release and to execute `cargo publish` for it, strictly bounded by the new [`spec/release-process/index.md`](spec/release-process/index.md). §5, §6, and §12 updated to state the exception precisely rather than let "no commit or release is automated" stand as a claim this version makes false. §4's accountability model is explicitly unchanged. |
 | 2.1.0 | 2026-09-02 | §4 and §10 made precise about the `Co-Authored-By:` trailer rather than left to imply a stricter rule than this project actually practices: the trailer does literally name the tool as a co-author, using git's own convention, deliberately; what stays exclusively the maintainer's is the `Author:`/`Committer:` fields and any signature. §10 also gained the `Claude-Session:` trailer (added to practice 2026-08-30, undocumented here until now) and named that the disclosed model varies by session. `CONTRIBUTING.md` gained a "Using AI tools" section stating the same thing — missing entirely before this, the family's `fhir-rust` had one and this repository did not. |
+| 2.1.1 | 2026-12-04 | §7's fuzz-targets row updated: nine crates now have targets. |
 
 ## Annex B. Machine-readable summary
 
@@ -371,8 +369,8 @@ is authoritative where the two could ever disagree.
 
 ```yaml
 ai-statement:
-  version: 2.1.0
-  last-updated: 2026-09-02
+  version: 2.1.1
+  last-updated: 2026-12-04
   vocabulary: w3c-ai-content-disclosure
   disclosure-default: ai-generated
   tools:

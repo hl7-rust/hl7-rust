@@ -111,7 +111,7 @@ cargo add hl7-3 --features derive   # adds #[derive(FromElement)]`;
     <p>
       That section is titled “Scope — read this before filing anything as a bug”, and it means it.
       This crate implements the part of HL7 v3 that is the same in every domain. Anything beyond
-      that — a specific interaction, a vocabulary domain, CDA's document model — is not here yet, by
+      that — a specific interaction, a vocabulary domain, CDA®'s document model — is not here yet, by
       design rather than by oversight.
     </p>
   </Callout>

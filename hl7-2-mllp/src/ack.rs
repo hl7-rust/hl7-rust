@@ -398,3 +398,20 @@ mod tests {
         assert_eq!(ack.validate(), []);
     }
 }
+
+#[cfg(test)]
+mod redacted_tests {
+    use super::*;
+
+    #[test]
+    fn each_error_has_its_own_log_safe_summary() {
+        assert_eq!(
+            Error::NotText.redacted(),
+            "the received payload is not valid UTF-8"
+        );
+        assert_eq!(
+            Error::NotHl7(v2::Error::MissingMsh).redacted(),
+            "the received payload is not a valid HL7 message"
+        );
+    }
+}

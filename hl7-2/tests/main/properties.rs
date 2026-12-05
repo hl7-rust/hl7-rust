@@ -115,7 +115,7 @@ proptest! {
         fields in proptest::collection::vec(2_usize..=30, 1..6)
     ) {
         let mut message = hl7_2::parse(BASE).unwrap();
-        message.append_segment("OBX");
+        message.append_segment("OBX").unwrap();
         message.set("OBX-2", "NM").unwrap();
         message.set("OBX-5", "MARKERVALUE").unwrap();
         for field in fields {

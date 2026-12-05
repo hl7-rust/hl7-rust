@@ -101,7 +101,13 @@ fn occurrences(value: &Value) -> Vec<&Value> {
 /// option produces.
 fn flatten_segments<'a>(entries: &'a [(String, Value)], out: &mut Vec<(&'a str, &'a Value)>) {
     for (key, value) in entries {
-        for occurrence in occurrences(value) {
+        // An empty array under a segment key is the forward crate's segment
+        // with no fields: one occurrence, not none.
+        let found = match value {
+            Value::Array(items) if items.is_empty() && !key.contains('.') => vec![value],
+            other => occurrences(other),
+        };
+        for occurrence in found {
             if key.contains('.') {
                 if let Value::Object(kids) = occurrence {
                     flatten_segments(kids, out);

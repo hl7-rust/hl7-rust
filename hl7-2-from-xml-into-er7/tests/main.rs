@@ -102,8 +102,8 @@ fn oru_r01_groups_flatten_to_the_original_segment_sequence() {
     assert!(er7.contains("\rPV1|1|O|OP^^^ACME\r"));
     assert!(er7.contains("\rORC|RE|ORD776655\r"));
     assert!(er7.contains("\rOBX|1|NM|2093-3^Cholesterol^LN||187|mg/dL|<200|N|||F\r"));
-    assert!(er7.contains("\rOBX|2|CE|10331-7^Rh Type^LN||D^Rh positive^LN|||N|||F\r"));
-    assert!(er7.ends_with("\rNTE|1||Fasting sample."));
+    assert!(er7.contains("\rOBX|2|NM|2085-9^HDL Cholesterol^LN||55|mg/dL|>40|N|||F"));
+    assert!(er7.contains("\rNTE|1||Fasting sample.\rOBX|1|"));
     // No trace of the group wrappers survives.
     assert!(!er7.contains("ORU_R01"));
 }
@@ -384,4 +384,36 @@ fn cli_options_output_and_usage_errors_are_covered() {
     drop(closed.stdout.take());
     assert!(!closed.wait().unwrap().success());
     std::fs::remove_dir_all(directory).unwrap();
+}
+
+#[test]
+fn a_second_document_is_refused_rather_than_dropped() {
+    let one = |id: &str| {
+        format!(
+            "<?xml version=\"1.0\"?>\n<ACK><MSH><MSH.1>|</MSH.1><MSH.2>^~\\&amp;</MSH.2>\
+             <MSH.10>{id}</MSH.10></MSH></ACK>\n"
+        )
+    };
+    let both = format!("{}{}", one("ACK1"), one("ACK2"));
+    assert!(matches!(
+        hl7_2_from_xml_into_er7::convert(&both),
+        Err(hl7_2_from_xml_into_er7::Hl7Error::Xml(_))
+    ));
+    let trailing = format!("{}<!-- done -->\n<?app x?>\n", one("ACK1"));
+    assert!(hl7_2_from_xml_into_er7::convert(&trailing).is_ok());
+}
+
+#[test]
+fn hex_escapes_written_by_the_forward_crate_are_kept() {
+    for (declared, escape) in [("^~\\&amp;", '\\'), ("^~!&amp;", '!')] {
+        for hex in ["X2222", "X01"] {
+            let value = format!("a{escape}{hex}{escape}b");
+            let xml = format!(
+                "<ACK><MSH><MSH.1>|</MSH.1><MSH.2>{declared}</MSH.2></MSH>\
+                 <NTE><NTE.3>{value}</NTE.3></NTE></ACK>"
+            );
+            let er7 = hl7_2_from_xml_into_er7::convert(&xml).unwrap();
+            assert!(er7.ends_with(&format!("NTE|||{value}")), "{er7}");
+        }
+    }
 }

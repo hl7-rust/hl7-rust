@@ -94,7 +94,7 @@ assert_eq!(observation.raw.attribute("negationInd"), Some("true"));`;
     <p>
       Its <code>spec/index.md</code> §1 is titled “Scope — read this before filing anything as a
       bug”, and that is not a joke. Full HL7 v3 fidelity means every vocabulary domain, every data
-      type, and CDA's own document model: a large, multi-year undertaking. What this crate
+      type, and CDA®'s own document model: a large, multi-year undertaking. What this crate
       implements is the RIM types and a reader for the envelope every interaction shares. Building
       out a specific interaction on top of that is next.
     </p>

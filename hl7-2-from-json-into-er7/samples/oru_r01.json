@@ -100,6 +100,10 @@
             "TS.1": "20260813071500"
           }
         },
+        "NTE": {
+          "NTE.1": "1",
+          "NTE.3": "Fasting sample."
+        },
         "ORU_R01.OBSERVATION": [
           {
             "OBX": {
@@ -122,23 +126,19 @@
           {
             "OBX": {
               "OBX.1": "2",
-              "OBX.2": "CE",
+              "OBX.2": "NM",
               "OBX.3": {
-                "CE.1": "10331-7",
-                "CE.2": "Rh Type",
+                "CE.1": "2085-9",
+                "CE.2": "HDL Cholesterol",
                 "CE.3": "LN"
               },
-              "OBX.5": {
-                "CE.1": "D",
-                "CE.2": "Rh positive",
-                "CE.3": "LN"
+              "OBX.5": "55",
+              "OBX.6": {
+                "CE.1": "mg/dL"
               },
+              "OBX.7": ">40",
               "OBX.8": "N",
               "OBX.11": "F"
-            },
-            "NTE": {
-              "NTE.1": "1",
-              "NTE.3": "Fasting sample."
             }
           }
         ]

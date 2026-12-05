@@ -100,6 +100,10 @@
           <TS.1>20260813071500</TS.1>
         </OBR.7>
       </OBR>
+      <NTE>
+        <NTE.1>1</NTE.1>
+        <NTE.3>Fasting sample.</NTE.3>
+      </NTE>
       <ORU_R01.OBSERVATION>
         <OBX>
           <OBX.1>1</OBX.1>
@@ -121,24 +125,20 @@
       <ORU_R01.OBSERVATION>
         <OBX>
           <OBX.1>2</OBX.1>
-          <OBX.2>CE</OBX.2>
+          <OBX.2>NM</OBX.2>
           <OBX.3>
-            <CE.1>10331-7</CE.1>
-            <CE.2>Rh Type</CE.2>
+            <CE.1>2085-9</CE.1>
+            <CE.2>HDL Cholesterol</CE.2>
             <CE.3>LN</CE.3>
           </OBX.3>
-          <OBX.5>
-            <CE.1>D</CE.1>
-            <CE.2>Rh positive</CE.2>
-            <CE.3>LN</CE.3>
-          </OBX.5>
+          <OBX.5>55</OBX.5>
+          <OBX.6>
+            <CE.1>mg/dL</CE.1>
+          </OBX.6>
+          <OBX.7>&gt;40</OBX.7>
           <OBX.8>N</OBX.8>
           <OBX.11>F</OBX.11>
         </OBX>
-        <NTE>
-          <NTE.1>1</NTE.1>
-          <NTE.3>Fasting sample.</NTE.3>
-        </NTE>
       </ORU_R01.OBSERVATION>
     </ORU_R01.ORDER_OBSERVATION>
   </ORU_R01.PATIENT_RESULT>

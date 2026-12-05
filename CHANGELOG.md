@@ -18,6 +18,71 @@ The full release runbook — the inter-crate version-requirement check, the
 tag-and-sign step, and who may decide a release is warranted — is
 [`spec/release-process/index.md`](spec/release-process/index.md).
 
+## 2026-12-05, thirteenth release
+
+Fixes from the 2026-12-03 audit and the open items of the 2026-11-30 audit.
+Some input that was accepted is now refused, and some output has changed.
+
+| Crate | Version |
+|---|---|
+| `hl7` | 0.4.0 |
+| `hl7-2` | 0.5.0 |
+| `hl7-2-from-er7-into-json` | 0.7.0 |
+| `hl7-2-from-er7-into-xml` | 0.9.0 |
+| `hl7-2-from-json-into-er7` | 0.7.0 |
+| `hl7-2-from-xml-into-er7` | 0.9.0 |
+| `hl7-2-mllp` | 0.4.0 |
+| `hl7-2-soap` | 0.3.0 |
+| `hl7-2-xml-lite-helper` | 0.2.3 |
+| `hl7-3-soap` | 0.3.0 |
+| `serde-hl7` | 0.3.0 |
+| `serde-hl7-v2` | 0.3.0 |
+
+`hl7-2-derive`, `hl7-2-from-xsd-into-json-dictionary`, `hl7-3`,
+`hl7-3-derive`, and `serde-hl7-v3` do not release.
+
+### Changes
+
+- `hl7-2`: `set_er7` refuses a delimiter at or above the level written; a
+  refused write no longer grows the message; a vector can no longer clear
+  `MSH-1` or `MSH-2`; `hl7-v2 --strict` also validates edits.
+- `hl7-2` (breaking): `append_segment` returns `Result`; it, `insert_segment`,
+  and `Builder::segment` refuse a name that is not three capitals or digits
+  starting with a capital.
+- `hl7-2-from-er7-into-json` (output change): a segment with no fields is
+  `[]`, not `null`. `hl7-2-from-json-into-er7` reads `[]` back as that
+  segment, so upgrade it first or together.
+- `hl7-2-soap`, `hl7-3-soap` (wire change): `faultcode` is written
+  `soapenv:…`; a 403 no longer lists the accepted assigning authorities.
+- `hl7-3-soap`: new `response::success_with_root` and
+  `message::control_id_root`.
+- `hl7-2-from-xml-into-er7`: input holding more than one document is an error
+  instead of converting only the first.
+- `hl7-2-from-er7-into-xml`: literal `""` data stays distinct from the
+  explicit null, and control bytes use the message's escape character.
+- `hl7-2-xml-lite-helper`: new `parse_single`, which the XML reverse
+  converter now requires.
+- `hl7-2`: typed writes refuse non-finite floats (new defaulted
+  `ToHl7Text::check_hl7_text`).
+- `hl7-2`, `hl7-2-from-er7-into-json`: a required group is no longer matched
+  empty.
+- `hl7-2-mllp`: the lenient size limit no longer depends on how reads split.
+- `hl7-2-soap`, `hl7-3-soap`: `evaluate` rejects an envelope with two `Body`
+  elements.
+- `serde-hl7-v2`: `Message` deserialization errors no longer quote message
+  text.
+- `hl7-2-from-er7-into-json`: new `convert_preserving_order`;
+  `--require-order` now parses each message once.
+- The lab sample and quickstart keep only lipid results under the lipid-panel
+  order (not yet reviewed by a laboratory informatician).
+- Six new fuzz targets, for nine fuzzed crates in all.
+- CI: actions are pinned to commit hashes and installed tools to versions.
+
+Also a cryptographic inventory
+(`spec/post-quantum-cryptography/inventory.md`), a CI check that keeps it
+current (`bin/check-crypto`), `cargo deny` bans, and deployment guidance on
+TLS in the threat model.
+
 ## 2026-12-03, twelfth release
 
 All seventeen crates release. This release also carries everything listed

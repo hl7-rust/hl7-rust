@@ -33,21 +33,18 @@ else here.
 
 ## The `github-actions` `ignore:` rule
 
-The `github-actions` entry ignores `dtolnay/rust-toolchain`. That pin is
-not a routine action version — it is the MSRV floor
+Every action is pinned to a commit hash with its release in a comment;
+Dependabot updates both.
+
+The `github-actions` entry ignores `dtolnay/rust-toolchain`. Its ref used to
+be the toolchain itself — the MSRV floor
 [`spec/rust-msrv-n-minus-2/index.md`](../rust-msrv-n-minus-2/index.md)
-states, currently `1.98`, referenced in the `msrv` CI job. Dependabot
-cannot tell that pin apart from an ordinary action version like
-`actions/checkout@4`, so left unignored it proposes bumping the toolchain
-forward the same way it would bump any other action — and CI's `msrv` job
-correctly fails that PR by design, since the toolchain a routine bump
-proposes is not one the MSRV policy chose. That policy's own Maintenance
-section spells out raising the MSRV as a deliberate, multi-step change a
-maintainer makes by hand (bump `rust-version`, bump the CI pin, verify with
-the older toolchain) — not something an automated PR should ever do, so
-the pin is excluded rather than left to fail weekly. The `dtolnay/rust-toolchain@stable` pin used elsewhere is a
-channel name, not a version, so it was never at risk the same way and
-needs no `ignore:` entry.
+states, currently `1.98` — and Dependabot, unable to tell it from an ordinary
+action version, proposed bumping it, which the `msrv` job correctly failed.
+The toolchain is now the `toolchain:` input beside a pinned commit of the
+action, but the exclusion stays: raising the MSRV is a deliberate, multi-step
+change a maintainer makes by hand (that policy's Maintenance section), and the
+action's own commit is moved by hand when needed.
 
 ## Status
 

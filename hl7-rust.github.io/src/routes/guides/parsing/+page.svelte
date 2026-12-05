@@ -25,7 +25,7 @@ assert_eq!(tree.find("XPN.1").unwrap().text(), "EVERYWOMAN");
 // Every node knows the path that reads it back.
 let second = tree.find_all("OBX").nth(1).unwrap();
 assert_eq!(second.path(), "OBX[2]");
-assert_eq!(message.get("OBX[2]-5.2")?.as_deref(), Some("Rh positive"));`;
+assert_eq!(message.get("OBX[2]-3.2")?.as_deref(), Some("HDL Cholesterol"));`;
 
   const schema = `use std::sync::Arc;
 
@@ -56,7 +56,7 @@ assert_eq!(admission.patient_id, "241900");
 // The one vendor field no struct models — same object, no second parse.
 assert_eq!(admission.raw.get("ZPD-1")?.as_deref(), Some("local"));`;
 
-  const cargo = `hl7-2 = { version = "0.4", features = ["derive"] }`;
+  const cargo = `hl7-2 = { version = "0.5", features = ["derive"] }`;
 
   const options = `let options = v2::Options::new()
     .with_version(v2::Version::V2_3)        // ignore MSH-12

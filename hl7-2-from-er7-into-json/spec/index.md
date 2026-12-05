@@ -119,6 +119,9 @@ Identical to the sibling crate:
   direct child of the root, in original order, with no group nesting.
   `Options { flat: true }` (`--flat`) forces this unconditionally.
 
+A required group is never left empty, including after the matcher backtracks
+out of one it tried.
+
 ### 3.1 When segment order is lost
 
 A JSON object collects same-named siblings into one array at the position of
@@ -132,6 +135,8 @@ notes. Even with grouping enabled, an ADT_A01 can have a patient role before
 `PV1` and a visit role after it. Both use the root-level key `ROL`, so the
 visit role moves ahead of `PV1`. Call `preserves_segment_order(er7, options)`
 to detect this case or pass `--require-order` (§8) to reject the conversion.
+`convert_preserving_order(er7, options)` checks and converts in one parse,
+returning `None` when order would be lost.
 Callers that need the exact sequence should keep the ER7 for replay. The
 regression tests are
 `order_loss_is_reported_for_flat_and_for_ungroupable_messages`,
@@ -207,7 +212,8 @@ Given a field's data type `DT`:
   occurrence — e.g. two `OBX` segments in one `OBSERVATION` group produce
   `"OBX": [ {...}, {...} ]`.
 - A key that occurs exactly once — the common case — is **not** wrapped in
-  a single-element array; its value is the object/string/null directly.
+  a single-element array; its value is the object/string/null directly (a segment with no fields is
+  `[]`, §4.5).
   Callers that need a uniform shape should treat a bare value and a
   one-element array as equivalent, or use a JSON path library that does.
 - Sibling grouping is order-preserving: keys appear in first-occurrence
@@ -237,6 +243,8 @@ the primitive/generic rules in §4.2.
   is **omitted** from its parent object entirely, not present as `null`
   and not present as an empty string. `null` always means "explicit HL7
   null"; a missing key always means "not sent".
+- A segment with no fields at all (`EVN` alone) is an empty array,
+  `"EVN": []`, and one such occurrence among several is an inner `[]`.
 
 ### 4.6 String escaping
 
@@ -319,7 +327,7 @@ Same scope boundaries as the XML sibling, restated for this crate:
 
 - **Development dependencies are separate.** `criterion` is compiled only
   for `cargo bench`. This crate has no `fuzz/` directory and no
-  `libfuzzer-sys` dependency — it is not one of the four crates
+  `libfuzzer-sys` dependency — it is not one of the crates
   [`spec/rust-fuzz/index.md`](../../spec/rust-fuzz/index.md) lists as
   fuzzed. `criterion` is not linked into the library or the binary, and
   does not reach anyone who depends on this crate, so it does not count

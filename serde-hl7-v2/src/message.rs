@@ -290,7 +290,28 @@ impl MessageVisitor<'_> {
         }
         hl7_2::parse_with_options(er7, &options)
             .map(Message)
-            .map_err(de::Error::custom)
+            .map_err(|error| de::Error::custom(without_message_text(&error)))
+    }
+}
+
+/// A parse error as text that quotes nothing from the message. Serde's error
+/// is a string, so a caller could not redact it afterwards.
+fn without_message_text(error: &hl7_2::Error) -> String {
+    match error {
+        hl7_2::Error::Empty | hl7_2::Error::MissingMsh | hl7_2::Error::MissingVersion => {
+            error.to_string()
+        }
+        hl7_2::Error::BadVersion(_) => {
+            "MSH-12 (version ID) is not a readable HL7 v2 release (value withheld)".to_string()
+        }
+        hl7_2::Error::Invalid(diagnostics) => {
+            let lines: Vec<String> = diagnostics
+                .iter()
+                .map(hl7_2::Diagnostic::redacted)
+                .collect();
+            format!("message failed validation:\n  {}", lines.join("\n  "))
+        }
+        _ => "cannot parse the message (details withheld)".to_string(),
     }
 }
 
@@ -520,5 +541,47 @@ mod tests {
         ] {
             assert!(serde_json::from_str::<Message>(bad).is_err(), "{bad}");
         }
+    }
+}
+
+#[cfg(test)]
+mod error_text_tests {
+    use super::*;
+
+    fn failure(er7: &str, strict: bool) -> String {
+        let options = hl7_2::Options {
+            strict,
+            ..Default::default()
+        };
+        let error = hl7_2::parse_with_options(er7, &options).unwrap_err();
+        without_message_text(&error)
+    }
+
+    #[test]
+    fn a_parse_error_quotes_nothing_from_the_message() {
+        let version = failure("MSH|^~\\&|A||||1||ADT^A01|1|P|SECRET", false);
+        assert!(
+            version.contains("MSH-12") && !version.contains("SECRET"),
+            "{version}"
+        );
+        let invalid = failure(
+            "MSH|^~\\&|A||||202601010000||ADT^A01|1|P|2.5\rPID|1||||||SECRET",
+            true,
+        );
+        assert!(
+            invalid.contains("validation") && !invalid.contains("SECRET"),
+            "{invalid}"
+        );
+        assert!(failure("MSH", false).contains("details withheld"));
+        assert!(failure("", false).contains("no HL7 segments"));
+    }
+
+    #[test]
+    fn deserialization_uses_the_redacted_text() {
+        let json = r#"{"version": "2.5", "er7": "MSH|^~\\&|A||||1||ADT^A01|1|P|SECRET"}"#;
+        let error = serde_json::from_str::<Message>(json)
+            .unwrap_err()
+            .to_string();
+        assert!(!error.contains("SECRET"), "{error}");
     }
 }

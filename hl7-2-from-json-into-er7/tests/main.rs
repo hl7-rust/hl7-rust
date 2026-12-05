@@ -298,8 +298,8 @@ fn oru_r01_groups_and_arrays_flatten_to_the_original_segment_sequence() {
     assert!(er7.contains("\rPV1|1|O|OP^^^ACME\r"));
     assert!(er7.contains("\rORC|RE|ORD776655\r"));
     assert!(er7.contains("\rOBX|1|NM|2093-3^Cholesterol^LN||187|mg/dL|<200|N|||F\r"));
-    assert!(er7.contains("\rOBX|2|CE|10331-7^Rh Type^LN||D^Rh positive^LN|||N|||F\r"));
-    assert!(er7.ends_with("\rNTE|1||Fasting sample."));
+    assert!(er7.contains("\rOBX|2|NM|2085-9^HDL Cholesterol^LN||55|mg/dL|>40|N|||F"));
+    assert!(er7.contains("\rNTE|1||Fasting sample.\rOBX|1|"));
     // No trace of the group wrappers or array shape survives.
     assert!(!er7.contains("ORU_R01"));
 }
@@ -341,5 +341,25 @@ fn parse_returns_a_queryable_message() {
     assert_eq!(
         message.query("PID-5.1").unwrap().as_deref(),
         Some("MEDIANO")
+    );
+}
+
+#[test]
+fn the_cli_takes_a_file_name_without_a_separator() {
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_hl7-2-from-json-into-er7"))
+        .arg("samples/oru_r01.json")
+        .stdin(std::process::Stdio::null())
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    assert!(!output.stdout.is_empty());
+}
+
+#[test]
+fn an_empty_array_is_one_segment_with_no_fields() {
+    let json = r#"{"ADT_A01":{"MSH":{"MSH.1":"|","MSH.2":"^~\\&"},"EVN":[],"ZAA":[[],{"ZAA.1":"1"}],"PV1":null,"G.X":[]}}"#;
+    assert_eq!(
+        hl7_2_from_json_into_er7::convert(json).unwrap().trim_end(),
+        "MSH|^~\\&\rEVN\rZAA\rZAA|1\rPV1"
     );
 }

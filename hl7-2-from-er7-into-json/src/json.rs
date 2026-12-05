@@ -247,13 +247,17 @@ pub fn nodes_to_object(nodes: &[Node]) -> Value {
 
 /// Convert one node to a `Value`: a container becomes an object (with
 /// same-named children collapsed into arrays), a text leaf becomes a
-/// string, and a childless, textless leaf becomes `null`.
+/// string, and a childless, textless leaf becomes `null`. A segment with no
+/// fields (a key with no `.`) becomes an empty array.
 #[must_use]
 pub fn node_to_value(node: &Node) -> Value {
     if !node.kids.is_empty() {
         Value::Object(group_children(&node.kids))
     } else if let Some(text) = &node.text {
         Value::String(text.clone())
+    } else if !node.name.contains('.') {
+        // Segment keys never hold a `.`; field, component, and group keys do.
+        Value::Array(Vec::new())
     } else {
         Value::Null
     }

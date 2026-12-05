@@ -125,3 +125,16 @@ fn a_deployment_can_serve_its_own_target_namespace() {
         "the default must not leak in"
     );
 }
+
+#[test]
+fn a_reply_can_echo_both_parts_of_the_message_id() {
+    let request = r#"<Envelope><Body><X><id root=" 1.2 " extension="9"/></X></Body></Envelope>"#;
+    let envelope = hl7_3_soap::parse(request).unwrap();
+    let payload = envelope.payload().unwrap();
+    let root = message::control_id_root(payload).unwrap();
+    let reply = response::success_with_root(root, message::control_id(payload).unwrap());
+    assert!(
+        reply.contains(r#"<id root="1.2" extension="9"/>"#),
+        "{reply}"
+    );
+}

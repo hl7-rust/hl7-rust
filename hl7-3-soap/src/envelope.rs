@@ -237,3 +237,16 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+mod declaration_tests {
+    use super::*;
+
+    #[test]
+    fn only_the_xml_declaration_is_stripped() {
+        assert_eq!(strip_xml_declaration("<?xml version=\"1.0\"?><A/>"), "<A/>");
+        assert_eq!(strip_xml_declaration("<?xml?><A/>"), "<A/>");
+        let styled = "<?xml-stylesheet href=\"a\"?><A/>";
+        assert_eq!(strip_xml_declaration(styled), styled);
+    }
+}

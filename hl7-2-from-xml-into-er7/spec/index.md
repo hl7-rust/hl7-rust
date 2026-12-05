@@ -270,13 +270,16 @@ crate's own philosophy:
   repetition *count* after a round trip through both crates may be lower
   than the original message's. This is a limitation of the forward crate's
   encoding, inherited here, not something this crate could recover.
-- **A value whose text is literally two double quote marks** cannot be
-  told apart from the explicit null, because ER7 itself does not
-  distinguish them — `""` is the null wherever it appears.
+- **Element text of exactly two double quote marks is the explicit null.**
+  ER7 can say "two quotation marks" as data (`\X2222\`), and the forward
+  crate writes such data in that spelling, which is kept. XML from another
+  producer that means literal quotes by bare `""` is read as the null.
 - **One document per conversion.** Unlike ER7, which has an established
   batch-file convention, v2.xml as this crate reads it holds exactly one
   message per document; converting several means calling [`convert`]
-  (or [`parse`]) once per document.
+  (or [`parse`]) once per document. Anything but white space, comments, and
+  processing instructions after the root element, including a second
+  document, is an `Xml` error: nothing is converted.
 
 ## 6. Errors
 

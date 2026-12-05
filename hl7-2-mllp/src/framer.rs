@@ -95,6 +95,9 @@ pub struct Framer {
     buffer: Vec<u8>,
     offset: usize,
     discarded: usize,
+    /// A lenient frame ended at `<FS>` with nothing after it yet, so a
+    /// `<CR>` arriving next still belongs to that frame.
+    carriage_return_due: bool,
     limit: usize,
     tolerance: Tolerance,
 }
@@ -108,6 +111,7 @@ impl Framer {
             buffer: Vec::new(),
             offset: 0,
             discarded: 0,
+            carriage_return_due: false,
             limit: DEFAULT_LIMIT,
             tolerance: Tolerance::default(),
         }
@@ -171,6 +175,7 @@ impl Framer {
         self.buffer = Vec::new();
         self.offset = 0;
         self.discarded = 0;
+        self.carriage_return_due = false;
     }
 
     /// Add bytes as they arrive.
@@ -196,6 +201,14 @@ impl Framer {
     /// limit buffered without an end block. Framing cannot be resynchronised
     /// after any of these, so the connection is the caller's to close.
     pub fn next_frame(&mut self) -> Result<Option<Vec<u8>>, Error> {
+        if self.carriage_return_due
+            && let Some(&first) = self.unread().first()
+        {
+            self.carriage_return_due = false;
+            if first == CARRIAGE_RETURN {
+                self.advance(1);
+            }
+        }
         let unread = self.unread();
         let Some(start) = unread.iter().position(|&byte| byte == START_BLOCK) else {
             // No frame has begun. Everything buffered is outside a frame.
@@ -249,9 +262,17 @@ impl Framer {
         match trailer {
             [_, CARRIAGE_RETURN, rest @ ..] => {
                 let consumed = unread.len().abs_diff(rest.len());
-                if consumed > self.limit {
+                // A lenient frame is complete at `<FS>`, so its `<CR>` is
+                // never counted: the same bytes must give the same answer
+                // however the reads split them.
+                let counted = if self.tolerance.allows_missing_carriage_return() {
+                    consumed.saturating_sub(1)
+                } else {
+                    consumed
+                };
+                if counted > self.limit {
                     return Err(self.fail(Error::TooLarge {
-                        buffered: consumed,
+                        buffered: counted,
                         limit: self.limit,
                     }));
                 }
@@ -260,6 +281,7 @@ impl Framer {
                 Ok(Some(payload))
             }
             [_, rest @ ..] if self.tolerance.allows_missing_carriage_return() => {
+                let due = rest.is_empty();
                 let consumed = unread.len().abs_diff(rest.len());
                 if consumed > self.limit {
                     return Err(self.fail(Error::TooLarge {
@@ -268,6 +290,7 @@ impl Framer {
                     }));
                 }
                 let payload = payload.to_vec();
+                self.carriage_return_due = due;
                 self.advance(consumed);
                 Ok(Some(payload))
             }
@@ -558,5 +581,76 @@ mod tests {
         // Strict mode waiting on CR after FS still checks the limit, and `frames()` propagates errors.
         framer.push(b"\x0b12345678\x1c");
         assert!(matches!(framer.frames(), Err(Error::TooLarge { .. })));
+    }
+}
+
+#[cfg(test)]
+mod split_tests {
+    use super::*;
+
+    /// Feed `stream` in two pieces and report the payloads, or the failure.
+    fn run(limit: usize, stream: &[u8], split: usize) -> Result<Vec<Vec<u8>>, ()> {
+        let mut framer = Framer::new()
+            .with_limit(limit)
+            .with_tolerance(Tolerance::lenient());
+        let (head, tail) = stream.split_at_checked(split).ok_or(())?;
+        let mut payloads = Vec::new();
+        for piece in [head, tail] {
+            framer.push(piece);
+            while let Some(payload) = framer.next_frame().map_err(drop)? {
+                payloads.push(payload);
+            }
+        }
+        Ok(payloads)
+    }
+
+    #[test]
+    fn the_lenient_limit_does_not_depend_on_how_reads_split() {
+        // Each frame is four bytes up to and including `<FS>`.
+        let stream = b"\x0bAB\x1c\r\x0bCD\x1c\r";
+        for limit in [3, 4, 5] {
+            let whole = run(limit, stream, 0);
+            assert_eq!(whole.is_ok(), limit >= 4, "limit {limit}");
+            for split in 0..=stream.len() {
+                assert_eq!(
+                    run(limit, stream, split),
+                    whole,
+                    "limit {limit} split {split}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_missing_carriage_return_does_not_swallow_the_next_byte() {
+        let stream = b"\x0bAB\x1c\x0bCD\x1c";
+        for split in 0..=stream.len() {
+            assert_eq!(
+                run(4, stream, split),
+                Ok(vec![b"AB".to_vec(), b"CD".to_vec()])
+            );
+        }
+    }
+}
+
+#[cfg(test)]
+mod compaction_tests {
+    use super::*;
+
+    #[test]
+    fn push_drops_consumed_bytes_once_they_outweigh_what_is_left() {
+        let mut framer = Framer::new();
+        // Consumed 4, unread 8: not worth moving yet.
+        framer.push(b"\x0bA\x1c\r\x0bBCDEFGH");
+        assert!(framer.next_frame().unwrap().is_some());
+        framer.push(b"I");
+        assert_eq!((framer.offset, framer.buffer.len()), (4, 13));
+
+        framer.reset();
+        // Consumed 6, unread 1: moved.
+        framer.push(b"\x0bABC\x1c\r\x0b");
+        assert!(framer.next_frame().unwrap().is_some());
+        framer.push(b"D");
+        assert_eq!((framer.offset, framer.buffer.len()), (0, 2));
     }
 }

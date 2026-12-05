@@ -125,6 +125,15 @@ anything crossing module boundaries goes in `tests/main.rs`.
   vocabulary-domain tables for the same reason (hallucination risk on
   hand-typed code lists); this crate inherits that restraint.
 
+## Fuzzing
+
+`fuzz/` is a cargo-fuzz workspace of its own, outside the main one
+([`spec/rust-fuzz`](../spec/rust-fuzz/index.md)).
+
+```sh
+cargo +nightly fuzz run soap -- -max_total_time=60
+```
+
 ---
 
 HL7®, and FHIR® are the registered trademarks of Health Level Seven International and their use of these trademarks does not constitute an endorsement by HL7.

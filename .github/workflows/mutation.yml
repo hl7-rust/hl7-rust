@@ -24,7 +24,7 @@ env:
   # The number of mutants spec/mutation-testing/index.md accepts by name. Lower
   # it when one is closed; raise it only by adding the mutant and its reason
   # to that spec in the same change.
-  ACCEPTED_MISSED: 8
+  ACCEPTED_MISSED: 11
   ACCEPTED_TIMEOUTS: 20
 
 jobs:
@@ -33,15 +33,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 180
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Free preinstalled runner bloat
         run: .github/workflows/free-disk-space.sh
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
         with:
-          key: cargo-mutants
+          toolchain: "stable"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: cargo-mutants-27.1.0
       - name: Install cargo-mutants
-        run: cargo install cargo-mutants --locked
+        run: cargo install cargo-mutants --version 27.1.0 --locked
       - name: Run cargo mutants
         run: ./bin/test-mutants
       - name: Check the survivors against the accepted count
@@ -63,7 +65,7 @@ jobs:
           fi
       - name: Upload the results
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mutants
           path: target/mutants/*/mutants.out

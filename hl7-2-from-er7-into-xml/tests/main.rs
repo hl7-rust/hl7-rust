@@ -615,3 +615,70 @@ fn a_segment_id_never_carries_a_dot() {
     // The field elements below it are still `{segment}.{position}`.
     assert!(xml.contains("<Z1.1>value1</Z1.1>"), "{xml}");
 }
+
+#[test]
+fn literal_quotes_and_control_bytes_use_the_messages_escape_character() {
+    for (encoding, escape) in [("^~\\&", '\\'), ("^~!&", '!')] {
+        let header = format!("MSH|{encoding}|A||||1||ORU^R01|1|P|2.5");
+        let quotes = format!("{escape}X2222{escape}");
+        let control = format!("a{escape}X01{escape}b");
+        // Literal quotes, as a hex escape in ER7, are not the explicit null.
+        for (value, expected) in [(&quotes, &quotes), (&control, &control)] {
+            let xml =
+                hl7_2_from_er7_into_xml::convert(&format!("{header}\rNTE|1||{value}")).unwrap();
+            assert!(xml.contains(&format!(">{expected}<")), "{value}: {xml}");
+        }
+        let null = hl7_2_from_er7_into_xml::convert(&format!("{header}\rNTE|1||\"\"")).unwrap();
+        assert!(null.contains(">\"\"<"), "{null}");
+        // The same inside a composite and its subcomponents.
+        let xml = hl7_2_from_er7_into_xml::convert(&format!(
+            "{header}\rPID|1||||{quotes}&{control}^{quotes}"
+        ))
+        .unwrap();
+        assert!(!xml.contains(">\"\"<"), "{xml}");
+        assert!(xml.contains(&format!(">{control}<")), "{xml}");
+    }
+}
+
+#[test]
+fn schema_shape_keeps_literal_quotes_apart_from_the_null() {
+    let dictionary = hl7_2::Dictionary::from_json(
+        r#"{"inherits": "2.5", "segments": {"PID": {"3": "ST"}}}"#,
+        "vendor",
+    )
+    .unwrap();
+    for (value, expected) in [("\\X2222\\", "\\X2222\\"), ("\"\"", "\"\""), ("a^b", "a^b")] {
+        let xml = hl7_2_from_er7_into_xml::convert_with_dictionary(
+            &format!("MSH|^~\\&|A||||1||ADT^A01|1|P|2.5\rPID|||{value}"),
+            &dictionary,
+            hl7_2_from_er7_into_xml::Options {
+                schema_shape: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert!(
+            xml.contains(&format!("<PID.3>{expected}</PID.3>")),
+            "{value}: {xml}"
+        );
+    }
+}
+
+#[test]
+fn schema_shape_keeps_a_null_component_null() {
+    let xml = schema_convert(&format!("{HEADER}PID|1||||SMITH^\"\""));
+    assert!(xml.contains(">\"\"<"), "{xml}");
+    let xml = schema_convert(&format!("{HEADER}PID|1||||SMITH^\\X2222\\"));
+    assert!(xml.contains(">\\X2222\\<"), "{xml}");
+}
+
+#[test]
+fn the_cli_takes_a_file_name_without_a_separator() {
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_hl7-2-from-er7-into-xml"))
+        .arg("samples/oru_r01.hl7")
+        .stdin(std::process::Stdio::null())
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    assert!(!output.stdout.is_empty());
+}

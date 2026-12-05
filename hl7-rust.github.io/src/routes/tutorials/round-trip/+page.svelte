@@ -15,21 +15,23 @@
 
   const shell = `# ER7 → v2.xml → ER7
 hl7-2-from-er7-into-xml samples/orm_o01.hl7 \\
-  | hl7-2-from-xml-into-er7
-
-# The whole assertion, in one line
-hl7-2-from-er7-into-xml samples/orm_o01.hl7 \\
-  | hl7-2-from-xml-into-er7 \\
-  | diff - <(hl7-2-from-er7-into-xml samples/orm_o01.hl7 \\
-             | hl7-2-from-xml-into-er7) && echo "stable"`;
+  | hl7-2-from-xml-into-er7`;
 
   const canonical = `# The output is the ORIGINAL message, canonicalized. Compare against a
 # canonicalized original rather than the raw file:
-hl7-v2 --er7 samples/orm_o01.hl7 > canonical.hl7
+# hl7-v2 ends its output with a newline that the converters do not write;
+# $(...) removes it.
+printf '%s' "$(hl7-v2 --er7 samples/orm_o01.hl7)" > canonical.hl7
 
 hl7-2-from-er7-into-xml samples/orm_o01.hl7 \\
   | hl7-2-from-xml-into-er7 \\
-  | diff - canonical.hl7 && echo "round trip is lossless"`;
+  | diff - canonical.hl7 && echo "round trip is lossless"
+
+# Check that the check can fail: change one field and expect a difference.
+sed 's/|ORM^O01/|ORM^O02/' canonical.hl7 > changed.hl7
+hl7-2-from-er7-into-xml samples/orm_o01.hl7 \\
+  | hl7-2-from-xml-into-er7 \\
+  | diff -q - changed.hl7 > /dev/null || echo "a changed field is detected"`;
 
   const json = `hl7-2-from-er7-into-json samples/orm_o01.hl7 \\
   | hl7-2-from-json-into-er7 \\

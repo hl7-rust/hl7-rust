@@ -16,10 +16,10 @@
   ];
 
   const cargo = `[dependencies]
-hl7-2 = { version = "0.4", features = ["derive"] }
+hl7-2 = { version = "0.5", features = ["derive"] }
 
 # Or through the umbrella crate, which forwards the feature:
-hl7 = { version = "0.3", features = ["derive"] }`;
+hl7 = { version = "0.4", features = ["derive"] }`;
 
   const reading = `use hl7_2::{FromHl7, Raw};
 
@@ -57,7 +57,7 @@ let message = hl7_2::Builder::new(hl7_2::Version::V2_5)?
 
   const append = `// Or add the segment to a message you already hold:
 let mut message = hl7_2::parse(text)?;
-message.append_segment("ZPD");
+message.append_segment("ZPD")?;
 message.set("ZPD-1", "local")?;`;
 
   const errors = `match hl7_2::parse(text)?.decode::<Admission>() {

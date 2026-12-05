@@ -43,6 +43,22 @@ pub fn control_id(payload: &Element) -> Option<&str> {
         .filter(|value| !value.is_empty())
 }
 
+/// The `root` of the message's own `id`: the scheme [`control_id`] belongs to.
+///
+/// ```
+/// let envelope = hl7_3_soap::parse(r#"<Envelope><Body><X><id root="1.2" extension="9"/></X></Body></Envelope>"#)?;
+/// assert_eq!(hl7_3_soap::message::control_id_root(envelope.payload()?), Some("1.2"));
+/// # Ok::<(), hl7_3_soap::Fault>(())
+/// ```
+#[must_use]
+pub fn control_id_root(payload: &Element) -> Option<&str> {
+    payload
+        .child("id")?
+        .attribute("root")
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+}
+
 /// The system this message claims to be from.
 ///
 /// Tried in the order an interface agreement usually states them: the
@@ -104,8 +120,7 @@ pub fn check(
         })?;
         if !allowed_authorities.iter().any(|a| a == authority) {
             return Err(Fault::authorization(format!(
-                "Assigning authority '{authority}' is not authorised. Allowed values: {}",
-                listed(allowed_authorities)
+                "Assigning authority '{authority}' is not authorised."
             )));
         }
     }
@@ -135,7 +150,7 @@ mod tests {
         </PRPA_IN201305UV02></Body></Envelope>"#;
 
     #[test]
-    fn a_rejection_lists_the_allowed_values_in_sorted_order() {
+    fn only_an_interaction_rejection_lists_the_allowed_values_in_sorted_order() {
         let payload = payload_of(V3_MESSAGE);
         let interactions = vec!["ZZZ_IN000001".to_string(), "MCCI_IN000002".to_string()];
         let fault = check(&payload, &interactions, &[]).unwrap_err();
@@ -148,11 +163,7 @@ mod tests {
         );
         let authorities = vec!["9.9".to_string(), "1.1".to_string()];
         let fault = check(&payload, &[], &authorities).unwrap_err();
-        assert!(
-            fault.reason.contains("Allowed values: 1.1, 9.9"),
-            "{}",
-            fault.reason
-        );
+        assert!(!fault.reason.contains("1.1, 9.9"), "{}", fault.reason);
     }
 
     #[test]
@@ -225,6 +236,26 @@ mod tests {
             error
                 .reason
                 .contains("Unable to determine assigning authority")
+        );
+    }
+}
+
+#[cfg(test)]
+mod disclosure_tests {
+    use super::*;
+
+    #[test]
+    fn a_403_names_the_sender_but_not_who_else_is_accepted() {
+        let payload =
+            crate::parse(r#"<Envelope><Body><X><id root="INTRUDER"/></X></Body></Envelope>"#)
+                .unwrap();
+        let payload = payload.payload().unwrap();
+        let allowed = vec!["PARTNER-B".to_string(), "PARTNER-C".to_string()];
+        let fault = check(payload, &[], &allowed).unwrap_err();
+        assert_eq!(fault.status, 403);
+        assert_eq!(
+            fault.reason,
+            "Assigning authority 'INTRUDER' is not authorised."
         );
     }
 }

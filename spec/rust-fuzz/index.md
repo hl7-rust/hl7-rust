@@ -2,7 +2,7 @@
 
 # Rust fuzzing
 
-Four crates have fuzz targets. All four keep them **outside** the main
+Nine crates have fuzz targets. All keep them **outside** the main
 Cargo workspace, on purpose, and this is the rule that says so and why.
 
 ## The rule
@@ -35,7 +35,7 @@ against the root, so the MSRV floor holds without the fuzz crates ever
 having to compile under it.
 
 A fuzz crate's own `Cargo.toml` says the same thing in its own words,
-verbatim across all four:
+verbatim in each:
 
 > Its own workspace: the fuzzers need `libfuzzer-sys` and a nightly
 > toolchain, neither of which belongs in the workspace above.
@@ -47,16 +47,19 @@ verbatim across all four:
 | `hl7-2-xml-lite-helper` | `parse` |
 | `hl7-2-from-xml-into-er7` | `convert`, `roundtrip` |
 | `hl7-2-from-json-into-er7` | `convert`, `roundtrip` |
-| `hl7-2` | `dictionary` (since 2026-09-01) |
+| `hl7-2` | `dictionary` (since 2026-09-01), `parse` |
+| `hl7-2-mllp` | `framer` |
+| `hl7-2-soap`, `hl7-3-soap` | `soap` |
+| `serde-hl7-v2`, `serde-hl7-v3` | `deserialize` |
 
-Six targets across four crates — the parsing surfaces that take untrusted
-structured input from outside the workspace's own control: hand-rolled
-XML and JSON readers, the two conversions built on the XML one, and
-`hl7-2`'s own JSON dictionary reader (`Dictionary::from_json`), schema
-mode's public entry point for a vendor-supplied dialect file.
-[`SECURITY.md`](../../SECURITY.md) names what is *not* yet covered — the
-ER7 parsing surface in `er7` itself, a dependency this workspace does not
-publish — as an open gap rather than an oversight to discover later.
+Twelve targets across nine crates: the surfaces that take untrusted input,
+which are the hand-rolled XML and JSON readers, the conversions built on
+them, ER7 parsing, validation, and encoded writes in `hl7-2`, its JSON
+dictionary reader, MLLP framing, SOAP requests and responses, and the Serde
+deserializers. The targets added on 2026-12-04 were each run for one to four
+minutes, which is a smoke test and not a campaign. No CI job runs any of
+them. The ER7 layer is the `er7` dependency's own to fuzz; it is exercised
+here only through `hl7-2`.
 
 ## Running a fuzz target
 

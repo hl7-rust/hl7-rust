@@ -121,6 +121,17 @@ pub trait FromHl7Text: Sized {
 pub trait ToHl7Text {
     /// The text to write, or `None` to leave the field empty.
     fn to_hl7_text(&self) -> Option<String>;
+
+    /// Refuse a value that must not be written, before anything is changed.
+    /// `path` is for the error message only. The default accepts every value.
+    /// # Errors
+    ///
+    /// [`Error`] when writing the value would produce something that cannot
+    /// be read back, such as a non-finite number.
+    fn check_hl7_text(&self, path: &str) -> Result<(), Error> {
+        let _ = path;
+        Ok(())
+    }
 }
 
 impl FromHl7Text for String {
@@ -144,6 +155,10 @@ impl ToHl7Text for str {
 impl<T: ToHl7Text + ?Sized> ToHl7Text for &T {
     fn to_hl7_text(&self) -> Option<String> {
         (**self).to_hl7_text()
+    }
+
+    fn check_hl7_text(&self, path: &str) -> Result<(), Error> {
+        (**self).check_hl7_text(path)
     }
 }
 
@@ -217,6 +232,17 @@ macro_rules! floats {
             fn to_hl7_text(&self) -> Option<String> {
                 Some(self.to_string())
             }
+
+            fn check_hl7_text(&self, path: &str) -> Result<(), Error> {
+                if self.is_finite() {
+                    return Ok(());
+                }
+                Err(Error::BadValue {
+                    path: path.to_string(),
+                    expected: stringify!($type).to_string(),
+                    found: self.to_string(),
+                })
+            }
         }
     )*};
 }
@@ -235,6 +261,7 @@ impl<T: FromHl7Text> FromHl7Value for T {
 
 impl<T: ToHl7Text> ToHl7Value for T {
     fn to_hl7_value(&self, message: &mut Message, path: &str) -> Result<(), Error> {
+        self.check_hl7_text(path)?;
         match self.to_hl7_text() {
             Some(text) => message.set(path, &text),
             None => message.clear(path),
@@ -286,6 +313,18 @@ impl<T: ToHl7Text> ToHl7Value for Vec<T> {
             return Err(Error::UnwritablePath(format!(
                 "{path}: a repeating value needs an open repetition index"
             )));
+        }
+        // Checked here, not only per write: an empty vector writes nothing
+        // and goes straight to truncating the field.
+        if field_number <= 2 && matches!(target.segment.as_str(), "MSH" | "FHS" | "BHS") {
+            return Err(Error::UnwritablePath(format!(
+                "{}-{field_number} declares the message delimiters and cannot be rewritten",
+                target.segment
+            )));
+        }
+        // Every value is checked before the first write.
+        for value in self {
+            value.check_hl7_text(path)?;
         }
         for (repetition, value) in (1_usize..).zip(self) {
             target.repetition = Some(repetition);

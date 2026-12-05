@@ -41,6 +41,14 @@ confidence-threshold = 0.9
 # vulnerable transitive copy survives an upgrade of its sibling.
 multiple-versions = "warn"
 wildcards = "deny"
+# spec/post-quantum-cryptography: ring has no post-quantum key exchange, and
+# the other three are not for production. None is in the tree today.
+deny = [
+    { crate = "ring", reason = "no post-quantum key exchange" },
+    { crate = "ml-kem", reason = "not independently audited" },
+    { crate = "ml-dsa", reason = "not independently audited" },
+    { crate = "oqs", reason = "liboqs says not to rely on it in production" },
+]
 # The derive crates' dev-dependencies point back at their parent crates by
 # path alone (`hl7-2 = { path = "../hl7-2" }`), which cargo treats as a
 # wildcard version. Cargo strips path-only dev-dependencies on publish, so

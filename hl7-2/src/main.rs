@@ -228,6 +228,22 @@ fn run() -> Result<ExitCode, String> {
             }
             .map_err(|error| format!("message {number}: {error}"))?;
         }
+        // Parsing checked the input; strict mode also has to check what the
+        // edits made of it, before anything is printed.
+        if options.strict && !edits.is_empty() {
+            let diagnostics = message.validate();
+            if diagnostics
+                .iter()
+                .any(|diagnostic| diagnostic.severity == Severity::Error)
+            {
+                let error = hl7_2::Error::Invalid(diagnostics);
+                return Err(if redact {
+                    redacted_error(number, &error)
+                } else {
+                    format!("message {number}: {error}")
+                });
+            }
+        }
         // A blank line keeps successive trees apart; the line-per-value
         // and ER7 outputs are already self-delimiting, and a caller piping
         // them into another tool does not want blank lines in the stream.

@@ -161,7 +161,7 @@ let message = hl7_2::parse_with_options(text, &options)?;`;
   <h3>How complete is the v3 support?</h3>
   <p>
     It is a foundation: the RIM backbone classes, the data types, and the three-level envelope. No
-    specific interaction, no vocabulary validation, no CDA document model, and no writing. Read
+    specific interaction, no vocabulary validation, no CDA® document model, and no writing. Read
     <a href="/crates/hl7-3/"><code>hl7-3</code></a>'s <code>spec/index.md</code> §1 before depending
     on it.
   </p>

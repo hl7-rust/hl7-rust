@@ -7,7 +7,7 @@
 ```toml
 [dependencies]
 serde = "1"
-hl7-2 = { version = "0.4.0", path = "../hl7-2", default-features = false }
+hl7-2 = { version = "0.5.0", path = "../hl7-2", default-features = false }
 ```
 
 Both are the point of the crate: `serde` is the trait vocabulary being
@@ -19,7 +19,8 @@ is the whole transitive surface. No third runtime dependency should be
 added without updating this section and explaining, here, what it buys
 that these two do not.
 
-`0.4.0` is the minimum `hl7-2` release because it introduced
+`0.5.0` is the `hl7-2` release required, so that this crate and its caller
+share one `hl7_2::Message` type. `0.4.0` introduced
 `Diagnostic::redacted_path`, which `RedactedDiagnostic` (rule S16) uses to
 mask a sender's segment name. It also carries `Node::new` (from `0.3.3`),
 which this crate's recursive `Node` deserializer uses to restore a detached

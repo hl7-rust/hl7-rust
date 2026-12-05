@@ -1,0 +1,30 @@
+[package]
+name = "hl7-2-soap-fuzz"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.98"
+authors = ["Joel Parker Henderson <joel@joelparkerhenderson.com>"]
+publish = false
+
+# Its own workspace: the fuzzers need `libfuzzer-sys` and a nightly
+# toolchain, neither of which belongs in the workspace above.
+[workspace]
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+hl7-2-soap = { path = ".." }
+
+[[bin]]
+name = "soap"
+path = "fuzz_targets/soap.rs"
+test = false
+doc = false
+bench = false
+
+# RCA-ENF-4: a backstop. Any operator the lints miss panics, which is detectable,
+# instead of wrapping, which is not. RCA-P-1 still forbids the panic.
+[profile.release]
+overflow-checks = true

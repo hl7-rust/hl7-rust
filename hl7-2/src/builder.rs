@@ -158,9 +158,12 @@ impl Builder {
     /// [`Builder::set`] and [`Builder::set_er7`] write to this occurrence
     /// when the path names it without an index. An explicit occurrence such
     /// as `OBX[1]-5` always selects the specified segment.
+    ///
+    /// A name `append_segment` refuses is reported by [`Builder::build`].
     #[must_use]
     pub fn segment(mut self, name: &str) -> Builder {
-        self.message.append_segment(name);
+        self.failures
+            .extend(self.message.append_segment(name).err());
         self.selection = SegmentSelection::Appended;
         self
     }

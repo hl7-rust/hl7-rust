@@ -69,7 +69,7 @@ assert_eq!(tree.find("XPN.1").unwrap().text(), "EVERYWOMAN");
 // Every node knows the path that reads it back.
 let second = tree.find_all("OBX").nth(1).unwrap();
 assert_eq!(second.path(), "OBX[2]");
-assert_eq!(message.get("OBX[2]-5.2")?.as_deref(), Some("Rh positive"));
+assert_eq!(message.get("OBX[2]-3.2")?.as_deref(), Some("HDL Cholesterol"));
 ```
 
 Segments are grouped into the message structure when they fit it —
@@ -128,7 +128,7 @@ the library. A `Raw` field keeps the whole parsed message beside the typed
 data, so the fallback is a method call. Requires the `derive` feature:
 
 ```toml
-hl7-2 = { version = "0.4", features = ["derive"] }
+hl7-2 = { version = "0.5", features = ["derive"] }
 ```
 
 ## Walkthrough: from a message you have never seen to a typed struct
@@ -211,7 +211,7 @@ A system that reads HL7 usually has to answer in it.
 ```rust
 let mut message = hl7_2::parse(text)?;
 message.set("PID-5.2", "EVELYN")?;      // escapes delimiters in the value
-message.append_segment("NTE");
+message.append_segment("NTE")?;
 message.set("NTE[2]-3", "Amended.")?;
 let er7 = message.to_er7();             // valid ER7, ready to send
 ```

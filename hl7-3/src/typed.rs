@@ -572,3 +572,15 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+mod child_bool_tests {
+    use super::*;
+
+    #[test]
+    fn an_optional_boolean_child_reads_what_it_says() {
+        let read = <Option<bool> as FromElementValue>::from_child_text;
+        assert_eq!(read("x", Some("false")).unwrap(), Some(false));
+        assert_eq!(read("x", None).unwrap(), None);
+    }
+}

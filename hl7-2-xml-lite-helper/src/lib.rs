@@ -235,6 +235,28 @@ pub fn parse(xml: &str) -> Result<Element, Error> {
     cursor.parse_element()
 }
 
+/// Parse input that must hold exactly one document.
+///
+/// Like [`parse`], but only white space, comments, and processing
+/// instructions may follow the root element. Use it where ignoring what
+/// follows would lose data, such as two documents joined together.
+///
+/// # Errors
+///
+/// Whatever [`parse`] reports, and [`Error::Malformed`] for anything else
+/// after the root element, including a second XML declaration.
+pub fn parse_single(xml: &str) -> Result<Element, Error> {
+    let mut cursor = Cursor::new(xml.strip_prefix('\u{feff}').unwrap_or(xml));
+    cursor.skip_prolog()?;
+    cursor.skip_whitespace();
+    if cursor.at_end() {
+        return Err(Error::NoRootElement);
+    }
+    let root = cursor.parse_element()?;
+    cursor.skip_epilog()?;
+    Ok(root)
+}
+
 /// Escape text for element content or an attribute value.
 ///
 /// All five predefined entities, because a value may be quoted into either
@@ -349,6 +371,29 @@ impl<'a> Cursor<'a> {
             } else {
                 return Ok(());
             }
+        }
+    }
+
+    /// Consume what may legally follow the root element, and nothing else.
+    fn skip_epilog(&mut self) -> Result<(), Error> {
+        loop {
+            self.skip_whitespace();
+            if self.at_end() {
+                return Ok(());
+            }
+            if self.eat("<!--") {
+                self.take_through("-->")?;
+                continue;
+            }
+            let declaration = self
+                .rest
+                .strip_prefix("<?xml")
+                .is_some_and(|tail| tail.starts_with(|c: char| c.is_whitespace() || c == '?'));
+            if !declaration && self.eat("<?") {
+                self.take_through("?>")?;
+                continue;
+            }
+            return Err(self.malformed("content after the root element"));
         }
     }
 
@@ -602,4 +647,54 @@ fn is_xml_char(c: char) -> bool {
         c,
         '\t' | '\n' | '\r' | '\u{20}'..='\u{D7FF}' | '\u{E000}'..='\u{FFFD}' | '\u{10000}'..='\u{10FFFF}'
     )
+}
+
+#[cfg(test)]
+mod parse_single_tests {
+    use super::*;
+
+    #[test]
+    fn takes_one_document_and_refuses_anything_after_it() {
+        for ok in [
+            "<a/>",
+            "\u{feff}<?xml version=\"1.0\"?><a/>\n<!-- c --> <?app x?>\n",
+            "<a/><?xml-stylesheet href=\"s\"?>",
+        ] {
+            assert_eq!(parse_single(ok).unwrap().name, "a", "{ok}");
+        }
+        for refused in [
+            "<a/><b/>",
+            "<a/>text",
+            "<a/><?xml version=\"1.0\"?><a/>",
+            "<a/><?xml?>",
+        ] {
+            assert!(
+                matches!(parse_single(refused), Err(Error::Malformed(..))),
+                "{refused}"
+            );
+        }
+        for unterminated in ["<a/><!--", "<a/><?app"] {
+            assert!(parse_single(unterminated).is_err(), "{unterminated}");
+        }
+        assert_eq!(parse_single("  "), Err(Error::NoRootElement));
+        assert!(parse_single("<!--").is_err());
+        assert!(parse_single("<a>").is_err());
+    }
+}
+
+#[cfg(test)]
+mod survivor_tests {
+    use super::*;
+
+    #[test]
+    fn text_where_an_element_belongs_says_what_was_expected() {
+        let error = parse("abc").unwrap_err();
+        assert!(error.to_string().contains("expected '<'"), "{error}");
+    }
+
+    #[test]
+    fn a_signed_hexadecimal_reference_is_not_a_character() {
+        let root = parse("<a>&#x+41;|&#x41;</a>").unwrap();
+        assert_eq!(root.text, "&#x+41;|A");
+    }
 }

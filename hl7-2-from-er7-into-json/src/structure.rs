@@ -245,7 +245,7 @@ struct Choice {
     pc: usize,
     pos: usize,
     trace_len: usize,
-    group_starts_len: usize,
+    group_starts: Vec<usize>,
 }
 
 /// Arrange segment nodes into the grammar's groups. Returns `None` when the
@@ -269,6 +269,9 @@ pub fn group_segments(root: &str, items: &[Item], segs: &[(String, Node)]) -> Op
 
     loop {
         let non_empty = group_starts.last().is_none_or(|&start| start < pos);
+        // Whether the innermost group holds a segment is all of the stack that
+        // matters from here: while it is empty nothing can close before a
+        // segment is consumed, and after that every open group is filled.
         if visited.insert((pc, pos, non_empty)) {
             match ops.get(pc) {
                 Some(Op::Accept) if pos == segs.len() => {
@@ -299,7 +302,7 @@ pub fn group_segments(root: &str, items: &[Item], segs: &[(String, Node)]) -> Op
                         pc: *second,
                         pos,
                         trace_len: trace.len(),
-                        group_starts_len: group_starts.len(),
+                        group_starts: group_starts.clone(),
                     });
                     pc = *first;
                     continue;
@@ -313,7 +316,7 @@ pub fn group_segments(root: &str, items: &[Item], segs: &[(String, Node)]) -> Op
         }
         let choice = choices.pop()?;
         trace.truncate(choice.trace_len);
-        group_starts.truncate(choice.group_starts_len);
+        group_starts = choice.group_starts;
         pc = choice.pc;
         pos = choice.pos;
     }
@@ -466,5 +469,150 @@ mod tests {
         ];
         let many_a = seg_nodes(&["A"; 40]);
         assert!(group_segments("X", &ambiguous, &many_a).is_none());
+    }
+}
+
+#[cfg(test)]
+mod reference_tests {
+    use super::*;
+    use std::collections::BTreeSet;
+
+    /// What a grammar accepts, computed the slow and obvious way.
+    fn ends(items: &[Item], segments: &[&str], from: usize) -> BTreeSet<usize> {
+        let mut positions = BTreeSet::from([from]);
+        for item in items {
+            // One occurrence; a group occurrence must hold a segment.
+            let once = |start: usize| match item {
+                Seg(name, _, _) => (segments.get(start) == Some(name))
+                    .then(|| start.saturating_add(1))
+                    .into_iter()
+                    .collect::<BTreeSet<_>>(),
+                Grp(_, _, _, items) => ends(items, segments, start)
+                    .into_iter()
+                    .filter(|&end| end > start)
+                    .collect(),
+            };
+            let mut next = BTreeSet::new();
+            for &start in &positions {
+                let mut reached = once(start);
+                if item.repeating() {
+                    let mut frontier: Vec<usize> = reached.iter().copied().collect();
+                    while let Some(again) = frontier.pop() {
+                        for end in once(again) {
+                            if reached.insert(end) {
+                                frontier.push(end);
+                            }
+                        }
+                    }
+                }
+                next.extend(reached);
+                if !item.required() {
+                    next.insert(start);
+                }
+            }
+            positions = next;
+        }
+        positions
+    }
+
+    fn items_over(names: &[&'static str], children: &[&'static [Item]]) -> Vec<&'static Item> {
+        let mut items = Vec::new();
+        for (required, repeats) in [(false, false), (false, true), (true, false), (true, true)] {
+            for name in names {
+                items.push(&*Box::leak(Box::new(Seg(name, required, repeats))));
+            }
+            for body in children {
+                items.push(&*Box::leak(Box::new(Grp("G", required, repeats, body))));
+            }
+        }
+        items
+    }
+
+    fn copy(item: &Item) -> Item {
+        match item {
+            Seg(name, required, repeats) => Seg(name, *required, *repeats),
+            Grp(name, required, repeats, items) => Grp(name, *required, *repeats, items),
+        }
+    }
+
+    fn list(items: &[&Item]) -> &'static [Item] {
+        Box::leak(items.iter().map(|item| copy(item)).collect())
+    }
+
+    fn lists(items: &[&Item]) -> Vec<&'static [Item]> {
+        let mut lists: Vec<_> = items.iter().map(|item| list(&[item])).collect();
+        for first in items {
+            for second in items {
+                lists.push(list(&[first, second]));
+            }
+        }
+        lists
+    }
+
+    /// How many segments the nodes hold; no group may hold none.
+    fn count(nodes: &[Node]) -> usize {
+        let mut found = 0_usize;
+        for node in nodes {
+            let inside = if node.name.starts_with("R.") {
+                count(&node.kids)
+            } else {
+                1
+            };
+            assert!(inside > 0, "an empty group");
+            found = found.saturating_add(inside);
+        }
+        found
+    }
+
+    fn agrees(grammar: &[Item], sequences: &[&[&str]]) {
+        for segments in sequences {
+            let nodes: Vec<(String, Node)> = segments
+                .iter()
+                .map(|&name| (name.to_string(), Node::leaf(name, "")))
+                .collect();
+            let expected = ends(grammar, segments, 0).contains(&segments.len());
+            let grouped = group_segments("R", grammar, &nodes);
+            assert_eq!(grouped.is_some(), expected, "{segments:?}");
+            if let Some(grouped) = grouped {
+                assert_eq!(count(&grouped), segments.len());
+            }
+        }
+    }
+
+    #[test]
+    fn the_matcher_agrees_with_a_simple_one_on_every_small_grammar() {
+        let sequences: [&[&str]; 8] = [
+            &[],
+            &["A"],
+            &["B"],
+            &["A", "A"],
+            &["A", "B"],
+            &["B", "A"],
+            &["A", "A", "A"],
+            &["A", "B", "A"],
+        ];
+        // Two names, groups one deep.
+        let flat = items_over(&["A", "B"], &[]);
+        for second in items_over(&["A", "B"], &lists(&flat)) {
+            agrees(list(&[second]), &sequences);
+            for first in &flat {
+                agrees(list(&[first, second]), &sequences);
+            }
+        }
+        // One name, groups two deep, behind an item that competes for it.
+        let leaves = items_over(&["A"], &[]);
+        let middle = items_over(&["A"], &lists(&leaves));
+        let mut inner = Vec::new();
+        for item in &middle {
+            inner.push(list(&[item]));
+            for leaf in &leaves {
+                inner.push(list(&[leaf, item]));
+            }
+        }
+        for deep in items_over(&[], &inner) {
+            for first in &leaves {
+                agrees(list(&[first, deep]), &sequences);
+            }
+        }
     }
 }

@@ -305,174 +305,10 @@ Per `spec/free-open-source-funding/index.md`.
       `Cargo.lock` has pinned 0.1.1 in every revision — the measurement was
       of 0.1.1.
 
-### Audit and harmonization
+### Audit and harmonization, and Serde support
 
-- [x] **Preserve JSON scalar values or report a conversion error**
-      (2026-11-19). Public converter regressions failed on a lone surrogate
-      and a bare minus before the fix. Valid cases cover CJK, Arabic, a
-      decomposed accent, a supplementary character, a literal replacement
-      character, and exact decimal and exponent spellings.
-      [Converter integration tests](hl7-2-from-json-into-er7/tests/main.rs)
-- [x] **Restore the local compiler compatibility check** (2026-11-19).
-      The Make target now invokes the existing script and accepts installed
-      patch releases. On Apple Silicon, the target ran the workspace suite
-      and compile-checked all four fuzz workspaces on Rust 1.98.1 and
-      1.99.1. [MSRV verification](spec/rust-msrv-n-minus-2/index.md#local-verification)
-- [x] **Return complete routing identities in acknowledgements** (2026-11-19).
-      The framed regression first failed on a missing universal ID. It now
-      verifies all four composite fields, an empty namespace, nondefault
-      separators, escaped data, and the exact echoed control ID.
-      [MLLP integration tests](hl7-2-mllp/tests/main.rs)
-- [x] **Demonstrate a legacy-encoded MLLP exchange** (2026-11-19).
-      The runnable example verified byte preservation, the UTF-8 helper's
-      `NotText` error, and the exact Latin-1 reply frame with MSH-18 set
-      to `8859/1`. [Runnable example and test](hl7-2-mllp/examples/latin1_ack.rs)
-- [x] **Establish cross-platform evidence** (2026-11-19). The
-      default-feature interoperability jobs passed file/stdin conversion,
-      CR/CRLF rendering, and loopback MLLP on Rust 1.100.0. The runners
-      were `macos-26-arm64` with host
-      `aarch64-apple-darwin`, and Microsoft Windows Server 2025
-      image `windows-2025-vs2026` with host
-      `x86_64-pc-windows-msvc`.
-      [GitHub Actions run](https://github.com/hl7-rust/hl7-rust/actions/runs/44510248558)
-
-- [x] Re-sync `spec/special-files-for-public-repos/index.md` with the
-      `fhir-rust` canonical version (it was missing CODE_OF_CONDUCT.md,
-      PHI.md, LICENSES/, FUNDING.yml, and a status section, and carried two
-      typos: "optimizaiton", "Prker") — done 2026-08-26: full canonical
-      list plus a status section adapted to this repo, with those typos
-      fixed (and a third, "summries"), and TRADEMARKS.md added to the list
-      now that this repo carries one.
-- [x] Adopt a repository-wide link check and document-size budget in CI, per
-      the `snomed-rust` convention — done 2026-08-26: `bin/check-docs`
-      ported, `spec/docs-budget-and-links/` adapted, `docs` job added to
-      `ci.yml`. Its first run found nine broken links in a divergent
-      `AI_STATEMENT.md` draft hiding in
-      `spec/special-files-for-public-repos/`, resolved to a pointer at the
-      root document (the `fhir-rust` precedent). Now green: 99 tracked
-      documents, all within budget, zero broken relative links.
-- [x] Raise MSRV from N-3 to N-2 (`spec/rust-msrv-n-minus-2/index.md`,
-      committed by the owner as `e1352d0`) — implemented 2026-08-29: current
-      stable is 1.98.0, so the floor moves to 1.96, installed and verified
-      locally (`cargo +1.96 check --workspace --all-targets` — clean, no
-      code needed to change). The mechanism changed along with the number:
-      `rust-version` now lives once, in the root `Cargo.toml`'s
-      `[workspace.package]`, and all fourteen members inherit it via
-      `rust-version.workspace = true` instead of each declaring "1.95"
-      individually — the spec's own stated reason (`cargo metadata`
-      confirms all fourteen resolve to 1.96). That is new use of
-      `[workspace.package]` inheritance, which `AGENTS.md`'s working
-      conventions previously said not to add without discussion; corrected
-      there to describe the narrow exception rather than left contradicting
-      the code the moment this landed. Propagated everywhere the old value
-      or the old spec path was live prose rather than a historical record —
-      fourteen `Cargo.toml`s, `.github/workflows/ci.yml`, `AGENTS.md`,
-      `README.md`, `RFC.md`, `INSTALL.md`, `CONTRIBUTING.md`,
-      `AI_STATEMENT.md`, `NEWS.md`, `COMPARISONS.md`,
-      `help/outreach/index.md`, `spec/professionalization/index.md`, and
-      seven website pages (typechecked and built clean). Left alone,
-      deliberately: mentions inside dated `CHANGELOG.md`, `NEWS.md`, and
-      `tasks.md` entries that record what was true *at the time* — rewriting
-      those would falsify history, not fix staleness. **Released
-      2026-08-29, fifth release, as a minor bump on all fourteen** — caught
-      before publishing, not after: the first attempt patch-bumped, which
-      directly contradicted `CHANGELOG.md`'s own standing rule that a
-      raised MSRV is always breaking and never lands in a patch. Reverted
-      and redone as minor bumps, which meant twelve inter-crate version
-      requirements needed raising too (a `0.x` minor bump fails Cargo's
-      caret compatibility, unlike a patch), all twelve re-verified
-      satisfied before publishing. `cargo package` was used to confirm the
-      published manifest actually carries a literal `rust-version = "1.96"`
-      rather than the workspace reference, which would mean nothing outside
-      this repository. The BrokenPipe test fix, declined for its own
-      release two turns earlier as not worth one alone, shipped bundled
-      into this one instead.
-- [x] Comprehensive accuracy sweep across every documentation surface —
-      done 2026-08-30, prompted by a plain "update, upgrade, harmonize,
-      annotate, audit, fix" instruction. Five parallel read-only audits
-      found roughly 50 concrete, independently-confirmed problems (broken
-      website code examples, contradicted specs, stale version pins, an
-      undercounted consumer list, a stale re-measured benchmark); three
-      parallel fix passes plus direct edits here closed all of them. Full
-      account moved to [`tasks-archive.md`](tasks-archive.md) 2026-09-01
-      when it pushed this file over the 40 KB budget.
-- [x] Second comprehensive accuracy sweep — done 2026-08-30, same day,
-      after the two Agent Skills and `llms.txt`/`llms.json` were added.
-      Four parallel read-only audits found eight concrete problems,
-      including two live contradictions between governance documents
-      (`SECURITY.md`/`CODEOWNERS` still saying commits were unsigned after
-      signing had landed; `hl7-3/AGENTS.md` never updated for struct mode)
-      and a wrong `er7` version transcribed into the benchmark
-      re-measurement. Full account moved to
-      [`tasks-archive.md`](tasks-archive.md) 2026-09-01.
-- [x] Third comprehensive accuracy sweep — done 2026-08-30, same day
-      again. Found local `main` was 11 commits ahead of every remote the
-      whole time the second sweep's fixes were reported "done" — flagged
-      to the maintainer rather than pushed, and a new rule added: a sweep
-      isn't done until `git status` shows nothing ahead of remote — plus
-      eight single-line content defects (repeated stale claims, a
-      malformed YAML frontmatter, a website spec-count undercount
-      recurring after being fixed once already). Full account moved to
-      [`tasks-archive.md`](tasks-archive.md) 2026-09-01.
-- [x] Fourth comprehensive accuracy sweep — done 2026-09-03, run as six
-      parallel read-only audits (spec/, AGENTS.md/CLAUDE.md, README/root
-      docs, the website, llms.txt/llms.json + agent skills, plan/tasks)
-      against an explicit checklist, then five parallel fix passes.
-      **35 findings, one real code-vs-doc judgment call** (a CLI
-      `--strict` exit-code claim was wrong in three places; traced the
-      actual control flow and fixed the docs, not the already-published
-      binary), **zero false positives**. Highlights: the `/spec/` page's
-      recurring miscount drifted back after two new specs landed
-      (a prior sweep had fixed the same failure mode once already); a
-      README worked example that didn't reproduce when actually run
-      against its own later sample; a prior sweep's `SKILL.md` fix that
-      never reached its website mirror; a false "byte-for-byte identical"
-      `LICENSE.md` claim in two files; `hl7::v3` still called "not yet
-      implemented" in three places despite existing since the first
-      release. Full account moved to
-      [`tasks-archive.md`](tasks-archive.md) 2026-09-03. Verified: full
-      gate set clean (`cargo test --workspace`, `clippy`, `fmt`, MSRV
-      check, `rustdoc` per crate, `check-docs`, `check-trademarks`,
-      the site's `pnpm run check`/`build`).
-
-### Serde support
-
-- [x] **Evaluate extracting code into a `serde-hl7` crate** — done
-      2026-09-10. Finding: nothing to extract; no crate used Serde, and the
-      code a reader might call serialization (struct mode, the converters)
-      is not Serde. Recorded in [`serde-hl7/plan.md`](serde-hl7/plan.md).
-- [x] **Build `serde-hl7`, `serde-hl7-v2`, `serde-hl7-v3`** — done
-      2026-09-10 at the maintainer's direction, overriding the "no new
-      crates" non-goal for these three. Each sub-crate mirrors `serde-er7`:
-      an eleven-section `spec/` whose rule index and §7.1 coverage table
-      are checked by `cargo test`, hand-written impls, two runtime
-      dependencies, `Strict<T>`, examples. 41+12+10 tests in v2, 32+9+17
-      in v3, the umbrella's doctest; clippy pedantic, fmt, rustdoc,
-      `check-trademarks`, `check-docs` all clean. Checklist in
-      [`serde-hl7/tasks.md`](serde-hl7/tasks.md).
-- [x] **First release of the three** — the maintainer's call
-      (`spec/release-process/index.md`), made explicitly 2026-09-10, and
-      done the same day: `serde-hl7-v2` 0.1.0, `serde-hl7-v3` 0.1.0,
-      `serde-hl7` 0.1.0 published in that order from commit `5e17a4e`
-      (CI run 34452665459 green), packaged manifests checked for a literal
-      `rust-version = "1.96"`, three signed `<crate>-v0.1.0` tags pushed.
-      Runbook steps with evidence in
-      [`serde-hl7/tasks.md`](serde-hl7/tasks.md). One loose end, not
-      caused by this release: the GitLab mirror's `main` had diverged
-      earlier (an amended commit) and rejected the push; tags landed
-      there, the branch did not.
-- [x] **Node round-trip patch release** — 2026-11-19: `hl7-2` 0.3.3 and
-      `serde-hl7-v2` 0.1.2; evidence in
-      [`serde-hl7/tasks.md`](serde-hl7/tasks.md).
-- [x] **Tag `hl7` 0.2.1 and 0.2.2** — found 2026-09-10: both were
-      published 2026-09-09 (crates.io 11:32 and 11:35 UTC) from the
-      "Improve name distinction" change with no `CHANGELOG.md` entry and no
-      tags. Entry written 2026-09-10 ("2026-09-09, sixth release"); tags
-      cut 2026-09-13 — `hl7-v0.2.1` on `8c622b2`, `hl7-v0.2.2` on
-      `dc80f52`, SSH-signed, pushed to all three remotes — after
-      downloading both `.crate` files from static.crates.io and confirming
-      `Cargo.toml`, `src/lib.rs`, and `README.md` byte-identical to each
-      commit's.
+All done; the entries are in
+[`tasks-archive-2026-12.md`](tasks-archive-2026-12.md).
 
 ### Audits of 2026-11-25
 
@@ -484,14 +320,13 @@ on the audited revision.
 
 #### Clinical interoperability (high priority)
 
-- [ ] **Fix the lab example that teaches what `ok` means** — the quickstart
-      and `hl7-2/samples/oru_r01.hl7` put total cholesterol and Rh type under
-      one lipid-panel order, with `D^Rh positive^LN` presenting `D` as a
-      LOINC answer. Use a second lipid observation or give the blood-bank
-      observation its own order with a reviewed answer code; place each NTE
-      next to the observation it qualifies; regenerate the quickstart output
-      from the fixture; assert order/observation association and code/system
-      pairs in the fixture test. Needs review by a laboratory informatician.
+- [x] **Fix the lab example that teaches what `ok` means** (2026-12-04): the
+      blood-group result under the lipid panel is now a second lipid result
+      (HDL, LOINC 2085-9), the fasting note follows the order, and a fixture
+      test pins order, note, and code pairs. Inline strings in tests that
+      exercise mechanics still carry the old mix.
+- [ ] **Informatician review of that example,** including the codes chosen
+      (the first-message tutorial adds triglycerides, 2571-8).
 - [ ] **Qualify one clinical interface end to end** — start with a lab-result
       feed and a patient-identity feed: A40 merge (MRG-1/PID-3, same local
       number from two authorities), A08 omit/null/replace, preliminary →
@@ -590,8 +425,10 @@ The audit's findings are fixed and released in the twelfth release. Left:
 - [ ] Redesign the SOAP WSDL wire contracts (maintainer sign-off).
 - [ ] Clinical review of `oru_r01` samples and
       `request-prpa-in201305uv02.xml`.
-- [ ] Fuzz targets for the MLLP framer, `hl7_2::parse`/`validate`, both SOAP
-      crates, and the Serde crates.
+- [x] Fuzz targets for the MLLP framer, `hl7_2::parse`/`validate`, both SOAP
+      crates, and the Serde crates (2026-12-04; each ran clean for one to four
+      minutes).
+- [ ] Longer fuzz campaigns, and a scheduled CI job for them if wanted.
 - [ ] Move `hl7-2-from-er7-into-json` onto `hl7_2::Dictionary`.
 - [ ] Re-measure `BENCHMARKS.md` on an idle machine. The 2026-12-03
       `make test-benchmarks` run passed, but under load, so no figure moved.
@@ -607,12 +444,145 @@ The audit's findings are fixed and released in the twelfth release. Left:
 - [ ] This release changed PHI-handling code (diagnostic redaction). The
       maintainer directed the release; review that change after the fact, per
       `spec/release-process/index.md`.
-- [ ] Decide whether to yank the versions before this release, or file a
-      security advisory (maintainer only).
-- [ ] Decide the fate of the untracked `doc/audits/antigravity.md`. It
-      describes exploits of the older versions, so it was not committed.
-- [ ] `make test-mutants` has not been run on the released code; the score
-      in `spec/mutation-testing/index.md` predates the audit fixes.
+- [x] Advisory or yank (2026-12-05, maintainer): yank older versions.
+- [ ] Yank the superseded versions. Do it after the fixed versions are
+      published, so there is something to move to (maintainer runs or directs
+      it; `spec/release-process/index.md` keeps yanking out of agent authority).
+- [x] Decide the fate of the untracked `doc/audits/antigravity.md`
+      (2026-12-04, maintainer: assess it into this file, then delete it). See
+      "Audit of 2026-11-30, rechecked".
+- [x] `make test-mutants` run 2026-12-05 on the working tree (released code
+      plus the uncommitted audit fixes): 45 survivors cut to 11, all
+      equivalent; score and list in `spec/mutation-testing/index.md`.
+
+### Audit of 2026-12-03
+
+A third-party audit of `f6bb0c2`: eleven findings. All eleven were
+reproduced on 2026-12-04 at `ee0d789` (1, 2, 5, 6 through the built
+binaries; 3, 4, 7–10 through a scratch crate; 11 by byte count). The audit
+file was removed once its content lived here.
+
+**Progress.** All eleven are fixed, for the thirteenth release, each with
+a regression test that failed first (A2's reverse half already passed).
+Verified: the workspace tests, clippy, fmt, rustdoc, MSRV 1.98, doc gates, and
+100% line coverage. A11's commands were run on the sample. See `CHANGELOG.md`, Unreleased. At release, raise
+`hl7-2-from-xml-into-er7`'s requirement on `hl7-2-xml-lite-helper` (it needs
+`parse_single`).
+
+**Assessment.** The findings are sound. The serious ones change what a
+receiver reads while the call succeeds. They are in published code, so
+whether to file an advisory is the maintainer's call.
+
+**Advice.** Fix in the order listed. For each: a failing test first, the
+crate's `spec/index.md` in the same change, then the CONTRIBUTING gates.
+3, 4, and 10 are one piece of work (check everything before the first
+mutation); 2 and 5 are another. Newly rejected input changes behavior, so
+plan minor version bumps.
+
+High:
+
+- [x] **A1. XML reverse conversion drops every message after the first.** Fixed 2026-12-04.
+- [x] **A3. `set_er7` can create a sibling that appears only on reparse.** Fixed 2026-12-04.
+- [x] **A6. `hl7-v2 --strict` validates before edits only.** Fixed 2026-12-04.
+- [x] **A2. XML round trip turns literal quotes into the explicit null.** Fixed 2026-12-04.
+
+Medium:
+
+- [x] **A4. An empty `Vec` written to whole `MSH-2` erases the delimiters** Fixed 2026-12-04.
+- [x] **A10. A rejected write still changes the message.** Fixed 2026-12-04.
+- [x] **A5. XML conversion writes control bytes with a hard-coded `\`.** Fixed 2026-12-04.
+- [x] **A7. Typed writes accept `NaN` and infinity.** Fixed 2026-12-04.
+- [x] **A8. Structure matching accepts an empty required group.** Fixed 2026-12-04.
+- [x] **A9. Lenient MLLP size limit depends on how reads split.** Fixed 2026-12-04.
+
+Low:
+
+- [x] **A11. The round-trip tutorial's checks can pass or fail falsely.** Fixed 2026-12-04.
+
+Not covered by the audit: live TCP (its sandbox refused the bind).
+
+### Audit of 2026-11-30, rechecked
+
+An audit of `8053cde`: 2 critical, 18 high, 18 medium, and 6 low finding
+groups, with its own log saying all were fixed. Rechecked on 2026-12-04 at
+`ee0d789`, by running probes for most and reading code or tests for others;
+a few low items were not rechecked. The file was then removed.
+
+**Assessment.** Most fixes hold, including both critical ones (redaction
+leak; structural injection in the JSON and XML reverse converters). The log
+overstates the rest: the items below, and A3, A7, and A8 above, which are
+parts of its H6, H4, and M2 still open.
+
+**For the advisory decision** (Twelfth release, above): the classes fixed
+there were diagnostic redaction, message structure injection, missed date
+validation, unbounded memory and recursion, SOAP acknowledgement spoofing,
+XML parser disagreement, and MLLP framing.
+
+**Advice.** Do B1 to B3 with the A-series high items. This file is public
+once pushed, and B1 to B3 are in released crates: decide on the advisory
+first, or hold these lines back.
+
+High:
+
+- [x] **B1. Segment names are not checked.** Fixed 2026-12-05 (maintainer
+      approved the break): `append_segment` returns `Result`, and new segment
+      names are checked. A further `MSH` stays allowed, being how a stream of
+      messages is built (spec §7.3); refusing it is a separate decision. `Segment::name` is still writable through the returned
+      reference. Release `hl7-2` as a minor bump.
+- [x] **B2. SOAP `response::evaluate` accepts an envelope with two `Body` elements.** Fixed 2026-12-04.
+
+Medium:
+
+- [x] **B3. SOAP 403 faults echoed the accepted assigning authorities.**
+      Fixed 2026-12-05 (maintainer): the sender's own value stays, the list
+      is gone, structure and interaction faults still list theirs. (The other
+      half, `serde-hl7-v2` errors quoting message text, was fixed 2026-12-04.)
+- [x] **B4. CI actions use moving tags.** Fixed 2026-12-04: actions pinned to
+      commit hashes, tools to versions. Not yet run on GitHub.
+
+Low:
+
+- [x] **B5. An empty segment converted to JSON `null`.** Fixed 2026-12-05
+      (maintainer chose `[]`); the reverse converter reads `[]` back. Release
+      the reverse converter first or together.
+- [ ] **B6. `v2.5.json` structures name 13 segments it does not define:**
+      `ACC`, `CTD`, `DB1`, `DRG`, `FT1`, `GT1`, `IN2`, `IN3`, `PDA`,
+      `TQ1`, `TQ2`, `UB1`, `UB2`. Needs HL7's v2.5 XML schemas; do not write
+      field types from memory. 2026-12-05: hl7.org returned empty HTTP 202
+      responses to automated fetches, so the maintainer downloads them in a
+      browser, after reading the license terms for derived data.
+- [x] **B7. SOAP details.** Fixed 2026-12-05 (maintainer): `faultcode` is
+      written `soapenv:…`; `hl7-3-soap` gains `success_with_root` and
+      `control_id_root`. `success` still writes no `root`.
+- [x] **B8. Stale text.** Fixed 2026-12-04 (CDA® was missing on five site
+      pages, not two). `bin/check-trademarks` still skips site pages.
+- [x] **B9. `--require-order` parses each message twice.** Fixed 2026-12-04.
+
+Already tracked elsewhere here: the WSDL redesign, clinical sample review,
+fuzz targets, and benchmark re-measurement.
+
+### Post-quantum cryptography
+
+Per `spec/post-quantum-cryptography/`.
+
+- [x] Inventory, deployment guidance, `bin/check-crypto` with a CI job, and
+      `cargo deny` bans (2026-12-04;
+      [inventory](spec/post-quantum-cryptography/inventory.md)). The check
+      passed here and failed on planted `ring`, `rustls`, and npm entries;
+      `cargo deny --all-features check` passed. CI job not yet seen running.
+- [ ] Answer the spec's open questions for this project: which dates and
+      contracts apply, and who reviews (maintainer only).
+- [x] Re-measured `github.com` and `registry.npmjs.org` (2026-12-04): still
+      no hybrid.
+- [ ] Try a second network for npm (TLS 1.2 seen).
+- [x] Measured what `cargo`, `pnpm`, `curl`, and Node offer (2026-12-04):
+      `cargo` and macOS `curl` offer no hybrid.
+- [x] `cargo`'s classical-only key exchange: accepted (2026-12-05,
+      maintainer). Publish with a narrowly scoped, short-lived token and
+      revoke it afterwards. No custom libcurl build.
+- [ ] Move commit and tag signing to a post-quantum algorithm when git, SSH,
+      and all the forges can verify one.
+- [ ] Review the inventory by 2027-12-04.
 
 ## Work in progress (handoff 2026-11-20)
 

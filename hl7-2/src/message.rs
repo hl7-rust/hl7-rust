@@ -402,9 +402,10 @@ impl Message {
     /// delimiters keep their structural meaning: `set_er7("PID-5",
     /// "SMITH^JOHN")` writes two components.
     ///
-    /// The text is parsed only down to the levels the path leaves open —
-    /// writing to `PID-5.1.2` treats the text as a single subcomponent
-    /// value, because there is no level left for a delimiter to divide.
+    /// Only the levels below the one the path names may divide the text. A
+    /// delimiter at that level or above is refused, so writing to
+    /// `PID-5.1.2` takes no component, repetition, or subcomponent
+    /// separator.
     /// # Errors
     ///
     /// [`Error::Path`] when `path` is not a valid HL7 path, or names a
@@ -480,6 +481,7 @@ impl Message {
                 "encoded value may not contain a field separator or line break".to_string(),
             ));
         }
+        check_write(path, number, encoded, &separators)?;
         let occurrence = path.segment_occurrence.unwrap_or(1);
         let selected = if selection == SegmentSelection::Appended
             && path.segment_occurrence.is_none()
@@ -509,7 +511,7 @@ impl Message {
                 segment.name
             )));
         }
-        let Some(field) = grow(&mut segment.fields, number, create, "field")? else {
+        let Some(field) = grow(&mut segment.fields, number, create) else {
             return Ok(());
         };
         if path.repetition.is_none() && path.component.is_none() {
@@ -524,8 +526,7 @@ impl Message {
             return Ok(());
         }
         let repetition = path.repetition.unwrap_or(1);
-        let Some(repetition) = grow(&mut field.repetitions, repetition, create, "repetition")?
-        else {
+        let Some(repetition) = grow(&mut field.repetitions, repetition, create) else {
             return Ok(());
         };
         // Each level below the one the path names is filled by splitting
@@ -537,25 +538,16 @@ impl Message {
                 *repetition = repetition_from(encoded, &separators);
             }
             (Some(component), None) => {
-                let Some(slot) = grow(&mut repetition.components, component, create, "component")?
-                else {
+                let Some(slot) = grow(&mut repetition.components, component, create) else {
                     return Ok(());
                 };
                 *slot = component_from(encoded, &separators);
             }
             (Some(component), Some(subcomponent)) => {
-                let Some(component) =
-                    grow(&mut repetition.components, component, create, "component")?
-                else {
+                let Some(component) = grow(&mut repetition.components, component, create) else {
                     return Ok(());
                 };
-                let Some(slot) = grow(
-                    &mut component.subcomponents,
-                    subcomponent,
-                    create,
-                    "subcomponent",
-                )?
-                else {
+                let Some(slot) = grow(&mut component.subcomponents, subcomponent, create) else {
                     return Ok(());
                 };
                 *slot = er7::Subcomponent::new(encoded);
@@ -567,16 +559,25 @@ impl Message {
     /// Append a segment named `name` and return it for populating. Header
     /// segments start with the active delimiters in fields 1 and 2.
     ///
+    /// The name is three ASCII capitals or digits starting with a capital.
+    /// A further `MSH` is allowed: it starts the next message of a stream
+    /// (see [`crate::split_messages`]).
+    ///
     /// ```
     /// let mut message = hl7_2::parse("MSH|^~\\&|A||||1||ADT^A01|1|P|2.5")?;
-    /// message.append_segment("PID");
+    /// message.append_segment("PID")?;
     /// message.set("PID-3.1", "241900")?;
     /// assert!(message.to_er7().ends_with("\rPID|||241900"));
     /// # Ok::<(), hl7_2::Error>(())
     /// ```
-    pub fn append_segment(&mut self, name: &str) -> &mut Segment {
-        let segment = self.new_segment(name);
-        self.raw.segments.push_mut(segment)
+    ///
+    /// # Errors
+    ///
+    /// [`Error::UnwritablePath`] for any other name, leaving the message as
+    /// it was.
+    pub fn append_segment(&mut self, name: &str) -> Result<&mut Segment, Error> {
+        let segment = self.new_segment(name)?;
+        Ok(self.raw.segments.push_mut(segment))
     }
 
     /// Insert a segment at `index`, initialized as in [`Self::append_segment`].
@@ -586,8 +587,8 @@ impl Message {
     /// # Errors
     ///
     /// [`Error::UnwritablePath`] when `index` is `0` (the MSH header stays
-    /// first) or past the end of the segment list; the index is never
-    /// clamped.
+    /// first) or past the end of the segment list (the index is never
+    /// clamped), or for a name [`Self::append_segment`] refuses.
     pub fn insert_segment(&mut self, index: usize, name: &str) -> Result<&mut Segment, Error> {
         let count = self.raw.segments.len();
         if index == 0 || index > count {
@@ -595,11 +596,12 @@ impl Message {
                 "segment index {index} is outside 1..={count}"
             )));
         }
-        let segment = self.new_segment(name);
+        let segment = self.new_segment(name)?;
         Ok(self.raw.segments.insert_mut(index, segment))
     }
 
-    fn new_segment(&self, name: &str) -> Segment {
+    fn new_segment(&self, name: &str) -> Result<Segment, Error> {
+        check_segment_name(name, self.separators())?;
         let mut segment = Segment {
             name: name.to_string(),
             fields: Vec::new(),
@@ -620,7 +622,7 @@ impl Message {
                 });
             }
         }
-        segment
+        Ok(segment)
     }
 
     /// Remove the `occurrence`-th (1-based) segment named `name`, returning
@@ -712,32 +714,99 @@ enum Create {
     No,
 }
 
-/// Grow `list` so that `position` (1-based) exists, reporting whether the
-/// caller may go on to write there.
-fn grow<'a, T: Default>(
-    list: &'a mut Vec<T>,
-    position: usize,
-    create: Create,
-    level: &'static str,
-) -> Result<Option<&'a mut T>, Error> {
+/// Refuse, before anything changes, a write that could not be carried out as
+/// asked.
+fn check_write(
+    path: &Path,
+    number: usize,
+    encoded: &str,
+    separators: &Separators,
+) -> Result<(), Error> {
+    // A delimiter at or above the level the path names would create a
+    // sibling or an ancestor that only appears when the message is read
+    // again; only the levels below the target may divide the text.
+    let above: &[char] = match (path.repetition, path.component, path.subcomponent) {
+        (_, _, Some(_)) => &[
+            separators.repetition,
+            separators.component,
+            separators.subcomponent,
+        ],
+        (_, Some(_), None) => &[separators.repetition, separators.component],
+        (Some(_), None, None) => &[separators.repetition],
+        (None, None, None) => &[],
+    };
+    if encoded.contains(above) {
+        return Err(Error::UnwritablePath(
+            "encoded value may not contain a delimiter at or above the level written".to_string(),
+        ));
+    }
+    // Every position is checked before anything grows, so a refused
+    // write leaves the message as it was.
+    for (position, level) in [
+        (Some(number), "field"),
+        (path.repetition, "repetition"),
+        (path.component, "component"),
+        (path.subcomponent, "subcomponent"),
+    ] {
+        if let Some(position) = position {
+            check_position(position, level)?;
+        }
+    }
+    Ok(())
+}
+
+/// Refuse a name that would change the message's structure on the wire.
+fn check_segment_name(name: &str, separators: &Separators) -> Result<(), Error> {
+    let delimiters = [
+        separators.field,
+        separators.component,
+        separators.repetition,
+        separators.subcomponent,
+    ];
+    let well_formed = name.len() == 3
+        && name.starts_with(|c: char| c.is_ascii_uppercase())
+        && name
+            .chars()
+            .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
+        && !name.contains(delimiters);
+    if well_formed {
+        return Ok(());
+    }
+    // The name is not quoted: it may be message text.
+    Err(Error::UnwritablePath(
+        "a new segment needs a three-character name".to_string(),
+    ))
+}
+
+/// Refuse a position that no write can address.
+fn check_position(position: usize, level: &'static str) -> Result<(), Error> {
     // Positions are 1-based; zero names nothing, and there is no declared
     // fallback for it (RCA-DECL-5), so it is a refusal rather than slot 0.
-    let index = position
-        .checked_sub(1)
-        .ok_or_else(|| Error::UnwritablePath(format!("{level} positions start at 1, not 0")))?;
+    if position == 0 {
+        return Err(Error::UnwritablePath(format!(
+            "{level} positions start at 1, not 0"
+        )));
+    }
     if position > crate::dictionary::MAX_POSITION {
         return Err(Error::UnwritablePath(format!(
             "{level} position {position} exceeds maximum {}",
             crate::dictionary::MAX_POSITION
         )));
     }
+    Ok(())
+}
+
+/// Grow `list` so that `position` (1-based, already checked) exists, giving
+/// the slot there, or `None` when the caller must leave the message alone.
+fn grow<T: Default>(list: &mut Vec<T>, position: usize, create: Create) -> Option<&mut T> {
+    let index = position.checked_sub(1)?;
     if list.len() <= index {
         if create == Create::No {
-            return Ok(None);
+            return None;
         }
         list.resize_with(position, Default::default);
     }
-    Ok(list.get_mut(index))
+    list.get_mut(index)
 }
 
 /// Encode plain text for one value, including the literal spelling of the null marker
@@ -812,22 +881,20 @@ mod tests {
     }
 
     #[test]
-    fn grow_refuses_position_zero_and_creates_or_skips_the_rest() {
-        let mut list: Vec<u8> = Vec::new();
+    fn position_zero_is_refused_and_growth_creates_or_skips() {
         // First failing input: position 0 has no slot, and no fallback is declared.
         assert!(matches!(
-            grow(&mut list, 0, Create::Yes, "field"),
+            check_position(0, "field"),
             Err(Error::UnwritablePath(reason)) if reason == "field positions start at 1, not 0"
         ));
-        assert_eq!(list.len(), 0);
+        assert!(check_position(1, "field").is_ok());
+        let mut list: Vec<u8> = Vec::new();
+        assert!(grow(&mut list, 0, Create::Yes).is_none());
         // Absent and not to be created.
-        assert!(matches!(grow(&mut list, 2, Create::No, "field"), Ok(None)));
+        assert!(grow(&mut list, 2, Create::No).is_none());
         assert_eq!(list.len(), 0);
         // Absent and created: the list grows to exactly the position.
-        assert!(matches!(
-            grow(&mut list, 2, Create::Yes, "field"),
-            Ok(Some(_))
-        ));
+        assert!(grow(&mut list, 2, Create::Yes).is_some());
         assert_eq!(list.len(), 2);
     }
 
@@ -985,7 +1052,7 @@ mod tests {
     #[test]
     fn adds_and_removes_segments() {
         let mut message = message();
-        message.append_segment("OBX");
+        message.append_segment("OBX").unwrap();
         message.set("OBX-3.1", "GLU").unwrap();
         assert!(message.to_er7().ends_with("OBX|||GLU"));
         message.insert_segment(1, "EVN").unwrap();
@@ -1090,5 +1157,16 @@ mod tests {
         assert!(msg.set("PID-5.10001.1", "x").is_err());
         assert!(msg.set("PID-5.1.10001", "x").is_err());
         assert!(msg.remove_segment("PID", 0).is_none());
+    }
+}
+
+#[cfg(test)]
+mod position_limit_tests {
+    use super::*;
+
+    #[test]
+    fn the_largest_position_is_allowed_and_the_next_is_not() {
+        assert!(check_position(crate::dictionary::MAX_POSITION, "field").is_ok());
+        assert!(check_position(crate::dictionary::MAX_POSITION + 1, "field").is_err());
     }
 }

@@ -44,6 +44,11 @@ comments, a `DOCTYPE`, in any order and repetition — is skipped, and
 anything after its closing tag is ignored, which is how every reader treats
 a trailing newline. A document with no root element is `NoRootElement`.
 
+`parse_single` reads the same way and then requires that only white space,
+comments, and processing instructions follow the root element. Anything
+else, including a second XML declaration, is `Malformed`. It is for callers
+to whom ignoring the rest would mean losing data.
+
 Within an element: comments, processing instructions and a `DOCTYPE` are
 skipped; CDATA delimiters are skipped and their content kept as text;
 child elements are collected in document order.

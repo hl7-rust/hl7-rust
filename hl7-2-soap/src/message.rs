@@ -149,8 +149,7 @@ pub fn check(
         })?;
         if !allowed_authorities.iter().any(|a| a == authority) {
             return Err(Fault::authorization(format!(
-                "Assigning authority '{authority}' is not authorised. Allowed values: {}",
-                listed(allowed_authorities)
+                "Assigning authority '{authority}' is not authorised."
             )));
         }
     }
@@ -174,7 +173,7 @@ mod tests {
     }
 
     #[test]
-    fn a_rejection_lists_the_allowed_values_in_sorted_order() {
+    fn only_a_structure_rejection_lists_the_allowed_values_in_sorted_order() {
         let payload = payload_of(V2XML);
         let structures = vec!["ZZZ_Z01".to_string(), "ADT_A01".to_string()];
         let fault = check(&payload, &structures, &[]).unwrap_err();
@@ -185,11 +184,7 @@ mod tests {
         );
         let authorities = vec!["ZED".to_string(), "ACME".to_string()];
         let fault = check(&payload, &[], &authorities).unwrap_err();
-        assert!(
-            fault.reason.contains("Allowed values: ACME, ZED"),
-            "{}",
-            fault.reason
-        );
+        assert!(!fault.reason.contains("ACME, ZED"), "{}", fault.reason);
     }
 
     const V2XML: &str = r#"<Envelope><Body>
@@ -278,6 +273,24 @@ mod tests {
             error
                 .reason
                 .contains("Unable to determine assigning authority")
+        );
+    }
+}
+
+#[cfg(test)]
+mod disclosure_tests {
+    use super::*;
+
+    #[test]
+    fn a_403_names_the_sender_but_not_who_else_is_accepted() {
+        let payload = crate::parse(r#"<Envelope><Body><ADT_A05><MSH><MSH.3><HD.1>INTRUDER</HD.1></MSH.3></MSH></ADT_A05></Body></Envelope>"#).unwrap();
+        let payload = payload.payload().unwrap();
+        let allowed = vec!["PARTNER-B".to_string(), "PARTNER-C".to_string()];
+        let fault = check(payload, &[], &allowed).unwrap_err();
+        assert_eq!(fault.status, 403);
+        assert_eq!(
+            fault.reason,
+            "Assigning authority 'INTRUDER' is not authorised."
         );
     }
 }

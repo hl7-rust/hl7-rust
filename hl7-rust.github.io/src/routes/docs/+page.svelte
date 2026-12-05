@@ -51,7 +51,7 @@
       The four <a href="/guides/converting/">conversion crates</a>, or their command-line tools if
       you would rather not write Rust at all.
     </dd>
-    <dt>HL7 v3 XML — a CDA-adjacent document, a national registry, an IHE profile</dt>
+    <dt>HL7 v3 XML — a CDA®-adjacent document, a national registry, an IHE profile</dt>
     <dd>
       <a href="/crates/hl7-3/"><code>hl7-3</code></a> for the model, and
       <a href="/crates/hl7-3-soap/"><code>hl7-3-soap</code></a> for the transport. Read that

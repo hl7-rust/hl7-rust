@@ -33,7 +33,7 @@ pins down.
 3. **A weekly check, not a pull-request gate.** A full run takes about half
    an hour, so `.github/workflows/mutation.yml` runs it weekly and on demand,
    not on every pull request. It fails if more mutants survive than are
-   accepted below (`ACCEPTED_MISSED`, now 8). The score is recorded here, with
+   accepted below (`ACCEPTED_MISSED`, now 11). The score is recorded here, with
    its machine, toolchain and date, and a change that lowers a crate's score
    should say why.
 4. **A missed mutant is closed by a test, or accepted here with a reason.**
@@ -74,26 +74,31 @@ of their own.
 `serde-hl7-v3` 90.0% were lowest. About 30 minutes for the workspace.
 
 **After closing the survivors, 2026-11-27** (all features): the 81 became 8,
-every one accepted below.
+with 1,322 caught, **99.4%**.
+
+**2026-12-05** (all features, `rustc 1.100.1`, uncommitted audit fixes on
+`ee0d789`): a first run found 45 missed. Tests closed all but 11, each
+accepted below. The table combines the final full run with a rerun of the two
+crates whose matcher changed after it.
 
 | Crate | Caught | Missed | Timeout | Unviable | Score |
 |---|---:|---:|---:|---:|---:|
-| `hl7-2` | 413 | 6 | 6 | 77 | 98.6% |
-| `hl7-2-from-er7-into-json` | 172 | 0 | 2 | 15 | 100.0% |
-| `hl7-2-from-xsd-into-json-dictionary` | 120 | 0 | 0 | 3 | 100.0% |
-| `hl7-2-from-json-into-er7` | 110 | 0 | 1 | 15 | 100.0% |
-| `hl7-2-mllp` | 90 | 1 | 4 | 12 | 98.9% |
-| `hl7-2-xml-lite-helper` | 86 | 0 | 2 | 2 | 100.0% |
-| `hl7-2-from-er7-into-xml` | 73 | 1 | 0 | 11 | 98.6% |
-| `hl7-2-soap` | 65 | 0 | 0 | 8 | 100.0% |
-| `hl7-3-soap` | 55 | 0 | 0 | 8 | 100.0% |
-| `hl7-2-from-xml-into-er7` | 50 | 0 | 0 | 7 | 100.0% |
-| `hl7-3` | 47 | 0 | 0 | 5 | 100.0% |
-| `serde-hl7-v2` | 35 | 0 | 0 | 57 | 100.0% |
-| `serde-hl7-v3` | 5 | 0 | 5 | 20 | 100.0% |
+| `hl7-2` | 489 | 8 | 6 | 77 | 98.4% |
+| `hl7-2-from-er7-into-json` | 187 | 0 | 1 | 18 | 100.0% |
+| `hl7-2-from-xsd-into-json-dictionary` | 133 | 0 | 0 | 3 | 100.0% |
+| `hl7-2-from-json-into-er7` | 120 | 0 | 1 | 15 | 100.0% |
+| `hl7-2-mllp` | 110 | 2 | 5 | 13 | 98.2% |
+| `hl7-2-xml-lite-helper` | 108 | 0 | 0 | 2 | 100.0% |
+| `hl7-2-from-er7-into-xml` | 100 | 1 | 0 | 13 | 99.0% |
+| `hl7-2-soap` | 86 | 0 | 0 | 11 | 100.0% |
+| `hl7-3-soap` | 79 | 0 | 0 | 11 | 100.0% |
+| `hl7-2-from-xml-into-er7` | 60 | 0 | 0 | 8 | 100.0% |
+| `hl7-3` | 55 | 0 | 0 | 6 | 100.0% |
+| `serde-hl7-v2` | 41 | 0 | 0 | 61 | 100.0% |
+| `serde-hl7-v3` | 11 | 0 | 0 | 26 | 100.0% |
+| `hl7-2-derive` | 6 | 0 | 0 | 21 | 100.0% |
 | `hl7-3-derive` | 1 | 0 | 0 | 8 | 100.0% |
-| `hl7-2-derive` | 0 | 0 | 0 | 11 | — |
-| **workspace** | **1,322** | **8** | **20** | **259** | **99.4%** |
+| **workspace** | **1,586** | **11** | **13** | **293** | **99.3%** |
 
 The unviable counts are mutants that do not compile (for example
 `Default::default()` for a type with no default), and are most of
@@ -117,11 +122,18 @@ rather than silenced in the code (rule 4).
 - `hl7-2/src/validate.rs:627` — `!time.is_empty()` replaced by `true` in
   `split_offset`: a value that is only an offset (`-0500`) is rejected by
   either path, one for its length and the other for its sign.
-- `hl7-2/src/main.rs:158` — `>` for `>=` on the option length: a lone `-` is
+- `hl7-2/src/main.rs:176` — `>` for `>=` on the option length: a lone `-` is
   matched by the arm above it first.
-- `hl7-2-from-er7-into-xml/src/xml.rs:168` — `>` for `>=` on a field's
+- `hl7-2/src/validate.rs:329` — the `is_z_segment` guard in
+  `collect_z_segments` replaced by `true`: the names collected are only
+  consulted for Z-segments, since other segments are kept regardless.
+- `hl7-2/src/typed.rs:132` — the default `check_hl7_text` replaced by
+  `Ok(())`, which is what its body does.
+- `hl7-2-from-er7-into-xml/src/xml.rs:204` — `>` for `>=` on a field's
   repetition count: with exactly one repetition the joined text is the
   repetition itself.
+- `hl7-2-mllp/src/framer.rs:183` — `>` for `>=` in `push`: at offset zero
+  there is nothing to drain either way.
 - `hl7-2-mllp/src/framer.rs:55` — `Tolerance::lenient` returning
   `Default::default()`. With the `noncompliance` feature on (the all-features
   run) the default *is* lenient, so the two are equal; the build without that

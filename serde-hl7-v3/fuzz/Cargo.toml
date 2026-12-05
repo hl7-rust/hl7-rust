@@ -1,0 +1,32 @@
+[package]
+name = "serde-hl7-v3-fuzz"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.98"
+authors = ["Joel Parker Henderson <joel@joelparkerhenderson.com>"]
+publish = false
+
+# Its own workspace: the fuzzers need `libfuzzer-sys` and a nightly
+# toolchain, neither of which belongs in the workspace above.
+[workspace]
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+serde-hl7-v3 = { path = ".." }
+serde = "1"
+serde_json = "1"
+
+[[bin]]
+name = "deserialize"
+path = "fuzz_targets/deserialize.rs"
+test = false
+doc = false
+bench = false
+
+# RCA-ENF-4: a backstop. Any operator the lints miss panics, which is detectable,
+# instead of wrapping, which is not. RCA-P-1 still forbids the panic.
+[profile.release]
+overflow-checks = true

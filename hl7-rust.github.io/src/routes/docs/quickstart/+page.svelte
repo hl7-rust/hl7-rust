@@ -19,9 +19,9 @@ PID|1||444333222^^^ACME&1.2.3.4&ISO^MR||EVERYWOMAN^EVE^E||19620320|F|||2222 HOME
 PV1|1|O|OP^^^ACME
 ORC|RE|ORD776655
 OBR|1|ORD776655|LAB2233|24331-1^Lipid Panel^LN|||20260813071500
+NTE|1||Fasting sample.
 OBX|1|NM|2093-3^Cholesterol^LN||187|mg/dL|<200|N|||F
-OBX|2|CE|10331-7^Rh Type^LN||D^Rh positive^LN|||N|||F
-NTE|1||Fasting sample.`;
+OBX|2|NM|2085-9^HDL Cholesterol^LN||55|mg/dL|>40|N|||F`;
 
   const cliTree = `$ cargo install hl7-2
 $ hl7-v2 oru_r01.hl7
@@ -42,7 +42,7 @@ ORU_R01
 
   const cliQuery = `$ hl7-v2 --query OBX-5 oru_r01.hl7
 187
-D^Rh positive^LN
+55
 
 $ hl7-v2 --paths oru_r01.hl7 | head -3
 $ hl7-v2 --check oru_r01.hl7
@@ -65,7 +65,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
   const read = `// A path addresses a value. This is what --query takes, and what set takes.
 assert_eq!(message.get("PID-5.1")?.as_deref(), Some("EVERYWOMAN"));
-assert_eq!(message.get("OBX[2]-5.2")?.as_deref(), Some("Rh positive"));
+assert_eq!(message.get("OBX[2]-3.2")?.as_deref(), Some("HDL Cholesterol"));
 
 // The tree names a value, using HL7's own vocabulary.
 let tree = message.tree();
@@ -100,7 +100,7 @@ let er7 = ack.to_er7();   // valid ER7, ready to send`;
 
   const modify = `let mut message = v2::parse(&text)?;
 message.set("PID-5.2", "EVELYN")?;   // escapes delimiters in the value
-message.append_segment("NTE");
+message.append_segment("NTE")?;
 message.set("NTE[2]-3", "Amended.")?;
 
 let er7 = message.to_er7();`;

@@ -174,7 +174,9 @@ MLLP has no length field, so a peer that never sends `<FS>` — a broken
 sender, another protocol, a port scanner — would otherwise grow the buffer
 until the process dies. Exceeding the limit on an incomplete frame, on a
 complete frame, or across consecutive discarded leading bytes in `Lenient`
-mode is `TooLarge`; the default is `DEFAULT_LIMIT`, 16 MiB, and
+mode is `TooLarge`. In `Lenient` mode a frame's closing `<CR>` is never
+counted, and one arriving after the frame was delivered is consumed, so the
+answer does not depend on how reads split the stream. The default is `DEFAULT_LIMIT`, 16 MiB, and
 `Framer::with_limit` sets it to whatever the interface can legitimately
 send.
 

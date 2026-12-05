@@ -112,6 +112,7 @@ cargo +1.98 check --workspace --all-targets   # the MSRV floor (moves with the p
 ./bin/check-trademarks                        # HL7®/FHIR®/CDA® fair-use rules, T1–T3
 ./bin/check-docs                              # doc size budget + relative-link integrity
 ./bin/test-coverage                           # 100% distinct shipped source line coverage
+./bin/check-crypto                            # cryptographic dependencies match the inventory
 ```
 
 Touched `hl7-rust.github.io/`? Run its own two gates from inside that
@@ -122,7 +123,7 @@ pnpm run check   # svelte-kit sync && svelte-check
 pnpm run build   # vite build
 ```
 
-The eight local checks above (plus the site pair when relevant) map to
+The nine local checks above (plus the site pair when relevant) map to
 six of `.github/workflows/ci.yml`'s eight jobs: `checks` covers fmt,
 clippy, test, and rustdoc in one job; `coverage`, `msrv`, `trademarks`,
 and `docs` each match one local check; `site` matches the site pair. The
@@ -229,7 +230,7 @@ or trademark posture stay the maintainer's call, never delegated.
 (`checks`), 100% distinct source line coverage (`coverage`), cross-platform
 macOS/Windows regressions (`interoperability`), a full workspace `cargo check`
 pinned to the MSRV toolchain (`msrv`), `bin/check-trademarks` (`trademarks`),
-`bin/check-docs` (`docs`), a CycloneDX SBOM generated per crate (`sbom`,
+`bin/check-docs` (`docs`), `bin/check-crypto` (`crypto`), a CycloneDX SBOM generated per crate (`sbom`,
 uploaded as a workflow artifact — not attached to a release), and the website's
 `pnpm install --frozen-lockfile` → `check` → `build` (`site`).
 `.github/workflows/security.yml` runs `cargo deny --all-features check`

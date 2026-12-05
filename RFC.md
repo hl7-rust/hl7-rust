@@ -133,8 +133,8 @@ here will eventually be read as an answer.
 
 ## 6. Should the HL7® FHIR® standard be implemented here at all?
 
-**The question.** Not implemented. The umbrella crate reserves the module
-path and nothing more.
+**The question.** Not implemented. Nothing in the workspace reserves a
+place for it.
 
 **Why it is open.** There are existing Rust efforts, the standard is very
 large, and a half-built implementation is worse than none in a domain where

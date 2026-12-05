@@ -325,7 +325,7 @@
       >
     </dt>
     <dd>
-      The reproducible workspace line-coverage measurement and the 95% minimum enforced in CI.
+      The reproducible workspace line-coverage measurement and the 100% minimum enforced in CI.
     </dd>
     <dt>
       <a href={`${REPO}/blob/main/spec/serial-comma/index.md`}

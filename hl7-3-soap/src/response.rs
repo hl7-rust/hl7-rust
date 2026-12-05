@@ -43,8 +43,32 @@ impl Outcome {
 /// ([`crate::message::control_id`]) — `targetMessage/id` echoes it back so
 /// the sender can match the acknowledgement to the message it answers, the
 /// same purpose MSA-2 serves in v2.
+///
+/// The `id` carries no `root`, which a strict v3 reader requires; use
+/// [`success_with_root`] to echo it.
 #[must_use]
 pub fn success(control_id: &str) -> String {
+    success_with_root("", control_id)
+}
+
+/// [`success`], naming the answered message by both parts of its `id`:
+/// `root` ([`crate::message::control_id_root`]) and `extension`
+/// ([`crate::message::control_id`]). An empty part is left out.
+///
+/// ```
+/// let reply = hl7_3_soap::response::success_with_root("2.16.840.1", "CTRL7");
+/// assert!(reply.contains(r#"<id root="2.16.840.1" extension="CTRL7"/>"#));
+/// ```
+#[must_use]
+pub fn success_with_root(root: &str, control_id: &str) -> String {
+    let mut attributes = String::new();
+    if !root.is_empty() {
+        attributes = format!(r#" root="{}""#, xml::escape(root));
+    }
+    // Without a root, `extension` is written even when empty, as before.
+    if root.is_empty() || !control_id.is_empty() {
+        attributes = format!(r#"{attributes} extension="{}""#, xml::escape(control_id));
+    }
     format!(
         concat!(
             r#"<soapenv:Envelope xmlns:soapenv="{}">"#,
@@ -53,7 +77,7 @@ pub fn success(control_id: &str) -> String {
             "<acknowledgement>",
             r#"<typeCode code="AA"/>"#,
             "<targetMessage>",
-            r#"<id extension="{}"/>"#,
+            "<id{}/>",
             "</targetMessage>",
             "</acknowledgement>",
             "</{}>",
@@ -62,7 +86,7 @@ pub fn success(control_id: &str) -> String {
         ),
         crate::fault::SOAP_NS,
         ACK_INTERACTION,
-        xml::escape(control_id),
+        attributes,
         ACK_INTERACTION,
     )
 }
@@ -93,6 +117,11 @@ pub fn evaluate(status: u16, body: &str) -> Outcome {
         return Outcome::Accepted;
     };
 
+    // Which of two bodies the peer meant is unknowable, and one may be a
+    // refusal.
+    if root.local_name() == "Envelope" && root.children_named("Body").nth(1).is_some() {
+        return Outcome::Rejected("multiple Body elements".to_string());
+    }
     let Some(scope) = body_scope(&root) else {
         return Outcome::Accepted;
     };
@@ -326,7 +355,7 @@ mod tests {
         let body = crate::Fault::validation("bad interaction").to_envelope();
         assert_eq!(
             evaluate(200, &body),
-            Outcome::Rejected("Client.Validation: bad interaction".into())
+            Outcome::Rejected("soapenv:Client.Validation: bad interaction".into())
         );
         assert_eq!(
             evaluate(200, "<Envelope><Body><Fault/></Body></Envelope>"),
@@ -502,5 +531,46 @@ mod correlated_tests {
             evaluate_correlated(503, "", "M1"),
             Outcome::Rejected("HTTP 503".into())
         );
+    }
+}
+
+#[cfg(test)]
+mod two_body_tests {
+    use super::*;
+
+    #[test]
+    fn an_envelope_with_two_bodies_is_not_accepted() {
+        let body = "<Envelope><Body/><Body><Fault/></Body></Envelope>";
+        assert_eq!(
+            evaluate(200, body),
+            Outcome::Rejected("multiple Body elements".into())
+        );
+        assert!(!evaluate_correlated(200, body, "1").is_accepted());
+    }
+}
+
+#[cfg(test)]
+mod root_tests {
+    use super::*;
+
+    #[test]
+    fn the_reply_names_the_message_by_the_parts_it_was_given() {
+        let id = |reply: String| {
+            let start = reply.find("<id").unwrap_or_default();
+            reply
+                .chars()
+                .skip(start)
+                .take_while(|&c| c != '>')
+                .collect::<String>()
+        };
+        assert_eq!(id(success("9")), r#"<id extension="9"/"#);
+        assert_eq!(id(success("")), r#"<id extension=""/"#);
+        assert_eq!(
+            id(success_with_root("1.2", "9")),
+            r#"<id root="1.2" extension="9"/"#
+        );
+        assert_eq!(id(success_with_root("1.2", "")), r#"<id root="1.2"/"#);
+        assert_eq!(id(success_with_root("a\"b", "")), r#"<id root="a&quot;b"/"#);
+        assert!(evaluate_correlated(200, &success_with_root("1.2", "9"), "9").is_accepted());
     }
 }

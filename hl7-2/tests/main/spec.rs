@@ -1,7 +1,7 @@
 //! The specification checks itself.
 //!
-//! `spec/index.md` claims to be the single source of truth, and §13 backs
-//! that with a table mapping every rule to the test that pins it. A table
+//! `spec/index.md` claims to be the single source of truth, and its §13, in
+//! `spec/traceability.md`, backs that with a table mapping every rule to the test that pins it. A table
 //! like that is worth exactly as much as its accuracy: one renamed test and
 //! it becomes a list of reassuring fiction. So this test reads the table and
 //! checks that every test it names still exists.
@@ -95,7 +95,8 @@ fn referenced_tests(spec: &str) -> Vec<String> {
 
 #[test]
 fn every_test_the_specification_names_exists() {
-    let spec = fs::read_to_string("spec/index.md").expect("spec/index.md is where it says it is");
+    let spec = fs::read_to_string("spec/traceability.md")
+        .expect("spec/traceability.md is where spec/index.md says it is");
     let defined = defined_tests();
     let mut missing = Vec::new();
 
@@ -129,7 +130,7 @@ fn every_test_the_specification_names_exists() {
 
     assert!(
         missing.is_empty(),
-        "spec/index.md §13 names tests that no longer exist: {missing:#?}\n\
+        "spec/traceability.md names tests that no longer exist: {missing:#?}\n\
          Either restore the test, or update the table — the spec is the source \
          of truth, so it does not get to be out of date."
     );

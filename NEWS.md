@@ -21,6 +21,14 @@ readers rather than for a repository, is at
 | HL7® FHIR® standard | Not implemented |
 | License | MIT OR Apache-2.0 OR BSD-3-Clause OR GPL-2.0-only OR GPL-3.0-only OR OGL-UK-3.0 OR CC-BY-SA-4.0 |
 
+## 2026-12-05 — Fixes that change some input and output
+
+Twelve crates release with audit fixes: `hl7-2` refuses writes that would
+alter a message's structure, the XML converters no longer drop or alter
+data silently, and the SOAP crates change `faultcode` and the 403 text.
+`hl7-2` `append_segment` now returns a `Result`. Read
+[`CHANGELOG.md`](CHANGELOG.md) before upgrading.
+
 ## 2026-12-03 — Security hardening across all seventeen crates
 
 A full release that fixes injection, redaction, validation, SOAP

@@ -45,7 +45,7 @@ for index in 1..=message.repetitions("PID-3")?.len() {
 }`;
 
   const noSegment = `// Error::NoSuchSegment — the write named a segment the message does not have.
-message.append_segment("NTE");
+message.append_segment("NTE")?;
 message.set("NTE[2]-3", "Amended.")?;`;
 
   const doubleEscape = `// Wrong: the value is escaped twice, and the far end sees a literal \\F\\

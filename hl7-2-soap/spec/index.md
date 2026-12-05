@@ -122,6 +122,10 @@ authority is `Client.Authorization` (403); a payload naming no authority at
 all, when authorities are restricted, is `Client.Validation`, because the
 message cannot be attributed to a system.
 
+A rejected structure or interaction fault lists the accepted ones. A 403
+names only the authority the sender claimed, never the accepted list, which
+would tell a rejected caller who the other senders are.
+
 ## 5. Faults (`src/fault.rs`)
 
 A fault is a code, a reason, and an HTTP status. The pairing is the point:
@@ -137,6 +141,10 @@ A fault is a code, a reason, and an HTTP status. The pairing is the point:
 `is_retryable` is `status >= 500`. A `Client` fault repeated is the same
 fault; retrying it is how a poison message becomes an infinite loop.
 
+On the wire `faultcode` is a qualified name, as SOAP 1.1 §4.4 asks:
+`soapenv:Client.Validation`. A custom code that already has a prefix is
+written unchanged. `Fault::code` holds the unprefixed code.
+
 Code and reason are escaped into the envelope, so neither can break the
 document however they were built.
 
@@ -146,6 +154,9 @@ A receiver's success response carries `Status` of `Success` and the message
 control ID it is answering.
 
 A sender reads a response by these rules, in order:
+
+An `Envelope` with more than one `Body` is rejected under any status, because
+the one that was meant cannot be known.
 
 1. A status outside 2xx is a rejection. The transport already said no.
 2. A `Fault` element anywhere is a rejection, **even under HTTP 200** —

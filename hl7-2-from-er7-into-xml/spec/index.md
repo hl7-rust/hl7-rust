@@ -195,6 +195,10 @@ tell the receiver the field "has been deleted".
   children and no text, which a receiver reads as "not sent".
 - The **explicit null** `""` is rendered as an element whose text is the
   literal two characters `""`.
+- **Data that decodes to those two characters** (ER7 `\X2222\`) is not the
+  null. It is written as the hex escape `\X2222\`, using the message's own
+  escape character, which the reverse crate keeps. Characters that XML 1.0
+  cannot carry are written the same way, byte by byte.
 
 Before this rule, the null was written as a self-closing element, which
 gave it the same encoding schema mode uses for padding an absent value —
@@ -347,7 +351,7 @@ These are intentional scope boundaries, not defects:
 
 - **Development dependencies are separate.** `criterion` is compiled only
   for `cargo bench`. This crate has no `fuzz/` directory and no
-  `libfuzzer-sys` dependency — it is not one of the four crates
+  `libfuzzer-sys` dependency — it is not one of the crates
   [`spec/rust-fuzz/index.md`](../../spec/rust-fuzz/index.md) lists as
   fuzzed. `criterion` is not linked into the library or the binary, and
   does not reach anyone who depends on this crate, so it does not count

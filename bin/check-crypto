@@ -1,0 +1,93 @@
+#!/usr/bin/env python3
+"""Enforce spec/post-quantum-cryptography/inventory.md.
+
+Fails when a lockfile holds a package recognized as cryptographic that the
+inventory's "Cryptographic dependencies" table does not name, or holds a
+banned one. Recognition is by name from the lists below, so an unlisted
+library passes: this catches the common cases, not every one.
+
+Run from the workspace root:  bin/check-crypto [ROOT]
+"""
+
+import pathlib
+import re
+import sys
+
+INVENTORY = "spec/post-quantum-cryptography/inventory.md"
+
+# ring has no post-quantum key exchange; selecting it removes the hybrid group
+# without an error.
+BANNED = {"ring"}
+
+CARGO = re.compile(
+    r"aes.*|age|argon2|aws-lc.*|bcrypt|blake[23].*|boring.*|chacha20.*|"
+    r"curve25519.*|digest|ecdsa|ed25519.*|getrandom|hkdf|hmac|jsonwebtoken|"
+    r"k256|libcrux.*|md-?5|ml-dsa|ml-kem|native-tls|openssl.*|oqs.*|p256|p384|"
+    r"p521|pbkdf2|pgp|pqcrypto.*|quinn.*|ring|rsa|rustls.*|schannel|scrypt|"
+    r"security-framework.*|sequoia.*|sha-?1|sha2|sha3|slh-dsa|snow|x25519.*"
+)
+
+NPM = re.compile(
+    r"@hpke/.*|@noble/.*|argon2|bcrypt.*|crypto-js|elliptic|hash\.js|jose|"
+    r"jsonwebtoken|jsrsasign|libsodium.*|node-forge|openpgp|sha\.js|"
+    r"sodium.*|tweetnacl"
+)
+
+
+def cargo_packages(text):
+    return set(re.findall(r'(?m)^name = "([^"]+)"', text))
+
+
+def npm_packages(text):
+    # Keys of the `packages:` and `snapshots:` maps: `  name@version:`.
+    return set(re.findall(r"(?m)^  '?((?:@[^/\s]+/)?[^@\s':]+)@", text))
+
+
+def listed(inventory):
+    section = re.search(
+        r"(?ms)^## Cryptographic dependencies$(.*?)(?=^## |\Z)", inventory
+    )
+    if section is None:
+        sys.exit(f"{INVENTORY}: no 'Cryptographic dependencies' section")
+    return set(re.findall(r"(?m)^\| `([^`]+)` \|", section.group(1)))
+
+
+def main():
+    root = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else ".")
+    named = listed((root / INVENTORY).read_text(encoding="utf-8"))
+    skipped = {"target", "node_modules"}
+    locks = sorted(
+        path
+        for pattern in ("Cargo.lock", "pnpm-lock.yaml")
+        for path in root.rglob(pattern)
+        if not skipped.intersection(path.relative_to(root).parts)
+    )
+    if not (root / "Cargo.lock") in locks:
+        sys.exit("no Cargo.lock at the root: run from the workspace root")
+
+    problems = []
+    for path in locks:
+        text = path.read_text(encoding="utf-8")
+        if path.name == "Cargo.lock":
+            packages, pattern = cargo_packages(text), CARGO
+        else:
+            packages, pattern = npm_packages(text), NPM
+        if not packages:
+            problems.append(f"{path}: no packages read; has the format changed?")
+        for name in sorted(packages):
+            if name in BANNED:
+                problems.append(f"{path}: `{name}` is banned")
+            elif pattern.fullmatch(name) and name not in named:
+                problems.append(f"{path}: `{name}` is not named in {INVENTORY}")
+
+    for problem in problems:
+        print(problem)
+    if problems:
+        print(f"\n{len(problems)} problem(s).")
+        return 1
+    print(f"Crypto check passed: {len(locks)} lockfiles agree with {INVENTORY}.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

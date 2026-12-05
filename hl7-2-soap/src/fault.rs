@@ -81,6 +81,8 @@ impl Fault {
     }
 
     /// The fault as a SOAP 1.1 envelope, ready to be the response body.
+    /// `faultcode` is written as `soapenv:{code}`, or as it is when
+    /// `code` already has a prefix.
     #[must_use]
     pub fn to_envelope(&self) -> String {
         format!(
@@ -95,9 +97,19 @@ impl Fault {
                 "</soapenv:Envelope>",
             ),
             SOAP_NS,
-            xml::escape(&self.code),
+            xml::escape(&qualified(&self.code)),
             xml::escape(&self.reason),
         )
+    }
+}
+
+/// A `faultcode` is a qualified name (SOAP 1.1 §4.4): a code with no prefix
+/// of its own is written in the envelope namespace.
+fn qualified(code: &str) -> String {
+    if code.contains(':') {
+        code.to_string()
+    } else {
+        format!("soapenv:{code}")
     }
 }
 
@@ -131,6 +143,20 @@ mod tests {
     }
 
     #[test]
+    fn a_code_with_its_own_prefix_is_left_alone() {
+        let envelope = Fault::new("my:Code", "x", 400).to_envelope();
+        assert!(
+            envelope.contains("<faultcode>my:Code</faultcode>"),
+            "{envelope}"
+        );
+        let envelope = Fault::client("x").to_envelope();
+        assert!(
+            envelope.contains("<faultcode>soapenv:Client</faultcode>"),
+            "{envelope}"
+        );
+    }
+
+    #[test]
     fn a_reason_cannot_break_out_of_the_envelope() {
         let fault = Fault::client(r#"bad <tag> & "quote""#);
         let envelope = fault.to_envelope();
@@ -145,7 +171,10 @@ mod tests {
         let envelope = Fault::validation("no good").to_envelope();
         let root = xml::parse(&envelope).unwrap();
         let fault = root.find("Fault").unwrap();
-        assert_eq!(fault.child("faultcode").unwrap().text, "Client.Validation");
+        assert_eq!(
+            fault.child("faultcode").unwrap().text,
+            "soapenv:Client.Validation"
+        );
         assert_eq!(fault.child("faultstring").unwrap().text, "no good");
     }
 }

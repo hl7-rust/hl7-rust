@@ -22,10 +22,10 @@ cargo add hl7`;
   const sample = `MSH|^~\\&|LAB|ACME|EHR|CLINIC|20260814080000||ORU^R01|MSG00042|P|2.5
 PID|1||444333222^^^ACME&1.2.3.4&ISO^MR~987654321^^^NHS^NH||EVERYWOMAN^EVE^E||19620320|F
 OBR|1|ORD776655|LAB2233|24331-1^Lipid Panel^LN|||20260813071500
+NTE|1||Fasting sample.
 OBX|1|NM|2093-3^Cholesterol^LN||187|mg/dL|<200|N|||F
 OBX|2|NM|2085-9^HDL^LN||55|mg/dL|>40|N|||F
-OBX|3|CE|10331-7^Rh Type^LN||D^Rh positive^LN|||N|||F
-NTE|1||Fasting sample.`;
+OBX|3|NM|2571-8^Triglycerides^LN||120|mg/dL|<150|N|||F`;
 
   const parse = `use hl7::v2;
 
@@ -69,7 +69,7 @@ assert_eq!(nhs_number.as_deref(), Some("987654321"));`;
 }
 // Cholesterol: 187 mg/dL [N]
 // HDL: 55 mg/dL [N]
-// Rh Type: D [N]`;
+// Triglycerides: 120 mg/dL [N]`;
 
   const check = `let diagnostics = message.validate();
 for diagnostic in &diagnostics {

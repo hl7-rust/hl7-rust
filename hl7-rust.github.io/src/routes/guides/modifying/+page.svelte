@@ -35,7 +35,7 @@ message.set_null("PID-11")?;
 // "Send nothing about this field." Not the same thing.
 message.set("PID-11", "")?;`;
 
-  const segments = `message.append_segment("NTE");
+  const segments = `message.append_segment("NTE")?;
 message.set("NTE[2]-1", "2")?;
 message.set("NTE[2]-3", "Amended after review.")?;`;
 

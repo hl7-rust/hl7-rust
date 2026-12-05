@@ -97,23 +97,20 @@ fn main() -> ExitCode {
     let options = hl7_2_from_er7_into_json::Options { flat, compact };
     let mut documents = Vec::with_capacity(messages.len());
     for (number, message) in (1_usize..).zip(messages.iter()) {
-        // An `Err` here would be the same error `convert_with_options` reports
-        // just below, so only a definite "order is lost" is handled here.
-        if require_order
-            && matches!(
-                hl7_2_from_er7_into_json::preserves_segment_order(message, options),
-                Ok(false)
-            )
-        {
-            return fail(&format!(
-                "message {}: the JSON cannot keep its segments in their original order \
+        let converted = if require_order {
+            hl7_2_from_er7_into_json::convert_preserving_order(message, options)
+        } else {
+            hl7_2_from_er7_into_json::convert_with_options(message, options).map(Some)
+        };
+        match converted {
+            Ok(Some(json)) => documents.push(json),
+            Ok(None) => {
+                return fail(&format!(
+                    "message {number}: the JSON cannot keep its segments in their original order \
                  (a key repeats after another key in the same JSON object); \
-                 keep the ER7 for replay, or drop --require-order",
-                number
-            ));
-        }
-        match hl7_2_from_er7_into_json::convert_with_options(message, options) {
-            Ok(json) => documents.push(json),
+                 keep the ER7 for replay, or drop --require-order"
+                ));
+            }
             Err(e) => return fail(&format!("message {number}: {e}")),
         }
     }

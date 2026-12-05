@@ -309,7 +309,7 @@ fn reading_modifying_and_writing_round_trips() {
 
     let mut message = message;
     message.set("PID-5.2", "EVELYN").unwrap();
-    message.append_segment("NTE");
+    message.append_segment("NTE").unwrap();
     message.set("NTE[2]-3", "Amended.").unwrap();
     let written = message.to_er7();
 
@@ -370,7 +370,7 @@ fn encoded_field_edits_use_the_declared_separators() {
 fn new_headers_declare_the_active_delimiters() {
     let first = "MSH#*%!&?#SENDER####20260814##ORU*R01#first#P#2.7";
     let mut message = hl7_2::parse(first).unwrap();
-    message.append_segment("BHS");
+    message.append_segment("BHS").unwrap();
     message.insert_segment(1, "FHS").unwrap();
     let message = Builder::from_message(message)
         .segment("MSH")
@@ -647,7 +647,7 @@ fn whole_message_encoding_ends_the_builders_segment_selection() {
     struct AppendNote;
     impl hl7_2::ToHl7 for AppendNote {
         fn to_hl7(&self, message: &mut hl7_2::Message) -> Result<(), hl7_2::Error> {
-            message.append_segment("NTE");
+            message.append_segment("NTE").unwrap();
             message.set("NTE[3]-1", "3")
         }
     }
@@ -983,4 +983,362 @@ fn redact_keeps_message_text_out_of_check_output_and_errors() {
     assert_eq!(code, 1);
     assert!(!err.contains("MARK"), "{err}");
     assert!(err.contains("details withheld"), "{err}");
+}
+
+#[test]
+fn encoded_writes_cannot_create_a_sibling_on_reparse() {
+    // Standard separators, then a custom set: field, component, repetition,
+    // escape, subcomponent.
+    for (header, component, repetition, subcomponent) in [
+        ("MSH|^~\\&|A||||1||ADT^A01|1|P|2.5", '^', '~', '&'),
+        ("MSH|*%!$|A||||1||ADT*A01|1|P|2.5", '*', '%', '$'),
+    ] {
+        let original = hl7_2::parse(&format!("{header}\rPID|1||a")).unwrap();
+        for (path, refused, allowed) in [
+            ("PID-3", vec![], vec![repetition, component, subcomponent]),
+            ("PID-3[1]", vec![repetition], vec![component, subcomponent]),
+            ("PID-3.1", vec![repetition, component], vec![subcomponent]),
+            (
+                "PID-3.1.1",
+                vec![repetition, component, subcomponent],
+                vec![],
+            ),
+        ] {
+            for separator in refused {
+                let mut message = original.clone();
+                let result = message.set_er7(path, &format!("x{separator}y"));
+                assert!(result.is_err(), "{path} accepted {separator}");
+                assert_eq!(message.to_er7(), original.to_er7(), "{path}");
+            }
+            for separator in allowed {
+                let mut message = original.clone();
+                message.set_er7(path, &format!("x{separator}y")).unwrap();
+                let again = hl7_2::parse(&message.to_er7()).unwrap();
+                assert_eq!(again.get(path).unwrap(), message.get(path).unwrap());
+            }
+        }
+    }
+}
+
+#[test]
+fn a_refused_write_leaves_every_byte_alone() {
+    let original = hl7_2::parse("MSH|^~\\&|A||||1||ADT^A01|1|P|2.5\rMSA|AA|1").unwrap();
+    for path in [
+        "MSA-10001",
+        "MSA-9[10001]",
+        "MSA-9.10001",
+        "MSA-9.1.10001",
+        "MSA-9[2].10001",
+    ] {
+        let mut message = original.clone();
+        assert!(message.set(path, "x").is_err(), "{path}");
+        assert_eq!(message.to_er7(), original.to_er7(), "{path}");
+    }
+}
+
+#[test]
+fn a_vector_cannot_rewrite_the_header_delimiters() {
+    use hl7_2::ToHl7Value;
+    let original = hl7_2::parse("MSH|^~\\&|A||||1||ADT^A01|1|P|2.5").unwrap();
+    for path in ["MSH-1", "MSH-2"] {
+        for values in [Vec::<String>::new(), vec!["x".to_string()]] {
+            let mut message = original.clone();
+            assert!(values.to_hl7_value(&mut message, path).is_err(), "{path}");
+            assert_eq!(message.to_er7(), original.to_er7(), "{path}");
+        }
+    }
+}
+
+#[test]
+fn strict_mode_also_checks_what_the_edits_wrote() {
+    let input = "MSH|^~\\&|A||||20260101||ACK^A01|1|P|2.5\rMSA|AA|1";
+    for redact in [false, true] {
+        let mut arguments = vec!["--strict", "--set", "MSH-7=SECRET", "--er7"];
+        if redact {
+            arguments.push("--redact");
+        }
+        assert_eq!(cli(&arguments, input), (1, String::new()), "{redact}");
+    }
+    let (status, output) = cli(&["--strict", "--set", "MSH-7=20260102", "--er7"], input);
+    assert_eq!(status, 0);
+    assert!(output.contains("20260102"));
+}
+
+#[test]
+fn a_non_finite_number_is_refused_before_anything_is_written() {
+    use hl7_2::ToHl7Value;
+    let mut message =
+        hl7_2::parse("MSH|^~\\&|A|B|C|D|202601010000||ADT^A01|1|P|2.5\rPID|1||7~8").unwrap();
+    let before = message.to_er7();
+    for value in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+        assert!(value.to_hl7_value(&mut message, "PID-3").is_err());
+        assert!(Some(value).to_hl7_value(&mut message, "PID-3").is_err());
+        assert!(
+            vec![1.5, value]
+                .to_hl7_value(&mut message, "PID-3")
+                .is_err()
+        );
+        assert!(vec![&value].to_hl7_value(&mut message, "PID-3").is_err());
+    }
+    assert!(f32::NAN.to_hl7_value(&mut message, "PID-3").is_err());
+    assert_eq!(message.to_er7(), before);
+    vec![1.5, 2.5].to_hl7_value(&mut message, "PID-3").unwrap();
+    assert!(message.to_er7().contains("1.5~2.5"));
+}
+
+#[test]
+fn a_required_group_cannot_be_left_empty_by_backtracking() {
+    let dictionary = hl7_2::Dictionary::from_json(
+        r#"{"inherits": "2.5", "structures": {"ZZZ_Z01": [
+            {"group": "G", "required": true, "items": [
+                {"segment": "NTE"},
+                {"segment": "NTE", "required": true}
+            ]},
+            {"segment": "NTE"}
+        ]}}"#,
+        "test",
+    )
+    .unwrap();
+    let items = dictionary.structure("ZZZ_Z01").unwrap();
+    assert!(hl7_2::structure::group(items, &[]).is_none());
+    let one = hl7_2::structure::group(items, &["NTE"]).unwrap();
+    assert!(
+        matches!(one.as_slice(), [hl7_2::structure::Layout::Group { items, .. }] if items.len() == 1),
+        "{one:?}"
+    );
+}
+
+#[test]
+fn the_lab_sample_keeps_one_panels_results_and_note_under_its_order() {
+    let message = hl7_2::parse(include_str!("../../samples/oru_r01.hl7")).unwrap();
+    assert!(message.validate().is_empty(), "{:?}", message.validate());
+    let names: Vec<&str> = message
+        .segments()
+        .map(|segment| segment.name.as_str())
+        .collect();
+    assert_eq!(
+        names,
+        ["MSH", "PID", "PV1", "ORC", "OBR", "NTE", "OBX", "OBX"]
+    );
+    for (path, expected) in [
+        ("OBR-4", "24331-1^Lipid Panel^LN"),
+        ("OBX[1]-3", "2093-3^Cholesterol^LN"),
+        ("OBX[2]-3", "2085-9^HDL Cholesterol^LN"),
+    ] {
+        assert_eq!(
+            message.get(path).unwrap().as_deref(),
+            Some(expected),
+            "{path}"
+        );
+    }
+}
+
+/// What a grammar accepts, computed the slow and obvious way: the positions at
+/// which `items` can end when they start at `from`.
+fn ends(
+    items: &[hl7_2::dictionary::Item],
+    segments: &[&str],
+    from: usize,
+) -> std::collections::BTreeSet<usize> {
+    use hl7_2::dictionary::Item;
+    let mut positions = std::collections::BTreeSet::from([from]);
+    for item in items {
+        let (required, repeats) = match item {
+            Item::Segment {
+                required, repeats, ..
+            }
+            | Item::Group {
+                required, repeats, ..
+            } => (*required, *repeats),
+        };
+        // One occurrence; a group occurrence must hold at least one segment.
+        let once = |start: usize| match item {
+            Item::Segment { name, .. } => (segments.get(start) == Some(&name.as_str()))
+                .then_some(start + 1)
+                .into_iter()
+                .collect::<std::collections::BTreeSet<_>>(),
+            Item::Group { items, .. } => ends(items, segments, start)
+                .into_iter()
+                .filter(|&end| end > start)
+                .collect(),
+        };
+        let mut next = std::collections::BTreeSet::new();
+        for &start in &positions {
+            let mut reached = once(start);
+            if repeats {
+                let mut frontier: Vec<usize> = reached.iter().copied().collect();
+                while let Some(again) = frontier.pop() {
+                    for end in once(again) {
+                        if reached.insert(end) {
+                            frontier.push(end);
+                        }
+                    }
+                }
+            }
+            next.extend(reached);
+            if !required {
+                next.insert(start);
+            }
+        }
+        positions = next;
+    }
+    positions
+}
+
+/// Every segment index in order, and no empty group.
+fn indices(layout: &[hl7_2::structure::Layout], found: &mut Vec<usize>) {
+    for entry in layout {
+        match entry {
+            hl7_2::structure::Layout::Segment(index) => found.push(*index),
+            hl7_2::structure::Layout::Group { items, .. } => {
+                let before = found.len();
+                indices(items, found);
+                assert!(found.len() > before, "an empty group");
+            }
+        }
+    }
+}
+
+fn items_over(
+    names: &[&str],
+    children: &[Vec<hl7_2::dictionary::Item>],
+) -> Vec<hl7_2::dictionary::Item> {
+    use hl7_2::dictionary::Item;
+    let mut items = Vec::new();
+    for (required, repeats) in [(false, false), (false, true), (true, false), (true, true)] {
+        for name in names {
+            items.push(Item::Segment {
+                name: (*name).to_string(),
+                required,
+                repeats,
+            });
+        }
+        for body in children {
+            items.push(Item::Group {
+                name: "G".to_string(),
+                required,
+                repeats,
+                items: body.clone(),
+            });
+        }
+    }
+    items
+}
+
+fn lists(items: &[hl7_2::dictionary::Item]) -> Vec<Vec<hl7_2::dictionary::Item>> {
+    let mut lists: Vec<Vec<_>> = items.iter().map(|item| vec![item.clone()]).collect();
+    for first in items {
+        for second in items {
+            lists.push(vec![first.clone(), second.clone()]);
+        }
+    }
+    lists
+}
+
+/// Each of `inner` alone, and each behind one of `leaves`.
+fn leaf_then(
+    leaves: &[hl7_2::dictionary::Item],
+    inner: &[hl7_2::dictionary::Item],
+) -> Vec<Vec<hl7_2::dictionary::Item>> {
+    let mut lists = Vec::new();
+    for item in inner {
+        lists.push(vec![item.clone()]);
+        for leaf in leaves {
+            lists.push(vec![leaf.clone(), item.clone()]);
+        }
+    }
+    lists
+}
+
+fn agrees(grammar: &[hl7_2::dictionary::Item], sequences: &[Vec<&str>]) {
+    for segments in sequences {
+        let expected = ends(grammar, segments, 0).contains(&segments.len());
+        let layout = hl7_2::structure::group(grammar, segments);
+        assert_eq!(layout.is_some(), expected, "{grammar:?} {segments:?}");
+        if let Some(layout) = layout {
+            let mut found = Vec::new();
+            indices(&layout, &mut found);
+            assert_eq!(found, (0..segments.len()).collect::<Vec<_>>());
+        }
+    }
+}
+
+#[test]
+fn the_structure_matcher_agrees_with_a_simple_one_on_every_small_grammar() {
+    let sequences = [
+        vec![],
+        vec!["A"],
+        vec!["B"],
+        vec!["A", "A"],
+        vec!["A", "B"],
+        vec!["B", "A"],
+        vec!["A", "A", "A"],
+        vec!["A", "B", "A"],
+    ];
+    // Two names, groups one deep.
+    let flat = items_over(&["A", "B"], &[]);
+    for second in items_over(&["A", "B"], &lists(&flat)) {
+        agrees(std::slice::from_ref(&second), &sequences);
+        for first in &flat {
+            agrees(&[first.clone(), second.clone()], &sequences);
+        }
+    }
+    // One name, groups two deep, behind an item that competes for it.
+    let leaves = items_over(&["A"], &[]);
+    let middle = items_over(&["A"], &lists(&leaves));
+    for deep in items_over(&[], &leaf_then(&leaves, &middle)) {
+        for first in &leaves {
+            agrees(&[first.clone(), deep.clone()], &sequences);
+        }
+    }
+}
+
+#[test]
+fn the_cli_takes_a_file_name_without_a_separator() {
+    let (status, output) = cli(&["--query", "MSH-10", "samples/oru_r01.hl7"], "");
+    assert_eq!((status, output.as_str()), (0, "MSG00042\n"));
+}
+
+#[test]
+fn edits_are_only_validated_in_strict_mode() {
+    let input = "MSH|^~\\&|A||||20260101||ACK^A01|1|P|2.5\rMSA|AA|1";
+    let (status, output) = cli(&["--set", "MSH-7=SECRET", "--er7"], input);
+    assert_eq!(status, 0);
+    assert!(output.contains("SECRET"));
+}
+
+#[test]
+fn a_new_segment_must_have_a_name_that_survives_the_wire() {
+    let wire = "MSH|^~\\&|A||||1||ADT^A01|9|P|2.5\rPID|1";
+    let mut message = hl7_2::parse(wire).unwrap();
+    for name in [
+        "",
+        "PI",
+        "PIDX",
+        "pid",
+        "1AB",
+        "P|D",
+        "P^D",
+        "PI\r",
+        "NTE|x\rMSH",
+        "ÄBC",
+    ] {
+        for refused in [
+            message.append_segment(name).map(|_| ()),
+            message.insert_segment(1, name).map(|_| ()),
+        ] {
+            assert!(
+                matches!(refused, Err(hl7_2::Error::UnwritablePath(_))),
+                "{name:?}"
+            );
+        }
+        assert_eq!(message.to_er7(), wire, "{name:?}");
+        let built = hl7_2::Builder::from_message(message.clone())
+            .segment(name)
+            .build();
+        assert!(built.is_err(), "{name:?}");
+    }
+    for name in ["NTE", "ZPD", "PV1", "MSH", "BHS", "FHS", "Z99"] {
+        assert!(message.append_segment(name).is_ok(), "{name}");
+    }
 }

@@ -217,9 +217,10 @@ crate's dependency list — see
 
 ```sh
 cargo +nightly fuzz run dictionary -- -max_total_time=60
+cargo +nightly fuzz run parse -- -max_total_time=60
 ```
 
-The target is `Dictionary::from_json`, schema mode's public entry point
+`parse` covers parsing, validation, and encoded writes. `dictionary` is `Dictionary::from_json`, schema mode's public entry point
 for a vendor's dialect file — the untrusted structured input `SECURITY.md`
 used to name as an open gap for this crate specifically. It asserts
 loading is **total** (any bytes produce a `Dictionary` or an `Error`,

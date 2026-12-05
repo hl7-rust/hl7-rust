@@ -122,7 +122,9 @@ impl From<xml::Error> for Hl7Error {
 /// contains is not an HL7 message: no segments, or a first segment that is
 /// not MSH.
 pub fn parse(xml_text: &str) -> Result<er7::Message, Hl7Error> {
-    let root = xml::parse(xml_text)?;
+    // One message per document (spec §5): reading only the first of several
+    // would drop the rest without a word.
+    let root = xml::parse_single(xml_text)?;
     reconstruct::reconstruct(&root)
 }
 

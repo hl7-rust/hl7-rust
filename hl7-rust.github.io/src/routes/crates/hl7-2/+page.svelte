@@ -31,7 +31,7 @@ assert_eq!(tree.find("XPN.1").unwrap().text(), "EVERYWOMAN");
 // Every node knows the path that reads it back.
 let second = tree.find_all("OBX").nth(1).unwrap();
 assert_eq!(second.path(), "OBX[2]");
-assert_eq!(message.get("OBX[2]-5.2")?.as_deref(), Some("Rh positive"));`;
+assert_eq!(message.get("OBX[2]-3.2")?.as_deref(), Some("HDL Cholesterol"));`;
 
   const schema = `let dictionary = hl7_2::Dictionary::from_json(r#"{
   "inherits": "2.5",
@@ -71,7 +71,7 @@ ADT_A01
 
   const modify = `let mut message = hl7_2::parse(text)?;
 message.set("PID-5.2", "EVELYN")?;      // escapes delimiters in the value
-message.append_segment("NTE");
+message.append_segment("NTE")?;
 message.set("NTE[2]-3", "Amended.")?;
 let er7 = message.to_er7();             // valid ER7, ready to send`;
 

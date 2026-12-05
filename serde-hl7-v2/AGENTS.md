@@ -107,6 +107,15 @@ anything crossing module boundaries or using a real sample goes in
 - **A `to_json_string` convenience**, or any format named in `src/`.
 - **Pulling in `serde_derive`**, or a third runtime dependency of any kind.
 
+## Fuzzing
+
+`fuzz/` is a cargo-fuzz workspace of its own, outside the main one
+([`spec/rust-fuzz`](../spec/rust-fuzz/index.md)).
+
+```sh
+cargo +nightly fuzz run deserialize -- -max_total_time=60
+```
+
 ---
 
 HL7®, and FHIR® are the registered trademarks of Health Level Seven International and their use of these trademarks does not constitute an endorsement by HL7.

@@ -513,3 +513,70 @@ fn require_order_fails_the_cli_only_when_order_would_be_lost() {
     assert!(run_cli(&["--flat"], TWO_OBSERVATIONS).status.success());
     assert!(!run_cli(&["--require-order"], "").status.success());
 }
+
+#[test]
+fn converting_with_the_order_check_agrees_with_the_two_calls() {
+    use hl7_2_from_er7_into_json::{
+        Options, convert_preserving_order, convert_with_options, preserves_segment_order,
+    };
+    let kept = "MSH|^~\\&|A||||1||ADT^A01|1|P|2.5\rPID|1";
+    let lost = "MSH|^~\\&|A||||1||ZZZ^Z01|1|P|2.5\rNTE|1\rPID|1\rNTE|2";
+    for message in [kept, lost] {
+        let options = Options::default();
+        let expected = preserves_segment_order(message, options)
+            .unwrap()
+            .then(|| convert_with_options(message, options).unwrap());
+        assert_eq!(
+            convert_preserving_order(message, options).unwrap(),
+            expected
+        );
+    }
+    assert!(
+        convert_preserving_order(lost, Options::default())
+            .unwrap()
+            .is_none()
+    );
+    assert!(convert_preserving_order("", Options::default()).is_err());
+}
+
+#[test]
+fn the_cli_takes_a_file_name_without_a_separator() {
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_hl7-2-from-er7-into-json"))
+        .arg("samples/oru_r01.hl7")
+        .stdin(std::process::Stdio::null())
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    assert!(!output.stdout.is_empty());
+}
+
+#[test]
+fn a_grouped_message_that_keeps_its_order_says_so() {
+    let message = "MSH|^~\\&|A||||1||ORU^R01|1|P|2.5\rPID|1\rOBR|1\rOBX|1\rNTE|1";
+    let json = hl7_2_from_er7_into_json::convert(message).unwrap();
+    assert!(json.contains("ORU_R01.OBSERVATION"), "{json}");
+    assert!(
+        hl7_2_from_er7_into_json::preserves_segment_order(message, Default::default()).unwrap()
+    );
+}
+
+#[test]
+fn a_group_one_level_deep_is_checked_for_order_too() {
+    let message = "MSH|^~\\&|A||||1||ADT^A01|1|P|2.5\rEVN|A01\rPID|1\rPV1|1\rPR1|1";
+    let json = hl7_2_from_er7_into_json::convert(message).unwrap();
+    assert!(json.contains("ADT_A01.PROCEDURE"), "{json}");
+    assert!(
+        hl7_2_from_er7_into_json::preserves_segment_order(message, Default::default()).unwrap()
+    );
+}
+
+#[test]
+fn a_segment_with_no_fields_is_an_empty_array() {
+    let message = "MSH|^~\\&|A||||1||ADT^A01|1|P|2.5\rEVN\rPID|\"\"\rZAA\rZAA|1";
+    let json = hl7_2_from_er7_into_json::convert(message).unwrap();
+    let compact: String = json.split_whitespace().collect();
+    assert!(compact.contains(r#""EVN":[]"#), "{compact}");
+    assert!(compact.contains(r#""ZAA":[[],{"#), "{compact}");
+    // The explicit null stays null.
+    assert!(compact.contains(r#""PID.1":null"#), "{compact}");
+}

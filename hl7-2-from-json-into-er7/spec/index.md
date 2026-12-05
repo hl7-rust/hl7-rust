@@ -74,6 +74,10 @@ coerced:
 | `true` / `false` | `"1"` / `"0"` |
 | object, array, `null` | the explicit HL7 null (§3.4) |
 
+That table is for field values and below. A segment key (no `.`) whose
+value is an empty array, or an empty array among its occurrences, is one
+segment with no fields.
+
 Anything that isn't well-formed JSON by this reader's rules — an unterminated
 string, a missing comma, trailing data after the top-level value — is
 `Hl7Error::Json`, the only category of failure this crate reports that

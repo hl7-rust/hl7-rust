@@ -162,14 +162,17 @@ the bounds on agentic release decisions are in
 Residual risks remain: crates.io artifacts have no project-provided signature or
 reproducible-build attestation, SBOMs are CI artifacts rather than release
 attachments, publishing uses a long-lived maintainer credential, and older
-history is unsigned. A signed tag authenticates the tagged source history; it
+history is unsigned. Signatures use Ed25519, which a large quantum computer
+could forge ([inventory](../post-quantum-cryptography/inventory.md)). A signed tag authenticates the tagged source history; it
 does not prove that a downloaded `.crate` was built from that tag.
 
 ## 7. Deployment checklist
 
 Before accepting untrusted traffic, a system embedding these crates should:
 
-1. authenticate and encrypt the connection outside the crate;
+1. authenticate and encrypt the connection outside the crate, with TLS 1.3
+   preferring `X25519MLKEM768` where data must stay secret for years
+   ([inventory](../post-quantum-cryptography/inventory.md#for-a-deployment-that-carries-messages));
 2. enforce complete-input byte limits, timeouts, concurrency limits, and rate
    limits before parsing;
 3. configure the MLLP incomplete-frame limit for the interface;

@@ -503,3 +503,16 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+mod map_key_tests {
+    use super::*;
+    use serde::de::{IntoDeserializer, value::Error};
+
+    #[test]
+    fn a_key_that_is_not_text_says_what_was_expected() {
+        let number: serde::de::value::U32Deserializer<Error> = 7_u32.into_deserializer();
+        let error = MapKey::deserialize(number).map(|key| key.0).unwrap_err();
+        assert!(error.to_string().contains("a field name"), "{error}");
+    }
+}

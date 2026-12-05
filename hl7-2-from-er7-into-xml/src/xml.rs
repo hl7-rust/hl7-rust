@@ -61,9 +61,45 @@ impl Node {
         if sub.is_null() {
             Node::leaf(name, er7::message::NULL)
         } else {
-            Node::leaf(name, &sub.value(separators))
+            Node::leaf(name, &leaf_text(&sub.value(separators), separators))
         }
     }
+}
+
+/// Spell decoded data so that it still reads as data. Text that is literally
+/// `""` would read as the explicit null, and XML cannot carry most control
+/// characters, so both are written as HL7 hex escapes using the message's own
+/// escape character.
+fn leaf_text(decoded: &str, separators: &Separators) -> String {
+    let mut out = String::with_capacity(decoded.len());
+    if decoded == er7::message::NULL {
+        er7::escape::Escape::Hex("2222").write_er7(&mut out, separators);
+        return out;
+    }
+    for c in decoded.chars() {
+        if is_forbidden_in_xml(c) {
+            er7::escape::Escape::Hex(&hex(c)).write_er7(&mut out, separators);
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// XML 1.0 §2.2 forbids the C0 controls other than TAB, LF, and CR, and the
+/// non-characters U+FFFE and U+FFFF, even as numeric character references.
+fn is_forbidden_in_xml(c: char) -> bool {
+    (u32::from(c) < 0x20 && !matches!(c, '\t' | '\n' | '\r'))
+        || matches!(c, '\u{fffe}' | '\u{ffff}')
+}
+
+/// The UTF-8 bytes of `c` as uppercase hexadecimal.
+fn hex(c: char) -> String {
+    let mut out = String::new();
+    for byte in c.encode_utf8(&mut [0; 4]).as_bytes() {
+        let _ = write!(out, "{byte:02X}");
+    }
+    out
 }
 
 /// Keep only characters that are safe in an XML element name **and** that
@@ -378,6 +414,15 @@ fn schema_leaf(name: &str, components: &[Component], separators: &Separators) ->
             text.push_str(&er7::escape::unescape(&sub.raw, separators));
         }
     }
+    // Only a lone raw `""` is the explicit null; any other spelling of the
+    // same two characters is data.
+    let is_null = matches!(
+        components,
+        [only] if matches!(only.subcomponents.as_slice(), [sub] if sub.is_null())
+    );
+    if !is_null {
+        text = leaf_text(&text, separators);
+    }
     Node {
         text: (!text.is_empty()).then_some(text),
         ..Node::group(name)
@@ -481,16 +526,10 @@ fn escape_xml(s: &str) -> String {
             '<' => out.push_str("&lt;"),
             '>' => out.push_str("&gt;"),
             '\r' => out.push_str("&#13;"),
-            '\t' | '\n' => out.push(c),
-            // XML 1.0 §2.2 forbids C0 controls other than TAB/LF/CR and the
-            // non-characters U+FFFE/U+FFFF even as numeric character references;
-            // re-encode them as HL7 hex escapes so output stays well-formed XML 1.0.
-            c if u32::from(c) < 0x20 || matches!(c, '\u{fffe}' | '\u{ffff}') => {
-                out.push_str("\\X");
-                for byte in c.encode_utf8(&mut [0; 4]).as_bytes() {
-                    let _ = write!(out, "{byte:02X}");
-                }
-                out.push('\\');
+            // Converted values arrive already spelled with the message's escape
+            // character; this keeps a hand-built `Node` well-formed too.
+            c if is_forbidden_in_xml(c) => {
+                let _ = write!(out, "\\X{}\\", hex(c));
             }
             _ => out.push(c),
         }

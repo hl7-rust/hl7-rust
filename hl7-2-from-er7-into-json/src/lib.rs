@@ -134,12 +134,30 @@ pub fn convert(er7_text: &str) -> Result<String, Hl7Error> {
 /// failing.
 pub fn convert_with_options(er7_text: &str, options: Options) -> Result<String, Hl7Error> {
     let (root_name, nodes) = message_nodes(er7_text, options.flat)?;
-    let root = json::Value::Object(vec![(root_name, json::nodes_to_object(&nodes))]);
-    Ok(if options.compact {
+    Ok(render(root_name, &nodes, options))
+}
+
+/// [`convert_with_options`], but only when the JSON keeps every segment in its
+/// original order: `None` otherwise. It answers
+/// [`preserves_segment_order`] and converts while parsing the message once.
+/// # Errors
+///
+/// The same [`Hl7Error`] as [`convert_with_options`].
+pub fn convert_preserving_order(
+    er7_text: &str,
+    options: Options,
+) -> Result<Option<String>, Hl7Error> {
+    let (root_name, nodes) = message_nodes(er7_text, options.flat)?;
+    Ok(segment_order_is_preserved(&nodes).then(|| render(root_name, &nodes, options)))
+}
+
+fn render(root_name: String, nodes: &[json::Node], options: Options) -> String {
+    let root = json::Value::Object(vec![(root_name, json::nodes_to_object(nodes))]);
+    if options.compact {
         json::render_compact(&root)
     } else {
         json::render_pretty(&root)
-    })
+    }
 }
 
 /// Whether converting `er7_text` with `options` keeps every segment in its

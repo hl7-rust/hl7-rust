@@ -27,7 +27,7 @@ toolchain the code in this workspace may assume.
 | ------------------------------------ | ------------------------------------------------------ |
 | `Cargo.toml` (`[workspace.package]`) | `rust-version = "1.(N-2)"`                             |
 | each member crate's `Cargo.toml`     | `rust-version.workspace = true`                        |
-| `.github/workflows/ci.yml`           | an `msrv` job pinning `dtolnay/rust-toolchain@1.(N-2)` |
+| `.github/workflows/ci.yml`           | an `msrv` job passing `toolchain: "1.(N-2)"`        |
 
 `rust-version` is the single source of truth inside the workspace: `cargo`
 refuses to build a crate with a toolchain older than it, and downstream

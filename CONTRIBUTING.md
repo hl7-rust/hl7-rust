@@ -82,6 +82,7 @@ RUSTDOCFLAGS="-W missing-docs -D warnings" \
                                           # every public item documented
 cargo +1.98 check --workspace --all-targets   # the MSRV floor
 ./bin/test-coverage                       # 100% of distinct source lines
+./bin/check-crypto                        # no unlisted cryptographic dependency
 ```
 
 The MSRV floor is current stable minus two releases, so the exact

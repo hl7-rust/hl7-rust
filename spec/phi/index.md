@@ -102,6 +102,10 @@ declared version in `detail` (a caller can edit MSH-12 after parsing), so
 the safe set is "kind, severity, position", not "every kind except these
 three".
 
+`serde-hl7-v2`'s `Message` deserialization is the exception to the tables
+above: its error is a Serde string, so it is written without message text
+(`serde-hl7-v2` spec §5).
+
 A sender controls all three strings, so a malformed or hostile message can
 place arbitrary text in them. Every other diagnostic kind reports a location
 and a description of the problem, not the content at that location. The
