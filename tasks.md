@@ -455,6 +455,23 @@ The audit's findings are fixed and released in the twelfth release. Left:
       plus the uncommitted audit fixes): 45 survivors cut to 11, all
       equivalent; score and list in `spec/mutation-testing/index.md`.
 
+### Thirteenth release (2026-12-05)
+
+- [x] Twelve crates published from commit `f2852ce` (CI and security green on
+      `main`), at the maintainer's direction; versions in `CHANGELOG.md`.
+      Dry run and manifest check passed first. Twelve signed tags pushed to
+      all four forges. Site deployed.
+- [x] PHI-handling changes (`serde-hl7-v2` error text, SOAP 403 faults):
+      privacy review approved by the maintainer before publishing.
+- [x] The maintainer approved using `hl7-2-derive` 0.3.0 before the two-day
+      `global-min-publish-age` had passed; set for those commands only, with
+      `--locked`.
+- [ ] The site's `deploy.yml` still uses actions by moving tag: audit item B4
+      pinned `.github/workflows/` only.
+- [ ] `hl7-2-derive`'s published README still says `hl7-2 = "0.4"`; fixed on
+      `main`, ships with its next release.
+- [ ] CodeFloe lacks some tags from before this release.
+
 ### Audit of 2026-12-03
 
 A third-party audit of `f6bb0c2`: eleven findings. All eleven were
