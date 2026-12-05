@@ -30,9 +30,11 @@ pub fn composite_components(dt: &str) -> Option<&'static [&'static str]> {
         "CQ" => &["NM", "CE"],
         "CWE" => &["ST", "ST", "ID", "ST", "ST", "ID", "ST", "ST", "ST"],
         "CX" => &["ST", "ST", "ID", "HD", "ID", "HD", "DT", "DT", "CWE", "CWE"],
+        "DDI" => &["NM", "MO", "NM"],
         "DLD" => &["IS", "TS"],
         "DLN" => &["ST", "IS", "DT"],
         "DR" => &["TS", "TS"],
+        "DTN" => &["IS", "NM"],
         "ED" => &["HD", "ID", "ID", "ID", "TX"],
         "EI" => &["ST", "IS", "ST", "ID"],
         "EIP" => &["EI", "EI"],
@@ -41,21 +43,31 @@ pub fn composite_components(dt: &str) -> Option<&'static [&'static str]> {
         "FC" => &["IS", "TS"],
         "FN" => &["ST", "ST", "ST", "ST", "ST"],
         "HD" => &["IS", "ST", "ID"],
+        "ICD" => &["IS", "ID", "TS"],
         "JCC" => &["IS", "IS", "TX"],
         "MO" => &["NM", "ID"],
         "MOC" => &["MO", "CE"],
+        "MOP" => &["ID", "NM", "ID"],
         "MSG" => &["ID", "ID", "ID"],
         "NDL" => &[
             "CNN", "TS", "TS", "IS", "IS", "IS", "HD", "IS", "IS", "IS", "IS",
         ],
+        "OCD" => &["CNE", "DT"],
         "OSD" => &[
             "ID", "ST", "IS", "ST", "IS", "ST", "NM", "ST", "ID", "ST", "ID",
         ],
+        "OSP" => &["CNE", "DT", "DT"],
         "PL" => &["IS", "IS", "IS", "HD", "IS", "IS", "IS", "IS", "ST", "EI"],
+        "PLN" => &["ST", "IS", "ST", "DT"],
         "PRL" => &["CE", "ST", "TX"],
         "PT" => &["ID", "ID"],
+        "PTA" => &["IS", "IS", "NM", "MOP"],
         "RI" => &["IS", "ST"],
+        "RMC" => &["IS", "IS", "NM", "MOP"],
         "RP" => &["ST", "HD", "ID", "ID"],
+        "RPT" => &[
+            "CWE", "ID", "NM", "NM", "NM", "IS", "ID", "ID", "NM", "IS", "GTS",
+        ],
         "SAD" => &["ST", "ST", "ST"],
         "SN" => &["ST", "NM", "ST", "NM"],
         "SPS" => &["CWE", "CWE", "TX", "CWE", "CWE", "CE", "CWE"],
@@ -63,6 +75,7 @@ pub fn composite_components(dt: &str) -> Option<&'static [&'static str]> {
             "CQ", "RI", "ST", "TS", "TS", "ST", "ST", "TX", "ID", "OSD", "CE", "NM",
         ],
         "TS" => &["DTM", "ID"],
+        "UVC" => &["CNE", "MO"],
         "VID" => &["ID", "CE", "CE"],
         "XAD" => &[
             "SAD", "ST", "ST", "ST", "ST", "ID", "ID", "ST", "IS", "IS", "ID", "DR", "TS", "TS",
@@ -87,25 +100,61 @@ pub fn composite_components(dt: &str) -> Option<&'static [&'static str]> {
 /// not in the table (including Z-segments), which then use generic names.
 /// The sentinel `"VAR"` marks OBX-5, whose type is given by OBX-2.
 #[must_use]
+#[expect(
+    clippy::too_many_lines,
+    reason = "a data table, one arm per segment, read against the standard"
+)]
 pub fn segment_fields(seg: &str) -> Option<&'static [&'static str]> {
     let v: &'static [&'static str] = match seg {
+        "ACC" => &[
+            "TS", "CE", "ST", "CE", "ID", "ID", "XCN", "ST", "ST", "ID", "XAD",
+        ],
         "AL1" => &["SI", "CE", "CE", "CE", "ST", "TS"],
         "BLG" => &["CCD", "ID", "CX", "CWE"],
+        "CTD" => &["CE", "XPN", "XAD", "PL", "XTN", "CE", "PLN"],
         "CTI" => &["EI", "CE", "CE"],
+        "DB1" => &["SI", "IS", "CX", "ID", "DT", "DT", "DT", "DT"],
         "DG1" => &[
             "SI", "ID", "CE", "ST", "TS", "IS", "CE", "CE", "ID", "NM", "XCN", "NM", "CP", "IS",
             "ID", "XCN", "IS", "ID", "TS", "XCN", "EI",
+        ],
+        "DRG" => &[
+            "CE", "TS", "ID", "IS", "CE", "NM", "CP", "IS", "CP", "ID", "IS",
         ],
         "DSC" => &["ST", "ID"],
         "ERR" => &[
             "ELD", "ERL", "CWE", "ID", "CWE", "ST", "TX", "TX", "IS", "CWE", "CWE", "XTN",
         ],
         "EVN" => &["ID", "TS", "TS", "IS", "XCN", "TS", "HD"],
+        "FT1" => &[
+            "SI", "ST", "ST", "DR", "TS", "IS", "CE", "ST", "ST", "NM", "CP", "CP", "CE", "CE",
+            "CP", "PL", "IS", "IS", "CE", "XCN", "XCN", "CP", "EI", "XCN", "CE", "CE", "CE", "CWE",
+            "CNE", "CX", "SI",
+        ],
+        "GT1" => &[
+            "SI", "CX", "XPN", "XPN", "XAD", "XTN", "XTN", "TS", "IS", "IS", "CE", "ST", "DT",
+            "DT", "NM", "XPN", "XAD", "XTN", "CX", "IS", "XON", "ID", "CE", "TS", "ID", "CE", "CP",
+            "NM", "CX", "CE", "DT", "DT", "IS", "IS", "CE", "CE", "IS", "CE", "ID", "IS", "CE",
+            "XPN", "CE", "CE", "XPN", "XTN", "CE", "IS", "ST", "JCC", "XON", "IS", "IS", "FC",
+            "CE", "ST", "IS",
+        ],
         "IN1" => &[
             "SI", "CE", "CX", "XON", "XAD", "XPN", "XTN", "ST", "XON", "CX", "XON", "DT", "DT",
             "AUI", "IS", "XPN", "CE", "TS", "XAD", "IS", "IS", "IS", "ST", "DT", "ST", "DT", "IS",
             "ST", "TS", "XCN", "IS", "IS", "NM", "NM", "IS", "ST", "CP", "CP", "NM", "CP", "CP",
             "CE", "IS", "XAD", "ST", "IS", "IS", "IS", "CX", "IS", "DT", "IS", "IS",
+        ],
+        "IN2" => &[
+            "CX", "ST", "XCN", "IS", "IS", "ST", "XPN", "ST", "XPN", "ST", "CE", "ST", "ST", "IS",
+            "IS", "IS", "DT", "ID", "ID", "ID", "ST", "XPN", "ST", "IS", "CX", "CX", "IS", "RMC",
+            "PTA", "DDI", "IS", "IS", "CE", "CE", "IS", "CE", "ID", "IS", "CE", "XPN", "CE", "CE",
+            "CE", "DT", "DT", "ST", "JCC", "IS", "XPN", "XTN", "IS", "XPN", "XTN", "IS", "DT",
+            "DT", "IS", "XTN", "IS", "IS", "CX", "CE", "XTN", "XTN", "CE", "ID", "ID", "ID", "XON",
+            "XON", "CE", "CE",
+        ],
+        "IN3" => &[
+            "SI", "CX", "XCN", "ID", "MOP", "TS", "TS", "XCN", "DT", "DT", "DTN", "CE", "TS",
+            "XCN", "ST", "XTN", "CE", "CE", "XTN", "ICD", "ST", "DT", "IS", "IS", "XCN",
         ],
         "MRG" => &["CX", "CX", "CX", "CX", "CX", "XPN", "CX"],
         "MSA" => &["ID", "ST", "ST", "NM", "ST", "CE"],
@@ -138,6 +187,7 @@ pub fn segment_fields(seg: &str) -> Option<&'static [&'static str]> {
             "IS", "IS", "XON", "XCN", "IS", "IS", "IS", "IS", "ID", "CX", "CE", "ID", "DT", "XON",
             "CE", "IS", "DT", "CX", "IS", "TS", "IS",
         ],
+        "PDA" => &["CE", "PL", "ID", "TS", "XCN", "ID", "DR", "XCN", "ID"],
         "PID" => &[
             "SI", "CX", "CX", "CX", "XPN", "XPN", "TS", "IS", "XPN", "CE", "XAD", "IS", "XTN",
             "XTN", "CE", "CE", "CE", "CX", "ST", "DLN", "CX", "CE", "ST", "ID", "NM", "CE", "CE",
@@ -168,6 +218,18 @@ pub fn segment_fields(seg: &str) -> Option<&'static [&'static str]> {
             "ST", "CWE", "CWE", "DR", "TS", "TS", "ID", "CWE", "CQ", "CWE", "CWE", "CWE", "NM",
             "CWE",
         ],
+        "TQ1" => &[
+            "SI", "CQ", "RPT", "TM", "CQ", "CQ", "TS", "TS", "CWE", "TX", "TX", "ID", "CQ", "NM",
+        ],
+        "TQ2" => &["SI", "ID", "EI", "EI", "EI", "ID", "ID", "CQ", "NM", "ID"],
+        "UB1" => &[
+            "SI", "NM", "NM", "NM", "NM", "NM", "IS", "NM", "NM", "UVC", "NM", "CE", "CE", "DT",
+            "DT", "OCD", "CE", "DT", "DT", "ST", "ST", "ST", "ST",
+        ],
+        "UB2" => &[
+            "SI", "ST", "IS", "ST", "ST", "UVC", "OCD", "OSP", "ST", "ST", "ST", "ST", "ST", "ST",
+            "ST", "ST", "NM",
+        ],
         _ => return None,
     };
     Some(v)
@@ -193,6 +255,14 @@ mod tests {
     }
 
     #[test]
+    fn types_the_segments_the_structures_name() {
+        assert_eq!(field_type("ACC", 2), Some("CE"));
+        assert_eq!(field_type("TQ1", 3), Some("RPT"));
+        assert_eq!(composite_components("RPT").map(<[_]>::len), Some(11));
+        assert_eq!(composite_components("UVC"), Some(&["CNE", "MO"][..]));
+    }
+
+    #[test]
     fn looks_up_composites() {
         let xpn = composite_components("XPN").unwrap();
         assert_eq!(xpn[0], "FN");
@@ -206,16 +276,19 @@ mod tests {
     #[test]
     fn every_declared_composite_and_segment_is_reachable() {
         for data_type in [
-            "AD", "AUI", "CCD", "CE", "CNE", "CNN", "CP", "CQ", "CWE", "CX", "DLD", "DLN", "DR",
-            "ED", "EI", "EIP", "ELD", "ERL", "FC", "FN", "HD", "JCC", "MO", "MOC", "MSG", "NDL",
-            "OSD", "PL", "PRL", "PT", "RI", "RP", "SAD", "SN", "SPS", "TQ", "TS", "VID", "XAD",
-            "XCN", "XON", "XPN", "XTN",
+            "AD", "AUI", "CCD", "CE", "CNE", "CNN", "CP", "CQ", "CWE", "CX", "DDI", "DLD", "DLN",
+            "DR", "DTN", "ED", "EI", "EIP", "ELD", "ERL", "FC", "FN", "HD", "ICD", "JCC", "MO",
+            "MOC", "MOP", "MSG", "NDL", "OCD", "OSD", "OSP", "PL", "PLN", "PRL", "PT", "PTA", "RI",
+            "RMC", "RP", "RPT", "SAD", "SN", "SPS", "TQ", "TS", "UVC", "VID", "XAD", "XCN", "XON",
+            "XPN", "XTN",
         ] {
             assert!(composite_components(data_type).is_some(), "{data_type}");
         }
         for segment in [
-            "AL1", "BLG", "CTI", "DG1", "DSC", "ERR", "EVN", "IN1", "MRG", "MSA", "MSH", "NK1",
-            "NTE", "OBR", "OBX", "ORC", "PD1", "PID", "PR1", "PV1", "PV2", "ROL", "SFT", "SPM",
+            "ACC", "AL1", "BLG", "CTD", "CTI", "DB1", "DG1", "DRG", "DSC", "ERR", "EVN", "FT1",
+            "GT1", "IN1", "IN2", "IN3", "MRG", "MSA", "MSH", "NK1", "NTE", "OBR", "OBX", "ORC",
+            "PD1", "PDA", "PID", "PR1", "PV1", "PV2", "ROL", "SFT", "SPM", "TQ1", "TQ2", "UB1",
+            "UB2",
         ] {
             assert!(segment_fields(segment).is_some(), "{segment}");
         }

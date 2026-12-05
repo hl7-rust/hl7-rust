@@ -18,6 +18,18 @@ The full release runbook — the inter-crate version-requirement check, the
 tag-and-sign step, and who may decide a release is warranted — is
 [`spec/release-process/index.md`](spec/release-process/index.md).
 
+## Unreleased
+
+- `hl7-2`, `hl7-2-from-er7-into-json`, and so `hl7-2-from-er7-into-xml`: the
+  v2.5 tables now define ACC, CTD, DB1, DRG, FT1, GT1, IN2, IN3, PDA, TQ1,
+  TQ2, UB1, and UB2. **Output changes** for messages carrying them: keys and
+  element names use data types (`CE.1`) instead of positions (`ACC.2.1`).
+  Validation no longer warns that these segments are unknown, and checks their
+  `SI`, `NM`, `DT`, `TM`, and `DTM` values, so strict mode can refuse a
+  message it accepted before. The types come from a third-party dictionary
+  and are not checked against HL7®'s schemas
+  ([provenance](spec/schema-data-provenance/index.md)).
+
 ## 2026-12-05, thirteenth release
 
 Fixes from the 2026-12-03 audit and the open items of the 2026-11-30 audit.

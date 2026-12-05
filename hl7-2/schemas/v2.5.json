@@ -86,6 +86,11 @@
       "CWE",
       "CWE"
     ],
+    "DDI": [
+      "NM",
+      "MO",
+      "NM"
+    ],
     "DLD": [
       "IS",
       "TS"
@@ -98,6 +103,10 @@
     "DR": [
       "TS",
       "TS"
+    ],
+    "DTN": [
+      "IS",
+      "NM"
     ],
     "ED": [
       "HD",
@@ -146,6 +155,11 @@
       "ST",
       "ID"
     ],
+    "ICD": [
+      "IS",
+      "ID",
+      "TS"
+    ],
     "JCC": [
       "IS",
       "IS",
@@ -158,6 +172,11 @@
     "MOC": [
       "MO",
       "CE"
+    ],
+    "MOP": [
+      "ID",
+      "NM",
+      "ID"
     ],
     "MSG": [
       "ID",
@@ -177,6 +196,10 @@
       "IS",
       "IS"
     ],
+    "OCD": [
+      "CNE",
+      "DT"
+    ],
     "OSD": [
       "ID",
       "ST",
@@ -190,6 +213,11 @@
       "ST",
       "ID"
     ],
+    "OSP": [
+      "CNE",
+      "DT",
+      "DT"
+    ],
     "PL": [
       "IS",
       "IS",
@@ -202,6 +230,12 @@
       "ST",
       "EI"
     ],
+    "PLN": [
+      "ST",
+      "IS",
+      "ST",
+      "DT"
+    ],
     "PRL": [
       "CE",
       "ST",
@@ -211,15 +245,40 @@
       "ID",
       "ID"
     ],
+    "PTA": [
+      "IS",
+      "IS",
+      "NM",
+      "MOP"
+    ],
     "RI": [
       "IS",
       "ST"
+    ],
+    "RMC": [
+      "IS",
+      "IS",
+      "NM",
+      "MOP"
     ],
     "RP": [
       "ST",
       "HD",
       "ID",
       "ID"
+    ],
+    "RPT": [
+      "CWE",
+      "ID",
+      "NM",
+      "NM",
+      "NM",
+      "IS",
+      "ID",
+      "ID",
+      "NM",
+      "IS",
+      "GTS"
     ],
     "SAD": [
       "ST",
@@ -258,6 +317,10 @@
     "TS": [
       "DTM",
       "ID"
+    ],
+    "UVC": [
+      "CNE",
+      "MO"
     ],
     "VID": [
       "ID",
@@ -349,6 +412,19 @@
     ]
   },
   "segments": {
+    "ACC": [
+      "TS",
+      "CE",
+      "ST",
+      "CE",
+      "ID",
+      "ID",
+      "XCN",
+      "ST",
+      "ST",
+      "ID",
+      "XAD"
+    ],
     "AL1": [
       "SI",
       "CE",
@@ -363,10 +439,29 @@
       "CX",
       "CWE"
     ],
+    "CTD": [
+      "CE",
+      "XPN",
+      "XAD",
+      "PL",
+      "XTN",
+      "CE",
+      "PLN"
+    ],
     "CTI": [
       "EI",
       "CE",
       "CE"
+    ],
+    "DB1": [
+      "SI",
+      "IS",
+      "CX",
+      "ID",
+      "DT",
+      "DT",
+      "DT",
+      "DT"
     ],
     "DG1": [
       "SI",
@@ -390,6 +485,19 @@
       "TS",
       "XCN",
       "EI"
+    ],
+    "DRG": [
+      "CE",
+      "TS",
+      "ID",
+      "IS",
+      "CE",
+      "NM",
+      "CP",
+      "IS",
+      "CP",
+      "ID",
+      "IS"
     ],
     "DSC": [
       "ST",
@@ -417,6 +525,98 @@
       "XCN",
       "TS",
       "HD"
+    ],
+    "FT1": [
+      "SI",
+      "ST",
+      "ST",
+      "DR",
+      "TS",
+      "IS",
+      "CE",
+      "ST",
+      "ST",
+      "NM",
+      "CP",
+      "CP",
+      "CE",
+      "CE",
+      "CP",
+      "PL",
+      "IS",
+      "IS",
+      "CE",
+      "XCN",
+      "XCN",
+      "CP",
+      "EI",
+      "XCN",
+      "CE",
+      "CE",
+      "CE",
+      "CWE",
+      "CNE",
+      "CX",
+      "SI"
+    ],
+    "GT1": [
+      "SI",
+      "CX",
+      "XPN",
+      "XPN",
+      "XAD",
+      "XTN",
+      "XTN",
+      "TS",
+      "IS",
+      "IS",
+      "CE",
+      "ST",
+      "DT",
+      "DT",
+      "NM",
+      "XPN",
+      "XAD",
+      "XTN",
+      "CX",
+      "IS",
+      "XON",
+      "ID",
+      "CE",
+      "TS",
+      "ID",
+      "CE",
+      "CP",
+      "NM",
+      "CX",
+      "CE",
+      "DT",
+      "DT",
+      "IS",
+      "IS",
+      "CE",
+      "CE",
+      "IS",
+      "CE",
+      "ID",
+      "IS",
+      "CE",
+      "XPN",
+      "CE",
+      "CE",
+      "XPN",
+      "XTN",
+      "CE",
+      "IS",
+      "ST",
+      "JCC",
+      "XON",
+      "IS",
+      "IS",
+      "FC",
+      "CE",
+      "ST",
+      "IS"
     ],
     "IN1": [
       "SI",
@@ -472,6 +672,107 @@
       "DT",
       "IS",
       "IS"
+    ],
+    "IN2": [
+      "CX",
+      "ST",
+      "XCN",
+      "IS",
+      "IS",
+      "ST",
+      "XPN",
+      "ST",
+      "XPN",
+      "ST",
+      "CE",
+      "ST",
+      "ST",
+      "IS",
+      "IS",
+      "IS",
+      "DT",
+      "ID",
+      "ID",
+      "ID",
+      "ST",
+      "XPN",
+      "ST",
+      "IS",
+      "CX",
+      "CX",
+      "IS",
+      "RMC",
+      "PTA",
+      "DDI",
+      "IS",
+      "IS",
+      "CE",
+      "CE",
+      "IS",
+      "CE",
+      "ID",
+      "IS",
+      "CE",
+      "XPN",
+      "CE",
+      "CE",
+      "CE",
+      "DT",
+      "DT",
+      "ST",
+      "JCC",
+      "IS",
+      "XPN",
+      "XTN",
+      "IS",
+      "XPN",
+      "XTN",
+      "IS",
+      "DT",
+      "DT",
+      "IS",
+      "XTN",
+      "IS",
+      "IS",
+      "CX",
+      "CE",
+      "XTN",
+      "XTN",
+      "CE",
+      "ID",
+      "ID",
+      "ID",
+      "XON",
+      "XON",
+      "CE",
+      "CE"
+    ],
+    "IN3": [
+      "SI",
+      "CX",
+      "XCN",
+      "ID",
+      "MOP",
+      "TS",
+      "TS",
+      "XCN",
+      "DT",
+      "DT",
+      "DTN",
+      "CE",
+      "TS",
+      "XCN",
+      "ST",
+      "XTN",
+      "CE",
+      "CE",
+      "XTN",
+      "ICD",
+      "ST",
+      "DT",
+      "IS",
+      "IS",
+      "XCN"
     ],
     "MRG": [
       "CX",
@@ -688,6 +989,17 @@
       "IS",
       "TS",
       "IS"
+    ],
+    "PDA": [
+      "CE",
+      "PL",
+      "ID",
+      "TS",
+      "XCN",
+      "ID",
+      "DR",
+      "XCN",
+      "ID"
     ],
     "PID": [
       "SI",
@@ -906,6 +1218,78 @@
       "CWE",
       "NM",
       "CWE"
+    ],
+    "TQ1": [
+      "SI",
+      "CQ",
+      "RPT",
+      "TM",
+      "CQ",
+      "CQ",
+      "TS",
+      "TS",
+      "CWE",
+      "TX",
+      "TX",
+      "ID",
+      "CQ",
+      "NM"
+    ],
+    "TQ2": [
+      "SI",
+      "ID",
+      "EI",
+      "EI",
+      "EI",
+      "ID",
+      "ID",
+      "CQ",
+      "NM",
+      "ID"
+    ],
+    "UB1": [
+      "SI",
+      "NM",
+      "NM",
+      "NM",
+      "NM",
+      "NM",
+      "IS",
+      "NM",
+      "NM",
+      "UVC",
+      "NM",
+      "CE",
+      "CE",
+      "DT",
+      "DT",
+      "OCD",
+      "CE",
+      "DT",
+      "DT",
+      "ST",
+      "ST",
+      "ST",
+      "ST"
+    ],
+    "UB2": [
+      "SI",
+      "ST",
+      "IS",
+      "ST",
+      "ST",
+      "UVC",
+      "OCD",
+      "OSP",
+      "ST",
+      "ST",
+      "ST",
+      "ST",
+      "ST",
+      "ST",
+      "ST",
+      "ST",
+      "NM"
     ]
   },
   "aliases": {

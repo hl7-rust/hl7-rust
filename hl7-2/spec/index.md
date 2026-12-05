@@ -249,14 +249,20 @@ base release's file.
 conversion crates ship, covering the common segments, composite data types,
 and the four structures ACK, ADT_A01, ORM_O01, ORU_R01.
 
+ACC, CTD, DB1, DRG, FT1, GT1, IN2, IN3, PDA, TQ1, TQ2, UB1, and UB2, with the
+composite types they need, were added from a third-party dictionary and are
+**not checked against HL7's schemas**
+([`spec/schema-data-provenance/index.md`](../../spec/schema-data-provenance/index.md)).
+Releases older than a segment, by the same source, remove it.
+
 **Every other release is a delta of v2.5 covering the differences this
 crate models today, and inherits the rest.** What is modelled:
 
 | release | modelled differences from v2.5 |
 |---|---|
-| 2.1, 2.2, 2.3 | MSH-9 has no message-structure component; MSH-12 is a plain `ID`; `ERR` is the one-field form; no `SFT`, no `SPM`; the pre-2.5 `ACK` structure |
-| 2.3.1 | `ERR` one-field form; no `SFT`, no `SPM`; pre-2.5 `ACK`. MSH-9.3 and the `VID` composite arrived here, so both are inherited |
-| 2.4 | `ERR` one-field form; no `SFT`, no `SPM`; pre-2.5 `ACK` |
+| 2.1, 2.2, 2.3 | MSH-9 has no message-structure component; MSH-12 is a plain `ID`; `ERR` is the one-field form; no `SFT`, no `SPM`, no `TQ1`/`TQ2`, no `PDA`; 2.2 also no `CTD`, `DB1`, `DRG`; 2.1 also no `CTD`, `DB1`, `DRG`, `IN2`, `IN3`, `UB2`; the pre-2.5 `ACK` structure |
+| 2.3.1 | `ERR` one-field form; no `SFT`, no `SPM`, no `TQ1`/`TQ2`, no `PDA`; pre-2.5 `ACK`. MSH-9.3 and the `VID` composite arrived here, so both are inherited |
+| 2.4 | `ERR` one-field form; no `SFT`, no `SPM`, no `TQ1`/`TQ2`; pre-2.5 `ACK` |
 | 2.5.1 | nothing this crate models changed |
 | 2.6 | MSH-7 becomes a scalar `DTM` (§8) |
 | 2.7, 2.8, 2.9 | MSH-7 remains `DTM`. The `TS` composite is withdrawn, so other fields inherited as `TS` no longer expand into named components. |

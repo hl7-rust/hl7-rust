@@ -303,6 +303,55 @@ fn a_release_difference_changes_how_a_field_reads() {
 }
 
 #[test]
+fn the_segments_added_to_v2_5_are_typed_and_follow_the_release() {
+    const ADDED: [&str; 13] = [
+        "ACC", "CTD", "DB1", "DRG", "FT1", "GT1", "IN2", "IN3", "PDA", "TQ1", "TQ2", "UB1", "UB2",
+    ];
+    let header = "MSH|^~\\&|A||||20260814||ACK^A01|1|P|";
+    let message = hl7_2::parse(&format!("{header}2.5\rACC|20260101|C^Fall")).unwrap();
+    assert_eq!(message.type_of("ACC-2").unwrap().as_deref(), Some("CE"));
+    let dictionary = message.dictionary();
+    for name in ADDED {
+        let fields = dictionary.segment_fields(name).unwrap();
+        for number in 1..=fields.len() {
+            let data_type = dictionary.field_type(name, number).unwrap();
+            // Every composite a new segment names has its components.
+            let primitive = ["DT", "DTM", "ID", "IS", "NM", "SI", "ST", "TM", "TX"];
+            assert!(
+                primitive.contains(&data_type) || dictionary.is_composite(data_type),
+                "{name}-{number}: {data_type}"
+            );
+        }
+    }
+    // Releases older than a segment do not define it.
+    for (version, absent) in [
+        (Version::V2_4, &["TQ1", "TQ2"][..]),
+        (Version::V2_3_1, &["TQ1", "TQ2", "PDA"][..]),
+        (Version::V2_3, &["TQ1", "TQ2", "PDA"][..]),
+        (
+            Version::V2_2,
+            &["TQ1", "TQ2", "PDA", "CTD", "DB1", "DRG"][..],
+        ),
+        (
+            Version::V2_1,
+            &[
+                "TQ1", "TQ2", "PDA", "CTD", "DB1", "DRG", "IN2", "IN3", "UB2",
+            ][..],
+        ),
+    ] {
+        let options = Options::new().with_version(version);
+        let old = hl7_2::parse_with_options(&format!("{header}2.5"), &options).unwrap();
+        for name in ADDED {
+            assert_eq!(
+                old.dictionary().segment_fields(name).is_none(),
+                absent.contains(&name),
+                "{version:?} {name}"
+            );
+        }
+    }
+}
+
+#[test]
 fn reading_modifying_and_writing_round_trips() {
     let message = hl7_2::parse(ORU).unwrap();
     assert_eq!(message.to_er7(), ORU, "an untouched message is unchanged");

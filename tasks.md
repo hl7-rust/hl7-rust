@@ -562,12 +562,25 @@ Low:
 - [x] **B5. An empty segment converted to JSON `null`.** Fixed 2026-12-05
       (maintainer chose `[]`); the reverse converter reads `[]` back. Release
       the reverse converter first or together.
-- [ ] **B6. `v2.5.json` structures name 13 segments it does not define:**
-      `ACC`, `CTD`, `DB1`, `DRG`, `FT1`, `GT1`, `IN2`, `IN3`, `PDA`,
-      `TQ1`, `TQ2`, `UB1`, `UB2`. Needs HL7's v2.5 XML schemas; do not write
-      field types from memory. 2026-12-05: hl7.org returned empty HTTP 202
-      responses to automated fetches, so the maintainer downloads them in a
-      browser, after reading the license terms for derived data.
+- [x] **B6. `v2.5.json` structures named 13 segments it did not define.**
+      Added 2026-12-05 from `fernandojsg/hl7-dictionary` (maintainer's
+      decision), not checked against HL7's schemas: see B10. Not yet released.
+- [ ] **B10. Check the v2.5 types against HL7's v2.5 XML schemas** (maintainer
+      downloads them, after reading the license terms). Check the 13 added
+      segments and 11 composites, and these differences from hl7-dictionary,
+      ours/theirs. Change nothing on that dictionary's word alone.
+      Fields:
+      AL1-6 TS/DT, DG1-10 NM/IS, DG1-11 XCN/CE, DG1-14 IS/ST, DG1-20 XCN/EI,
+      DG1-21 EI/ID, IN1-22 IS/ST, IN1-23 ST/ID, IN1-25 ST/ID, IN1-52 IS/ST,
+      MRG-6 XPN/CX, MRG-7 CX/XPN, MSA-5 ST/ID, NK1-17 CE/IS, NK1-25 ST/CE,
+      NK1-35 IS/CE, NK1-36 ST/IS, NK1-37 IS/ST, NK1-39 CWE/IS, ORC-27 CWE/TS,
+      PD1-18 CX/DT, PD1-20 TS/IS, PID-32 ID/IS, PID-37 CE/ST, PID-38 ST/CE,
+      PID-39 CE/CWE, PR1-8 IS/XCN, PR1-9 NM/IS, PR1-10 XCN/NM, PR1-14 NM/ID,
+      PR1-18 IS/CE, PR1-20 CE/ID, PV2-28 TS/DT, PV2-41 IS/CE, PV2-42 IS/CE,
+      PV2-44 TS/IS, PV2-45 XCN/CE, PV2-46 TS/DT, PV2-49 TS/IS, ROL-10 XAD/CE,
+      ROL-11 XTN/XAD, SPM-22 CQ/CWE, SPM-25 CWE/CQ
+      Field counts, ours/theirs: OBR 50/49, ORC 31/30, ROL 11/12, SPM 27/29.
+      Composite components differ: AD, CNN, PL, SPS, XCN, XON.
 - [x] **B7. SOAP details.** Fixed 2026-12-05 (maintainer): `faultcode` is
       written `soapenv:…`; `hl7-3-soap` gains `success_with_root` and
       `control_id_root`. `success` still writes no `root`.

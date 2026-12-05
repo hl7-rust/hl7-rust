@@ -1,5 +1,8 @@
 {
   "version": "2.3.1",
   "description": "HL7 v2.3.1 as a delta of v2.4. This is the release that introduced MSH-9.3, the message structure, and the VID composite in MSH-12; ERR is still the one-field form and there is no SFT or SPM.",
-  "inherits": "2.4"
+  "inherits": "2.4",
+  "segments": {
+    "PDA": null
+  }
 }

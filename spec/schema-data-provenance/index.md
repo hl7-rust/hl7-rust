@@ -16,6 +16,7 @@ chain or licensing risk needs the whole chain, not the most recent link.
 ## Contents
 
 - [The short answer](#the-short-answer)
+- [Added from hl7-dictionary](#added-from-hl7-dictionary)
 - [The chain, oldest first](#the-chain-oldest-first)
 - [Where the trail ends, and why that is stated rather than hidden](#where-the-trail-ends-and-why-that-is-stated-rather-than-hidden)
 - [What this data is, legally](#what-this-data-is-legally)
@@ -23,6 +24,10 @@ chain or licensing risk needs the whole chain, not the most recent link.
 - [What would close the gap](#what-would-close-the-gap)
 
 ## The short answer
+
+**One later addition came from a third-party project**: see
+[Added from hl7-dictionary](#added-from-hl7-dictionary). The rest of this
+paragraph and the chain below describe everything else.
 
 **No file from HL7® International is vendored anywhere in this
 workspace — not an XSD, not a table, not a copy of the standard.** The
@@ -39,6 +44,25 @@ are a different thing entirely and are not part of this question: they are
 original, synthetic stand-ins written to exercise the converter in tests,
 explicitly labeled as such in their own header comments, and contain no HL7®
 content at all — see [Terms](#terms).
+
+## Added from hl7-dictionary
+
+2026-12-05, by the maintainer's decision. The structures in `v2.5.json` named
+13 segments it did not define. Their field data types, and the component data
+types of the 11 composites they need, were taken from
+<https://github.com/fernandojsg/hl7-dictionary> (commit `ccdca7e`, dated
+2015-09-05, MIT), read as data without running its code. Segment and composite
+names are listed in `hl7-2/THIRD-PARTY-NOTICES.md`, which carries its notice.
+No descriptions, lengths, tables, or structures were taken. Which segments each
+release before 2.5 removes follows the same source.
+
+What this does not establish:
+
+- **Origin.** Its README and license do not say where its data came from. Its
+  MIT license covers its author's work, not any right HL7® may have.
+- **Accuracy.** Nothing taken has been checked against HL7's schemas. Where it
+  and this project both define a v2.5 field, 464 of 508 types agreed; the
+  differences are listed in [`tasks.md`](../../tasks.md), and none was changed.
 
 ## The chain, oldest first
 

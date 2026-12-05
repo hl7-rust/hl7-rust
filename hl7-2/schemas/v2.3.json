@@ -9,6 +9,7 @@
     ]
   },
   "segments": {
+    "PDA": null,
     "MSH": {
       "12": "ID"
     }

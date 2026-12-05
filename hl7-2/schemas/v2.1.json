@@ -9,6 +9,13 @@
     ]
   },
   "segments": {
+    "CTD": null,
+    "DB1": null,
+    "DRG": null,
+    "IN2": null,
+    "IN3": null,
+    "PDA": null,
+    "UB2": null,
     "MSH": {
       "12": "ID"
     }

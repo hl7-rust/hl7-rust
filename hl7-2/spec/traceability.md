@@ -17,6 +17,7 @@ shrink to a minimal failing case) in `tests/main/properties.rs`; derive tests in
 | 3.2 | list replaces, object overrides positions | `dictionary::tests::a_sparse_delta_restates_one_position_and_keeps_the_rest` |
 | 3.3 | `inherits`: replace, remove, inherit | `dictionary::tests::a_delta_adds_removes_and_inherits`, `dictionary::tests::layering_over_an_explicit_base_ignores_inherits` |
 | 3.4 | every bundled release loads and reads | `version::tests::bundled_dictionaries_all_load`, `integration::every_bundled_release_reads_a_message_that_declares_it`, `integration::a_release_difference_changes_how_a_field_reads` |
+| 3.4 | the added v2.5 segments are typed and follow the release | `integration::the_segments_added_to_v2_5_are_typed_and_follow_the_release` |
 | 3.4, 8 | MSH-7 changes from TS to DTM | `integration::message_timestamp_follows_the_declared_release` |
 | 3.5 | release choice and nearest-older fallback | `version::tests::falls_back_to_the_nearest_older_release`, `message::tests::reads_the_version_from_msh_12`, `message::tests::rejects_an_absent_empty_or_unreadable_msh_12`, `tests::forcing_a_version_overrides_the_header`, `integration::rejects_malformed_release_numbers_before_selecting_a_dictionary` |
 | 4.1 | structure ID, aliases, MSH-9.3 | `message::tests::reads_version_and_structure_off_the_header` |

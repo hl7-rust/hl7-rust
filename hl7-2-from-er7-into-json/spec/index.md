@@ -176,7 +176,10 @@ hand-carrying:
 
 - `segment_fields(seg)` — the ordered field data types for a known segment
   (MSH, SFT, EVN, PID, PD1, NK1, PV1, PV2, ROL, DG1, PR1, ORC, OBR, OBX,
-  NTE, AL1, IN1, MRG, MSA, ERR, DSC, BLG, CTI, SPM).
+  NTE, AL1, IN1, MRG, MSA, ERR, DSC, BLG, CTI, SPM, ACC, CTD, DB1, DRG,
+  FT1, GT1, IN2, IN3, PDA, TQ1, TQ2, UB1, UB2). The last thirteen are not
+  checked against HL7's schemas
+  (`spec/schema-data-provenance/index.md`); `types::tests::types_the_segments_the_structures_name`.
 - `composite_components(dt)` — the ordered component data types for a known
   composite type (CX, XPN, XCN, XAD, CE, CWE, EI, HD, TS, MSG, PT, VID, SN,
   …). Anything absent is primitive (ST, ID, IS, NM, SI, DT, DTM, TX, FT,
