@@ -565,6 +565,8 @@ Low:
 - [x] **B6. `v2.5.json` structures named 13 segments it did not define.**
       Added 2026-12-05 from `fernandojsg/hl7-dictionary` (maintainer's
       decision), not checked against HL7's schemas: see B10. Not yet released.
+      Privacy review of `6d8b4cd` approved by the maintainer, 2026-12-05; it
+      covers that commit only, and is not approval to publish.
 - [ ] **B10. Check the v2.5 types against HL7's v2.5 XML schemas** (maintainer
       downloads them, after reading the license terms). Check the 13 added
       segments and 11 composites, and these differences from hl7-dictionary,

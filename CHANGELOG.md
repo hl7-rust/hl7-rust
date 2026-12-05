@@ -18,8 +18,25 @@ The full release runbook — the inter-crate version-requirement check, the
 tag-and-sign step, and who may decide a release is warranted — is
 [`spec/release-process/index.md`](spec/release-process/index.md).
 
-## Unreleased
+## 2026-12-05, fourteenth release
 
+Thirteen more v2.5 segments are typed. Output and validation change for
+messages that carry them.
+
+| Crate | Version |
+|---|---|
+| `hl7` | 0.5.0 |
+| `hl7-2` | 0.6.0 |
+| `hl7-2-from-er7-into-json` | 0.8.0 |
+| `hl7-2-from-er7-into-xml` | 0.10.0 |
+| `hl7-2-mllp` | 0.5.0 |
+| `serde-hl7` | 0.4.0 |
+| `serde-hl7-v2` | 0.4.0 |
+
+### Changed
+
+- `hl7`, `hl7-2-mllp`, `serde-hl7`, `serde-hl7-v2`: require `hl7-2` 0.6.
+  Their public APIs carry its types, so each takes a minor bump.
 - `hl7-2`, `hl7-2-from-er7-into-json`, and so `hl7-2-from-er7-into-xml`: the
   v2.5 tables now define ACC, CTD, DB1, DRG, FT1, GT1, IN2, IN3, PDA, TQ1,
   TQ2, UB1, and UB2. **Output changes** for messages carrying them: keys and

@@ -203,8 +203,8 @@ behavior underneath belongs against the crate.
 
 ## Tell us what your messages contain
 
-The bound on this project is not effort, it is knowledge: it models 24
-segments, 42 composite data types, and 4 message structures, and the gap
+The bound on this project is not effort, it is knowledge: it models 37
+segments, 54 composite data types, and 4 message structures, and the gap
 between that and your feed is invisible from here. Nobody can guess which
 vendor sends which segment.
 

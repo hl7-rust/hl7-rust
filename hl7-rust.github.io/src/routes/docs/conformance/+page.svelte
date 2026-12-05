@@ -18,17 +18,17 @@
   const spec = `${REPO}/blob/main/spec/conformance/index.md`;
 
   const segments =
-    'AL1 BLG CTI DG1 DSC ERR EVN IN1 MRG MSA MSH NK1 NTE OBR OBX ORC PD1 PID PR1 PV1 PV2 ROL SFT SPM';
+    'ACC AL1 BLG CTD CTI DB1 DG1 DRG DSC ERR EVN FT1 GT1 IN1 IN2 IN3 MRG MSA MSH NK1 NTE OBR OBX ORC PD1 PDA PID PR1 PV1 PV2 ROL SFT SPM TQ1 TQ2 UB1 UB2';
   const types =
-    'AD AUI CCD CE CNE CNN CP CQ CWE CX DLD DLN DR ED EI EIP ELD ERL FC FN HD JCC MO MOC MSG NDL PL PRL PT RI RP SAD SN SPS TQ TS VID XAD XCN XON XPN XTN';
+    'AD AUI CCD CE CNE CNN CP CQ CWE CX DDI DLD DLN DR DTN ED EI EIP ELD ERL FC FN HD ICD JCC MO MOC MOP MSG NDL OCD OSD OSP PL PLN PRL PT PTA RI RMC RP RPT SAD SN SPS TQ TS UVC VID XAD XCN XON XPN XTN';
 
   const outside = [
-    { input: 'A segment not in the 24', result: 'Parses; fields read positionally; SegmentUnknown warning' },
+    { input: 'A segment not in the 37', result: 'Parses; fields read positionally; SegmentUnknown warning' },
     { input: 'A Z-segment', result: 'Parses; no warning at all — a local extension is the site’s business' },
     { input: 'A field past the end of a known segment', result: 'Parses; reads positionally; FieldUnknown warning' },
     { input: 'A component past the end of a known type', result: 'Parses; reads positionally; ComponentUnknown warning' },
     { input: 'A message structure not in the 4', result: 'Parses; reads as a flat segment list; StructureUnknown warning' },
-    { input: 'A data type not in the 42', result: 'Treated as primitive: the value is a scalar' }
+    { input: 'A data type not in the 54', result: 'Treated as primitive: the value is a scalar' }
   ];
 
   const evaluate = `# 1. What does it name, and what does it miss?
@@ -61,7 +61,7 @@ hl7-v2 --check redacted-sample.hl7`;
     rejecting nothing. What varies by release, and what the dictionary bounds, is how much of the
     message it can <em>name</em>: which fields it knows the data type of, which segments it can
     check against a structure, and which values it can validate. It ships a complete v2.5
-    dictionary of 24 segments, 42 composite data types, and 4 message structures, and models the
+    dictionary of 37 segments, 54 composite data types, and 4 message structures, and models the
     other thirteen releases as deltas of it.
   </p>
   <p>
@@ -100,9 +100,14 @@ hl7-v2 --check redacted-sample.hl7`;
     <a href="/docs/versions/">Versions and compatibility</a> for what each release restates. The
     base covers:
   </p>
-  <p><strong>24 segments</strong></p>
+  <p><strong>37 segments</strong></p>
   <CodeSample language="segments" code={segments} />
-  <p><strong>42 composite data types</strong></p>
+  <p>
+    The types of ACC, CTD, DB1, DRG, FT1, GT1, IN2, IN3, PDA, TQ1, TQ2, UB1, and UB2, and of the
+    composites they brought, are <strong>not checked against HL7’s schemas</strong>; they come from a
+    third-party dictionary.
+  </p>
+  <p><strong>54 composite data types</strong></p>
   <CodeSample language="data types" code={types} />
   <p>
     <strong>4 message structures</strong> — <code>ACK</code>, <code>ADT_A01</code>,

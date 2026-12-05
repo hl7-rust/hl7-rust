@@ -37,13 +37,13 @@ cargo +1.98 check --workspace --all-targets`;
   const deltas = [
     {
       release: '2.1, 2.2, 2.3',
-      note: 'MSH-9 has no message-structure component; MSH-12 is a plain ID; ERR is the one-field form; no SFT, no SPM; the pre-2.5 ACK structure.'
+      note: 'MSH-9 has no message-structure component; MSH-12 is a plain ID; ERR is the one-field form; no SFT, no SPM, no TQ1/TQ2, no PDA; 2.2 also no CTD, DB1, DRG; 2.1 also no CTD, DB1, DRG, IN2, IN3, UB2; the pre-2.5 ACK structure.'
     },
     {
       release: '2.3.1',
-      note: 'ERR one-field form; no SFT, no SPM; pre-2.5 ACK. MSH-9.3 and the VID composite arrived here, so both are inherited.'
+      note: 'ERR one-field form; no SFT, no SPM, no TQ1/TQ2, no PDA; pre-2.5 ACK. MSH-9.3 and the VID composite arrived here, so both are inherited.'
     },
-    { release: '2.4', note: 'ERR one-field form; no SFT, no SPM; pre-2.5 ACK.' },
+    { release: '2.4', note: 'ERR one-field form; no SFT, no SPM, no TQ1/TQ2; pre-2.5 ACK.' },
     { release: '2.5', note: 'The complete base dictionary. Everything else is stated relative to it.' },
     { release: '2.5.1', note: 'Nothing this crate models changed.' },
     { release: '2.6', note: 'MSH-7 becomes a scalar DTM timestamp.' },
@@ -219,7 +219,7 @@ cargo +1.98 check --workspace --all-targets`;
     </li>
   </ul>
   <p>
-    Pin what you depend on the way you would pin any pre-1.0 crate — <code>hl7-2 = "0.5"</code> —
+    Pin what you depend on the way you would pin any pre-1.0 crate — <code>hl7-2 = "0.6"</code> —
     and read the crate's <code>spec/index.md</code> rather than inferring guarantees from the type
     signatures.
   </p>

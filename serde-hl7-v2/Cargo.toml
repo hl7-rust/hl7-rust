@@ -1,6 +1,6 @@
 [package]
 name = "serde-hl7-v2"
-version = "0.3.0"
+version = "0.4.0"
 authors = ["Joel Parker Henderson <joel@joelparkerhenderson.com>"]
 edition = "2024"
 rust-version.workspace = true
@@ -19,7 +19,7 @@ categories = ["encoding", "parser-implementations"]
 # also carries Node::new (0.3.3), required to restore a detached tree.
 [dependencies]
 serde = "1"
-hl7-2 = { version = "0.5.0", path = "../hl7-2", default-features = false }
+hl7-2 = { version = "0.6.0", path = "../hl7-2", default-features = false }
 
 # serde_json is not a runtime dependency of this crate — it is deliberately
 # format-agnostic — but it is the natural format to exercise in tests,

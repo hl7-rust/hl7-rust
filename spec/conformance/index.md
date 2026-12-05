@@ -40,7 +40,7 @@ any release. Its default parser renders the normalized text back. What varies by
 release, and what the dictionary bounds, is how much of the message it can
 *name*: which fields it knows the data type of, which segments it can check
 against a structure, and which values it can validate. It ships a complete
-v2.5 dictionary of 24 segments, 42 composite data types, and 4 message
+v2.5 dictionary of 37 segments, 54 composite data types, and 4 message
 structures, and models the other thirteen releases as deltas of it. A
 message using a segment or structure outside that set parses completely and
 reads positionally.
@@ -92,9 +92,9 @@ All fourteen published releases resolve: **2.1, 2.2, 2.3, 2.3.1, 2.4, 2.5,
 
 | Release | Modelled differences from v2.5 |
 |---|---|
-| 2.1, 2.2, 2.3 | MSH-9 has no message-structure component; MSH-12 is a plain `ID`; `ERR` is the one-field form; no `SFT`, no `SPM`; the pre-2.5 `ACK` structure |
-| 2.3.1 | `ERR` one-field form; no `SFT`, no `SPM`; pre-2.5 `ACK`. MSH-9.3 and the `VID` composite arrived here, so both are inherited |
-| 2.4 | `ERR` one-field form; no `SFT`, no `SPM`; pre-2.5 `ACK` |
+| 2.1, 2.2, 2.3 | MSH-9 has no message-structure component; MSH-12 is a plain `ID`; `ERR` is the one-field form; no `SFT`, no `SPM`, no `TQ1`/`TQ2`, no `PDA`; 2.2 also no `CTD`, `DB1`, `DRG`; 2.1 also no `CTD`, `DB1`, `DRG`, `IN2`, `IN3`, `UB2`; the pre-2.5 `ACK` structure |
+| 2.3.1 | `ERR` one-field form; no `SFT`, no `SPM`, no `TQ1`/`TQ2`, no `PDA`; pre-2.5 `ACK`. MSH-9.3 and the `VID` composite arrived here, so both are inherited |
+| 2.4 | `ERR` one-field form; no `SFT`, no `SPM`, no `TQ1`/`TQ2`; pre-2.5 `ACK` |
 | 2.5 | The complete base |
 | 2.5.1 | Nothing this project models changed |
 | 2.6 | MSH-7 becomes a scalar `DTM` |
@@ -112,14 +112,21 @@ v2.5 would.
 
 The v2.5 base, in full, so there is nothing to guess at.
 
-**24 segments:** `AL1` `BLG` `CTI` `DG1` `DSC` `ERR` `EVN` `IN1` `MRG`
-`MSA` `MSH` `NK1` `NTE` `OBR` `OBX` `ORC` `PD1` `PID` `PR1` `PV1` `PV2`
-`ROL` `SFT` `SPM`
+**37 segments:** `ACC` `AL1` `BLG` `CTD` `CTI` `DB1` `DG1` `DRG` `DSC` `ERR` `EVN`
+`FT1` `GT1` `IN1` `IN2` `IN3` `MRG` `MSA` `MSH` `NK1` `NTE` `OBR`
+`OBX` `ORC` `PD1` `PDA` `PID` `PR1` `PV1` `PV2` `ROL` `SFT` `SPM`
+`TQ1` `TQ2` `UB1` `UB2`
 
-**42 composite data types:** `AD` `AUI` `CCD` `CE` `CNE` `CNN` `CP` `CQ`
-`CWE` `CX` `DLD` `DLN` `DR` `ED` `EI` `EIP` `ELD` `ERL` `FC` `FN` `HD`
-`JCC` `MO` `MOC` `MSG` `NDL` `PL` `PRL` `PT` `RI` `RP` `SAD` `SN` `SPS`
-`TQ` `TS` `VID` `XAD` `XCN` `XON` `XPN` `XTN`
+**54 composite data types:** `AD` `AUI` `CCD` `CE` `CNE` `CNN` `CP` `CQ` `CWE` `CX` `DDI` `DLD`
+`DLN` `DR` `DTN` `ED` `EI` `EIP` `ELD` `ERL` `FC` `FN` `HD` `ICD`
+`JCC` `MO` `MOC` `MOP` `MSG` `NDL` `OCD` `OSD` `OSP` `PL` `PLN`
+`PRL` `PT` `PTA` `RI` `RMC` `RP` `RPT` `SAD` `SN` `SPS` `TQ` `TS`
+`UVC` `VID` `XAD` `XCN` `XON` `XPN` `XTN`
+
+The types of `ACC`, `CTD`, `DB1`, `DRG`, `FT1`, `GT1`, `IN2`, `IN3`, `PDA`,
+`TQ1`, `TQ2`, `UB1`, and `UB2`, and of the composites they brought, are **not
+checked against HL7's schemas**
+([provenance](../schema-data-provenance/index.md)).
 
 **4 message structures:** `ACK`, `ADT_A01`, `ORM_O01`, `ORU_R01`, with
 `ADT_A04`, `ADT_A08`, and `ADT_A13` aliased onto `ADT_A01`.
@@ -134,12 +141,12 @@ the number matters to you:
 
 | Input | Result |
 |---|---|
-| A segment not in the 24 | Parses; fields read positionally; `SegmentUnknown` warning |
+| A segment not in the 37 | Parses; fields read positionally; `SegmentUnknown` warning |
 | A `Z`-segment | Parses; no warning at all — local extensions are nobody's business but the site's |
 | A field past the end of a known segment's definition | Parses; reads positionally; `FieldUnknown` warning |
 | A component past the end of a known type | Parses; reads positionally; `ComponentUnknown` warning |
 | A message structure not in the 4 | Parses; reads as a flat segment list; `StructureUnknown` warning |
-| A data type not in the 42 | Treated as primitive: the value is a scalar |
+| A data type not in the 54 | Treated as primitive: the value is a scalar |
 
 In every row the message parses, every value is reachable by path, and the
 round trip preserves the normalized text.

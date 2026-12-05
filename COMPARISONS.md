@@ -68,7 +68,7 @@ Where this project differs, stated as trade-offs rather than wins:
 
 | | The mature libraries | Here |
 |---|---|---|
-| Release coverage | Complete generated model: every segment, every release | 24 segments, 42 types, 4 structures, extensible in JSON — [`spec/conformance/index.md`](spec/conformance/index.md) |
+| Release coverage | Complete generated model: every segment, every release | 37 segments, 54 types, 4 structures, extensible in JSON — [`spec/conformance/index.md`](spec/conformance/index.md) |
 | Runtime | A JVM, a CLR, or a Python interpreter | A static binary: no runtime, no GC |
 | Dependency tree | Substantial, and audited as such | One crate, itself dependency-free |
 | Track record | Two decades of production traffic | Published in 2026. New. |

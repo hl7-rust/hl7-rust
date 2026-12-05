@@ -294,7 +294,7 @@ This section exists because a disclosure without one is marketing.
   before the release decision was ever made.
 - **Conformance is self-assessed and incomplete by design.**
   [`spec/conformance/index.md`](spec/conformance/index.md) publishes the
-  bound — 24 segments, 42 types, 4 structures — rather than implying
+  bound — 37 segments, 54 types, 4 structures — rather than implying
   completeness. AI-assisted development makes it easy to produce more
   surface than one person can verify, and publishing the bound is the
   counterweight.

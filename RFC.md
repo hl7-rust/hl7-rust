@@ -44,7 +44,7 @@ blind and an outsider can see what the maintainer cannot.
 **The question.** Which segments, message structures, and vendor quirks
 does your interface send that this project does not model?
 
-**Why it is open.** The bundled dictionary covers 24 segments, 42 composite
+**Why it is open.** The bundled dictionary covers 37 segments, 54 composite
 data types, and 4 message structures — admissions, orders, results, and
 acknowledgements. HL7® v2.5 defines well over a hundred segments and around
 eighty structures. Coverage is deliberately added only when a real message

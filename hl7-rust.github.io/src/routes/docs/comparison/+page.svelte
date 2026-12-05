@@ -122,7 +122,7 @@ let name = fields[5];`;
         <tr>
           <td>Release coverage</td>
           <td>Complete generated model, every segment, every release</td>
-          <td>24 segments, 42 types, 4 structures, extensible in JSON — see <a href="/docs/conformance/">Conformance</a></td>
+          <td>37 segments, 54 types, 4 structures, extensible in JSON — see <a href="/docs/conformance/">Conformance</a></td>
         </tr>
         <tr>
           <td>Runtime</td>

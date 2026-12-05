@@ -47,8 +47,8 @@ Each module is behind a Cargo feature of the same name, both on by default:
 
 ```toml
 [dependencies]
-serde-hl7 = "0.3"                                                          # v2 and v3
-serde-hl7 = { version = "0.3", default-features = false, features = ["v2"] }  # v2 only
+serde-hl7 = "0.4"                                                          # v2 and v3
+serde-hl7 = { version = "0.4", default-features = false, features = ["v2"] }  # v2 only
 ```
 
 Or depend on [`serde-hl7-v2`](../serde-hl7-v2) or

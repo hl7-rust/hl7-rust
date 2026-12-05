@@ -106,7 +106,7 @@ Six assets this document originally listed as missing were built on
 
 Three of them are the ones that matter for the pitch, and each is
 deliberately unflattering in at least one place — a conformance statement
-that publishes "24 segments", a benchmark page that names its own slowest
+that publishes "37 segments", a benchmark page that names its own slowest
 operation, and a comparison page with four cases where the reader should
 choose something else. That is the point: an evaluator who finds a
 limitation stated before they found it themselves reads the rest of the

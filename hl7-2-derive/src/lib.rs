@@ -6,7 +6,7 @@
 //! its `derive` feature, so the dependency to add is:
 //!
 //! ```toml
-//! hl7-2 = { version = "0.5", features = ["derive"] }
+//! hl7-2 = { version = "0.6", features = ["derive"] }
 //! ```
 //!
 //! Keeping the macros in a crate of their own is what lets the default
@@ -47,7 +47,7 @@
 //! The generated code names the crate absolutely, as `::hl7_2`, so that it
 //! works wherever the type is defined without the caller importing
 //! anything. A caller who reaches `hl7-2` through the `hl7` umbrella crate
-//! (`hl7 = { version = "0.4", features = ["derive"] }`) or renames the
+//! (`hl7 = { version = "0.5", features = ["derive"] }`) or renames the
 //! dependency (`hl7 = { package = "hl7-2" }`) has no `::hl7_2` for the macro
 //! to reach, and the generated code stops compiling. Say where it is
 //! instead, once, on the struct:
