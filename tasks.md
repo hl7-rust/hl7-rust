@@ -455,6 +455,26 @@ The audit's findings are fixed and released in the twelfth release. Left:
       plus the uncommitted audit fixes): 45 survivors cut to 11, all
       equivalent; score and list in `spec/mutation-testing/index.md`.
 
+### Fourteenth release (2026-12-06)
+
+- [x] Seven crates published from commit `d1a1813` (CI and security green on
+      `main`), at the maintainer's direction; versions in `CHANGELOG.md`.
+      Dry run and manifest check passed first. Seven signed tags pushed to all
+      four forges.
+- [x] Privacy review of `6d8b4cd` (13 more v2.5 segments) approved by the
+      maintainer, 2026-12-05; it covers that commit only.
+- [x] crates.io rate-limited the sixth upload (429). The retry of
+      `serde-hl7-v2` and `serde-hl7` then hit the two-day
+      `global-min-publish-age` on `hl7-2` 0.6.0. The maintainer approved
+      "hl7-2 0.6.0" for those two commands only, with `--locked`; the cargo
+      config is unchanged.
+- [ ] The 13 segments' field types come from `hl7-dictionary` (MIT) and its
+      data's origin is unstated; B10 below lists the differences to check
+      against HL7's v2.5 XML schemas.
+- [ ] Yank of the 143 superseded versions is ordered but blocked: the token
+      has no yank scope. Versions superseded by this release are not in that
+      list.
+
 ### Thirteenth release (2026-12-05)
 
 - [x] Twelve crates published from commit `f2852ce` (CI and security green on
