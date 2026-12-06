@@ -471,9 +471,8 @@ The audit's findings are fixed and released in the twelfth release. Left:
 - [ ] The 13 segments' field types come from `hl7-dictionary` (MIT) and its
       data's origin is unstated; B10 below lists the differences to check
       against HL7's v2.5 XML schemas.
-- [ ] Yank of the 143 superseded versions is ordered but blocked: the token
-      has no yank scope. Versions superseded by this release are not in that
-      list.
+- [x] Yank of the 143 superseded versions: skipped by the maintainer,
+      2026-12-06. The token has no yank scope; nothing was yanked.
 
 ### Thirteenth release (2026-12-05)
 
