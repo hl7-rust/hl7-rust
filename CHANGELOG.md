@@ -72,8 +72,11 @@ Minor bumps for every crate whose public API carries `er7`, `hl7-2`,
   re-exports `er7` types, so its dependents move together. `er7` 0.5
   bounds the header name an `Error::MissingHeader` carries to 8 characters
   and fixes batch splitting of local segments such as `BTS-LOCAL`.
-- **Dependencies**: `getrandom` 0.4.4, `r-efi` 7.2.0, `serde_json` 1.0.157;
-  site `@sveltejs/kit` 3.5.2 and `vite` 8.4.2.
+- **Dependencies**: `serde_json` 1.0.157 (RUSTSEC-2026-0649, -0650, -0659)
+  and `serde` 1.0.228 (1.0.229 was yanked; 1.0.230 is under the two-day
+  publish-age floor), both in the lockfile only; `getrandom` 0.4.4,
+  `r-efi` 7.2.0; CI `actions/download-artifact` v8.0.2; site
+  `@sveltejs/kit` 3.5.2 and `vite` 8.4.2.
 - **CI, test automation, website, and docs**: added a 40 GiB free-space guard
   to `.github/workflows/free-disk-space.sh`, consolidated CI rustdoc into one
   `cargo doc` call, sharded `.github/workflows/mutation.yml` across two matrix
