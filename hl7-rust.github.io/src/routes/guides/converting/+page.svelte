@@ -53,7 +53,8 @@ hl7-2-from-er7-into-xml --dictionary my-dialect.json --schema-shape samples/orm_
 
   const jsonCli = `hl7-2-from-er7-into-json samples/orm_o01.hl7
 hl7-2-from-er7-into-json --compact samples/orm_o01.hl7
-hl7-2-from-er7-into-json --flat samples/orm_o01.hl7`;
+hl7-2-from-er7-into-json --flat samples/orm_o01.hl7
+hl7-2-from-er7-into-json --dictionary my-dialect.json samples/orm_o01.hl7`;
 
   const reverseCli = `hl7-2-from-xml-into-er7 samples/orm_o01.xml
 hl7-2-from-json-into-er7 samples/orm_o01.json
@@ -159,8 +160,9 @@ for message in split_messages(batch) {
   <p>
     There is no official “v2.json” standard to target, so this crate defines its own mapping —
     designed to preserve everything v2.xml preserves while using idiomatic JSON instead of XML's
-    constructs. It shares the ER7 parser, the data-type tables, and the message-structure grammars
-    with its XML sibling; only the renderer differs.
+    constructs. It reads the same ER7 parser, <code>hl7_2::Dictionary</code> tables, and
+    message-structure grammars as its XML sibling; only the renderer (and XML's
+    <code>--schema-shape</code> mode) differs.
   </p>
 
   <h2 id="differences">Where XML and JSON deliberately diverge</h2>

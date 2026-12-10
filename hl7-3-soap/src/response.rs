@@ -203,6 +203,8 @@ pub struct Evidence {
     /// negative code, a fault or an absent acknowledgement is `None`; use
     /// [`evaluate`] for the reason.
     pub code: Option<AckCode>,
+    /// The `targetMessage/id/@root` naming the identifier scheme, if any.
+    pub control_id_root: Option<String>,
     /// The `targetMessage/id/@extension` the acknowledgement says it
     /// answers, if it names one.
     pub control_id: Option<String>,
@@ -237,14 +239,24 @@ fn evidence_in_scope(scope: &xml::Element) -> Evidence {
         Ok("CA") => Some(AckCode::Commit),
         _ => None,
     };
-    let control_id = acknowledgement
+    let id = acknowledgement
         .child("targetMessage")
-        .and_then(|target| target.child("id"))
+        .and_then(|target| target.child("id"));
+    let control_id_root = id
+        .and_then(|id| id.attribute("root"))
+        .map(str::trim)
+        .filter(|root| !root.is_empty())
+        .map(str::to_string);
+    let control_id = id
         .and_then(|id| id.attribute("extension"))
         .map(str::trim)
         .filter(|id| !id.is_empty())
         .map(str::to_string);
-    Evidence { code, control_id }
+    Evidence {
+        code,
+        control_id_root,
+        control_id,
+    }
 }
 
 /// Every `acknowledgement` element under `element`, itself included.
@@ -255,6 +267,44 @@ fn acknowledgements<'a>(element: &'a xml::Element, found: &mut Vec<&'a xml::Elem
     for child in &element.children {
         acknowledgements(child, found);
     }
+}
+
+fn correlated_evidence(status: u16, body: &str) -> Result<Evidence, Outcome> {
+    if !(200..300).contains(&status) {
+        return Err(Outcome::Rejected(format!("HTTP {status}")));
+    }
+    let Ok(root) = xml::parse(body) else {
+        return Err(Outcome::Rejected(
+            "no positive acknowledgement in the response".to_string(),
+        ));
+    };
+    let Some(scope) = body_scope(&root) else {
+        return Err(Outcome::Rejected(
+            "no positive acknowledgement in the response".to_string(),
+        ));
+    };
+    // `evaluate`'s reasons quote the peer's fault and status text, which can
+    // echo the message; this API's reasons are fixed strings.
+    if scope.find("Fault").is_some() {
+        return Err(Outcome::Rejected("SOAP fault".to_string()));
+    }
+    let mut acks = Vec::new();
+    acknowledgements(scope, &mut acks);
+    if acks
+        .iter()
+        .any(|ack| !ack_type_code(ack).is_ok_and(|code| ACCEPTED.contains(&code)))
+    {
+        return Err(Outcome::Rejected(
+            "negative acknowledgement in the response".to_string(),
+        ));
+    }
+    let found = evidence_in_scope(scope);
+    if found.code.is_none() {
+        return Err(Outcome::Rejected(
+            "no positive acknowledgement in the response".to_string(),
+        ));
+    }
+    Ok(found)
 }
 
 /// Decide whether a response is a *correlated* acknowledgement of the
@@ -269,39 +319,49 @@ fn acknowledgements<'a>(element: &'a xml::Element, found: &mut Vec<&'a xml::Elem
 /// - its `targetMessage/id` names `expected` as the message it answers.
 ///
 /// Anything else is a rejection with a reason that never quotes the
-/// message's own text.
+/// message's own text. Use [`evaluate_correlated_with_root`] when the
+/// interface spans multiple identifier roots or sends root-only IDs.
 #[must_use]
 pub fn evaluate_correlated(status: u16, body: &str, expected: &str) -> Outcome {
-    if !(200..300).contains(&status) {
-        return Outcome::Rejected(format!("HTTP {status}"));
-    }
-    let Ok(root) = xml::parse(body) else {
-        return Outcome::Rejected("no positive acknowledgement in the response".to_string());
+    let found = match correlated_evidence(status, body) {
+        Ok(found) => found,
+        Err(rejected) => return rejected,
     };
-    let Some(scope) = body_scope(&root) else {
-        return Outcome::Rejected("no positive acknowledgement in the response".to_string());
-    };
-    // `evaluate`'s reasons quote the peer's fault and status text, which can
-    // echo the message; this API's reasons are fixed strings.
-    if scope.find("Fault").is_some() {
-        return Outcome::Rejected("SOAP fault".to_string());
-    }
-    let mut acks = Vec::new();
-    acknowledgements(scope, &mut acks);
-    if acks
-        .iter()
-        .any(|ack| !ack_type_code(ack).is_ok_and(|code| ACCEPTED.contains(&code)))
-    {
-        return Outcome::Rejected("negative acknowledgement in the response".to_string());
-    }
-    let found = evidence_in_scope(scope);
-    if found.code.is_none() {
-        return Outcome::Rejected("no positive acknowledgement in the response".to_string());
-    }
     match found.control_id.as_deref() {
         None => Outcome::Rejected("the acknowledgement does not name a message".to_string()),
         Some(id) if id == expected => Outcome::Accepted,
         Some(_) => Outcome::Rejected("the acknowledgement answers a different message".to_string()),
+    }
+}
+
+/// [`evaluate_correlated`], comparing both parts of `targetMessage/id`:
+/// `@root` against `expected_root` and `@extension` against
+/// `expected_control_id`.
+///
+/// When `expected_control_id` is `None` (or `Some("")`), the acknowledgement
+/// must omit `@extension` (as in root-only HL7 v3 IDs). Rejections return
+/// fixed log-safe strings without quoting message text.
+#[must_use]
+pub fn evaluate_correlated_with_root(
+    status: u16,
+    body: &str,
+    expected_root: &str,
+    expected_control_id: Option<&str>,
+) -> Outcome {
+    let found = match correlated_evidence(status, body) {
+        Ok(found) => found,
+        Err(rejected) => return rejected,
+    };
+    if found.control_id_root.is_none() && found.control_id.is_none() {
+        return Outcome::Rejected("the acknowledgement does not name a message".to_string());
+    }
+    let expected_ext = expected_control_id.filter(|id| !id.is_empty());
+    if found.control_id_root.as_deref() == Some(expected_root)
+        && found.control_id.as_deref() == expected_ext
+    {
+        Outcome::Accepted
+    } else {
+        Outcome::Rejected("the acknowledgement answers a different message".to_string())
     }
 }
 
@@ -572,5 +632,78 @@ mod root_tests {
         assert_eq!(id(success_with_root("1.2", "")), r#"<id root="1.2"/"#);
         assert_eq!(id(success_with_root("a\"b", "")), r#"<id root="a&quot;b"/"#);
         assert!(evaluate_correlated(200, &success_with_root("1.2", "9"), "9").is_accepted());
+
+        assert_eq!(
+            evaluate_correlated_with_root(
+                200,
+                &success_with_root("1.2.3", "7"),
+                "1.2.3",
+                Some("7")
+            ),
+            Outcome::Accepted
+        );
+        assert_eq!(
+            evaluate_correlated_with_root(
+                200,
+                &success_with_root("1.2.4", "7"),
+                "1.2.3",
+                Some("7")
+            ),
+            Outcome::Rejected("the acknowledgement answers a different message".into())
+        );
+        assert_eq!(
+            evaluate_correlated_with_root(
+                200,
+                &success_with_root("1.2.3", "8"),
+                "1.2.3",
+                Some("7")
+            ),
+            Outcome::Rejected("the acknowledgement answers a different message".into())
+        );
+        assert_eq!(
+            evaluate_correlated_with_root(200, &success_with_root("1.2.3", "7"), "1.2.3", None),
+            Outcome::Rejected("the acknowledgement answers a different message".into())
+        );
+
+        let root_only = success_with_root("1.2.3", "");
+        assert_eq!(
+            evaluate_correlated_with_root(200, &root_only, "1.2.3", None),
+            Outcome::Accepted
+        );
+        assert_eq!(
+            evaluate_correlated_with_root(200, &root_only, "1.2.3", Some("")),
+            Outcome::Accepted
+        );
+        assert_eq!(
+            evaluate_correlated_with_root(200, &root_only, "1.2.4", None),
+            Outcome::Rejected("the acknowledgement answers a different message".into())
+        );
+        assert_eq!(
+            evaluate_correlated_with_root(200, &root_only, "1.2.3", Some("7")),
+            Outcome::Rejected("the acknowledgement answers a different message".into())
+        );
+        assert_eq!(
+            evaluate_correlated_with_root(200, &root_only, "", None),
+            Outcome::Rejected("the acknowledgement answers a different message".into())
+        );
+
+        assert_eq!(
+            evaluate_correlated_with_root(200, &success("7"), "1.2.3", Some("7")),
+            Outcome::Rejected("the acknowledgement answers a different message".into())
+        );
+        assert_eq!(
+            evaluate_correlated_with_root(200, &success(""), "1.2.3", None),
+            Outcome::Rejected("the acknowledgement does not name a message".into())
+        );
+        assert_eq!(
+            evaluate_correlated_with_root(503, &root_only, "1.2.3", None),
+            Outcome::Rejected("HTTP 503".into())
+        );
+        assert_eq!(
+            evidence(&success_with_root(" 1.2.3 ", " 7 "))
+                .control_id_root
+                .as_deref(),
+            Some("1.2.3")
+        );
     }
 }

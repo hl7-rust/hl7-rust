@@ -31,9 +31,9 @@ hl7-2         this crate (`hl7_2::...` directly, or `hl7::v2::...` via
 
 Anything about *how ER7 is written* belongs in `er7`, not here. Anything
 about *what a segment or field means* belongs here and not in the
-conversion crates. Only `hl7-2-from-er7-into-json` still carries its own
-copy of the v2.5 type lookup; `hl7-2-from-er7-into-xml` has depended on this
-crate for those tables since 0.5.0, and the two reverse converters
+conversion crates. Both forward converters (`hl7-2-from-er7-into-xml` and
+`hl7-2-from-er7-into-json`) depend on this crate's `Dictionary` for segment,
+composite, and structure tables, while the two reverse converters
 (`hl7-2-from-json-into-er7`, `hl7-2-from-xml-into-er7`) carry no tables,
 rebuilding ER7 from the numeric suffix of each key or element name.
 **If you change the v2.5 tables or the node-naming rules, check those

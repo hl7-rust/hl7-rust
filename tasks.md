@@ -429,7 +429,11 @@ The audit's findings are fixed and released in the twelfth release. Left:
       crates, and the Serde crates (2026-12-04; each ran clean for one to four
       minutes).
 - [ ] Longer fuzz campaigns, and a scheduled CI job for them if wanted.
-- [ ] Move `hl7-2-from-er7-into-json` onto `hl7_2::Dictionary`.
+- [x] Move `hl7-2-from-er7-into-json` onto `hl7_2::Dictionary` (2026-12-07;
+      reads v2.5 types and grammars from `hl7-2`, removes `src/types.rs` and
+      `THIRD-PARTY-NOTICES.md`, adds `Hl7Error::Dictionary`,
+      `convert_with_dictionary`, `convert_preserving_order_with_dictionary`,
+      `preserves_segment_order_with_dictionary`, and CLI `--dictionary`).
 - [ ] Re-measure `BENCHMARKS.md` on an idle machine. The 2026-12-03
       `make test-benchmarks` run passed, but under load, so no figure moved.
 - [ ] Four converter versions published 2026-11-15 have no tags.
@@ -485,57 +489,74 @@ The audit's findings are fixed and released in the twelfth release. Left:
 - [x] The maintainer approved using `hl7-2-derive` 0.3.0 before the two-day
       `global-min-publish-age` had passed; set for those commands only, with
       `--locked`.
-- [ ] The site's `deploy.yml` still uses actions by moving tag: audit item B4
-      pinned `.github/workflows/` only.
+- [x] The site's `deploy.yml` still uses actions by moving tag: audit item B4
+      pinned `.github/workflows/` only (fixed 2026-12-07; all six actions
+      SHA-pinned in `hl7-rust.github.io/.github/workflows/deploy.yml` and
+      `/hl7-rust.github.io` added to `.github/dependabot.yml`).
 - [ ] `hl7-2-derive`'s published README still says `hl7-2 = "0.4"`; fixed on
       `main`, ships with its next release.
 - [ ] CodeFloe lacks some tags from before this release.
 
 ### Audit of 2026-12-03
 
-A third-party audit of `f6bb0c2`: eleven findings. All eleven were
-reproduced on 2026-12-04 at `ee0d789` (1, 2, 5, 6 through the built
-binaries; 3, 4, 7–10 through a scratch crate; 11 by byte count). The audit
-file was removed once its content lived here.
+Completed (A1–A11) — archived verbatim in
+[`tasks-archive-2026-12.md`](tasks-archive-2026-12.md#audit-of-2026-12-03).
 
-**Progress.** All eleven are fixed, for the thirteenth release, each with
-a regression test that failed first (A2's reverse half already passed).
-Verified: the workspace tests, clippy, fmt, rustdoc, MSRV 1.98, doc gates, and
-100% line coverage. A11's commands were run on the sample. See `CHANGELOG.md`, Unreleased. At release, raise
-`hl7-2-from-xml-into-er7`'s requirement on `hl7-2-xml-lite-helper` (it needs
-`parse_single`).
+### Audit and test automation of 2026-12-07
 
-**Assessment.** The findings are sound. The serious ones change what a
-receiver reads while the call succeeds. They are in published code, so
-whether to file an advisory is the maintainer's call.
+Audit of `98b3654` (`docs/audits/codex/2026-12-07.md`, 7 findings) and
+test-automation recommendations (`docs/audits/codex/testing.md`).
 
-**Advice.** Fix in the order listed. For each: a failing test first, the
-crate's `spec/index.md` in the same change, then the CONTRIBUTING gates.
-3, 4, and 10 are one piece of work (check everything before the first
-mutation); 2 and 5 are another. Newly rejected input changes behavior, so
-plan minor version bumps.
+**Progress & verification (2026-12-07 / 2026-12-08).** Passed: `cargo fmt --check`,
+`cargo clippy --locked --workspace --all-targets --all-features -- -D warnings`,
+`cargo test --locked --workspace --all-features --exclude hl7-2-mllp`,
+`hl7-2-mllp` socket tests (44 unit + 8 integration) plus MSRV `1.98`/`1.99`
+workspace/fuzz checks, `RUSTDOCFLAGS="-D missing-docs -D warnings" cargo doc --locked --workspace --lib --all-features --no-deps`,
+`./bin/check-trademarks`, `./bin/check-crypto` (11 lockfiles),
+`./bin/check-docs` (173 docs), `./bin/test-coverage` (`13,027/13,027`,
+`100.00%`), `./bin/test-mutants` (`hl7-2` `496`/`7`/`6`/`79`,
+`hl7-2-from-er7-into-json` `92`/`0`/`0`/`17`, `hl7-3` `55`/`0`/`0`/`6`,
+`hl7-3-soap` `97`/`0`/`0`/`12`), XML/JSON CLI round trips on
+`hl7-2/samples/oru_r01.hl7`, and `hl7-rust.github.io` `pnpm run check && pnpm run build`.
+Release notes (`CHANGELOG.md`, `## Unreleased`): minor bumps for `hl7-2`,
+`hl7-2-from-er7-into-json`, `hl7-3`, and `hl7-3-soap`; raise
+`hl7-2-from-er7-into-json`'s (and `hl7-2-from-er7-into-xml`'s, if republished)
+`hl7-2` requirement to the new `hl7-2` minor (`hl7-3` already pins
+`hl7-2-xml-lite-helper` `0.2.3`).
 
-High:
-
-- [x] **A1. XML reverse conversion drops every message after the first.** Fixed 2026-12-04.
-- [x] **A3. `set_er7` can create a sibling that appears only on reparse.** Fixed 2026-12-04.
-- [x] **A6. `hl7-v2 --strict` validates before edits only.** Fixed 2026-12-04.
-- [x] **A2. XML round trip turns literal quotes into the explicit null.** Fixed 2026-12-04.
-
-Medium:
-
-- [x] **A4. An empty `Vec` written to whole `MSH-2` erases the delimiters** Fixed 2026-12-04.
-- [x] **A10. A rejected write still changes the message.** Fixed 2026-12-04.
-- [x] **A5. XML conversion writes control bytes with a hard-coded `\`.** Fixed 2026-12-04.
-- [x] **A7. Typed writes accept `NaN` and infinity.** Fixed 2026-12-04.
-- [x] **A8. Structure matching accepts an empty required group.** Fixed 2026-12-04.
-- [x] **A9. Lenient MLLP size limit depends on how reads split.** Fixed 2026-12-04.
-
-Low:
-
-- [x] **A11. The round-trip tutorial's checks can pass or fail falsely.** Fixed 2026-12-04.
-
-Not covered by the audit: live TCP (its sandbox refused the bind).
+- [x] **Finding 1.** Swapped `MRG-6` (`CX`) and `MRG-7` (`XPN`) fixed in
+      `hl7-2/schemas/v2.5.json` (`hl7-2` and forward converters); verified by
+      `mrg_6_and_mrg_7_use_their_v25_types` (`hl7-2/tests/main/integration.rs`)
+      and `mrg_6_is_cx_and_mrg_7_is_xpn`
+      (`hl7-2-from-er7-into-xml/tests/main.rs`,
+      `hl7-2-from-er7-into-json/tests/main.rs`).
+- [x] **Finding 2.** `hl7-v2 --strict` post-edit validation re-parses emitted
+      ER7 text via `parse_with_options`, and `hl7-2` CLI tracks at most one
+      input operand including `-`; verified by
+      `strict_mode_revalidates_header_and_release_edits` and
+      `the_cli_rejects_a_second_input_when_one_is_stdin`
+      (`hl7-2/tests/main/integration.rs`).
+- [x] **Finding 3.** `Vec<T>::to_hl7_value` preflights field, component,
+      subcomponent, length, and surplus-clearing positions before mutating
+      the message; verified by `a_rejected_vector_write_leaves_every_byte_alone`
+      (`hl7-2/tests/main/integration.rs`).
+- [x] **Finding 4.** `hl7_3::message::parse` switched to `parse_single`
+      (requiring `hl7-2-xml-lite-helper` `0.2.3`); verified by
+      `rejects_multiple_documents_and_trailing_text` (`hl7-3/src/message.rs`).
+- [x] **Finding 5.** `hl7-3-soap` adds `Evidence::control_id_root` and
+      `evaluate_correlated_with_root` (covers multi-root and root-only IHE
+      ITI-55 IDs); verified by `hl7-3-soap/src/response.rs` unit tests and
+      updated `hl7-3-soap/fuzz/fuzz_targets/soap.rs`.
+- [x] **Finding 6 & 7 + doc drift.** Removed redundant `&& other.len() > 1`
+      in `hl7-2/src/main.rs` and updated `spec/conformance/index.md`,
+      `hl7-rust-maintainer-skill/SKILL.md`, `spec/release-process/index.md`,
+      `llms.json`, `plan.md`, `BENCHMARKS.md`, and website pages.
+- [x] **Test automation (`testing.md`).** Added 40 GiB threshold guard to
+      `.github/workflows/free-disk-space.sh`, consolidated `ci.yml` rustdoc to
+      one `cargo doc` call, noted `--all-features` in `CONTRIBUTING.md`,
+      sharded `.github/workflows/mutation.yml` across `hl7-2` and `other`, and
+      lowered `ACCEPTED_MISSED` from 11 to 10 (`1,516` caught / `10` missed /
+      `99.3%`; workspace line coverage `13,027/13,027`, `100.00%`).
 
 ### Audit of 2026-11-30, rechecked
 
@@ -593,15 +614,17 @@ Low:
       Fields:
       AL1-6 TS/DT, DG1-10 NM/IS, DG1-11 XCN/CE, DG1-14 IS/ST, DG1-20 XCN/EI,
       DG1-21 EI/ID, IN1-22 IS/ST, IN1-23 ST/ID, IN1-25 ST/ID, IN1-52 IS/ST,
-      MRG-6 XPN/CX, MRG-7 CX/XPN, MSA-5 ST/ID, NK1-17 CE/IS, NK1-25 ST/CE,
-      NK1-35 IS/CE, NK1-36 ST/IS, NK1-37 IS/ST, NK1-39 CWE/IS, ORC-27 CWE/TS,
-      PD1-18 CX/DT, PD1-20 TS/IS, PID-32 ID/IS, PID-37 CE/ST, PID-38 ST/CE,
-      PID-39 CE/CWE, PR1-8 IS/XCN, PR1-9 NM/IS, PR1-10 XCN/NM, PR1-14 NM/ID,
-      PR1-18 IS/CE, PR1-20 CE/ID, PV2-28 TS/DT, PV2-41 IS/CE, PV2-42 IS/CE,
-      PV2-44 TS/IS, PV2-45 XCN/CE, PV2-46 TS/DT, PV2-49 TS/IS, ROL-10 XAD/CE,
-      ROL-11 XTN/XAD, SPM-22 CQ/CWE, SPM-25 CWE/CQ
+      MSA-5 ST/ID, NK1-17 CE/IS, NK1-25 ST/CE, NK1-35 IS/CE, NK1-36 ST/IS,
+      NK1-37 IS/ST, NK1-39 CWE/IS, ORC-27 CWE/TS, PD1-18 CX/DT, PD1-20 TS/IS,
+      PID-32 ID/IS, PID-37 CE/ST, PID-38 ST/CE, PID-39 CE/CWE, PR1-8 IS/XCN,
+      PR1-9 NM/IS, PR1-10 XCN/NM, PR1-14 NM/ID, PR1-18 IS/CE, PR1-20 CE/ID,
+      PV2-28 TS/DT, PV2-41 IS/CE, PV2-42 IS/CE, PV2-44 TS/IS, PV2-45 XCN/CE,
+      PV2-46 TS/DT, PV2-49 TS/IS, ROL-10 XAD/CE, ROL-11 XTN/XAD,
+      SPM-22 CQ/CWE, SPM-25 CWE/CQ
       Field counts, ours/theirs: OBR 50/49, ORC 31/30, ROL 11/12, SPM 27/29.
       Composite components differ: AD, CNN, PL, SPS, XCN, XON.
+      (MRG-6 `CX` and MRG-7 `XPN` verified against HL7® v2.5 Chapter 3 and
+      corrected 2026-12-07.)
 - [x] **B7. SOAP details.** Fixed 2026-12-05 (maintainer): `faultcode` is
       written `soapenv:…`; `hl7-3-soap` gains `success_with_root` and
       `control_id_root`. `success` still writes no `root`.
@@ -635,12 +658,20 @@ Per `spec/post-quantum-cryptography/`.
       and all the forges can verify one.
 - [ ] Review the inventory by 2027-12-04.
 
-## Work in progress (handoff 2026-11-20)
+## Work in progress (handoff 2026-12-08)
 
-- [x] Coverage backlog complete: 9,540/9,540 lines (100%); CI requires 100%.
-      Re-verified 2026-11-26 after the audit fixes: 10,358/10,358 (100%).
-- No local code work remains. External/deferred: Trusted Publishing,
-      HL7 reply/outreach, Zenodo DOI, and Open Collective (details above).
+- [x] Coverage backlog complete: 9,540/9,540 lines (100%), 10,358/10,358
+      (2026-11-26), and 13,027/13,027 (2026-12-07; 100.00%); CI requires 100%.
+      Mutation baseline: 1,516 caught / 10 missed (99.3%).
+- **Uncommitted working tree ready for maintainer review and SSH-signed commit**:
+  2026-12-07 audit fixes, `testing.md` CI/test automation,
+  `hl7-2-from-er7-into-json` `hl7_2::Dictionary` migration
+  (`converts_against_a_supplied_dictionary_and_cli_flag`), and SHA-pinned
+  `deploy.yml` with Dependabot tracking. Remaining open items above are
+  maintainer- or environment-gated (`B10` XSD check, 12th-release PHI review,
+  WSDL redesign, clinical sample review, idle benchmarks, longer fuzzing,
+  missing tags, TypeScript 7, Trusted Publishing, HL7® outreach, PQC
+  decisions).
 
 ## Trademarks
 

@@ -99,7 +99,10 @@ order that cannot be talked out of a rejection: a non-2xx status, then a
 `Fault` element (even under HTTP 200, because some stacks answer 200 and
 put the refusal in the body), then `acknowledgement/typeCode/@code`, then
 acceptance. `AA` and `CA` are accepted, matching v2's MSA-1 — the two
-standards draw the acceptance codes from the same conceptual vocabulary.
+standards draw the acceptance codes from the same conceptual vocabulary. For
+outbound queues that also correlate `targetMessage/id`, use
+`response::evaluate_correlated` (extension) or
+`response::evaluate_correlated_with_root` (root and optional extension).
 
 ## Dependencies
 

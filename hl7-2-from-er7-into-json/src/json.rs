@@ -5,7 +5,7 @@
 //!
 //! 1. [`segment_to_node`] turns one [`Segment`] into a [`Node`] tree keyed
 //!    the same way the sibling crate names XML elements (`PID.5`, `XPN.1`,
-//!    ...), using the [`crate::types`] data-type tables. A `Node` may have
+//!    ...), using the [`hl7_2::Dictionary`] data-type tables. A `Node` may have
 //!    several children with the same name — one per field repetition, or
 //!    one per repeating segment/group.
 //! 2. [`node_to_value`] turns a `Node` (and, at the document level, a list
@@ -13,8 +13,8 @@
 //!    into a JSON array so the result is valid, idiomatic JSON — see
 //!    `spec/index.md` §4 for the exact rules.
 
-use crate::types::{composite_components, field_type};
 use er7::{Component, Repetition, Segment, Separators, Subcomponent};
+use hl7_2::dictionary::{Dictionary, VARIABLE};
 use std::collections::HashMap;
 use std::fmt::Write as _;
 
@@ -98,48 +98,54 @@ fn segment_key(name: &str) -> String {
 /// Convert one segment into its `Node` tree, keyed the same way as this
 /// crate's typed field/component naming (`spec/index.md` §4.2).
 ///
+/// `dictionary` supplies the field and composite component data types.
 /// `separators` is the delimiter set the message declared; it is needed
 /// because `er7` stores subcomponent text exactly as it arrived and decodes
 /// escape sequences on demand, so decoding happens here, at the point the
 /// text becomes JSON.
 #[must_use]
-pub fn segment_to_node(seg: &Segment, separators: &Separators) -> Node {
+pub fn segment_to_node(seg: &Segment, separators: &Separators, dictionary: &Dictionary) -> Node {
     let seg_name = segment_key(&seg.name);
     let mut node = Node::group(&seg_name);
     // OBX-5 has a variable type declared by the value of OBX-2.
-    let obx_type = if seg.name == "OBX" {
-        seg.first_value(2, 1, separators)
-            .map(|v| v.trim().to_ascii_uppercase())
-            .filter(|v| composite_components(v).is_some())
-    } else {
-        None
-    };
+    let variable = dictionary
+        .variable_type(seg, separators)
+        .map(str::to_string);
     for (n, field) in (1_usize..).zip(&seg.fields) {
         if field.is_empty() {
             continue;
         }
         let name = format!("{seg_name}.{n}");
-        let dt = match field_type(&seg.name, n) {
-            Some("VAR") => obx_type.as_deref(),
+        let dt = match dictionary.field_type(&seg.name, n) {
+            Some(VARIABLE) => variable.as_deref(),
             other => other,
         };
         for rep in &field.repetitions {
             if rep.is_empty() {
                 continue;
             }
-            node.kids.push(repeat_node(&name, dt, rep, separators));
+            node.kids
+                .push(repeat_node(&name, dt, rep, separators, dictionary));
         }
     }
     node
 }
 
 /// One field repetition -> one field node.
-fn repeat_node(name: &str, dt: Option<&str>, rep: &Repetition, separators: &Separators) -> Node {
+fn repeat_node(
+    name: &str,
+    dt: Option<&str>,
+    rep: &Repetition,
+    separators: &Separators,
+    dictionary: &Dictionary,
+) -> Node {
     // Explicit null for the whole field: node with no text -> JSON null.
     if rep.is_null() {
         return Node::group(name);
     }
-    if let Some((dt, comps)) = dt.and_then(|dt| composite_components(dt).map(|comps| (dt, comps))) {
+    if let Some((dt, comps)) =
+        dt.and_then(|dt| dictionary.composite_components(dt).map(|comps| (dt, comps)))
+    {
         // Known composite type: children named after the type's components.
         let mut node = Node::group(name);
         for ((ci, number), comp) in (0_usize..).zip(1_usize..).zip(&rep.components) {
@@ -149,9 +155,10 @@ fn repeat_node(name: &str, dt: Option<&str>, rep: &Repetition, separators: &Sepa
             let cname = format!("{dt}.{number}");
             node.kids.push(component_node(
                 &cname,
-                comps.get(ci).copied(),
+                comps.get(ci).map(String::as_str),
                 comp,
                 separators,
+                dictionary,
             ));
         }
         return node;
@@ -180,8 +187,9 @@ fn component_node(
     cdt: Option<&str>,
     comp: &Component,
     separators: &Separators,
+    dictionary: &Dictionary,
 ) -> Node {
-    if let Some(cdt) = cdt.filter(|t| composite_components(t).is_some()) {
+    if let Some(cdt) = cdt.filter(|t| dictionary.is_composite(t)) {
         // Composite component: subcomponents named after its own components,
         // e.g. XPN.1 containing FN.1, or CX.4 containing HD.1/HD.2/HD.3.
         let mut node = Node::group(cname);
@@ -460,6 +468,7 @@ mod tests {
 
     #[test]
     fn degradation_trees_keep_only_meaningful_positions() {
+        let dictionary = hl7_2::Version::V2_5.dictionary().unwrap();
         let separators = Separators::default();
         assert!(Node::leaf("EMPTY", "").text.is_none());
         assert!(Node::leaf("NULL", "\"\"").text.is_none());
@@ -471,11 +480,11 @@ mod tests {
                 er7::Subcomponent::new(""),
             ],
         };
-        let generic = component_node("PAIR.1", Some("ST"), &component, &separators);
+        let generic = component_node("PAIR.1", Some("ST"), &component, &separators, &dictionary);
         assert_eq!(generic.kids.len(), 1);
         assert_eq!(generic.kids[0].text.as_deref(), Some("middle"));
 
-        let nested = component_node("CX.4", Some("HD"), &component, &separators);
+        let nested = component_node("CX.4", Some("HD"), &component, &separators, &dictionary);
         assert_eq!(nested.kids.len(), 1);
 
         let positional = repeat_node(
@@ -485,6 +494,7 @@ mod tests {
                 components: vec![Component::default(), component],
             },
             &separators,
+            &dictionary,
         );
         assert_eq!(positional.kids.len(), 1);
         assert_eq!(positional.kids[0].name, "ZED.1.2");
@@ -492,8 +502,9 @@ mod tests {
 
     #[test]
     fn blank_field_repetitions_are_skipped() {
+        let dictionary = hl7_2::Version::V2_5.dictionary().unwrap();
         let message = er7::parse("MSH|^~\\&|APP\rZED|one~~two").unwrap();
-        let node = segment_to_node(&message.segments[1], &message.separators);
+        let node = segment_to_node(&message.segments[1], &message.separators, &dictionary);
         assert_eq!(node.kids.len(), 2);
         assert_eq!(segment_key("..."), "X");
     }

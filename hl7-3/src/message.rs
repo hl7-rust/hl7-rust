@@ -90,15 +90,18 @@ pub struct ControlAct {
 
 /// Parse one HL7 v3 XML message into its three-level structure.
 ///
+/// Trailing whitespace, comments, and processing instructions after the root
+/// element are accepted; a second root element or trailing text is rejected.
+///
 /// # Errors
 ///
-/// [`Error::Xml`] when `xml_text` is not well-formed XML. This function
+/// [`Error::Xml`] when `xml_text` is not a single well-formed XML document. This function
 /// does not fail when a wrapper element is missing — an absent `id`,
 /// `interactionId`, `sender`, or `controlActProcess` reads as `None`, the
 /// same way [`hl7-2`](https://crates.io/crates/hl7-2)'s generic mode
 /// degrades rather than rejecting; see `spec/index.md` §5.
 pub fn parse(xml_text: &str) -> Result<Message, Error> {
-    let root = hl7_2_xml_lite_helper::parse(xml_text).map_err(Error::Xml)?;
+    let root = hl7_2_xml_lite_helper::parse_single(xml_text).map_err(Error::Xml)?;
     Ok(Message {
         id: root.child("id").and_then(Ii::from_element),
         creation_time: root
@@ -221,5 +224,22 @@ mod tests {
         let fallback = parse(fallback_xml).unwrap();
         assert_eq!(fallback.sender.unwrap().local_name(), "customSender");
         assert_eq!(fallback.receiver.unwrap().local_name(), "customReceiver");
+    }
+
+    #[test]
+    fn rejects_multiple_documents_and_trailing_text() {
+        let two_messages = concat!(
+            r#"<QUQI_IN000001UV01><id root="1.2" extension="FIRST"/></QUQI_IN000001UV01>"#,
+            r#"<QUQI_IN000001UV01><id root="1.2" extension="SECOND"/></QUQI_IN000001UV01>"#,
+        );
+        assert!(matches!(parse(two_messages), Err(Error::Xml(_))));
+        assert!(matches!(
+            parse("<QUQI_IN000001UV01/>trailing"),
+            Err(Error::Xml(_))
+        ));
+
+        let with_epilogue = "<QUQI_IN000001UV01><id root=\"1.2\" extension=\"ONLY\"/></QUQI_IN000001UV01>  <!-- ok --> <?pi x?> \n";
+        let message = parse(with_epilogue).unwrap();
+        assert_eq!(message.id.unwrap().extension.as_deref(), Some("ONLY"));
     }
 }

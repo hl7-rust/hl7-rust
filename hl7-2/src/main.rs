@@ -68,6 +68,12 @@ enum Edit {
     Null(String),
 }
 
+/// Where message input comes from.
+enum Input {
+    Stdin,
+    File(String),
+}
+
 fn main() -> ExitCode {
     match run() {
         Ok(code) => code,
@@ -84,7 +90,7 @@ fn run() -> Result<ExitCode, String> {
     let mut edits: Vec<Edit> = Vec::new();
     let mut options = Options::new();
     let mut dictionary_path = None;
-    let mut input_path = None;
+    let mut input_source = None;
     let mut output_path = None;
     let mut flat = false;
     let mut show_paths = false;
@@ -170,19 +176,22 @@ fn run() -> Result<ExitCode, String> {
                     continue;
                 }
                 "-" => {
-                    input_path = None;
+                    if input_source.is_some() {
+                        return Err("only one input file may be given".to_string());
+                    }
+                    input_source = Some(Input::Stdin);
                     continue;
                 }
-                other if other.starts_with('-') && other.len() > 1 => {
+                other if other.starts_with('-') => {
                     return Err(format!("unknown option {other:?}; try --help"));
                 }
                 _ => {}
             }
         }
-        if input_path.is_some() {
+        if input_source.is_some() {
             return Err("only one input file may be given".to_string());
         }
-        input_path = Some(argument);
+        input_source = Some(Input::File(argument));
     }
 
     if let Some(path) = dictionary_path {
@@ -193,11 +202,10 @@ fn run() -> Result<ExitCode, String> {
         options.dictionary = Some(Arc::new(dictionary));
     }
 
-    let input = match &input_path {
-        Some(path) => {
-            std::fs::read_to_string(path).map_err(|error| format!("cannot read {path}: {error}"))?
-        }
-        None => {
+    let input = match input_source {
+        Some(Input::File(path)) => std::fs::read_to_string(&path)
+            .map_err(|error| format!("cannot read {path}: {error}"))?,
+        None | Some(Input::Stdin) => {
             let mut text = String::new();
             std::io::stdin()
                 .read_to_string(&mut text)
@@ -229,20 +237,15 @@ fn run() -> Result<ExitCode, String> {
             .map_err(|error| format!("message {number}: {error}"))?;
         }
         // Parsing checked the input; strict mode also has to check what the
-        // edits made of it, before anything is printed.
+        // edits made of it (including MSH-12 release changes) before printing.
         if options.strict && !edits.is_empty() {
-            let diagnostics = message.validate();
-            if diagnostics
-                .iter()
-                .any(|diagnostic| diagnostic.severity == Severity::Error)
-            {
-                let error = hl7_2::Error::Invalid(diagnostics);
-                return Err(if redact {
+            message = hl7_2::parse_with_options(&message.to_er7(), &options).map_err(|error| {
+                if redact {
                     redacted_error(number, &error)
                 } else {
                     format!("message {number}: {error}")
-                });
-            }
+                }
+            })?;
         }
         // A blank line keeps successive trees apart; the line-per-value
         // and ER7 outputs are already self-delimiting, and a caller piping

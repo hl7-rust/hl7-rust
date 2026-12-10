@@ -185,12 +185,16 @@ evidence. Its reasons are fixed strings (`HTTP <status>`, `SOAP fault`,
 reasons) and never quote the peer's fault or `typeCode` text, which can echo
 the message (`spec/phi/index.md`); `evaluate` still quotes them, for a caller
 that wants the receiver's own words. `evidence(body)` exposes what was found —
-`AckCode::Application` (`AA`) or `AckCode::Commit` (`CA`) — and the control
-ID, so a caller can tell commit from application acceptance. Persisting
-before replying, and answering a redelivery with the same reply without a
-second clinical write, are the receiver's, not this crate's, and belong in
-the interface's own tests. Tests: the `correlated_tests` module in
-`src/response.rs`.
+`AckCode::Application` (`AA`) or `AckCode::Commit` (`CA`) — and both
+`control_id_root` (`targetMessage/id/@root`) and `control_id`
+(`targetMessage/id/@extension`), so a caller can tell commit from application
+acceptance. `evaluate_correlated_with_root(status, body, expected_root,
+expected_control_id)` applies the same rules and compares both parts of `II`
+together, including root-only acknowledgements (`expected_control_id: None`,
+as in IHE ITI-55). Persisting before replying, and answering a redelivery with
+the same reply without a second clinical write, are the receiver's, not this
+crate's, and belong in the interface's own tests. Tests: the `correlated_tests`
+and `root_tests` modules in `src/response.rs`.
 
 ## 7. WSDL (`src/wsdl.rs`)
 

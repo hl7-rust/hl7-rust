@@ -205,7 +205,8 @@ the HTTP with whatever your organization has approved.
 A receiver's SOAP fault and status text are the peer's words, and a fault
 string often echoes the content it refused. `response::evaluate` in
 `hl7-2-soap` and `hl7-3-soap` returns that text in `Outcome::Rejected`;
-`response::evaluate_correlated` returns fixed reasons only, so its outcome
+`response::evaluate_correlated` (and `hl7_3_soap`'s
+`response::evaluate_correlated_with_root`) returns fixed reasons only, so its outcome
 is the one to log.
 
 The practical consequence for a deployment review: the network posture of a

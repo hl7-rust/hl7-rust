@@ -17,12 +17,11 @@ test, or a code change that isn't reflected here, is a bug.
 This crate is the JSON sibling of `hl7-2-from-er7-into-xml`. Sections 1–3
 below (ER7 parsing and message-structure grouping) describe identical
 behavior between the two crates — same grammar, same delimiter rules, same
-escape rules, same message-structure grammars — but that is no longer
-literally shared code: ER7 parsing itself comes from the external `er7`
-crate in both, but `hl7-2-from-er7-into-xml` reads its data types and
-message structures from `hl7-2` as of its 0.5.0, while this crate still
-carries its own `src/types.rs` copy of the v2.5 tables (see `hl7-2/spec/index.md`
-§0). **Section 4 (element/key naming and rendering) is where the two
+escape rules, same message-structure grammars — and both crates now share
+the same upstream building blocks: `er7` for the ER7 encoding layer and
+`hl7-2` (`hl7_2::Dictionary`) for the v2.5 data types and message structures
+(see `hl7-2/spec/index.md` §0). **Section 4 (element/key naming and rendering)
+is where the two
 diverge in behavior**, because JSON and XML are different target formats
 with different native capabilities (JSON has real arrays and a real null;
 XML does not). Where this document says "unlike XML", that is the
@@ -108,16 +107,18 @@ Two consequences worth stating, because they shape §4:
 
 Identical to the sibling crate:
 
-- The root key (and grammar lookup key) comes from MSH-9: MSH-9.3 verbatim
-  when present, otherwise derived from MSH-9.1/9.2, with `ACK` collapsing
-  every trigger to one structure and `ADT^A01/A04/A08/A13` all mapping to
-  `ADT_A01`.
-- Built-in grammars exist for `ACK`, `ADT_A01`, `ORM_O01` (OBR order-detail
-  choice only), and `ORU_R01`. Any other structure ID, or a message whose
-  segment sequence doesn't exactly fit its grammar (extra/missing/Z
-  segments), falls back to **flat** rendering: every segment becomes a
-  direct child of the root, in original order, with no group nesting.
-  `Options { flat: true }` (`--flat`) forces this unconditionally.
+- The root key (and grammar lookup key) comes from `Dictionary::structure_id`:
+  MSH-9.3 verbatim when present, otherwise derived from MSH-9.1/9.2, with
+  `ACK` collapsing every trigger to one structure and `ADT^A01/A04/A08/A13`
+  all mapping to `ADT_A01` in the bundled v2.5 dictionary.
+- The bundled v2.5 dictionary supplies grammars for `ACK`, `ADT_A01`,
+  `ORM_O01` (OBR order-detail choice only), and `ORU_R01`; a custom
+  `Dictionary` supplies its own `structures` and `aliases`. Any other
+  structure ID, or a message whose segment sequence doesn't exactly fit its
+  grammar (extra/missing/Z segments), falls back to **flat** rendering:
+  every segment becomes a direct child of the root, in original order, with
+  no group nesting. `Options { flat: true }` (`--flat`) forces this
+  unconditionally.
 
 A required group is never left empty, including after the matcher backtracks
 out of one it tried.
@@ -143,7 +144,7 @@ regression tests are
 `grouped_adt_roles_across_a_visit_lose_order`, `order_uses_rendered_segment_keys`,
 `require_order_fails_the_cli_only_when_order_would_be_lost`.
 
-## 4. JSON key naming and rendering (`src/json.rs`, `src/types.rs`)
+## 4. JSON key naming and rendering (`src/json.rs`)
 
 ### 4.1 Two-stage build
 
@@ -170,20 +171,25 @@ crate something it must read as a group, and the segment and every value in
 it would disappear without an error. Stripping the `.` keeps the invariant
 true by construction rather than by hope.
 
-Two lookup tables in `src/types.rs` drive typed naming, matching the same
-tables the sibling crate reads from `hl7_2::Dictionary` (§0) rather than
-hand-carrying:
+Two lookups on `hl7_2::Dictionary` drive typed naming, matching the sibling
+crate (§0):
 
-- `segment_fields(seg)` — the ordered field data types for a known segment
-  (MSH, SFT, EVN, PID, PD1, NK1, PV1, PV2, ROL, DG1, PR1, ORC, OBR, OBX,
-  NTE, AL1, IN1, MRG, MSA, ERR, DSC, BLG, CTI, SPM, ACC, CTD, DB1, DRG,
-  FT1, GT1, IN2, IN3, PDA, TQ1, TQ2, UB1, UB2). The last thirteen are not
-  checked against HL7's schemas
-  (`spec/schema-data-provenance/index.md`); `types::tests::types_the_segments_the_structures_name`.
-- `composite_components(dt)` — the ordered component data types for a known
-  composite type (CX, XPN, XCN, XAD, CE, CWE, EI, HD, TS, MSG, PT, VID, SN,
-  …). Anything absent is primitive (ST, ID, IS, NM, SI, DT, DTM, TX, FT,
-  …) or unknown.
+- `dict.segment_fields(seg)` — the ordered field data types for a known
+  segment (the bundled v2.5 dictionary defines MSH, SFT, EVN, PID, PD1, NK1,
+  PV1, PV2, ROL, DG1, PR1, ORC, OBR, OBX, NTE, AL1, IN1, MRG, MSA, ERR,
+  DSC, BLG, CTI, SPM, ACC, CTD, DB1, DRG, FT1, GT1, IN2, IN3, PDA, TQ1,
+  TQ2, UB1, UB2; see `spec/schema-data-provenance/index.md` and
+  `hl7-2/spec/traceability.md` for schema verification and test coverage).
+- `dict.composite_components(dt)` — the ordered component data types for a
+  known composite type (CX, XPN, XCN, XAD, CE, CWE, EI, HD, TS, MSG, PT,
+  VID, SN, …). Anything absent is primitive (ST, ID, IS, NM, SI, DT, DTM,
+  TX, FT, …) or unknown.
+
+Callers pass a custom dictionary via `convert_with_dictionary` or
+`convert_preserving_order_with_dictionary` (with `Hl7Error::Dictionary`
+reporting schema-loading failures from the CLI `--dictionary` flag);
+`convert`, `convert_with_options`, and `convert_preserving_order` use
+`hl7_2::Dictionary::v25()`.
 
 Given a field's data type `DT`:
 
@@ -323,10 +329,10 @@ Same scope boundaries as the XML sibling, restated for this crate:
   repeat) must normalize a bare value into a one-element array itself;
   this crate does not do so, to keep the common (non-repeating) case
   uncluttered.
-- **One dependency, by design.** This crate depends on [`er7`] for the
-  encoding layer and on nothing else; `er7` itself has no dependencies, so
-  the whole tree is two crates. Anything below the v2.5 dictionary belongs
-  in `er7`, not here (§2).
+- **Two workspace dependencies, by design.** This crate depends on [`er7`] for
+  the encoding layer and [`hl7-2`] (`default-features = false`) for the
+  v2.5 dictionary and message structures (`serde` and `serde_json` live under
+  `hl7-2`). Anything below the v2.5 dictionary belongs in `er7`, not here (§2).
 
 - **Development dependencies are separate.** `criterion` is compiled only
   for `cargo bench`. This crate has no `fuzz/` directory and no
@@ -360,6 +366,9 @@ Same scope boundaries as the XML sibling, restated for this crate:
   included, is an error rather than a silent replacement of the first.
 - `-o, --output <FILE>` writes to `FILE` instead of stdout.
 - `--flat` forces flat rendering for every message in the input (§3).
+- `--dictionary <FILE>` loads a custom JSON schema file via
+  `hl7_2::Dictionary::from_json_file` instead of the bundled v2.5
+  dictionary (§4, `convert_with_dictionary`).
 - `--require-order` fails the run (exit code 1, naming the message) when a
   message's JSON cannot keep its segments in their original order (§3.1).
   Nothing is written for the failed message.

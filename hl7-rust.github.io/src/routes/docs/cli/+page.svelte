@@ -232,7 +232,8 @@ hl7-2-from-er7-into-xml in.hl7 | hl7-2-from-xml-into-er7 | diff - in.hl7`;
   <CodeSample language="sh" caption="ER7 → XML, and the same flags apply to ER7 → JSON" code={forward} />
   <p>
     <code>--dictionary FILE</code> reads a JSON dictionary — such as one built by the XSD tool — in
-    place of the bundled HL7 v2.5 tables. <code>--schema-shape</code> changes how that dictionary is
+    place of the bundled HL7 v2.5 tables (supported by both forward converters).
+    <code>--schema-shape</code> (XML only) changes how that dictionary is
     read: instead of only naming what a field <em>is</em>, it decides what the document
     <em>contains</em> — required fields are written even when empty, fields that cannot repeat keep
     their repetition separator as text, and no field the dictionary does not declare is written.

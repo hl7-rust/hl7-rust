@@ -39,15 +39,12 @@ hl7-2-from-xsd-into-json-dictionary     writes the dictionaries this
 
 Anything about *how ER7 is written* belongs in `er7`, not here (§2).
 Anything about *what a segment or field means* belongs here.
-`hl7-2-from-er7-into-xml` reads its data types and message structures from
-this crate as of its 0.5.0. Of the other three conversion crates, only
-`hl7-2-from-er7-into-json` still carries its own copy of the v2.5 type
-lookup. `hl7-2-from-json-into-er7` and `hl7-2-from-xml-into-er7` carry no
-tables at all: they rebuild ER7 from the numeric suffix of each JSON key or
-XML element name, which supplies the position. This crate's
-`schemas/v2.5.json` was generated from the forward JSON converter's copy,
-and any consolidation has to compare that converter's naming behavior
-against this crate's dictionary first. Where that content
+Both forward converters (`hl7-2-from-er7-into-xml` since 0.5.0 and
+`hl7-2-from-er7-into-json`) read their data types and message structures
+from this crate's `hl7_2::Dictionary`. The two reverse converters
+(`hl7-2-from-json-into-er7` and `hl7-2-from-xml-into-er7`) carry no tables at
+all: they rebuild ER7 from the numeric suffix of each JSON key or XML
+element name, which supplies the position. Where that content
 originally came from — no HL7® file is vendored anywhere in this workspace —
 is traced as far back as it goes in
 [`spec/schema-data-provenance/index.md`](../../spec/schema-data-provenance/index.md).
@@ -444,6 +441,8 @@ which accepts everything by default.
 A vector write to `MSH`, `FHS`, or `BHS` field 1 or 2, even an empty one, is
 refused.
 
+A vector write preflights every field, repetition, component, and subcomponent position it will write or clear against `dictionary::MAX_POSITION` (10,000) before changing the message, so a rejected vector write leaves the message unchanged.
+
 Writing a `Vec<T>` to a field such as `PID-3` replaces its repetitions in
 order. An empty vector clears the field. For a component or subcomponent
 path such as `PID-3.1`, the writer clears that position in any remaining
@@ -658,8 +657,7 @@ types, unmodelled releases, and structure mismatches produce diagnostics, not er
 hl7-v2 [OPTIONS] [FILE]
 ```
 
-Reads FILE, or standard input when FILE is absent or `-`. Input may hold
-one message, several, or a batch; each is handled separately.
+Reads FILE, or standard input when FILE is absent or `-`. At most one input operand may be given, `-` included; a second one is a usage error rather than a silent replacement of the first, failing before reading input or opening an output file. Input may hold one message, several, or a batch; each is handled separately.
 
 Output — the first one given wins, and the default is `--tree`:
 
@@ -676,9 +674,7 @@ before printing; `-v, --hl7-version VER` forces a release; `-d,
 grouping; `-p, --paths` shows each node's path; `-S, --strict` fails on a
 validation error; `-R, --redact` keeps message text out of what is printed:
 `--check` prints `Diagnostic::redacted()` lines (§8.0), a `--strict` failure
-lists its errors the same way. `--strict` validates the input and, when there
-are edits, the edited message too, before printing; and any other parse error says only that
-parsing failed (`message N: cannot parse (details withheld by --redact)`);
+lists its errors the same way. `--strict` validates the input and, when there are edits, re-parses and validates the edited message under the same options (including any edited `MSH-12` release or `--hl7-version` / `--dictionary` override) before printing; and any other parse error says only that parsing failed (`message N: cannot parse (details withheld by --redact)`);
 `-o, --output FILE` writes to a file.
 
 Successive trees are separated by a blank line; the value and ER7 outputs

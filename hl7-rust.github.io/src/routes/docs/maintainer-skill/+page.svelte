@@ -25,10 +25,13 @@ description: Technical, implementation-level guidance for maintainers
   const checklist = `cargo test                                    # unit and integration tests
 cargo clippy --all-targets -- -D warnings     # lint-clean
 cargo fmt --check                             # formatting
-cargo rustdoc -p <crate> --lib -- -W missing-docs   # per crate — root is a virtual manifest; loop over all 17 libs, per .github/workflows/ci.yml
+RUSTDOCFLAGS="-D missing-docs -D warnings" \\
+  cargo doc --locked --workspace --lib --all-features --no-deps
 cargo +1.98 check --workspace --all-targets   # the MSRV floor
 ./bin/check-trademarks                        # HL7®/FHIR®/CDA® fair-use rules
-./bin/check-docs                              # doc size budget + link integrity`;
+./bin/check-docs                              # doc size budget + link integrity
+./bin/test-coverage                           # 100% distinct shipped source line coverage
+./bin/check-crypto                            # cryptographic dependencies match the inventory`;
 </script>
 
 <DocPage

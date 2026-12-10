@@ -580,3 +580,84 @@ fn a_segment_with_no_fields_is_an_empty_array() {
     // The explicit null stays null.
     assert!(compact.contains(r#""PID.1":null"#), "{compact}");
 }
+
+#[test]
+fn mrg_6_is_cx_and_mrg_7_is_xpn() {
+    let er7 = "MSH|^~\\&|A|B|C|D|20261207||ADT^A40|1|P|2.5\rMRG||||||VISIT01|FAMILY^GIVEN";
+    let json = convert(er7).unwrap();
+    let compact: String = json.split_whitespace().collect();
+    assert!(
+        compact.contains(r#""MRG.6":{"CX.1":"VISIT01"}"#),
+        "{compact}"
+    );
+    assert!(
+        compact.contains(r#""MRG.7":{"XPN.1":{"FN.1":"FAMILY"},"XPN.2":"GIVEN"}"#),
+        "{compact}"
+    );
+}
+
+#[test]
+fn converts_against_a_supplied_dictionary_and_cli_flag() {
+    use hl7_2_from_er7_into_json::{
+        convert_preserving_order_with_dictionary, convert_with_dictionary,
+        preserves_segment_order_with_dictionary,
+    };
+
+    let json_dict = r#"{
+        "inherits": "2.5",
+        "segments": {"ZPD": ["XPN"]},
+        "aliases": {"ZXX_Z01": "ZXX_FLOW"},
+        "structures": {
+            "ZXX_FLOW": [
+                {"segment": "MSH", "required": true},
+                {"group": "LOCAL", "required": true, "items": [{"segment": "ZPD", "required": true}]}
+            ]
+        }
+    }"#;
+    let dictionary = hl7_2::Dictionary::from_json(json_dict, "vendor").unwrap();
+    let er7 = "MSH|^~\\&|A||||1||ZXX^Z01|1|P|2.5\rZPD|FAMILY^GIVEN";
+    let options = Options {
+        flat: false,
+        compact: true,
+    };
+    let out = convert_with_dictionary(er7, &dictionary, options).unwrap();
+    assert!(out.contains(r#""ZXX_FLOW":{"MSH":"#), "{out}");
+    assert!(
+        out.contains(
+            r#""ZXX_FLOW.LOCAL":{"ZPD":{"ZPD.1":{"XPN.1":{"FN.1":"FAMILY"},"XPN.2":"GIVEN"}}}"#
+        ),
+        "{out}"
+    );
+    assert!(preserves_segment_order_with_dictionary(er7, &dictionary, options).unwrap());
+    assert_eq!(
+        convert_preserving_order_with_dictionary(er7, &dictionary, options).unwrap(),
+        Some(out.clone())
+    );
+
+    let directory = std::env::temp_dir().join(format!("hl7-er7-json-dict-{}", std::process::id()));
+    std::fs::create_dir_all(&directory).unwrap();
+    let dict_path = directory.join("vendor.json");
+    let bad_dict_path = directory.join("bad.json");
+    std::fs::write(&dict_path, json_dict).unwrap();
+    std::fs::write(&bad_dict_path, "not json").unwrap();
+
+    let ok = run_cli(
+        &["--compact", "--dictionary", dict_path.to_str().unwrap()],
+        er7,
+    );
+    assert!(ok.status.success(), "{ok:?}");
+    assert_eq!(String::from_utf8(ok.stdout).unwrap(), out);
+
+    for bad_args in [
+        &["--dictionary"][..],
+        &[
+            "--dictionary",
+            directory.join("missing.json").to_str().unwrap(),
+        ][..],
+        &["--dictionary", bad_dict_path.to_str().unwrap()][..],
+    ] {
+        let failed = run_cli(bad_args, er7);
+        assert!(!failed.status.success(), "{bad_args:?}");
+    }
+    std::fs::remove_dir_all(directory).unwrap();
+}

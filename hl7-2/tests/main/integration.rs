@@ -1391,3 +1391,198 @@ fn a_new_segment_must_have_a_name_that_survives_the_wire() {
         assert!(message.append_segment(name).is_ok(), "{name}");
     }
 }
+
+#[test]
+fn mrg_6_and_mrg_7_use_their_v25_types() {
+    let message =
+        hl7_2::parse("MSH|^~\\&|A|B|C|D|20261207||ADT^A40|1|P|2.5\rMRG||||||VISIT01|FAMILY^GIVEN")
+            .unwrap();
+    assert_eq!(message.type_of("MRG-6").unwrap().as_deref(), Some("CX"));
+    assert_eq!(message.type_of("MRG-7").unwrap().as_deref(), Some("XPN"));
+    let tree = message.tree();
+    let mrg6 = tree.find("MRG.6").unwrap();
+    assert_eq!(mrg6.child("CX.1").unwrap().text(), "VISIT01");
+    assert!(mrg6.child("XPN.1").is_none());
+    let mrg7 = tree.find("MRG.7").unwrap();
+    assert_eq!(
+        mrg7.child("XPN.1")
+            .unwrap()
+            .child("FN.1")
+            .map(|n| n.text())
+            .unwrap_or_else(|| mrg7.child("XPN.1").unwrap().text()),
+        "FAMILY"
+    );
+    assert_eq!(mrg7.child("XPN.2").unwrap().text(), "GIVEN");
+    assert!(mrg7.child("CX.2").is_none());
+}
+
+#[test]
+fn strict_mode_revalidates_header_and_release_edits() {
+    let input = "MSH|^~\\&|A||||20261207^D||ACK^A01|1|P|2.5\rMSA|AA|CTRL";
+    assert_eq!(cli(&["--strict", "--er7"], input).0, 0);
+
+    for bad_version in ["2.6", "bad"] {
+        for redact in [false, true] {
+            let set = format!("MSH-12={bad_version}");
+            let mut args = vec!["--strict", "--er7", "--set", &set];
+            if redact {
+                args.push("--redact");
+            }
+            let output = std::process::Command::new(env!("CARGO_BIN_EXE_hl7-v2"))
+                .args(&args)
+                .stdin(std::process::Stdio::piped())
+                .stdout(std::process::Stdio::piped())
+                .stderr(std::process::Stdio::piped())
+                .spawn()
+                .and_then(|mut child| {
+                    use std::io::Write as _;
+                    child.stdin.take().unwrap().write_all(input.as_bytes())?;
+                    child.wait_with_output()
+                })
+                .unwrap();
+            assert_eq!(output.status.code(), Some(1), "{bad_version} {redact}");
+            assert!(output.stdout.is_empty());
+            if redact && bad_version == "bad" {
+                let stderr = String::from_utf8(output.stderr).unwrap();
+                assert!(!stderr.contains("bad"), "{stderr}");
+                assert!(stderr.contains("details withheld"), "{stderr}");
+            }
+        }
+    }
+
+    let (status, er7) = cli(
+        &[
+            "--strict",
+            "--er7",
+            "--set",
+            "MSH-12=2.6",
+            "--set",
+            "MSH-7=20261207",
+        ],
+        input,
+    );
+    assert_eq!(status, 0);
+    assert_eq!(cli(&["--strict", "--er7"], &er7).0, 0);
+
+    let (status, tree) = cli(
+        &[
+            "--strict",
+            "--tree",
+            "--set",
+            "MSH-12=2.6",
+            "--set",
+            "MSH-7=20261207",
+        ],
+        input,
+    );
+    assert_eq!(status, 0);
+    assert!(tree.contains("MSH.7 = 20261207"), "{tree}");
+    assert!(!tree.contains("TS.1"), "{tree}");
+
+    // Non-strict edits are not rejected even when MSH-12 is cleared.
+    let (status, check_out) = cli(&["--null", "MSH-12", "--check"], input);
+    assert_eq!(status, 0);
+    assert!(check_out.contains("warning: MSH-12:"), "{check_out}");
+}
+
+#[test]
+fn the_cli_rejects_a_second_input_when_one_is_stdin() {
+    let input = "MSH|^~\\&|A||||1||ACK^A01|MSG1|P|2.5\rMSA|AA|1";
+    let (status, out) = cli(&["--query", "MSH-10", "-"], input);
+    assert_eq!((status, out.as_str()), (0, "MSG1\n"));
+
+    let directory = std::env::temp_dir().join(format!("hl7-v2-stdin-dup-{}", std::process::id()));
+    std::fs::create_dir_all(&directory).unwrap();
+    let out_file = directory.join("should-not-exist.txt");
+    let out_str = out_file.to_str().unwrap();
+
+    for args in [
+        &[
+            "--query",
+            "MSH-10",
+            "-o",
+            out_str,
+            "missing-audit-fixture.hl7",
+            "-",
+        ][..],
+        &[
+            "--query",
+            "MSH-10",
+            "-o",
+            out_str,
+            "-",
+            "missing-audit-fixture.hl7",
+        ][..],
+        &["--query", "MSH-10", "-o", out_str, "-", "-"][..],
+    ] {
+        let mut child = std::process::Command::new(env!("CARGO_BIN_EXE_hl7-v2"))
+            .args(args)
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .spawn()
+            .unwrap();
+        use std::io::Write as _;
+        let _ = child.stdin.take().unwrap().write_all(input.as_bytes());
+        let output = child.wait_with_output().unwrap();
+        assert_eq!(output.status.code(), Some(1), "{args:?}");
+        assert!(output.stdout.is_empty(), "{args:?}");
+        assert!(!out_file.exists(), "output file created for {args:?}");
+    }
+    std::fs::remove_dir_all(directory).unwrap();
+}
+
+#[test]
+fn a_rejected_vector_write_leaves_every_byte_alone() {
+    use hl7_2::ToHl7Value;
+    let wire = "MSH|^~\\&|A||||1||ADT^A01|1|P|2.5\rZXX|original";
+    let original = hl7_2::parse(wire).unwrap();
+
+    let mut message = original.clone();
+    let too_many = vec!["replacement".to_string(); 10_001];
+    assert!(matches!(
+        too_many.to_hl7_value(&mut message, "ZXX-1"),
+        Err(hl7_2::Error::UnwritablePath(_))
+    ));
+    assert_eq!(message.to_er7(), wire);
+
+    let at_limit = vec!["ok".to_string(); 10_000];
+    at_limit.to_hl7_value(&mut message, "ZXX-1").unwrap();
+    assert_eq!(message.repetitions("ZXX-1").unwrap().len(), 10_000);
+
+    for path in ["ZXX-10001", "ZXX-1.10001", "ZXX-1.1.10001"] {
+        let mut message = original.clone();
+        assert!(
+            matches!(
+                Vec::<String>::new().to_hl7_value(&mut message, path),
+                Err(hl7_2::Error::UnwritablePath(_))
+            ),
+            "{path}"
+        );
+        assert_eq!(message.to_er7(), wire, "{path}");
+    }
+
+    let reps = (1..=10_001)
+        .map(|i| format!("a^{i}"))
+        .collect::<Vec<_>>()
+        .join("~");
+    let wide_wire = format!("MSH|^~\\&|A||||1||ADT^A01|1|P|2.5\rZXX|{reps}");
+    let mut wide = hl7_2::parse(&wide_wire).unwrap();
+    assert!(matches!(
+        vec!["x".to_string()].to_hl7_value(&mut wide, "ZXX-1.1"),
+        Err(hl7_2::Error::UnwritablePath(_))
+    ));
+    assert_eq!(wide.to_er7(), wide_wire);
+
+    vec!["x".to_string()]
+        .to_hl7_value(&mut wide, "ZXX-1")
+        .unwrap();
+    assert_eq!(wide.repetitions("ZXX-1").unwrap(), ["x"]);
+
+    Vec::<String>::new()
+        .to_hl7_value(&mut wide, "ZXX-1")
+        .unwrap();
+    Vec::<String>::new()
+        .to_hl7_value(&mut wide, "ZXX-1.1")
+        .unwrap();
+}

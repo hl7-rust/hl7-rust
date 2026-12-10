@@ -113,15 +113,17 @@ that changed nothing.
 
 **Machine:** Apple M4 Max, 128 GB, macOS 26.6.1, arm64.
 **Toolchain:** rustc 1.98.0 (88d9e12ae 2026-08-18), release profile.
-**Date:** 2026-08-30. **Crate:** `hl7-2` 0.3.0, `er7` 0.2.1.
+**Date:** 2026-08-30 (historical against `hl7-2` `0.6.0` / `er7` `0.4.0`, the
+current crates.io releases; idle-machine re-measurement is tracked in
+[`tasks.md`](../../tasks.md)). **Crate:** `hl7-2` 0.3.0, `er7` 0.2.1.
 **Method:** `cargo bench -p hl7-2`, Criterion defaults, machine otherwise
 idle.
 
 (An earlier revision of this table, measured 2026-08-26 on `hl7-2` 0.2.6
 against `er7` 0.1.1, went stale as-is once `hl7-2` released twice more
 without a re-measurement — the risk `plan.md` had already flagged as a
-watch item. This revision re-runs the same suite against the versions
-actually on crates.io today.)
+watch item. This revision re-ran the same suite on 2026-08-30 against those
+versions; newer releases have landed since.)
 
 | Group | Input | Time | Throughput |
 |---|---|---|---|

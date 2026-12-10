@@ -186,7 +186,7 @@ pub use hl7_3 as v3;`;
   <p>
     <a href="/crates/hl7-2-xml-lite-helper/"><code>hl7-2-xml-lite-helper</code></a> exists because
     three crates in this family had each written their own minimal XML reader, and three copies of a
-    parser is three places for a bug. It now serves four:
+    parser is three places for a bug. It now serves five:
     <code>hl7-2-soap</code>, <code>hl7-3-soap</code>, <code>hl7-2-from-xml-into-er7</code>, and
     <code>hl7-2-from-xsd-into-json-dictionary</code> — plus <code>hl7-3</code>, which reads v3's
     native XML through it. Its name says it is scoped to this family; it is not offered as a

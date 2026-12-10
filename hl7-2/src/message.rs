@@ -779,7 +779,7 @@ fn check_segment_name(name: &str, separators: &Separators) -> Result<(), Error> 
 }
 
 /// Refuse a position that no write can address.
-fn check_position(position: usize, level: &'static str) -> Result<(), Error> {
+pub(crate) fn check_position(position: usize, level: &'static str) -> Result<(), Error> {
     // Positions are 1-based; zero names nothing, and there is no declared
     // fallback for it (RCA-DECL-5), so it is a refusal rather than slot 0.
     if position == 0 {

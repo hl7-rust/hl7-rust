@@ -196,8 +196,8 @@ export const CRATES: Crate[] = [
     version: '0.8.0',
     spec: true,
     binary: 'hl7-2-from-er7-into-json',
-    dependencies: ['er7'],
-    related: ['hl7-2-from-json-into-er7', 'hl7-2-from-er7-into-xml', 'serde-hl7-v2']
+    dependencies: ['er7', 'hl7-2'],
+    related: ['hl7-2-from-json-into-er7', 'hl7-2-from-er7-into-xml', 'hl7-2-from-xsd-into-json-dictionary', 'serde-hl7-v2']
   },
   {
     name: 'hl7-2-from-json-into-er7',

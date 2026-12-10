@@ -32,11 +32,11 @@ shrink to a minimal failing case) in `tests/main/properties.rs`; derive tests in
 | 6 | the four attributes | `derive::reads_each_annotated_field_from_its_path`, `derive::nests_structs_and_keeps_the_raw_message` |
 | 6.1 | required, optional, repeating, bad values | `typed::tests::reads_scalars_repetitions_and_absences`, `typed::tests::a_required_field_that_is_absent_is_an_error`, `typed::tests::a_value_of_the_wrong_shape_names_the_path`, `typed::tests::booleans_read_the_spellings_senders_use` |
 | 6.1 | custom scalar conversion on derived fields | `integration::derived_fields_use_custom_scalar_conversions` |
-| 6.1 | vector writes replace existing values at the selected path | `integration::writing_a_shorter_vector_replaces_existing_repetitions`, `integration::writing_a_component_vector_preserves_sibling_values`, `typed::tests::vector_writes_require_a_field_with_an_open_repetition` |
+| 6.1 | vector writes preflight positions and replace existing values at the selected path | `integration::writing_a_shorter_vector_replaces_existing_repetitions`, `integration::writing_a_component_vector_preserves_sibling_values`, `integration::a_rejected_vector_write_leaves_every_byte_alone`, `typed::tests::vector_writes_require_a_field_with_an_open_repetition` |
 | 6.2 | the raw escape hatch | `integration::struct_mode_keeps_the_generic_escape_hatch_on_the_same_object` |
 | 7.1 | set escapes, `set_er7` does not; creation | `message::tests::set_escapes_and_set_er7_does_not`, `message::tests::writes_values_creating_what_is_missing`, `integration::escaped_text_survives_the_whole_trip` |
 | 7.1 | refused writes change nothing | `integration::encoded_writes_cannot_create_a_sibling_on_reparse`, `integration::a_refused_write_leaves_every_byte_alone`, `integration::a_vector_cannot_rewrite_the_header_delimiters` |
-| 12 | strict mode checks edits | `integration::strict_mode_also_checks_what_the_edits_wrote` |
+| 12 | strict mode checks edits and header release changes | `integration::strict_mode_also_checks_what_the_edits_wrote`, `integration::strict_mode_revalidates_header_and_release_edits` |
 | 6 | non-finite writes refused | `integration::a_non_finite_number_is_refused_before_anything_is_written` |
 | 4.5 | required groups are filled | `integration::a_required_group_cannot_be_left_empty_by_backtracking` |
 | 7.2 | empty, null, and literal quotes | `message::tests::distinguishes_clearing_from_nulling`, `integration::two_quotation_marks_round_trip_as_text` |
@@ -55,4 +55,4 @@ shrink to a minimal failing case) in `tests/main/properties.rs`; derive tests in
 | 2.2, 8 | reading arbitrary text never panics | `properties::reading_arbitrary_text_never_panics` |
 | 7.1 | `set` then `get` returns the text written, for generated text | `properties::set_then_get_returns_the_text_written` |
 | 8.0 | redacted diagnostics carry no message text, for generated messages | `properties::redacted_diagnostics_never_contain_message_text` |
-| 12 | the CLI contract | `integration::the_cli_*` |
+| 12 | the CLI contract | `integration::the_cli_*`, `integration::the_cli_rejects_a_second_input_when_one_is_stdin` |

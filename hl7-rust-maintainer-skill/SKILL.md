@@ -107,7 +107,9 @@ affected crate's own `AGENTS.md` in the same change.**
 cargo test                                    # unit and integration tests
 cargo clippy --all-targets -- -D warnings     # lint-clean
 cargo fmt --check                             # formatting
-cargo rustdoc -p <crate> --lib -- -W missing-docs   # per crate — root is a virtual manifest; loop over all 17 libs, per .github/workflows/ci.yml
+RUSTDOCFLAGS="-D missing-docs -D warnings" \
+  cargo doc --locked --workspace --lib --all-features --no-deps
+                                              # every public item documented, all 17 libs
 cargo +1.98 check --workspace --all-targets   # the MSRV floor (moves with the policy)
 ./bin/check-trademarks                        # HL7®/FHIR®/CDA® fair-use rules, T1–T3
 ./bin/check-docs                              # doc size budget + relative-link integrity
@@ -124,9 +126,9 @@ pnpm run build   # vite build
 ```
 
 The nine local checks above (plus the site pair when relevant) map to
-six of `.github/workflows/ci.yml`'s eight jobs: `checks` covers fmt,
+seven of `.github/workflows/ci.yml`'s nine jobs: `checks` covers fmt,
 clippy, test, and rustdoc in one job; `coverage`, `msrv`, `trademarks`,
-and `docs` each match one local check; `site` matches the site pair. The
+`docs`, and `crypto` each match one local check; `site` matches the site pair. The
 other two CI jobs — `interoperability` (cross-platform macOS/Windows
 regressions) and `sbom` (CycloneDX SBOM via `cargo-cyclonedx`) — run in
 CI rather than as a per-PR local step.

@@ -682,3 +682,19 @@ fn the_cli_takes_a_file_name_without_a_separator() {
     assert!(output.status.success(), "{output:?}");
     assert!(!output.stdout.is_empty());
 }
+
+#[test]
+fn mrg_6_is_cx_and_mrg_7_is_xpn() {
+    let er7 = "MSH|^~\\&|A|B|C|D|20261207||ADT^A40|1|P|2.5\rMRG||||||VISIT01|FAMILY^GIVEN";
+    let xml = convert(er7).unwrap();
+    assert!(
+        xml.contains("<MRG.6>\n      <CX.1>VISIT01</CX.1>\n    </MRG.6>"),
+        "{xml}"
+    );
+    assert!(
+        xml.contains(
+            "<MRG.7>\n      <XPN.1>\n        <FN.1>FAMILY</FN.1>\n      </XPN.1>\n      <XPN.2>GIVEN</XPN.2>\n    </MRG.7>"
+        ),
+        "{xml}"
+    );
+}

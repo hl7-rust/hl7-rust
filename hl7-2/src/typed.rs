@@ -322,7 +322,29 @@ impl<T: ToHl7Text> ToHl7Value for Vec<T> {
                 target.segment
             )));
         }
-        // Every value is checked before the first write.
+        // Every value and position is checked before the first write so a
+        // rejected vector leaves the message unchanged.
+        crate::message::check_position(field_number, "field")?;
+        if let Some(component) = target.component {
+            crate::message::check_position(component, "component")?;
+        }
+        if let Some(subcomponent) = target.subcomponent {
+            crate::message::check_position(subcomponent, "subcomponent")?;
+        }
+        if !self.is_empty() {
+            crate::message::check_position(self.len(), "repetition")?;
+        }
+        let occurrence = target.segment_occurrence.unwrap_or(1);
+        if target.component.is_some()
+            && let Some(existing) = message
+                .raw()
+                .segment_at(&target.segment, occurrence)
+                .and_then(|segment| segment.field(field_number))
+                .map(|field| field.repetitions.len())
+            && existing > self.len()
+        {
+            crate::message::check_position(existing, "repetition")?;
+        }
         for value in self {
             value.check_hl7_text(path)?;
         }
@@ -330,7 +352,6 @@ impl<T: ToHl7Text> ToHl7Value for Vec<T> {
             target.repetition = Some(repetition);
             message.write_value(&target, value.to_hl7_text().as_deref())?;
         }
-        let occurrence = target.segment_occurrence.unwrap_or(1);
         let Some(field) = message
             .raw_mut()
             .segment_at_mut(&target.segment, occurrence)

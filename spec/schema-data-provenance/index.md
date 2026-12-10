@@ -62,7 +62,9 @@ What this does not establish:
   MIT license covers its author's work, not any right HL7® may have.
 - **Accuracy.** Nothing taken has been checked against HL7's schemas. Where it
   and this project both define a v2.5 field, 464 of 508 types agreed; the
-  differences are listed in [`tasks.md`](../../tasks.md), and none was changed.
+  differences are listed in [`tasks.md`](../../tasks.md), and none was changed
+  on that dictionary's word alone (MRG-6 and MRG-7 were later verified against
+  HL7® v2.5 Chapter 3 and corrected on 2026-12-07).
 
 ## The chain, oldest first
 

@@ -45,6 +45,13 @@ updates:
       # spec/dependabot/index.md for why the action is excluded.
       - dependency-name: "dtolnay/rust-toolchain"
 
+  - package-ecosystem: "github-actions"
+    directory: "/hl7-rust.github.io"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "ci"
+
   - package-ecosystem: "npm"
     directory: "/hl7-rust.github.io"
     schedule:

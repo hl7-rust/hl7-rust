@@ -43,7 +43,7 @@ each time.
    recognizes as done, regardless of what crates.io shows.
 4. **Run the full pre-PR gate set** —
    [`hl7-rust-maintainer-skill/SKILL.md`](../../hl7-rust-maintainer-skill/SKILL.md)'s
-   "Before opening a pull request" list, all seven checks — against the
+   "Before opening a pull request" list, all nine checks — against the
    exact commit being released, and confirm it is already pushed and green
    on CI (`.github/workflows/ci.yml` and `security.yml`), not merely green
    on a laptop. A release is never cut against unpushed or unverified work.

@@ -211,13 +211,13 @@
     each is the wire-shape table, which is the crate's compatibility surface; §7.1 is a coverage
     table that <code>cargo test</code> checks against the rule index, so a rule cannot be stated
     without a test that names it. Where the two differ is in what the rules say, not where they
-    say it: v2's message travels as its ER7 text plus release and its tree is
-    <code>Serialize</code> only; v3 promises a value round trip and not an XML one.
+    say it: v2's message travels as its ER7 text plus release and its tree supports both
+    <code>Serialize</code> and <code>Deserialize</code>; v3 promises a value round trip and not an XML one.
   </p>
   <h2 id="workspace">The workspace's own specs</h2>
   <p>
     Several specs sit outside any crate, because what they state is true of the whole workspace
-    rather than of one member. Twenty-one today. The spec is the normative version in every case; the
+    rather than of one member. Twenty-five today. The spec is the normative version in every case; the
     entries below summarise them and link back.
   </p>
   <dl>
@@ -275,15 +275,35 @@
       <a href={`${REPO}/blob/main/spec/rust-fuzz/index.md`}><code>spec/rust-fuzz/index.md</code></a>
     </dt>
     <dd>
-      Why the four crates with fuzz targets keep them outside the main Cargo workspace — each
+      Why the nine crates with fuzz targets keep them outside the main Cargo workspace — each
       declares its own empty <code>[workspace]</code> — so fuzzing never pulls the MSRV floor onto a
       nightly-only toolchain.
     </dd>
+    <dt>
+      <a href={`${REPO}/blob/main/spec/rust-checked-arithmetic/index.md`}
+        ><code>spec/rust-checked-arithmetic/index.md</code></a
+      >
+    </dt>
+    <dd>
+      Checked arithmetic, bounded indexing, and input-rejection rules enforced across every member
+      crate via workspace Clippy lints and release overflow checks.
+    </dd>
+    <dt>
+      <a href={`${REPO}/blob/main/spec/post-quantum-cryptography/index.md`}
+        ><code>spec/post-quantum-cryptography/index.md</code></a
+      >
+    </dt>
+    <dd>
+      Post-quantum cryptography guidance and this workspace's cryptographic
+      <a href={`${REPO}/blob/main/spec/post-quantum-cryptography/inventory.md`}>inventory</a>,
+      checked against every lockfile by <code>bin/check-crypto</code>.
+    </dd>
   </dl>
   <p>
-    The seven above are about what the crates <em>do</em>. The fourteen below are about how this
-    repository runs itself — its own practice, not the code's behavior — but the same rule applies:
-    the spec is the source of truth, and a root document that disagrees with one is the bug.
+    The nine above are about what the crates do (and the cryptography around them). The sixteen below
+    are about how this repository runs itself — its own practice, not the code's behavior — but the
+    same rule applies: the spec is the source of truth, and a root document that disagrees with one
+    is the bug.
   </p>
   <dl>
     <dt>
@@ -320,12 +340,27 @@
       a stray draft the same day it was adopted.
     </dd>
     <dt>
+      <a href={`${REPO}/blob/main/spec/licenses/index.md`}><code>spec/licenses/index.md</code></a>
+    </dt>
+    <dd>
+      The seven-way license choice, its SPDX expression, and how manifests and documentation stay in
+      sync.
+    </dd>
+    <dt>
       <a href={`${REPO}/blob/main/spec/test-coverage/index.md`}
         ><code>spec/test-coverage/index.md</code></a
       >
     </dt>
     <dd>
       The reproducible workspace line-coverage measurement and the 100% minimum enforced in CI.
+    </dd>
+    <dt>
+      <a href={`${REPO}/blob/main/spec/mutation-testing/index.md`}
+        ><code>spec/mutation-testing/index.md</code></a
+      >
+    </dt>
+    <dd>
+      The weekly <code>cargo-mutants</code> gate, score tracking, and accepted equivalent mutants.
     </dd>
     <dt>
       <a href={`${REPO}/blob/main/spec/serial-comma/index.md`}

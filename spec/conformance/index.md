@@ -256,10 +256,11 @@ directions. What matters for conformance:
 
 - The naming used by the tree, the JSON keys, and the XML elements is
   deliberately identical, so a path, a key, and an element read the same.
-- `hl7-2-from-er7-into-xml` reads its data types and structures from
-  `hl7-2` as of its 0.5.0. The other three still carry their own copies of
-  the v2.5 tables, generated from the same source and table-for-table
-  identical — they move across one at a time.
+- `hl7-2-from-er7-into-xml` (since its 0.5.0) and `hl7-2-from-er7-into-json`
+  both read their data types and message structures from `hl7-2`. The two
+  reverse converters (`hl7-2-from-xml-into-er7` and `hl7-2-from-json-into-er7`)
+  carry no dictionary tables and rebuild ER7 from the numeric suffix of each
+  element or key name.
 - The round trip ER7 → XML → ER7 is a test, not an aspiration.
 - The typed JSON → ER7 converter preserves multilingual text written
   literally or as Unicode escapes, including supplementary characters

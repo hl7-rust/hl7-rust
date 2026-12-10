@@ -16,17 +16,21 @@ Arguments:
   [FILE]  Input file holding one or more ER7 messages; \"-\" or omitted reads stdin
 
 Options:
-  -o, --output <FILE>  Write JSON to FILE instead of stdout
-      --flat           Do not group segments into message-structure groups
-      --require-order  Fail when the JSON cannot keep the segments in their original order
-      --compact        Emit compact (single-line) JSON instead of pretty-printed
-  -h, --help           Print help
-  -V, --version        Print version";
+  -o, --output <FILE>        Write JSON to FILE instead of stdout
+      --flat                 Do not group segments into message-structure groups
+      --dictionary <FILE>    Convert against this JSON dictionary instead of the
+                             bundled HL7 v2.5 tables; build one from a directory
+                             of XSDs with hl7-2-from-xsd-into-json-dictionary
+      --require-order        Fail when the JSON cannot keep the segments in their original order
+      --compact              Emit compact (single-line) JSON instead of pretty-printed
+  -h, --help                 Print help
+  -V, --version              Print version";
 
 fn main() -> ExitCode {
     let mut flat = false;
     let mut compact = false;
     let mut require_order = false;
+    let mut dictionary_path: Option<String> = None;
     let mut input: Option<String> = None;
     let mut output: Option<String> = None;
     let mut end_of_options = false;
@@ -58,6 +62,13 @@ fn main() -> ExitCode {
                     require_order = true;
                     continue;
                 }
+                "--dictionary" => match args.next() {
+                    Some(path) => {
+                        dictionary_path = Some(path);
+                        continue;
+                    }
+                    None => return fail("missing value for --dictionary"),
+                },
                 "-o" | "--output" => match args.next() {
                     Some(path) => {
                         output = Some(path);
@@ -94,13 +105,22 @@ fn main() -> ExitCode {
     if messages.is_empty() {
         return fail("no HL7 message found in input");
     }
+    let dictionary = match load_dictionary(dictionary_path.as_deref()) {
+        Ok(dictionary) => dictionary,
+        Err(reason) => return fail(&reason),
+    };
     let options = hl7_2_from_er7_into_json::Options { flat, compact };
     let mut documents = Vec::with_capacity(messages.len());
     for (number, message) in (1_usize..).zip(messages.iter()) {
         let converted = if require_order {
-            hl7_2_from_er7_into_json::convert_preserving_order(message, options)
+            hl7_2_from_er7_into_json::convert_preserving_order_with_dictionary(
+                message,
+                &dictionary,
+                options,
+            )
         } else {
-            hl7_2_from_er7_into_json::convert_with_options(message, options).map(Some)
+            hl7_2_from_er7_into_json::convert_with_dictionary(message, &dictionary, options)
+                .map(Some)
         };
         match converted {
             Ok(Some(json)) => documents.push(json),
@@ -129,6 +149,20 @@ fn main() -> ExitCode {
         }
     }
     ExitCode::SUCCESS
+}
+
+/// The dictionary to convert against: the file at `path`, or the bundled
+/// v2.5 one. Every failure is the message the CLI prints.
+fn load_dictionary(path: Option<&str>) -> Result<hl7_2::Dictionary, String> {
+    let Some(path) = path else {
+        let bundled = hl7_2::Version::V2_5.dictionary();
+        return bundled
+            .as_ref()
+            .map(|d| d.as_ref().clone())
+            .map_err(ToString::to_string);
+    };
+    let text = std::fs::read_to_string(path).map_err(|e| format!("reading {path}: {e}"))?;
+    hl7_2::Dictionary::from_json(&text, path).map_err(|e| format!("{path}: {e}"))
 }
 
 fn fail(message: &str) -> ExitCode {

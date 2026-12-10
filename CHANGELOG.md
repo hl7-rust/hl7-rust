@@ -18,6 +18,39 @@ The full release runbook — the inter-crate version-requirement check, the
 tag-and-sign step, and who may decide a release is warranted — is
 [`spec/release-process/index.md`](spec/release-process/index.md).
 
+## Unreleased
+
+Minor version bumps warranted on release for `hl7-2`, `hl7-2-from-er7-into-json`,
+`hl7-3`, and `hl7-3-soap`.
+
+- **`hl7-2`**: fixed `MRG-6` (`CX`) and `MRG-7` (`XPN`) in `schemas/v2.5.json`;
+  preflighted field, component, subcomponent, length, and surplus-repetition
+  positions in `Vec<T>::to_hl7_value` before mutating so a rejected write leaves
+  the message untouched; updated `hl7-v2` CLI argument parsing to allow at most
+  one input operand including `-`, and changed `--strict` post-edit checking to
+  re-parse the emitted ER7 text (`parse_with_options`) so header and release
+  edits are revalidated cleanly.
+- **`hl7-2-from-er7-into-json`**: replaced the crate's hand-carried v2.5 type
+  and grammar tables (`src/types.rs` and `THIRD-PARTY-NOTICES.md` removed) with
+  `hl7-2` (`hl7_2::Dictionary`), matching `hl7-2-from-er7-into-xml`; added
+  `Hl7Error::Dictionary`, `convert_with_dictionary`,
+  `convert_preserving_order_with_dictionary`,
+  `preserves_segment_order_with_dictionary`, and CLI `--dictionary <FILE>`.
+- **`hl7-3`**: raised `hl7-2-xml-lite-helper` dependency to `0.2.3` and
+  switched `hl7_3::message::parse` to `parse_single` so trailing text and
+  multiple root elements are rejected.
+- **`hl7-3-soap`**: added `Evidence::control_id_root` and
+  `evaluate_correlated_with_root` so correlated control-ID evaluation can
+  check both `@extension` and `@root` (including root-only identifiers such as
+  IHE ITI-55).
+- **CI, test automation, website, and docs**: added a 40 GiB free-space guard
+  to `.github/workflows/free-disk-space.sh`, consolidated CI rustdoc into one
+  `cargo doc` call, sharded `.github/workflows/mutation.yml` across two matrix
+  runners with artifact aggregation, pinned GitHub Actions to commit SHAs in
+  `hl7-rust.github.io/.github/workflows/deploy.yml` with matching Dependabot
+  tracking, and synced `spec/conformance/index.md`, `plan.md`, `BENCHMARKS.md`,
+  `llms.json`, `hl7-rust-maintainer-skill/SKILL.md`, and website pages.
+
 ## 2026-12-05, fourteenth release
 
 Thirteen more v2.5 segments are typed. Output and validation change for

@@ -196,7 +196,8 @@ Message                          level 1: transport wrapper
 
 ### 5.1 Reading rule
 
-[`message::parse`] takes the whole message's XML text and reads:
+[`message::parse`] reads a single XML document (via
+`hl7_2_xml_lite_helper::parse_single`) and reads the whole message's XML text:
 
 - `id` from the root element's `id` child (`II`).
 - `creation_time` from the root's `creationTime` child's `value` attribute.
@@ -224,8 +225,11 @@ Message                          level 1: transport wrapper
 
 Every field above is `Option`; a message missing `id`, `interactionId`,
 `sender`, `receiver`, or `controlActProcess` entirely still parses, with
-those fields `None`. The only error [`message::parse`] returns is
-[`Error::Xml`], when the input is not well-formed XML at all. This mirrors
+those fields `None`. Trailing whitespace, comments, and processing
+instructions after the root element are accepted, while a second root
+element, second XML declaration, or trailing non-whitespace text is rejected.
+The only error [`message::parse`] returns is
+[`Error::Xml`], when the input is not a single well-formed XML document. This mirrors
 `hl7-2` generic mode: reading stays lenient, and a caller who needs to
 know a required wrapper was present checks for `None` explicitly rather
 than the library refusing the whole message.
@@ -262,7 +266,7 @@ actually defines.
 | §4 `Act` reads all attributes, and degrades when absent | `rim::tests::act_reads_class_mood_id_code_status_and_time`, `act_with_no_optional_children_still_reads` |
 | §4 `Entity`, `Role`, `Participation`, `ActRelationship`, `RoleLink` | `rim::tests::entity_reads_class_determiner_and_name`, `role_reads_class_and_status`, `participation_reads_type_and_function`, `act_relationship_reads_type_and_inversion`, `role_link_reads_type` |
 | §5.1 transport wrapper, control act wrapper, domain payload | `message::tests::reads_the_transport_wrapper`, `reads_the_control_act_wrapper_and_trigger_event`, `reads_the_domain_payload_as_a_raw_element` |
-| §5.2 missing wrappers read as `None`, malformed XML is the only error | `message::tests::missing_wrappers_read_as_none_not_an_error`, `malformed_xml_is_an_error` |
+| §5.2 missing wrappers read as `None`, malformed or multi-root XML is an error | `message::tests::missing_wrappers_read_as_none_not_an_error`, `message::tests::malformed_xml_is_an_error`, `message::tests::rejects_multiple_documents_and_trailing_text` |
 | §8 struct mode reads attributes, child text, and nested types | `typed::tests::reads_attributes_child_text_and_nested_types` |
 | §8 struct mode degrades to defaults, total like §4/§5 | `typed::tests::missing_attributes_and_children_degrade_to_defaults` |
 | §8 numbers and `bool` reject malformed input and default only when absent | `typed::tests::numbers_and_bool_reject_malformed_input_and_default_only_when_absent` |

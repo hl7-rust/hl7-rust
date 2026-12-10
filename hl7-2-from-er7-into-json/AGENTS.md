@@ -42,15 +42,10 @@ er7 (dependency)  ER7 parsing, delimiters, escape sequences, batch
                    splitting. Not in this crate — see spec/index.md §2.
 src/lib.rs        Public API: convert(), convert_with_options(), Options,
                    Hl7Error, split_messages(), normalize(), root_name.
-src/types.rs       Data-type tables: segment field types, composite
-                   component types (drives typed JSON key naming). This
-                   crate's own copy of the v2.5 tables; the XML sibling
-                   reads the same tables from `hl7-2` since its 0.5.0
-                   (spec/index.md §0, hl7-2/spec/index.md §0).
-src/structure.rs   Message-structure grammars (ACK, ADT_A01, ORM_O01,
-                   ORU_R01) and the greedy matcher that groups segments.
-                   Same grammars as the XML sibling; builds json::Node
-                   instead of xml::Node.
+src/structure.rs   Message-structure grammars loaded from hl7_2::Dictionary
+                   (bundled v2.5 covers ACK, ADT_A01, ORM_O01, ORU_R01) and the
+                   greedy matcher that groups segments. Same grammars as the
+                   XML sibling; builds json::Node instead of xml::Node.
 src/json.rs        The Node tree (segment/field/component -> keyed tree,
                    same naming rules as the XML sibling's Node), the Value
                    enum (Object/Array/String/Null), the Node -> Value
@@ -71,11 +66,13 @@ splitting, the CLI contract) is covered in `tests/main.rs` instead.
 
 ## Working conventions
 
-- **Rust edition 2024**, exactly one runtime dependency: the
-  [`er7`](https://crates.io/crates/er7) crate, which supplies the ER7
-  encoding layer and itself has none. Keep it that way unless the user asks
-  for another; a two-crate tree is part of this crate's value proposition
-  in a domain where dependencies get audited.
+- **Rust edition 2024**, two runtime dependencies:
+  [`er7`](https://crates.io/crates/er7) for the ER7 encoding layer (which has
+  no dependencies) and `hl7-2` (`default-features = false`) for `Dictionary`
+  and message structures (`serde` and `serde_json` live under `hl7-2`). Keep
+  the dependency surface minimal unless the user asks for more; a small tree
+  is part of this crate's value proposition in a domain where dependencies get
+  audited.
 - **The layer boundary is the point.** This crate owns the HL7 v2.5
   dictionary — data-type tables, message structures, the JSON renderer.
   `er7` owns the encoding. Anything about *how ER7 is written* belongs in

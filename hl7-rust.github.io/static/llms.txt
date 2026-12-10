@@ -35,7 +35,7 @@ endorsed by Health Level Seven International.
 - [hl7-2-from-er7-into-xml](https://hl7-rust.github.io/crates/hl7-2-from-er7-into-xml/): ER7 -> official v2.xml XML
 - [hl7-2-from-xml-into-er7](https://hl7-rust.github.io/crates/hl7-2-from-xml-into-er7/): v2.xml XML -> ER7
 - [hl7-2-from-xsd-into-json-dictionary](https://hl7-rust.github.io/crates/hl7-2-from-xsd-into-json-dictionary/): HL7 v2.xml XSDs -> the JSON dictionary `hl7-2` reads
-- [hl7-2-xml-lite-helper](https://hl7-rust.github.io/crates/hl7-2-xml-lite-helper/): minimal XML reader shared by the v2.xml crates and `hl7-3`
+- [hl7-2-xml-lite-helper](https://hl7-rust.github.io/crates/hl7-2-xml-lite-helper/): minimal XML reader shared by `hl7-2-soap`, `hl7-2-from-xml-into-er7`, `hl7-2-from-xsd-into-json-dictionary`, `hl7-3`, and `hl7-3-soap`
 - [serde-hl7](https://hl7-rust.github.io/crates/serde-hl7/): Serde umbrella — `serde_hl7::v2` and `serde_hl7::v3`, each behind a feature of the same name, both on by default
 - [serde-hl7-v2](https://hl7-rust.github.io/crates/serde-hl7-v2/): Serde for `hl7-2` — the message as ER7 text plus release, the dictionary-named tree, validation findings; `Strict<T>` for fixtures
 - [serde-hl7-v3](https://hl7-rust.github.io/crates/serde-hl7-v3/): Serde for `hl7-3` — the envelope, the six RIM classes, the data types, and the XML element tree; `Strict<T>` nests to any depth
@@ -45,6 +45,7 @@ endorsed by Health Level Seven International.
 - [spec/conformance](https://github.com/hl7-rust/hl7-rust/blob/main/spec/conformance/index.md): what "supports HL7 v2 releases 2.1-2.9" means, exactly — segments, types, and structures by name
 - [spec/phi](https://github.com/hl7-rust/hl7-rust/blob/main/spec/phi/index.md): what these crates do with protected health information, and where a value can escape into a log
 - [spec/threat-model](https://github.com/hl7-rust/hl7-rust/blob/main/spec/threat-model/index.md): assets, trust boundaries, controls, and residual security risks
+- [spec/post-quantum-cryptography/inventory](https://github.com/hl7-rust/hl7-rust/blob/main/spec/post-quantum-cryptography/inventory.md): where cryptography is used, and what a deployment must supply
 - [spec/benchmark](https://github.com/hl7-rust/hl7-rust/blob/main/spec/benchmark/index.md): how the published performance figures are measured
 - [spec/rust-msrv-n-minus-2](https://github.com/hl7-rust/hl7-rust/blob/main/spec/rust-msrv-n-minus-2/index.md): the minimum supported Rust version policy
 - [Specifications index](https://hl7-rust.github.io/spec/): every crate's own `spec/index.md`, the single source of truth for that crate's behavior — where anything else disagrees with it, the spec wins

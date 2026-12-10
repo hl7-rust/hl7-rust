@@ -1,6 +1,6 @@
 # Tasks archive, December 2026
 
-Completed entries moved verbatim out of [`tasks.md`](tasks.md) on 2026-12-04 to keep it inside its size budget. Earlier entries are in [`tasks-archive.md`](tasks-archive.md) and [`tasks-archive-2026-11.md`](tasks-archive-2026-11.md).
+Completed entries moved verbatim out of [`tasks.md`](tasks.md) on 2026-12-04 and 2026-12-07 to keep it inside its size budget. Earlier entries are in [`tasks-archive.md`](tasks-archive.md) and [`tasks-archive-2026-11.md`](tasks-archive-2026-11.md).
 
 ### Audit and harmonization
 
@@ -170,6 +170,52 @@ Completed entries moved verbatim out of [`tasks.md`](tasks.md) on 2026-12-04 to 
       downloading both `.crate` files from static.crates.io and confirming
       `Cargo.toml`, `src/lib.rs`, and `README.md` byte-identical to each
       commit's.
+
+### Audit of 2026-12-03
+
+A third-party audit of `f6bb0c2`: eleven findings. All eleven were
+reproduced on 2026-12-04 at `ee0d789` (1, 2, 5, 6 through the built
+binaries; 3, 4, 7–10 through a scratch crate; 11 by byte count). The audit
+file was removed once its content lived here.
+
+**Progress.** All eleven are fixed, for the thirteenth release, each with
+a regression test that failed first (A2's reverse half already passed).
+Verified: the workspace tests, clippy, fmt, rustdoc, MSRV 1.98, doc gates, and
+100% line coverage. A11's commands were run on the sample. See `CHANGELOG.md`, Unreleased. At release, raise
+`hl7-2-from-xml-into-er7`'s requirement on `hl7-2-xml-lite-helper` (it needs
+`parse_single`).
+
+**Assessment.** The findings are sound. The serious ones change what a
+receiver reads while the call succeeds. They are in published code, so
+whether to file an advisory is the maintainer's call.
+
+**Advice.** Fix in the order listed. For each: a failing test first, the
+crate's `spec/index.md` in the same change, then the CONTRIBUTING gates.
+3, 4, and 10 are one piece of work (check everything before the first
+mutation); 2 and 5 are another. Newly rejected input changes behavior, so
+plan minor version bumps.
+
+High:
+
+- [x] **A1. XML reverse conversion drops every message after the first.** Fixed 2026-12-04.
+- [x] **A3. `set_er7` can create a sibling that appears only on reparse.** Fixed 2026-12-04.
+- [x] **A6. `hl7-v2 --strict` validates before edits only.** Fixed 2026-12-04.
+- [x] **A2. XML round trip turns literal quotes into the explicit null.** Fixed 2026-12-04.
+
+Medium:
+
+- [x] **A4. An empty `Vec` written to whole `MSH-2` erases the delimiters** Fixed 2026-12-04.
+- [x] **A10. A rejected write still changes the message.** Fixed 2026-12-04.
+- [x] **A5. XML conversion writes control bytes with a hard-coded `\`.** Fixed 2026-12-04.
+- [x] **A7. Typed writes accept `NaN` and infinity.** Fixed 2026-12-04.
+- [x] **A8. Structure matching accepts an empty required group.** Fixed 2026-12-04.
+- [x] **A9. Lenient MLLP size limit depends on how reads split.** Fixed 2026-12-04.
+
+Low:
+
+- [x] **A11. The round-trip tutorial's checks can pass or fail falsely.** Fixed 2026-12-04.
+
+Not covered by the audit: live TCP (its sandbox refused the bind).
 
 ## Trademarks
 

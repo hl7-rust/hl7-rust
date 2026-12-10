@@ -16,10 +16,11 @@ pipe-delimited Encoding Rules version 7 (ER7) encoding to a typed **JSON**
 representation, as a Rust library and command-line tool.
 
 The ER7 encoding itself comes from the
-[`er7`](https://crates.io/crates/er7) crate, which is this crate's only
-dependency and has none of its own. This crate is the layer above it: the
-HL7 v2.5 data-type tables that name JSON keys, the message-structure
-grammars that group segments, and the JSON renderer.
+[`er7`](https://crates.io/crates/er7) crate, and the HL7 v2.5 data-type
+tables and message-structure grammars come from
+[`hl7-2`](https://crates.io/crates/hl7-2) (`hl7_2::Dictionary`). This crate
+is the JSON mapping layer above them: typed JSON key naming, message-structure
+grouping, and the JSON renderer.
 
 This is one of four sibling crates in the `hl7-rust` family — see
 [Related crates](#related-crates) below. Its XML counterpart is
@@ -84,6 +85,9 @@ cargo run -- --flat samples/orm_o01.hl7
 
 # Compact (single-line) JSON instead of pretty-printed
 cargo run -- --compact samples/orm_o01.hl7
+
+# Convert against a custom JSON schema dictionary instead of bundled v2.5
+cargo run -- --dictionary my-dialect.json samples/orm_o01.hl7
 ```
 
 Input may hold one message, several messages, or an HL7 batch file (FHS/BHS
@@ -98,8 +102,9 @@ let er7 = "MSH|^~\\&|hphis||EPIC||20131011093851||ORM^O01|14AAACVDD|P|2.5\r\
 let json = hl7_2_from_er7_into_json::convert(er7)?;
 ```
 
-See also `convert_with_options` (e.g. `Options { flat: true, compact: true }`)
-and `split_messages` for batch input:
+See also `convert_with_options`, `convert_with_dictionary` (for a custom
+`hl7_2::Dictionary`), `convert_preserving_order_with_dictionary`, and
+`split_messages` for batch input:
 
 ```rust
 use hl7_2_from_er7_into_json::{convert, split_messages};
@@ -129,11 +134,13 @@ converts, falling back to generic keys or a flat layout rather than failing
 - **Escape sequences**: `\F\ \S\ \T\ \R\ \E\` decode to the delimiter
   characters and `\Xhh..\` decodes hex bytes. Unlike XML, decoded text
   needs no further escaping for `&`, `<`, `>` in JSON.
-- **Typed key names**: built-in HL7 v2.5 tables map each field of the
-  common segments (MSH, SFT, EVN, PID, PD1, NK1, PV1, PV2, ROL, DG1, PR1,
-  ORC, OBR, OBX, NTE, AL1, IN1, MRG, MSA, ERR, DSC, BLG, CTI, SPM) to its
-  data type, and each composite type (CX, XPN, XCN, XAD, CE, CWE, EI, HD,
-  TS, ...) to its component types — producing `"PID.5": {"XPN.1": {"FN.1":
+- **Typed key names**: `hl7_2::Dictionary` (bundled HL7 v2.5 tables by default,
+  or a custom dictionary via `--dictionary` / `convert_with_dictionary`) maps each
+  field of the 37 known v2.5 segments (MSH, SFT, EVN, PID, PD1, NK1, PV1, PV2,
+  ROL, DG1, PR1, ORC, OBR, OBX, NTE, AL1, IN1, MRG, MSA, ERR, DSC, BLG, CTI,
+  SPM, ACC, CTD, DB1, DRG, FT1, GT1, IN2, IN3, PDA, TQ1, TQ2, UB1, UB2) to its
+  data type, and each composite type (CX, XPN, XCN, XAD, CE, CWE, EI, HD, TS,
+  ...) to its component types — producing `"PID.5": {"XPN.1": {"FN.1":
   "TEST"}}` style nesting. Anything outside these tables (Z-segments,
   uncommon types) still converts, using positional generic keys instead
   (`spec/index.md` §4.2).
@@ -208,8 +215,9 @@ cargo run -- samples/orm_o01.hl7
 
 ## Related crates
 
-Four small crates, all built on the same [`er7`](https://crates.io/crates/er7)
-encoding layer, cover ER7's two directions against both target formats:
+Four small crates, built on the same [`er7`](https://crates.io/crates/er7)
+encoding layer (with both forward crates sharing `hl7_2::Dictionary` for
+types and grammars), cover ER7's two directions against both target formats:
 
 | Crate | Direction |
 |---|---|

@@ -8,19 +8,19 @@ settings where a wrong claim has clinical cost.
 
 Method: **specification-driven development.** Behavior is written down in the
 per-crate `spec/` directories before it is implemented, and repository-level
-policy lives in the workspace `spec/` (24 policy documents, including
+policy lives in the workspace `spec/` (25 policy specifications, including
 [`spec/hl7-trademarks-fair-use/`](spec/hl7-trademarks-fair-use/index.md) and
 [`spec/phi/`](spec/phi/index.md)). Nothing in this file is a claim of what
 works — that is what the crates' specs and tests are for. Day-to-day execution
 items live in [`tasks.md`](tasks.md), where a `[x]` means verified, not
 intended.
 
-## Where the workspace stands (verified 2026-09-03)
+## Where the workspace stands (verified 2026-12-07)
 
 All 17 crates are published to crates.io (latest release recorded in
-`CHANGELOG.md`, 2026-09-10 — the seventh release, the three `serde-hl7` crates' first; the sixth, two `hl7` patch bumps on 2026-09-09, was recorded a day late and is still untagged). 363 `#[test]` functions, fuzz
-targets in 4 of 17 crates (`hl7-2`'s own dictionary reader joined the other
-three 2026-09-01), Criterion benches in 6. The root document set is nearly
+`CHANGELOG.md`, 2026-12-05 — the fourteenth release, seven crates updated for
+the 13 added v2.5 segments). Fuzz targets exist in 9 of 17 crates
+(`spec/rust-fuzz/index.md`), and Criterion benches in 6. The root document set is nearly
 complete: GOVERNANCE, SECURITY, LICENSE, CONTRIBUTING, MAINTAINERS,
 AI_STATEMENT, RFC, CODEOWNERS, CITATION.cff, NEWS, COMPARISONS, BENCHMARKS,
 INSTALL, CHANGELOG, and `.github/FUNDING.yml` all exist and are substantive.

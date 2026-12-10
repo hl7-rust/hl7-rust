@@ -46,7 +46,10 @@ cat samples/oru_r01.hl7 | hl7-2-from-er7-into-json -o out.json
 hl7-2-from-er7-into-json --flat samples/orm_o01.hl7
 
 # Compact (single-line) JSON instead of pretty-printed
-hl7-2-from-er7-into-json --compact samples/orm_o01.hl7`;
+hl7-2-from-er7-into-json --compact samples/orm_o01.hl7
+
+# Convert against a dictionary built from XSDs instead of bundled v2.5
+hl7-2-from-er7-into-json --dictionary my-dialect.json samples/orm_o01.hl7`;
 
   const library = `let er7 = "MSH|^~\\\\&|hphis||EPIC||20131011093851||ORM^O01|14AAACVDD|P|2.5\\r\\
            PID|1||241900||MEDIANO^FOUAZ\\r\\
@@ -54,9 +57,10 @@ hl7-2-from-er7-into-json --compact samples/orm_o01.hl7`;
 
 let json = hl7_2_from_er7_into_json::convert(er7)?;`;
 
-  const options = `use hl7_2_from_er7_into_json::{Options, convert_with_options};
+  const options = `use hl7_2_from_er7_into_json::{Options, convert_with_dictionary, convert_with_options};
 
-let json = convert_with_options(er7, Options { flat: true, compact: true })?;`;
+let json = convert_with_options(er7, Options { flat: true, compact: true })?;
+let custom = convert_with_dictionary(er7, &dictionary, Options::default())?;`;
 </script>
 
 <DocPage lede={crate.tagline} {contents}>
@@ -98,9 +102,11 @@ let json = convert_with_options(er7, Options { flat: true, compact: true })?;`;
   <CodeSample language="rust" code={library} />
   <CodeSample language="rust" code={options} />
   <p>
-    <code>convert</code> and <code>convert_with_options</code> return
-    <code>Result&lt;String, Hl7Error&gt;</code>; an <code>Err</code> only ever means the message has
-    no usable MSH header. Everything below that always converts.
+    <code>convert</code>, <code>convert_with_options</code>, and
+    <code>convert_with_dictionary</code> return
+    <code>Result&lt;String, Hl7Error&gt;</code>; an <code>Err</code> means the message has
+    no usable MSH header (or a dictionary file could not be loaded). Everything below the header
+    always converts.
   </p>
 
   <h2 id="does">What it does</h2>
