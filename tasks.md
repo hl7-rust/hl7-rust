@@ -377,19 +377,27 @@ The audit's findings are fixed and released in the twelfth release. Left:
       plus the uncommitted audit fixes): 45 survivors cut to 11, all
       equivalent; score and list in `spec/mutation-testing/index.md`.
 
-### Fifteenth release (prepared 2026-12-10)
+### Fifteenth release (2026-12-10)
 
-- [x] Sixteen crates bumped (all but `hl7-2-xml-lite-helper` and
-      `hl7-2-soap`); versions in `CHANGELOG.md`. Gates passed locally on the
-      bumped tree: fmt, clippy, workspace tests, rustdoc, `cargo +1.98`,
-      `+1.99.1`, `+1.100.1` checks, trademarks, docs, crypto, coverage 100%,
-      site check and build, `cargo publish --workspace --dry-run`.
-- [ ] Privacy review by the maintainer before publishing
-      (`spec/release-process/index.md`): MRG-7 (prior patient name) retyped
-      `XPN`, `hl7-3-soap`'s `evaluate_correlated_with_root` (named in
-      `spec/phi/index.md`), and the JSON converter's new `--dictionary` input.
-- [ ] Publish in dependency order, sign and push 16 tags to all four forges,
-      deploy the site, and record the result here.
+- [x] Fifteen crates published from commit `f84738e` (CI and security green
+      on `main`), at the maintainer's direction; all but
+      `hl7-2-xml-lite-helper` and `hl7-2-soap`. Versions in `CHANGELOG.md`.
+      One `cargo publish --locked` call for all fifteen (cargo ordered them;
+      no rate limit or publish-age stop). Gates passed first: fmt, clippy,
+      tests, rustdoc, `cargo +1.98`/`+1.99.1`/`+1.100.1`, trademarks, docs,
+      crypto, `cargo deny`, coverage 100%, site check and build, dry run.
+- [x] Privacy review approved by the maintainer before publishing
+      (2026-12-10): MRG-7 retyped `XPN`, `hl7-3-soap`'s
+      `evaluate_correlated_with_root`, and the JSON converter's
+      `--dictionary` input.
+- [x] Fifteen signed `<crate>-v<version>` tags pushed to all four forges.
+      Site deployed with `make github-pages`.
+- [x] `hl7-2-derive`'s README fix from the thirteenth release ships in 0.3.1.
+- [x] Before release, `security` failed on `main`: RUSTSEC-2026-0649, -0650,
+      -0659 (`serde_json` < 1.0.157) and yanked `serde` 1.0.229. Fixed in
+      `f84738e` with `--precise` pins. Lesson: a manifest edit re-resolves
+      under the two-day publish-age floor and can silently roll a lockfile
+      update back, so check `Cargo.lock` after editing a manifest.
 
 ### Fourteenth release (2026-12-06)
 
@@ -425,8 +433,8 @@ The audit's findings are fixed and released in the twelfth release. Left:
       pinned `.github/workflows/` only (fixed 2026-12-07; all six actions
       SHA-pinned in `hl7-rust.github.io/.github/workflows/deploy.yml` and
       `/hl7-rust.github.io` added to `.github/dependabot.yml`).
-- [ ] `hl7-2-derive`'s published README still says `hl7-2 = "0.4"`; fixed on
-      `main`, ships with its next release.
+- [x] `hl7-2-derive`'s published README still says `hl7-2 = "0.4"`; fixed in
+      0.3.1 (fifteenth release).
 - [ ] CodeFloe lacks some tags from before this release.
 
 ### Audit of 2026-12-03
