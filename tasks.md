@@ -102,90 +102,8 @@ Grouped by `plan.md` workstream. Order within a group is priority order.
 
 ### Governance
 
-- [x] **Add `CODE_OF_CONDUCT.md`** — done 2026-08-26: Contributor Covenant
-      2.1 plus the claim-accuracy clause, adapted from `fhir-rust` with the
-      sibling-specific references replaced (the clause now cites this repo's
-      `spec/` culture; Scope names HL7® International's own spaces).
-      CONTRIBUTING.md §Conduct now points to it and carries the private
-      reporting path.
-- [x] Fix `CODEOWNERS`'s stale header claiming the repo has no `.github/`
-      directory — done 2026-08-26; the same pass reworded "commit
-      signatures" to "committer identity", since MAINTAINERS.md says
-      plainly that nothing is cryptographically signed.
-- [x] **Authorize an agentic tool to decide, on its own judgment, that a
-      change warrants a crates.io release and execute `cargo publish`** —
-      done 2026-09-02, at the maintainer's explicit direction. Before this,
-      `AI_STATEMENT.md` §5 put "what ships in a release" at level `none`
-      and §6 said flatly "no commit or release is automated"; this is the
-      first time `autonomous` (per the document's own §3 vocabulary) has
-      applied to anything in this workspace.
-
-      New `spec/release-process/index.md` does two things at once: it
-      formalizes the release runbook four prior releases followed ad hoc
-      (semver-per-crate, the inter-crate version-requirement check the
-      fifth release needed on twelve dependencies, `CHANGELOG.md`-entry-
-      first, tag-and-sign, `cargo package` as a manifest sanity check —
-      never written down before, reconstructed from `tasks.md`'s own log),
-      and states the new authorization's bounds on top of it: only inside
-      a live interactive session on the maintainer's own machine, never
-      scheduled or unattended; only the credential already configured
-      there; every precondition (pushed and CI-green, a real landed
-      change, semver and inter-crate requirements verified, a
-      `CHANGELOG.md` entry, a `tasks.md` record) gates the action
-      regardless of who decided it; and a closed list stays exclusively
-      the maintainer's — a new crate's first release, an MSRV bump,
-      anything touching license/trademark/PHI-handling code, or yanking a
-      version.
-
-      Scope was asked directly, not assumed; the maintainer chose the
-      broader of two offered options ("on its own judgment," not "only
-      when told to publish this specifically"), named `autonomous` as
-      such rather than softened.
-
-      Updated in the same change, cross-referencing the new spec
-      rather than restating its bounds independently:
-      `AI_STATEMENT.md` (§1, §5's table split into two rows plus a new
-      `autonomous` one, §6, §12 twice, Annex A, Annex B — version bumped
-      **1.2.0 → 2.0.0**, major rather than minor, because this is the
-      first practice change to cross a vocabulary tier the document has
-      had since 1.0.0, not a factual correction like the two prior minor
-      bumps), `MAINTAINERS.md` (the bus-factor sentence, the crates.io
-      token's table row, and the "no release automation" gap reworded to
-      distinguish CI-workflow automation, still absent, from this),
-      `GOVERNANCE.md` ("who decides"), `RFC.md` §8, and `SECURITY.md`
-      (a new bullet under Known gaps naming exactly what widened and what
-      did not, for a supply-chain reviewer specifically).
-
-      Verified: `./bin/check-docs`/`./bin/check-trademarks` clean across
-      the new spec file and every edited document; Annex B's YAML
-      re-parsed with PyYAML after `release-decisions` split into
-      `release-scope`/`release-execution`, and `autonomous-use` renamed to
-      the one scoped activity plus a pointer to the bounding spec.
-- [x] **Make `AI_STATEMENT.md` §4/§10 precise about the `Co-Authored-By:`
-      trailer** — done 2026-09-02, same day, flagged directly: the two
-      sections risked being read as "a tool is never named anywhere,"
-      when actual practice (every commit in this history) literally uses
-      git's own co-authorship trailer convention to name the model. Fixed
-      to say so plainly — the trailer names the tool, deliberately; the
-      `Author:`/`Committer:` fields and any signature stay the
-      maintainer's alone, and that narrower claim is the one that
-      actually matters. Also documented the `Claude-Session:` trailer
-      (added to practice 2026-08-30, never described here until now) and
-      that the disclosed model name varies by session (`Sonnet 5`,
-      `Opus 5`, `Fable 5` all appear in history). `CONTRIBUTING.md` gained
-      a "Using AI tools" section stating the same thing — missing
-      entirely before this, though `fhir-rust`'s copy already has one.
-      `AI_STATEMENT.md` version bumped **2.0.0 → 2.1.0** (a clarifying
-      fix, not a new practice, so minor rather than major again).
-      Verified: `./bin/check-docs`/`./bin/check-trademarks` clean; Annex
-      B's YAML re-parsed after the version bump; `git log --format='%an/%cn'`
-      re-checked before writing the accountability claim rather than
-      assumed — it also surfaced Dependabot's automated commits as the
-      one other non-maintainer actor in this history, out of this
-      document's scope and named as such rather than silently excluded.
-      Freed room for this entry by moving the "Sign commits and tags"
-      entry above to `tasks-archive.md`, its own budget pressure from
-      today's earlier entries.
+Completed — archived verbatim in
+[`tasks-archive-2026-12.md`](tasks-archive-2026-12.md#governance).
 
 ### Compliance — licensing and trademarks
 
@@ -557,6 +475,30 @@ Release notes (`CHANGELOG.md`, `## Unreleased`): minor bumps for `hl7-2`,
       sharded `.github/workflows/mutation.yml` across `hl7-2` and `other`, and
       lowered `ACCEPTED_MISSED` from 11 to 10 (`1,516` caught / `10` missed /
       `99.3%`; workspace line coverage `13,027/13,027`, `100.00%`).
+
+Follow-ups (the audit files were deleted once their content lived here;
+priority order):
+
+- [ ] **Measure the disk-space pilot.** Over five comparable CI runs, record
+      starting, minimum, and final free space for the SBOM, coverage, MSRV,
+      and stable jobs, warm and cold cache; set each job's threshold from its
+      measured peak plus headroom (40 GiB is the starting guess). Compare the
+      median time to the last required check, total runner-seconds, and any
+      disk-space failure against the 6 December sample (median cleanup 438 s
+      per run; stable job 160 s).
+- [ ] **Prove the one-call rustdoc gate still fails.** In a disposable
+      checkout, add an undocumented public item; `cargo doc --workspace --lib`
+      with `-D missing-docs -D warnings` must fail. Confirm all 17 library
+      index pages are produced on the Linux runner.
+- [ ] **Compare the sharded mutation run with the serial one** (27 min 44 s on
+      2026-12-06): elapsed time, billed runner-minutes, all 15 crates present
+      in the aggregate, and per-crate outcomes unchanged.
+- [ ] **Lessons from FerroTERM** (`spec/lessons/ferrohealth/`): run its
+      tasks in its plan's order — exercise the field-type comparison on the
+      synthetic XSDs, then the B10 four-field pilot (MRG-6/7 controls, SPM-22/25)
+      once v2.5 schemas are available, then one benchmark record that all three
+      published tables are checked against. The MSH-7 evidence link is done
+      (2026-12-10, `spec/conformance/index.md`).
 
 ### Audit of 2026-11-30, rechecked
 

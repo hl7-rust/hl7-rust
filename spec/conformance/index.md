@@ -104,6 +104,12 @@ MSH-7 accepts a timestamp with a degree-of-precision component through
 v2.5.1. From v2.6 the validator checks the entire field as a single timestamp.
 [v2.5.1 §2.15.9.7](https://www.hl7.eu/HL7v2x/v251/std251/ch02.html)
 and [v2.6 §2.14.9.7](https://www.hl7.eu/HL7v2x/v26/std26/ch02.html).
+Evidence: `integration::message_timestamp_follows_the_declared_release`
+([traceability](../../hl7-2/spec/traceability.md),
+[test](../../hl7-2/tests/main/integration.rs)) parses the same MSH-7 with a
+precision component under each release: strict parsing accepts it through
+2.5.1 and rejects it from 2.6. Run it alone with
+`cargo test -p hl7-2 message_timestamp_follows_the_declared_release`.
 
 Where a release differs from v2.5 in a way not listed, it currently reads as
 v2.5 would.

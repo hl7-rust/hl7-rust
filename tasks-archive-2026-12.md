@@ -1,6 +1,6 @@
 # Tasks archive, December 2026
 
-Completed entries moved verbatim out of [`tasks.md`](tasks.md) on 2026-12-04 and 2026-12-07 to keep it inside its size budget. Earlier entries are in [`tasks-archive.md`](tasks-archive.md) and [`tasks-archive-2026-11.md`](tasks-archive-2026-11.md).
+Completed entries moved verbatim out of [`tasks.md`](tasks.md) on 2026-12-04, 2026-12-07, and 2026-12-10 to keep it inside its size budget. Earlier entries are in [`tasks-archive.md`](tasks-archive.md) and [`tasks-archive-2026-11.md`](tasks-archive-2026-11.md).
 
 ### Audit and harmonization
 
@@ -216,6 +216,93 @@ Low:
 - [x] **A11. The round-trip tutorial's checks can pass or fail falsely.** Fixed 2026-12-04.
 
 Not covered by the audit: live TCP (its sandbox refused the bind).
+
+### Governance
+
+- [x] **Add `CODE_OF_CONDUCT.md`** — done 2026-08-26: Contributor Covenant
+      2.1 plus the claim-accuracy clause, adapted from `fhir-rust` with the
+      sibling-specific references replaced (the clause now cites this repo's
+      `spec/` culture; Scope names HL7® International's own spaces).
+      CONTRIBUTING.md §Conduct now points to it and carries the private
+      reporting path.
+- [x] Fix `CODEOWNERS`'s stale header claiming the repo has no `.github/`
+      directory — done 2026-08-26; the same pass reworded "commit
+      signatures" to "committer identity", since MAINTAINERS.md says
+      plainly that nothing is cryptographically signed.
+- [x] **Authorize an agentic tool to decide, on its own judgment, that a
+      change warrants a crates.io release and execute `cargo publish`** —
+      done 2026-09-02, at the maintainer's explicit direction. Before this,
+      `AI_STATEMENT.md` §5 put "what ships in a release" at level `none`
+      and §6 said flatly "no commit or release is automated"; this is the
+      first time `autonomous` (per the document's own §3 vocabulary) has
+      applied to anything in this workspace.
+
+      New `spec/release-process/index.md` does two things at once: it
+      formalizes the release runbook four prior releases followed ad hoc
+      (semver-per-crate, the inter-crate version-requirement check the
+      fifth release needed on twelve dependencies, `CHANGELOG.md`-entry-
+      first, tag-and-sign, `cargo package` as a manifest sanity check —
+      never written down before, reconstructed from `tasks.md`'s own log),
+      and states the new authorization's bounds on top of it: only inside
+      a live interactive session on the maintainer's own machine, never
+      scheduled or unattended; only the credential already configured
+      there; every precondition (pushed and CI-green, a real landed
+      change, semver and inter-crate requirements verified, a
+      `CHANGELOG.md` entry, a `tasks.md` record) gates the action
+      regardless of who decided it; and a closed list stays exclusively
+      the maintainer's — a new crate's first release, an MSRV bump,
+      anything touching license/trademark/PHI-handling code, or yanking a
+      version.
+
+      Scope was asked directly, not assumed; the maintainer chose the
+      broader of two offered options ("on its own judgment," not "only
+      when told to publish this specifically"), named `autonomous` as
+      such rather than softened.
+
+      Updated in the same change, cross-referencing the new spec
+      rather than restating its bounds independently:
+      `AI_STATEMENT.md` (§1, §5's table split into two rows plus a new
+      `autonomous` one, §6, §12 twice, Annex A, Annex B — version bumped
+      **1.2.0 → 2.0.0**, major rather than minor, because this is the
+      first practice change to cross a vocabulary tier the document has
+      had since 1.0.0, not a factual correction like the two prior minor
+      bumps), `MAINTAINERS.md` (the bus-factor sentence, the crates.io
+      token's table row, and the "no release automation" gap reworded to
+      distinguish CI-workflow automation, still absent, from this),
+      `GOVERNANCE.md` ("who decides"), `RFC.md` §8, and `SECURITY.md`
+      (a new bullet under Known gaps naming exactly what widened and what
+      did not, for a supply-chain reviewer specifically).
+
+      Verified: `./bin/check-docs`/`./bin/check-trademarks` clean across
+      the new spec file and every edited document; Annex B's YAML
+      re-parsed with PyYAML after `release-decisions` split into
+      `release-scope`/`release-execution`, and `autonomous-use` renamed to
+      the one scoped activity plus a pointer to the bounding spec.
+- [x] **Make `AI_STATEMENT.md` §4/§10 precise about the `Co-Authored-By:`
+      trailer** — done 2026-09-02, same day, flagged directly: the two
+      sections risked being read as "a tool is never named anywhere,"
+      when actual practice (every commit in this history) literally uses
+      git's own co-authorship trailer convention to name the model. Fixed
+      to say so plainly — the trailer names the tool, deliberately; the
+      `Author:`/`Committer:` fields and any signature stay the
+      maintainer's alone, and that narrower claim is the one that
+      actually matters. Also documented the `Claude-Session:` trailer
+      (added to practice 2026-08-30, never described here until now) and
+      that the disclosed model name varies by session (`Sonnet 5`,
+      `Opus 5`, `Fable 5` all appear in history). `CONTRIBUTING.md` gained
+      a "Using AI tools" section stating the same thing — missing
+      entirely before this, though `fhir-rust`'s copy already has one.
+      `AI_STATEMENT.md` version bumped **2.0.0 → 2.1.0** (a clarifying
+      fix, not a new practice, so minor rather than major again).
+      Verified: `./bin/check-docs`/`./bin/check-trademarks` clean; Annex
+      B's YAML re-parsed after the version bump; `git log --format='%an/%cn'`
+      re-checked before writing the accountability claim rather than
+      assumed — it also surfaced Dependabot's automated commits as the
+      one other non-maintainer actor in this history, out of this
+      document's scope and named as such rather than silently excluded.
+      Freed room for this entry by moving the "Sign commits and tags"
+      entry above to `tasks-archive.md`, its own budget pressure from
+      today's earlier entries.
 
 ## Trademarks
 
