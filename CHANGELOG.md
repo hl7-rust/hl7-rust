@@ -21,6 +21,7 @@ tag-and-sign step, and who may decide a release is warranted — is
 ## Unreleased
 
 Minor version bumps warranted on release for `hl7-2`, `hl7-2-from-er7-into-json`,
+`hl7-2-from-er7-into-xml`, `hl7-2-from-json-into-er7`, `hl7-2-from-xml-into-er7`,
 `hl7-3`, and `hl7-3-soap`.
 
 - **`hl7-2`**: fixed `MRG-6` (`CX`) and `MRG-7` (`XPN`) in `schemas/v2.5.json`;
@@ -43,6 +44,14 @@ Minor version bumps warranted on release for `hl7-2`, `hl7-2-from-er7-into-json`
   `evaluate_correlated_with_root` so correlated control-ID evaluation can
   check both `@extension` and `@root` (including root-only identifiers such as
   IHE ITI-55).
+- **`er7` 0.5**: `hl7-2`, `hl7-2-from-er7-into-json`,
+  `hl7-2-from-er7-into-xml`, `hl7-2-from-json-into-er7`, and
+  `hl7-2-from-xml-into-er7` require `er7 = "0.5.1"` (was `0.4.0`). `hl7-2`
+  re-exports `er7` types, so its dependents move together. `er7` 0.5
+  bounds the header name an `Error::MissingHeader` carries to 8 characters
+  and fixes batch splitting of local segments such as `BTS-LOCAL`.
+- **Dependencies**: `getrandom` 0.4.4, `r-efi` 7.2.0, `serde_json` 1.0.157;
+  site `@sveltejs/kit` 3.5.2 and `vite` 8.4.2.
 - **CI, test automation, website, and docs**: added a 40 GiB free-space guard
   to `.github/workflows/free-disk-space.sh`, consolidated CI rustdoc into one
   `cargo doc` call, sharded `.github/workflows/mutation.yml` across two matrix

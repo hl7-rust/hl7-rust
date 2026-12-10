@@ -212,9 +212,9 @@ checksum = "edd0f118536f44f5ccd48bcb8b111bdc3de888b58c74639dfb034a357d0f206d"
 
 [[package]]
 name = "er7"
-version = "0.4.0"
+version = "0.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bfe512bd9c079a874247b8e4adef57b5c433bec743b21b0be84491359ce579c8"
+checksum = "2642de7c5c7293ed76c3671ca034f2135ba38e9f247e42112684453fe63bd9bf"
 
 [[package]]
 name = "find-msvc-tools"

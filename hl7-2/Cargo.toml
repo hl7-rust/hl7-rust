@@ -19,7 +19,7 @@ path = "src/main.rs"
 # The ER7 encoding layer: parsing, delimiters, escape sequences, paths,
 # rendering, batch splitting. This crate supplies the HL7 v2 dictionary on
 # top of it — see spec/index.md §2.
-er7 = "0.4.0"
+er7 = "0.5.1"
 # The `#[derive(FromHl7)]` / `#[derive(ToHl7)]` macros for struct mode. Off
 # by default so the dependency-free build stays dependency-free; enabling
 # `derive` pulls in syn and quote through this crate only.
