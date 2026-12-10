@@ -7,7 +7,7 @@
 //! its `derive` feature, so the dependency to add is:
 //!
 //! ```toml
-//! hl7-3 = { version = "0.3", features = ["derive"] }
+//! hl7-3 = { version = "0.4", features = ["derive"] }
 //! ```
 //!
 //! Keeping the macro in a crate of their own is what lets the default

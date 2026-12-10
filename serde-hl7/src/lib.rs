@@ -38,7 +38,7 @@
 //!
 //! ```toml
 //! [dependencies]
-//! serde-hl7 = { version = "0.4", default-features = false, features = ["v2"] }
+//! serde-hl7 = { version = "0.5", default-features = false, features = ["v2"] }
 //! ```
 //!
 //! Nothing lives at the root but the modules. Every wrapper is hand-written

@@ -107,7 +107,7 @@ Completed — archived verbatim in
 
 ### Compliance — licensing and trademarks
 
-- [x] **Record the status of the HL7 written-permission request** (org name,
+- [x] **Record the status of the HL7® written-permission request** (org name,
       crate names, domain — all beyond fair use per
       `spec/hl7-trademarks-fair-use/index.md`) — sent half done: the request
       was sent 2026-08-25 and that date is now recorded (README,
@@ -377,6 +377,20 @@ The audit's findings are fixed and released in the twelfth release. Left:
       plus the uncommitted audit fixes): 45 survivors cut to 11, all
       equivalent; score and list in `spec/mutation-testing/index.md`.
 
+### Fifteenth release (prepared 2026-12-10)
+
+- [x] Sixteen crates bumped (all but `hl7-2-xml-lite-helper` and
+      `hl7-2-soap`); versions in `CHANGELOG.md`. Gates passed locally on the
+      bumped tree: fmt, clippy, workspace tests, rustdoc, `cargo +1.98`,
+      `+1.99.1`, `+1.100.1` checks, trademarks, docs, crypto, coverage 100%,
+      site check and build, `cargo publish --workspace --dry-run`.
+- [ ] Privacy review by the maintainer before publishing
+      (`spec/release-process/index.md`): MRG-7 (prior patient name) retyped
+      `XPN`, `hl7-3-soap`'s `evaluate_correlated_with_root` (named in
+      `spec/phi/index.md`), and the JSON converter's new `--dictionary` input.
+- [ ] Publish in dependency order, sign and push 16 tags to all four forges,
+      deploy the site, and record the result here.
+
 ### Fourteenth release (2026-12-06)
 
 - [x] Seven crates published from commit `d1a1813` (CI and security green on
@@ -600,20 +614,16 @@ Per `spec/post-quantum-cryptography/`.
       and all the forges can verify one.
 - [ ] Review the inventory by 2027-12-04.
 
-## Work in progress (handoff 2026-12-08)
+## Work in progress (handoff 2026-12-10)
 
-- [x] Coverage backlog complete: 9,540/9,540 lines (100%), 10,358/10,358
-      (2026-11-26), and 13,027/13,027 (2026-12-07; 100.00%); CI requires 100%.
+- [x] Coverage: 13,027/13,027 lines (100.00%, 2026-12-10); CI requires 100%.
       Mutation baseline: 1,516 caught / 10 missed (99.3%).
-- **Uncommitted working tree ready for maintainer review and SSH-signed commit**:
-  2026-12-07 audit fixes, `testing.md` CI/test automation,
-  `hl7-2-from-er7-into-json` `hl7_2::Dictionary` migration
-  (`converts_against_a_supplied_dictionary_and_cli_flag`), and SHA-pinned
-  `deploy.yml` with Dependabot tracking. Remaining open items above are
-  maintainer- or environment-gated (`B10` XSD check, 12th-release PHI review,
-  WSDL redesign, clinical sample review, idle benchmarks, longer fuzzing,
-  missing tags, TypeScript 7, Trusted Publishing, HL7® outreach, PQC
-  decisions).
+- [x] The 2026-12-08 working tree was verified (fmt, clippy, tests) and
+      committed as `7defb14` and `80194c7` (2026-12-10).
+- Remaining open items above are maintainer- or environment-gated (`B10`
+  XSD check, 12th-release PHI review, WSDL redesign, clinical sample review,
+  idle benchmarks, longer fuzzing, missing tags, TypeScript 7, Trusted
+  Publishing, HL7® outreach, PQC decisions).
 
 ## Trademarks
 

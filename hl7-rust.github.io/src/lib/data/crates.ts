@@ -68,7 +68,7 @@ export const CRATES: Crate[] = [
     summary:
       'A thin re-export and nothing else: `hl7::v2` is the `hl7-2` crate and `hl7::v3` is `hl7-3`, with room left for `hl7::fhir`. Nothing lives at the root, because a "message", a "segment", and a "code" mean different things in each standard and one flat namespace would only invite mixing them up.',
     category: 'core',
-    version: '0.5.0',
+    version: '0.6.0',
     spec: false,
     features: [
       { name: 'derive', default: false, effect: 'Forwards to `hl7-2`’s `derive` feature.' }
@@ -84,7 +84,7 @@ export const CRATES: Crate[] = [
     summary:
       'Releases 2.1 through 2.9, in three modes that share one set of internals — generic for the vendor you have never seen, schema-based for the vendor whose format is not frozen, struct-based for the feed that does not change. Also a command-line tool. This is what everything else in the workspace builds on.',
     category: 'core',
-    version: '0.6.0',
+    version: '0.7.0',
     spec: true,
     binary: 'hl7-v2',
     features: [
@@ -105,7 +105,7 @@ export const CRATES: Crate[] = [
     summary:
       'The Reference Information Model backbone classes, the data types they are built from, and the three-level message envelope — a foundation, not a complete implementation. It is the part of v3 that is the same in every domain, which is what CDA® and national registries such as NHS England’s Personal Demographics Service are built on.',
     category: 'core',
-    version: '0.3.0',
+    version: '0.4.0',
     spec: true,
     features: [
       { name: 'derive', default: false, effect: 'Adds `#[derive(FromElement)]`; pulls in `hl7-3-derive`.' }
@@ -121,7 +121,7 @@ export const CRATES: Crate[] = [
     summary:
       'The Minimal Lower Layer Protocol is three bytes of framing and nothing more. This crate is what people actually need on top of it: whole messages out of a chopped-up stream, an acknowledgement that names the message it answers, and a bound on what a broken peer can allocate.',
     category: 'transport',
-    version: '0.5.0',
+    version: '0.6.0',
     spec: true,
     features: [
       { name: 'ack', default: true, effect: 'Acknowledgement generation; pulls in `hl7-2`.' },
@@ -152,7 +152,7 @@ export const CRATES: Crate[] = [
     summary:
       'For v3, SOAP is not the alternative transport — it is the transport. v3 was designed alongside SOAP/WS-*, and real deployments carry it that way. Same shape as its `hl7-2-soap` cousin, plus the real HL7 v3 acknowledgement (`MCCI_IN000002UV01`).',
     category: 'transport',
-    version: '0.3.0',
+    version: '0.4.0',
     spec: true,
     dependencies: ['hl7-2-xml-lite-helper'],
     related: ['hl7-3', 'hl7-2-soap']
@@ -165,7 +165,7 @@ export const CRATES: Crate[] = [
     summary:
       'Pipe-delimited ER7 into `urn:hl7-org:v2xml`, with components named after their HL7 v2.5 data types. Since 0.5.0 the tables and grammars come from the `hl7-2` dictionary, which is what lets `--dictionary` convert against a vendor’s own XML Schema instead of the bundled v2.5 release.',
     category: 'conversion',
-    version: '0.10.0',
+    version: '0.11.0',
     spec: true,
     binary: 'hl7-2-from-er7-into-xml',
     dependencies: ['er7', 'hl7-2'],
@@ -179,7 +179,7 @@ export const CRATES: Crate[] = [
     summary:
       'The inverse of the crate above, and it needs no HL7 v2.5 dictionary at all: every element name the forward crate writes already carries its own position as the number after the last dot, so reversal is a purely structural rebuild.',
     category: 'conversion',
-    version: '0.9.0',
+    version: '0.10.0',
     spec: true,
     binary: 'hl7-2-from-xml-into-er7',
     dependencies: ['er7', 'hl7-2-xml-lite-helper'],
@@ -193,7 +193,7 @@ export const CRATES: Crate[] = [
     summary:
       'There is no official "v2.json" to target, so this crate defines its own mapping — designed to preserve everything v2.xml preserves while using idiomatic JSON (real arrays, real `null`) instead of XML’s constructs. Same ER7 parser, same data-type tables, and same grammars as the XML sibling.',
     category: 'conversion',
-    version: '0.8.0',
+    version: '0.9.0',
     spec: true,
     binary: 'hl7-2-from-er7-into-json',
     dependencies: ['er7', 'hl7-2'],
@@ -207,7 +207,7 @@ export const CRATES: Crate[] = [
     summary:
       'The inverse of the JSON forward crate, on the same position-carries-the-name principle as the XML reverse crate, plus a minimal dependency-free JSON reader covering the full RFC 8259 grammar.',
     category: 'conversion',
-    version: '0.7.0',
+    version: '0.8.0',
     spec: true,
     binary: 'hl7-2-from-json-into-er7',
     dependencies: ['er7'],
@@ -221,7 +221,7 @@ export const CRATES: Crate[] = [
     summary:
       'Map a struct’s fields to HL7 v2 message paths once, in the type definition, instead of writing the same accessor calls at every call site. You do not depend on this crate directly — it arrives through `hl7-2`’s `derive` feature, which is what keeps the default `hl7-2` build to exactly one dependency.',
     category: 'tooling',
-    version: '0.3.0',
+    version: '0.3.1',
     spec: false,
     dependencies: ['proc-macro2', 'quote', 'syn'],
     related: ['hl7-2', 'hl7-3-derive']
@@ -234,7 +234,7 @@ export const CRATES: Crate[] = [
     summary:
       'Maps struct fields to XML element attributes and children. Like its v2 cousin it arrives through a feature rather than a direct dependency; an absent attribute reads as that field’s `Default`, while a present but malformed value returns `Error::InvalidValue`.',
     category: 'tooling',
-    version: '0.3.0',
+    version: '0.3.1',
     spec: false,
     dependencies: ['proc-macro2', 'quote', 'syn'],
     related: ['hl7-3', 'hl7-2-derive']
@@ -247,7 +247,7 @@ export const CRATES: Crate[] = [
     summary:
       'HL7 publishes v2.xml as schemas; `hl7-2` reads a dictionary, because one dictionary format serves every release and every local dialect from one build. This crate is the bridge, and the dictionary it writes carries cardinality as well as data types — which is what lets schema mode emit a document that validates against the schemas it came from.',
     category: 'tooling',
-    version: '0.2.2',
+    version: '0.2.3',
     spec: true,
     binary: 'hl7-2-from-xsd-into-json-dictionary',
     dependencies: ['hl7-2-xml-lite-helper'],
@@ -274,7 +274,7 @@ export const CRATES: Crate[] = [
     summary:
       'The shape of the `hl7` umbrella, one layer up: `serde_hl7::v2` is the `serde-hl7-v2` crate and `serde_hl7::v3` is `serde-hl7-v3`, each behind a Cargo feature of the same name, both on by default. Nothing lives at the root, for the same reason nothing lives at the root of `hl7`.',
     category: 'serde',
-    version: '0.4.0',
+    version: '0.5.0',
     spec: false,
     features: [
       { name: 'v2', default: true, effect: 'Exposes `serde_hl7::v2`; pulls in `serde-hl7-v2`.' },
@@ -291,7 +291,7 @@ export const CRATES: Crate[] = [
     summary:
       'A hand-written Serde wrapper per `hl7-2` type. The message travels as its ER7 text plus the release it was read as, and is parsed again on the way back so the dictionary is resolved, never shipped; the dictionary-named tree serializes as one object per node; validation findings round-trip. Two dependencies, `serde` and `hl7-2`, and an opt-in `Strict<T>` that turns a typo in a fixture into an error.',
     category: 'serde',
-    version: '0.4.0',
+    version: '0.5.0',
     spec: true,
     dependencies: ['serde', 'hl7-2'],
     related: ['serde-hl7', 'hl7-2', 'hl7-2-from-er7-into-json']
@@ -304,7 +304,7 @@ export const CRATES: Crate[] = [
     summary:
       'A Serde wrapper for every public `hl7-3` type — the three-level envelope, the six RIM backbone classes, the data types, and the raw XML element tree beneath them — with keys that are HL7 v3\'s own attribute and element names. Every value round-trips to an equal value; `Strict<T>` catches an unknown key at any depth. Two dependencies, `serde` and `hl7-3`.',
     category: 'serde',
-    version: '0.2.0',
+    version: '0.3.0',
     spec: true,
     dependencies: ['serde', 'hl7-3'],
     related: ['serde-hl7', 'hl7-3', 'hl7-2-xml-lite-helper']

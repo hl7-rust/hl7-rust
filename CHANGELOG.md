@@ -18,11 +18,33 @@ The full release runbook — the inter-crate version-requirement check, the
 tag-and-sign step, and who may decide a release is warranted — is
 [`spec/release-process/index.md`](spec/release-process/index.md).
 
-## Unreleased
+## 2026-12-10, fifteenth release
 
-Minor version bumps warranted on release for `hl7-2`, `hl7-2-from-er7-into-json`,
-`hl7-2-from-er7-into-xml`, `hl7-2-from-json-into-er7`, `hl7-2-from-xml-into-er7`,
-`hl7-3`, and `hl7-3-soap`.
+Fixes from the 7 December audit, `er7` 0.5, and the JSON converter reading
+its dictionary from `hl7-2`. Output changes for MRG-6 and MRG-7, and some
+input that parsed before is now refused (see each crate below).
+
+| Crate | Version |
+|---|---|
+| `hl7` | 0.6.0 |
+| `hl7-2` | 0.7.0 |
+| `hl7-2-derive` | 0.3.1 |
+| `hl7-2-from-er7-into-json` | 0.9.0 |
+| `hl7-2-from-er7-into-xml` | 0.11.0 |
+| `hl7-2-from-json-into-er7` | 0.8.0 |
+| `hl7-2-from-xml-into-er7` | 0.10.0 |
+| `hl7-2-from-xsd-into-json-dictionary` | 0.2.3 |
+| `hl7-2-mllp` | 0.6.0 |
+| `hl7-3` | 0.4.0 |
+| `hl7-3-derive` | 0.3.1 |
+| `hl7-3-soap` | 0.4.0 |
+| `serde-hl7` | 0.5.0 |
+| `serde-hl7-v2` | 0.5.0 |
+| `serde-hl7-v3` | 0.3.0 |
+
+Minor bumps for every crate whose public API carries `er7`, `hl7-2`,
+`hl7-3`, or a Serde crate's types; `hl7-2-derive` and `hl7-3-derive` (README) and
+`hl7-2-from-xsd-into-json-dictionary` (internal `hl7-2` use) are patches.
 
 - **`hl7-2`**: fixed `MRG-6` (`CX`) and `MRG-7` (`XPN`) in `schemas/v2.5.json`;
   preflighted field, component, subcomponent, length, and surplus-repetition
@@ -573,290 +595,10 @@ by this document's own rule two paragraphs up, always a breaking change.
 `hl7-2-from-er7-into-json` 0.5.0 · `hl7-2-from-json-into-er7` 0.5.0 ·
 `hl7-2-from-xsd-into-json-dictionary` 0.2.0
 
-## 2026-08-26, fourth release
+## August 2026 and earlier
 
-Metadata only — no crate behavior changed. Released for the same reason
-the first release was: a `Cargo.toml` `description` reaches crates.io
-only through a release.
-
-### Changed
-
-- **Every crate's description carries the trademark notice.** crates.io
-  renders the description string as-is, so each one now has three parts
-  in order, the format the family's facade crates use: the description
-  proper with ® on the first use of a word mark, the verbatim
-  disclaimer, and "This project is an independent work."
-  `bin/check-trademarks` now enforces all three on every publishable
-  manifest — the `Cargo.toml` surface its scope note had recorded as
-  deferred — and was plant-tested: removing any of the three parts
-  fails CI.
-- **Git tags, from this release forward.** Every published version now
-  gets an annotated `<crate>-v<version>` tag at the release commit, the
-  family convention from the `fhir-rust` sibling. Earlier releases
-  remain untagged; signing tags and commits is still open.
-
-### Released
-
-`hl7` 0.1.5 · `hl7-2` 0.2.7 · `hl7-3` 0.1.7 · `hl7-2-derive` 0.1.7 ·
-`hl7-3-derive` 0.1.5 · `hl7-2-mllp` 0.1.7 · `hl7-2-soap` 0.1.5 ·
-`hl7-3-soap` 0.1.5 · `hl7-2-xml-lite-helper` 0.1.5 ·
-`hl7-2-from-er7-into-xml` 0.6.4 · `hl7-2-from-xml-into-er7` 0.6.4 ·
-`hl7-2-from-er7-into-json` 0.4.6 · `hl7-2-from-json-into-er7` 0.4.6 ·
-`hl7-2-from-xsd-into-json-dictionary` 0.1.5
-
-## 2026-08-26, third release
-
-The first release with a code change behind it rather than documentation
-alone, and the first with CI standing behind the claim that it builds.
-
-### Added
-
-- **`#![forbid(unsafe_code)]` on every crate root** — fourteen libraries and
-  six binaries, the binaries being separate crates that need their own
-  attribute. `unsafe` was already absent; this makes its absence a property
-  the compiler enforces rather than one a reviewer has to take on trust.
-  `forbid` cannot be lifted by an `allow` further down, verified by negative
-  test: adding one fails with E0453.
-- **CI at the repository root**, running the gates that were previously run
-  only on a laptop. The three documents that declared "No CI" were corrected
-  in the same change.
-- **A trademark checker** (`bin/check-trademarks`) enforcing the three
-  fair-use rules across the workspace, so compliance is a check rather than
-  a habit.
-- **The trademark disclaimer in every crate's rustdoc**, which is what
-  docs.rs renders — previously it reached README readers but not API readers.
-- `GOVERNANCE.md` and `SECURITY.md`, with the files that previously declared
-  both absent — `MAINTAINERS.md`, `RFC.md`, `AI_STATEMENT.md` — updated in
-  the same change. GitHub private vulnerability reporting enabled, since
-  `SECURITY.md` names it as the preferred channel.
-- `CODE_OF_CONDUCT.md`, with `CONTRIBUTING.md`'s Conduct section pointing at
-  it.
-- Root `PHI.md`, fronting `spec/phi/index.md` for a privacy-officer reader.
-- `RFC.md`: twelve open questions with the evidence that would settle each.
-- `spec/professionalization/`, the rules this repository holds itself to.
-- `CONTRIBUTING.md` widened past code — reporting what a real feed contains,
-  ways to help that need no Rust, and sponsorship, with what it does not buy.
-- `plan.md`, `tasks.md`, and `.github/FUNDING.yml`.
-
-### Fixed
-
-- One overbroad claim in a spec, corrected rather than left standing.
-- Removed a stray `__pycache__/tm.cpython-311.pyc` committed by accident,
-  and added `__pycache__/` and `*.pyc` to `.gitignore`.
-
-### Released
-
-`hl7` 0.1.4 · `hl7-2` 0.2.6 · `hl7-3` 0.1.6 · `hl7-2-derive` 0.1.6 ·
-`hl7-3-derive` 0.1.4 · `hl7-2-mllp` 0.1.6 · `hl7-2-soap` 0.1.4 ·
-`hl7-3-soap` 0.1.4 · `hl7-2-xml-lite-helper` 0.1.4 ·
-`hl7-2-from-er7-into-xml` 0.6.3 · `hl7-2-from-xml-into-er7` 0.6.3 ·
-`hl7-2-from-er7-into-json` 0.4.5 · `hl7-2-from-json-into-er7` 0.4.5 ·
-`hl7-2-from-xsd-into-json-dictionary` 0.1.4
-
-## 2026-08-26, second release
-
-### Changed
-
-- **HL7®'s fair use rules for its word marks are now implemented**, and the
-  notice shipped in the first release did not meet them. The disclaimer
-  wording is prescribed by HL7 and cannot be paraphrased; the verbatim text
-  now appears at the top of every README and in `LICENSE.md`, at the end of
-  every other document that uses the marks, and in the website footer, which
-  puts it on all 51 rendered pages. The ® follows the first use of each word
-  mark on every page, and the Fast Healthcare Interoperability Resources are
-  referred to as the "HL7® FHIR® standard" in places of prominence. The
-  rules and what was done about each are in
-  [`spec/hl7-trademarks-fair-use/index.md`](spec/hl7-trademarks-fair-use/index.md).
-
-### Fixed
-
-- Four broken relative links in specs, all pre-dating this work:
-  `hl7-2-from-er7-into-json` and `hl7-2-from-er7-into-xml` linked `src/*.rs`
-  from inside `spec/` without `../`, and the MSRV spec linked a
-  `spec/README.md` that does not exist.
-
-### Released
-
-`hl7` 0.1.3 · `hl7-2` 0.2.5 · `hl7-3` 0.1.5 · `hl7-2-derive` 0.1.5 ·
-`hl7-3-derive` 0.1.3 · `hl7-2-mllp` 0.1.5 · `hl7-2-soap` 0.1.3 ·
-`hl7-3-soap` 0.1.3 · `hl7-2-xml-lite-helper` 0.1.3 ·
-`hl7-2-from-er7-into-xml` 0.6.2 · `hl7-2-from-xml-into-er7` 0.6.2 ·
-`hl7-2-from-er7-into-json` 0.4.4 · `hl7-2-from-json-into-er7` 0.4.4 ·
-`hl7-2-from-xsd-into-json-dictionary` 0.1.3
-
-## 2026-08-26, first release
-
-Documentation and policy only — no crate behavior changed. Released
-anyway, and only for one reason: the trademark notice belongs on the
-crates.io page of every crate, and a README reaches crates.io only through
-a release. Every crate took a patch bump; no dependency requirement needed
-editing, because each is a caret range a patch satisfies.
-
-### Added
-
-- **A conformance statement**
-  ([`spec/conformance/index.md`](spec/conformance/index.md)): what
-  "supports HL7® v2 releases 2.1 through 2.9" means, with the 24 segments,
-  42 composite data types, and 4 message structures listed by name, what
-  happens to input outside that set, and the out-of-scope list.
-- **A PHI statement** ([`spec/phi/index.md`](spec/phi/index.md)): what
-  these crates do with patient data, what they never do, and where a value
-  can escape — `Error::BadValue` carries the offending text verbatim, and a
-  `ValueFormat` diagnostic formats the value into its detail string.
-- **Benchmarks for `hl7-2` itself** (`hl7-2/benches/parse.rs`): five
-  Criterion groups covering parse, path read, tree, validate, and render.
-  Previously only the conversion crates had benchmarks. Method and measured
-  figures in [`spec/benchmark/index.md`](spec/benchmark/index.md) and
-  [`BENCHMARKS.md`](BENCHMARKS.md).
-- **`CONTRIBUTING.md`**, leading with redaction and never pasting patient
-  data.
-- **[`COMPARISONS.md`](COMPARISONS.md)**: interface engines, HAPI, the
-  other Rust crates, and hand-rolled pipe splitting — including four cases
-  where you should choose something else.
-- **[`INSTALL.md`](INSTALL.md)**, **[`NEWS.md`](NEWS.md)**,
-  **[`MAINTAINERS.md`](MAINTAINERS.md)**,
-  **[`AI_STATEMENT.md`](AI_STATEMENT.md)**, **`CITATION.cff`** (with ORCID),
-  **`CODEOWNERS`**, and this file.
-- **Website**: `/docs/conformance/`, `/docs/comparison/`,
-  `/docs/benchmarks/`, `/docs/patient-data/`, and a `/news/` section.
-- **`help/outreach/index.md`**: research on reaching HL7 and Rust
-  professionals, including the trademark question that gates promotional
-  use of the name.
-
-### Changed
-
-- `LICENSE.md` now leads with the `SPDX-License-Identifier` expression, and
-  states what the license does not cover: the HL7 standards themselves, and
-  the "HL7" trademark.
-- `hl7-2` gained a `[dev-dependencies]` entry for Criterion. Development
-  only; it is never linked into the library or the binary, so the runtime
-  dependency surface is unchanged.
-- **Every README carries the HL7 trademark notice** directly under its
-  title, which is what crates.io renders. `LICENSE.md` and `NEWS.md` carry
-  the same wording.
-
-### Released
-
-`hl7` 0.1.2 · `hl7-2` 0.2.4 · `hl7-3` 0.1.4 · `hl7-2-derive` 0.1.4 ·
-`hl7-3-derive` 0.1.2 · `hl7-2-mllp` 0.1.4 · `hl7-2-soap` 0.1.2 ·
-`hl7-3-soap` 0.1.2 · `hl7-2-xml-lite-helper` 0.1.2 ·
-`hl7-2-from-er7-into-xml` 0.6.1 · `hl7-2-from-xml-into-er7` 0.6.1 ·
-`hl7-2-from-er7-into-json` 0.4.3 · `hl7-2-from-json-into-er7` 0.4.3 ·
-`hl7-2-from-xsd-into-json-dictionary` 0.1.2
-
-## 2026-08-21
-
-### Added
-
-- `#[hl7(crate = ...)]` on the derive macros, so `#[derive(FromHl7)]` and
-  `#[derive(FromElement)]` work when `hl7-2` or `hl7-3` has been renamed in
-  the consuming crate's `Cargo.toml`, or is reached through the `hl7`
-  umbrella crate.
-
-### Changed
-
-- The MSRV policy — current stable minus three releases — is pinned as
-  `rust-version` in every member's `Cargo.toml`. Crates with no other
-  change were released solely to carry the pin, so that `cargo` reports a
-  clear "requires rustc 1.x" rather than an error from the middle of a
-  build.
-
-### Documentation
-
-- Stated that `get` cannot distinguish the explicit null from an empty
-  field, and which calls can.
-
-### Released
-
-`hl7` 0.1.1 · `hl7-2` 0.2.3 · `hl7-3` 0.1.3 · `hl7-2-derive` 0.1.3 ·
-`hl7-3-derive` 0.1.1 · `hl7-2-mllp` 0.1.3 · `hl7-2-soap` 0.1.1 ·
-`hl7-3-soap` 0.1.1 · `hl7-2-from-xsd-into-json-dictionary` 0.1.1
-
-## 2026-08-20
-
-### Fixed
-
-- **Silent data corruption in the v2.xml and JSON conversion pairs.** The
-  forward and reverse crates disagreed about naming, so a round trip could
-  return a message that was not the one that went in — without an error.
-  This is the most serious defect the project has had, and the round trip
-  is now a test rather than an assumption.
-- The command line reports a second input file instead of silently reading
-  standard input and ignoring it.
-
-### Added
-
-- Fuzz targets, and Criterion benchmarks for the conversion crates.
-- The N-3 MSRV policy, written down.
-
-### Released
-
-`hl7-2` 0.2.2 · `hl7-2-from-er7-into-xml` 0.6.0 ·
-`hl7-2-from-xml-into-er7` 0.6.0 · `hl7-2-from-er7-into-json` 0.4.2 ·
-`hl7-2-from-json-into-er7` 0.4.2 · `hl7-2-xml-lite-helper` 0.1.1
-
-The two v2.xml conversion crates took a minor bump rather than a patch
-because the naming fix changed output.
-
-## 2026-08-19
-
-The first release of the workspace as a workspace.
-
-### Added
-
-- **`hl7-3`**: the HL7 v3 foundation — six RIM backbone classes, the `II`,
-  `CD`, `IVL`, `PQ`, and `ED` data types, `NullFlavor`, and the three-level
-  message envelope. A foundation, not a full implementation, and its own
-  §1 says so.
-- **`hl7-3-derive`**: `#[derive(FromElement)]` for `hl7-3`'s struct mode.
-- **`hl7-3-soap`**: HL7 v3 over SOAP, sibling of `hl7-2-soap` — v3's own
-  historically dominant transport.
-- **`hl7-2-soap`**, **`hl7-2-xml-lite-helper`**, and
-  **`hl7-2-from-xsd-into-json-dictionary`**, born in this workspace with no
-  prior repository.
-
-### Changed
-
-- **Every `hl7-v2*` crate was renamed to `hl7-2*`.** `hl7-v2` itself
-  because that name already belonged to an unrelated crate on crates.io,
-  and the rest for consistency with it. The archived repositories those
-  directories came from still carry their original `hl7-v2*` names.
-- `clippy::pedantic` harmonized across the workspace.
-- Documentation audited and corrected across every crate.
-
-### Infrastructure
-
-- The workspace was assembled from what were previously separate
-  repositories, merged with `git subtree` so each crate's commit history is
-  still walkable under its own directory. One `Cargo.lock` at the root
-  covers all members.
-
-### Released
-
-`hl7` 0.1.0 · `hl7-2` 0.2.0, 0.2.1 · `hl7-3` 0.1.0, 0.1.1, 0.1.2 ·
-`hl7-2-derive` 0.1.2 · `hl7-3-derive` 0.1.0 · `hl7-2-mllp` 0.1.1, 0.1.2 ·
-`hl7-2-soap` 0.1.0 · `hl7-3-soap` 0.1.0 ·
-`hl7-2-from-er7-into-xml` 0.5.0 · `hl7-2-from-xml-into-er7` 0.5.0 ·
-`hl7-2-from-er7-into-json` 0.4.1 · `hl7-2-from-json-into-er7` 0.4.1 ·
-`hl7-2-xml-lite-helper` 0.1.0 ·
-`hl7-2-from-xsd-into-json-dictionary` 0.1.0
-
-## Before the workspace
-
-Each crate directory was its own repository, and its history is still
-reachable: `git log <crate>/` reaches back before this workspace existed.
-`hl7-3`, `hl7-3-derive`, and `hl7-3-soap` are the exceptions — they were
-born here.
-
-Two pieces of history worth knowing when reading old versions on crates.io:
-
-- **The `hl7` crate name was claimed in 2019** by an unrelated "An HL7 2.x
-  parser" at 0.0.1 and 0.0.2. This project's first release under that name
-  is 0.1.0, on 2026-08-19. A crates.io page showing a 2019 creation date
-  beside a 0.1.x version is that history, not neglect.
-- **`er7` is a separate project**, in its own repository and its own
-  organization: <https://github.com/er7-rust/er7-rust>. Encoding-level
-  changes are recorded there, not here.
+The fourth release back to the workspace's founding are in
+[`CHANGELOG-2026-08.md`](CHANGELOG-2026-08.md).
 
 ---
 

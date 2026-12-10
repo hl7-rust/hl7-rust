@@ -1,6 +1,6 @@
 [package]
 name = "serde-hl7-v3"
-version = "0.2.0"
+version = "0.3.0"
 authors = ["Joel Parker Henderson <joel@joelparkerhenderson.com>"]
 edition = "2024"
 rust-version.workspace = true
@@ -17,7 +17,7 @@ categories = ["encoding", "parser-implementations"]
 # no proc-macro crate is pulled in through this one.
 [dependencies]
 serde = "1"
-hl7-3 = { version = "0.3.0", path = "../hl7-3", default-features = false }
+hl7-3 = { version = "0.4.0", path = "../hl7-3", default-features = false }
 
 # serde_json is not a runtime dependency of this crate — it is deliberately
 # format-agnostic — but it is the natural format to exercise in tests,

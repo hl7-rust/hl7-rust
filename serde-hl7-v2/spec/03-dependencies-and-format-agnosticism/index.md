@@ -7,7 +7,7 @@
 ```toml
 [dependencies]
 serde = "1"
-hl7-2 = { version = "0.6.0", path = "../hl7-2", default-features = false }
+hl7-2 = { version = "0.7.0", path = "../hl7-2", default-features = false }
 ```
 
 Both are the point of the crate: `serde` is the trait vocabulary being

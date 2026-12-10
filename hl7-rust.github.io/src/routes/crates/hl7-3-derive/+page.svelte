@@ -17,7 +17,7 @@
     { id: 'related', label: 'Related crates' }
   ];
 
-  const cargo = `hl7-3 = { version = "0.3", features = ["derive"] }`;
+  const cargo = `hl7-3 = { version = "0.4", features = ["derive"] }`;
 
   const usage = `use hl7_3::FromElement;
 use hl7_3::rim::Act;
