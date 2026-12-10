@@ -6,7 +6,7 @@
 #   cargo test                                # unit and integration tests
 #   cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
 #   cargo fmt --check                         # formatting
-#   cargo rustdoc --lib -- -W missing-docs    # every public item documented
+#   RUSTDOCFLAGS='-D missing-docs -D warnings' cargo doc --locked --workspace --lib --all-features --no-deps
 #   cargo +1.98 check --workspace --all-targets   # the MSRV floor
 #   ./bin/test-coverage                         # workspace source line coverage
 #   ./bin/check-crypto                          # cryptographic inventory
@@ -36,17 +36,12 @@
 # published version has to reconstruct it against that version's
 # `Cargo.lock`, not download it from that release.
 #
-# Disk, not time, is the constraint these three build jobs manage. A local
-# `target/` from ordinary development on this workspace already runs to
-# 9 GB (`du -sh target/`, checked 2026-08-28) — a workspace `target/` is one
-# shared directory across all seventeen members, not one per crate, so
-# `cargo test`, `cargo clippy --all-targets --all-features`, and seventeen sequential
-# `cargo rustdoc` passes all accumulate into the same place with nothing to
-# release it between them. A GitHub-hosted runner's free space is a few
-# times that, and it starts already spent on toolchains this workspace
-# never touches (Android, .NET, Haskell, CodeQL). Every job that builds
-# Rust frees that space before starting and cleans cargo's own output as
-# it goes, rather than trusting there is always headroom to spare.
+# Disk, not time, is the constraint these build jobs manage. A workspace
+# `target/` is one shared directory across all seventeen members, so
+# `cargo test`, `cargo clippy --all-targets --all-features`, and `cargo doc`
+# all write into the same place. Rather than deleting preinstalled runner
+# software unconditionally, `free-disk-space.sh` checks free space first and
+# reclaims directories only when available disk is below its threshold.
 
 # Actions are pinned to commit hashes, with the release in a comment, which
 # Dependabot updates. Tools installed with `cargo install` name a version.
@@ -81,36 +76,10 @@ jobs:
         run: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
       - name: cargo test (all features)
         run: cargo test --locked --all-features
-      - name: cargo clean, test artifacts no longer needed
-        run: cargo clean
-      - name: cargo rustdoc --lib -- -D missing-docs -D warnings, per crate
-        run: |
-          set -eu
-          for crate in \
-            hl7 \
-            hl7-2 \
-            hl7-3 \
-            hl7-3-derive \
-            hl7-3-soap \
-            hl7-2-derive \
-            hl7-2-mllp \
-            hl7-2-soap \
-            hl7-2-from-er7-into-json \
-            hl7-2-from-er7-into-xml \
-            hl7-2-from-json-into-er7 \
-            hl7-2-from-xml-into-er7 \
-            hl7-2-from-xsd-into-json-dictionary \
-            hl7-2-xml-lite-helper \
-            serde-hl7 \
-            serde-hl7-v2 \
-            serde-hl7-v3
-          do
-            cargo rustdoc --locked -p "$crate" --lib --all-features -- -D missing-docs -D warnings
-            # A workspace has one shared target/, so each iteration's build
-            # output would otherwise sit next to the other sixteen's for
-            # the rest of the job. Free this crate's before moving on.
-            cargo clean -p "$crate"
-          done
+      - name: cargo doc (workspace, lib, all features, no deps)
+        env:
+          RUSTDOCFLAGS: -D missing-docs -D warnings
+        run: cargo doc --locked --workspace --lib --all-features --no-deps
 
   msrv:
     name: MSRV floor (1.98)

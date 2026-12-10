@@ -24,14 +24,27 @@ env:
   # The number of mutants spec/mutation-testing/index.md accepts by name. Lower
   # it when one is closed; raise it only by adding the mutant and its reason
   # to that spec in the same change.
-  ACCEPTED_MISSED: 11
+  ACCEPTED_MISSED: 10
   ACCEPTED_TIMEOUTS: 20
 
 jobs:
   mutants:
-    name: cargo mutants (every crate, all features)
+    name: cargo mutants (${{ matrix.shard }}, all features)
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: hl7-2
+            crates: hl7-2
+          - shard: other
+            crates: >-
+              hl7-2-derive hl7-3-derive serde-hl7-v3 hl7-3
+              hl7-2-from-xml-into-er7 hl7-3-soap hl7-2-soap
+              hl7-2-from-er7-into-xml hl7-2-xml-lite-helper serde-hl7-v2
+              hl7-2-mllp hl7-2-from-xsd-into-json-dictionary
+              hl7-2-from-json-into-er7 hl7-2-from-er7-into-json
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Free preinstalled runner bloat
@@ -41,11 +54,43 @@ jobs:
           toolchain: "stable"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          key: cargo-mutants-27.1.0
+          key: cargo-mutants-27.1.0-${{ matrix.shard }}
       - name: Install cargo-mutants
         run: cargo install cargo-mutants --version 27.1.0 --locked
       - name: Run cargo mutants
-        run: ./bin/test-mutants
+        run: ./bin/test-mutants ${{ matrix.crates }}
+      - name: Upload shard results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutants-${{ matrix.shard }}
+          path: target/mutants/*/mutants.out
+          retention-days: 7
+
+  aggregate:
+    name: check and archive all 15 crates
+    needs: mutants
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          pattern: mutants-*
+          merge-multiple: true
+          path: target/mutants
+      - name: Verify all 15 crate reports are present
+        run: |
+          set -eu
+          for crate in \
+            hl7-2-derive hl7-3-derive serde-hl7-v3 hl7-3 \
+            hl7-2-from-xml-into-er7 hl7-3-soap hl7-2-soap \
+            hl7-2-from-er7-into-xml hl7-2-xml-lite-helper serde-hl7-v2 \
+            hl7-2-mllp hl7-2-from-xsd-into-json-dictionary \
+            hl7-2-from-json-into-er7 hl7-2-from-er7-into-json hl7-2
+          do
+            test -d "target/mutants/$crate/mutants.out"
+            test -f "target/mutants/$crate/mutants.out/missed.txt"
+            test -f "target/mutants/$crate/mutants.out/timeout.txt"
+          done
       - name: Check the survivors against the accepted count
         run: |
           cat target/mutants/*/mutants.out/missed.txt > "$RUNNER_TEMP/missed.txt"
@@ -63,7 +108,7 @@ jobs:
             echo "::error::$timeouts mutants timed out; spec/mutation-testing/index.md records $ACCEPTED_TIMEOUTS"
             exit 1
           fi
-      - name: Upload the results
+      - name: Upload the combined results
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

@@ -1,27 +1,33 @@
 #!/usr/bin/env bash
 # Free disk space on a GitHub-hosted ubuntu-latest runner before a Rust
-# build, by removing preinstalled toolchains this workspace never touches.
+# build, only when available space is below NEED_GIB (default 40 GiB).
 #
-# Called from ci.yml's `checks` and `msrv` jobs — the two that invoke
-# cargo — before the Rust toolchain is even installed. The trademarks and
-# docs jobs never build any code and do not need this.
-#
-# Every path below is one of the large, well-known preinstalled toolchains
-# on GitHub's standard ubuntu-latest image (Android, .NET, Haskell/GHC,
-# Swift, PowerShell, CodeQL, and unused Docker images) — not a guess at
-# what might be there. Each removal is `|| true` because the runner image
-# changes over time and a path going missing is not a reason to fail the
-# build; what matters is freeing what is actually present today. `df -h /`
-# before and after makes the effect checkable in the job log rather than
-# asserted.
+# Called from ci.yml's `checks`, `msrv`, `coverage`, and `sbom` jobs (and
+# mutation.yml) before installing toolchains. Reclaims preinstalled runner
+# toolchains one directory at a time and stops as soon as the threshold is
+# met. `df -h /` before and after makes the effect checkable in the job log.
 
 set -u
 
-echo "--- disk before ---"
+NEED_GIB="${1:-40}"
+
+avail_gib() {
+  df -Pk / | awk 'NR==2 {print int($4 / 1048576)}'
+}
+
+echo "--- disk before (target: ${NEED_GIB} GiB free) ---"
 df -h /
+
+if [ "$(avail_gib)" -ge "$NEED_GIB" ]; then
+  echo "disk free >= ${NEED_GIB} GiB; skipping cleanup"
+  exit 0
+fi
 
 free() {
   # "$1" is a path, "$2" is what it is, for the log.
+  if [ "$(avail_gib)" -ge "$NEED_GIB" ]; then
+    return 0
+  fi
   if [ -e "$1" ]; then
     sudo rm -rf "$1"
     echo "freed: $2 ($1)"
@@ -39,7 +45,7 @@ free /usr/local/lib/node_modules "global npm packages"
 
 # Docker keeps its own preloaded images regardless of the paths above; this
 # workspace's CI never runs a container.
-if command -v docker >/dev/null 2>&1; then
+if [ "$(avail_gib)" -lt "$NEED_GIB" ] && command -v docker >/dev/null 2>&1; then
   docker image prune --all --force >/dev/null 2>&1 || true
   echo "freed: preloaded Docker images"
 fi

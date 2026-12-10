@@ -104,7 +104,7 @@ workspace tests, and the website check, and one launch entry.
   Test* above `a_release_difference_changes_how_a_field_reads`. The
   terminal equivalent, which also tells an editor discovery problem from a
   failing assertion, is
-  `cargo test --locked -p hl7-2 --test main integration::a_release_difference_changes_how_a_field_reads -- --exact`.
+  `cargo test --locked --all-features -p hl7-2 --test main integration::a_release_difference_changes_how_a_field_reads -- --exact`.
 - **A first breakpoint.** Set one on
   `let messages = hl7_2::split_messages(&input);` in `hl7-2/src/main.rs`
   and press F5 on *Debug the synthetic vendor query*. The launch entry
