@@ -59,8 +59,8 @@ use std::{collections::HashSet, fmt};
 /// Parsing is deliberately lenient below the MSH header: unknown segments,
 /// unknown data types, and structure mismatches never produce an error,
 /// they degrade to generic key names or a flat rendering (see the crate
-/// docs and `spec/index.md`). Only a message that has no usable MSH header
-/// fails.
+/// docs and `spec/index.md`). A conversion can fail on an unusable MSH
+/// header or an unreadable bundled dictionary.
 ///
 /// This is a distinct type from [`er7::Error`] rather than a re-export,
 /// because the `er7` crate can also report a malformed HL7 path — something
@@ -126,8 +126,8 @@ pub struct Options {
 ///
 /// [`Hl7Error`] when the input has no usable MSH header: no segments at
 /// all, a first segment that is not MSH, or a header whose delimiters
-/// cannot be read. Everything below the header degrades rather than
-/// failing.
+/// cannot be read. [`Hl7Error::Dictionary`] if the bundled v2.5
+/// dictionary cannot be loaded.
 pub fn convert(er7_text: &str) -> Result<String, Hl7Error> {
     convert_with_options(er7_text, Options::default())
 }
@@ -141,8 +141,8 @@ pub fn convert(er7_text: &str) -> Result<String, Hl7Error> {
 ///
 /// [`Hl7Error`] when the input has no usable MSH header: no segments at
 /// all, a first segment that is not MSH, or a header whose delimiters
-/// cannot be read. Everything below the header degrades rather than
-/// failing.
+/// cannot be read. [`Hl7Error::Dictionary`] if the bundled v2.5
+/// dictionary cannot be loaded.
 pub fn convert_with_options(er7_text: &str, options: Options) -> Result<String, Hl7Error> {
     let dictionary = hl7_2::Version::V2_5
         .dictionary()

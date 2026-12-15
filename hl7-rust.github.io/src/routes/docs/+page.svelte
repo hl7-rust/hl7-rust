@@ -25,46 +25,63 @@
 
   <h2 id="which-crate">Which crate do I need?</h2>
   <p>
-    Seventeen crates is a lot to face on day one. In practice the answer is short, and it depends
-    on one question: what does the system at the other end send you?
+    Start with what you have. Choose
+    <a href="#v2-text">pipe-delimited text</a>,
+    <a href="#structured">XML, JSON, or schemas</a>, or
+    <a href="#parsed">a parsed Rust value</a>.
+    The <a href="/docs/concepts/">glossary and examples</a> explain the formats.
   </p>
+
+  <h3 id="v2-text">Pipe-delimited v2 text (ER7)</h3>
   <dl>
-    <dt>Pipe-delimited HL7 v2 text, and you want to read or write it</dt>
+    <dt>Read, edit, or validate a message</dt>
     <dd>
-      <code>cargo add hl7</code> and use <code>hl7::v2</code>. That is the umbrella crate
-      re-exporting <a href="/crates/hl7-2/"><code>hl7-2</code></a>, which is where essentially all
-      the v2 capability lives. Everything else in the workspace is a layer around it.
+      Run <code>cargo add hl7</code> and use <code>hl7::v2</code>.
+      For v2 alone, depend directly on <a href="/crates/hl7-2/"><code>hl7-2</code></a>.
     </dd>
-    <dt>The same, but over a TCP socket</dt>
+    <dt>Send or receive messages</dt>
     <dd>
-      Add <a href="/crates/hl7-2-mllp/"><code>hl7-2-mllp</code></a>. MLLP is how HL7 v2 actually
-      crosses a network, and the crate covers framing, streaming, transports, and
-      acknowledgements.
+      For MLLP over TCP, use <a href="/crates/hl7-2-mllp/"><code>hl7-2-mllp</code></a>.
+      For SOAP, pair <a href="/crates/hl7-2-soap/"><code>hl7-2-soap</code></a>
+      with your HTTP client or server.
     </dd>
-    <dt>The same, but over HTTP with a WSDL</dt>
+    <dt>Convert to another format</dt>
     <dd>
-      Add <a href="/crates/hl7-2-soap/"><code>hl7-2-soap</code></a>. It turns bytes into meaning
-      and back and leaves the socket to whatever HTTP stack you already use.
-    </dd>
-    <dt>You need the messages as XML or JSON for something downstream</dt>
-    <dd>
-      The four <a href="/guides/converting/">conversion crates</a>, or their command-line tools if
-      you would rather not write Rust at all.
-    </dd>
-    <dt>HL7 v3 XML — a CDA®-adjacent document, a national registry, an IHE profile</dt>
-    <dd>
-      <a href="/crates/hl7-3/"><code>hl7-3</code></a> for the model, and
-      <a href="/crates/hl7-3-soap/"><code>hl7-3-soap</code></a> for the transport. Read that
-      crate's scope section first: it is a foundation, not a complete implementation of v3.
-    </dd>
-    <dt>A parsed message has to reach something that speaks Serde — a document store, a web
-      framework, a structured log</dt>
-    <dd>
-      Add <a href="/crates/serde-hl7/"><code>serde-hl7</code></a> beside <code>hl7</code>. It
-      wraps the v2 and v3 values in Serde-enabled types for any format the caller picks; the parsing
-      crates themselves stay free of <code>serde</code>. See <a href="/guides/serde/">Serde</a>.
+      Choose <a href="/crates/hl7-2-from-er7-into-xml/"><code>hl7-2-from-er7-into-xml</code></a>
+      for v2.xml or
+      <a href="/crates/hl7-2-from-er7-into-json/"><code>hl7-2-from-er7-into-json</code></a>
+      for the project's typed JSON. Both include command-line tools.
     </dd>
   </dl>
+
+  <h3 id="structured">XML, JSON, or schemas</h3>
+  <dl>
+    <dt>Convert v2.xml or typed JSON back to ER7</dt>
+    <dd>
+      Use <a href="/crates/hl7-2-from-xml-into-er7/"><code>hl7-2-from-xml-into-er7</code></a>
+      or <a href="/crates/hl7-2-from-json-into-er7/"><code>hl7-2-from-json-into-er7</code></a>.
+      Check the <a href="/guides/converting/">conversion guide</a> for the expected input shape.
+    </dd>
+    <dt>Read a v3 XML message</dt>
+    <dd>
+      Check the model and envelope support in <a href="/crates/hl7-3/"><code>hl7-3</code></a>.
+      For a SOAP envelope, see <a href="/crates/hl7-3-soap/"><code>hl7-3-soap</code></a>.
+    </dd>
+    <dt>Build a dictionary from v2 XML schemas</dt>
+    <dd>
+      Give the XSD directory to
+      <a href="/crates/hl7-2-from-xsd-into-json-dictionary/"><code>hl7-2-from-xsd-into-json-dictionary</code></a>.
+      Follow the <a href="/guides/dictionaries/">vendor dictionary guide</a> to use the result.
+    </dd>
+  </dl>
+
+  <h3 id="parsed">A parsed Rust value</h3>
+  <p>
+    To serialize it with <a href="/guides/serde/">Serde</a>, choose
+    <a href="/crates/serde-hl7-v2/"><code>serde-hl7-v2</code></a> for v2,
+    <a href="/crates/serde-hl7-v3/"><code>serde-hl7-v3</code></a> for v3, or
+    <a href="/crates/serde-hl7/"><code>serde-hl7</code></a> for both.
+  </p>
   <p>See <a href="/docs/architecture/">Architecture</a> for the full map and the reasoning.</p>
 
   <Callout heading="You can take one layer and leave the rest">

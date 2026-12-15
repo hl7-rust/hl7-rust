@@ -74,15 +74,17 @@ are the bug.
 ## Before you open a pull request
 
 ```sh
-cargo test                                # unit and integration tests
+cargo fmt --check
 cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
-cargo fmt --check                         # formatting
-RUSTDOCFLAGS="-W missing-docs -D warnings" \
-  cargo doc --locked --workspace --all-features --no-deps --lib
-                                          # every public item documented
-cargo +1.98 check --workspace --all-targets   # the MSRV floor
-./bin/test-coverage                       # 100% of distinct source lines
-./bin/check-crypto                        # no unlisted cryptographic dependency
+cargo test --locked --workspace --all-features && \
+  cargo test --locked -p hl7-2-from-xsd-into-json-dictionary --example compare_fields
+RUSTDOCFLAGS="-D missing-docs -D warnings" \
+  cargo doc --locked --workspace --lib --all-features --no-deps
+cargo +1.98 check --locked --workspace --all-targets --all-features
+./bin/check-trademarks
+./bin/check-docs
+./bin/test-coverage
+./bin/check-crypto
 ```
 
 The MSRV floor is current stable minus two releases, so the exact

@@ -34,7 +34,8 @@ pins down.
    an hour, so `.github/workflows/mutation.yml` runs it weekly and on demand
    across two shards (`hl7-2` and the other 14 crates) and aggregates all 15
    reports once, failing if more mutants survive than are accepted below
-   (`ACCEPTED_MISSED`, now 10). The score is recorded here, with
+   (`ACCEPTED_MISSED`, now 10) or more than 20 time out
+   (`ACCEPTED_TIMEOUTS`). The score is recorded here, with
    its machine, toolchain and date, and a change that lowers a crate's score
    should say why.
 4. **A missed mutant is closed by a test, or accepted here with a reason.**
@@ -106,6 +107,28 @@ The unviable counts are mutants that do not compile (for example
 `Default::default()` for a type with no default), and are most of
 `serde-hl7-v2`. A timeout is a mutant that sends a test into a loop; it is
 detected, if crudely.
+
+### First hosted run across two shards
+
+The [serial run](https://github.com/hl7-rust/hl7-rust/actions/runs/47644099507)
+on 2026-12-06 (`a02a5d7`) took 27 min 44 s and used 1,660 runner-seconds.
+The [sharded run](https://github.com/hl7-rust/hl7-rust/actions/runs/49138437025)
+on 2026-12-13 (`612682a`) took 14 min 28 s and used 1,655 runner-seconds
+(853 and 793 for the shards, 9 for aggregation). The timing API reported
+zero billed Ubuntu minutes for both runs. Cleanup and source revisions
+also changed, so the elapsed time difference includes more than sharding.
+
+The aggregate included all 15 crates. Twelve had identical counts. These
+three differed, in order of caught / missed / timed out / unviable.
+
+| Crate | Serial | Sharded |
+|---|---|---|
+| `hl7-2` | 496 / 8 / 6 / 77 | 496 / 7 / 6 / 79 |
+| `hl7-2-from-er7-into-json` | 212 / 0 / 1 / 18 | 92 / 0 / 0 / 17 |
+| `hl7-3-soap` | 90 / 0 / 0 / 11 | 97 / 0 / 0 / 12 |
+
+All three new counts agree with the local reruns recorded above. Comparing
+the two strategies on the same revision would isolate any remaining drift.
 
 ## Accepted mutants
 

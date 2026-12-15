@@ -119,11 +119,12 @@ for message in split_messages(batch) {
 }
 ```
 
-`convert`/`convert_with_options` return `Result<String, hl7_2_from_er7_into_json::Hl7Error>`;
-an `Err` only ever means the message has no usable MSH header (empty input,
-missing MSH, or a malformed MSH header) — everything below that always
-converts, falling back to generic keys or a flat layout rather than failing
-(`spec/index.md` §6).
+The conversion functions return `Result<String, hl7_2_from_er7_into_json::Hl7Error>`.
+An unusable MSH header fails conversion. Unknown fields get generic keys,
+and an unmatched structure gets a flat layout. Functions that use the
+bundled v2.5 dictionary can also return `Hl7Error::Dictionary` if it fails
+to load. With `convert_with_dictionary`, the caller supplies an already
+loaded dictionary.
 
 ## What it does
 

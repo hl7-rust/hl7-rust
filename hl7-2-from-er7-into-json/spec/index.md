@@ -8,7 +8,7 @@ wins and the README should be corrected to match.
 
 Status: describes the behavior of `hl7_2_from_er7_into_json` as implemented. Every
 rule below is exercised by a unit test (next to the code that implements
-it, e.g. `src/types.rs`'s `#[cfg(test)]` module) or an integration test
+it, e.g. `src/json.rs`'s `#[cfg(test)]` module) or an integration test
 (`tests/main.rs`). A change to this document that isn't backed by a
 test, or a code change that isn't reflected here, is a bug.
 
@@ -94,7 +94,7 @@ Two consequences worth stating, because they shape §4:
 ### 2.3 Errors
 
 `er7::Error` is mapped onto this crate's [`Hl7Error`](../src/lib.rs) by a
-`From` implementation, so the public error type is unchanged:
+`From` implementation, with the following mapping:
 
 | `er7::Error` | `Hl7Error` |
 |--------------|------------|
@@ -174,7 +174,7 @@ true by construction rather than by hope.
 Two lookups on `hl7_2::Dictionary` drive typed naming, matching the sibling
 crate (§0):
 
-- `dict.segment_fields(seg)` — the ordered field data types for a known
+- `dict.field_type(seg, n)` — the type at field number `n` of a known
   segment (the bundled v2.5 dictionary defines MSH, SFT, EVN, PID, PD1, NK1,
   PV1, PV2, ROL, DG1, PR1, ORC, OBR, OBX, NTE, AL1, IN1, MRG, MSA, ERR,
   DSC, BLG, CTI, SPM, ACC, CTD, DB1, DRG, FT1, GT1, IN2, IN3, PDA, TQ1,
@@ -185,11 +185,11 @@ crate (§0):
   VID, SN, …). Anything absent is primitive (ST, ID, IS, NM, SI, DT, DTM,
   TX, FT, …) or unknown.
 
-Callers pass a custom dictionary via `convert_with_dictionary` or
-`convert_preserving_order_with_dictionary` (with `Hl7Error::Dictionary`
-reporting schema-loading failures from the CLI `--dictionary` flag);
-`convert`, `convert_with_options`, and `convert_preserving_order` use
-`hl7_2::Dictionary::v25()`.
+The three `*_with_dictionary` functions use the supplied dictionary for
+both grouping and key names. The other conversion and order-checking
+functions load `hl7_2::Version::V2_5.dictionary()` and report a failure
+to load that bundled dictionary as `Hl7Error::Dictionary`. The CLI reads
+a custom file itself (§8).
 
 Given a field's data type `DT`:
 
@@ -198,7 +198,7 @@ Given a field's data type `DT`:
   composite type nests one further object level the same way (e.g.
   `"CX.4": {"HD.1": ..., "HD.2": ..., "HD.3": ...}`); subcomponents below
   that are treated as primitive.
-- Primitive, unknown, or a field with exactly one component and one
+- Primitive or unknown type with exactly one component and one
   subcomponent: the field's value is a JSON **string** — the raw
   (escape-decoded) text, verbatim. Numeric-looking HL7 types (NM, SI, …)
   are still emitted as strings, never as JSON numbers: HL7 numeric text can
@@ -329,10 +329,10 @@ Same scope boundaries as the XML sibling, restated for this crate:
   repeat) must normalize a bare value into a one-element array itself;
   this crate does not do so, to keep the common (non-repeating) case
   uncluttered.
-- **Two workspace dependencies, by design.** This crate depends on [`er7`] for
-  the encoding layer and [`hl7-2`] (`default-features = false`) for the
-  v2.5 dictionary and message structures (`serde` and `serde_json` live under
-  `hl7-2`). Anything below the v2.5 dictionary belongs in `er7`, not here (§2).
+- **Two runtime dependencies.** This crate depends on [`er7`] for
+  the encoding layer and [`hl7-2`](../../hl7-2/spec/index.md)
+  (`default-features = false`) for the dictionary and message structures.
+  Neither brings in `serde` or `serde_json`.
 
 - **Development dependencies are separate.** `criterion` is compiled only
   for `cargo bench`. This crate has no `fuzz/` directory and no
@@ -366,9 +366,10 @@ Same scope boundaries as the XML sibling, restated for this crate:
   included, is an error rather than a silent replacement of the first.
 - `-o, --output <FILE>` writes to `FILE` instead of stdout.
 - `--flat` forces flat rendering for every message in the input (§3).
-- `--dictionary <FILE>` loads a custom JSON schema file via
-  `hl7_2::Dictionary::from_json_file` instead of the bundled v2.5
-  dictionary (§4, `convert_with_dictionary`).
+- `--dictionary <FILE>` reads the file as UTF-8 and passes the text and
+  path to `hl7_2::Dictionary::from_json`. The selected dictionary applies
+  to every message, including with `--require-order`. A read or dictionary
+  error names the path and fails before writing output.
 - `--require-order` fails the run (exit code 1, naming the message) when a
   message's JSON cannot keep its segments in their original order (§3.1).
   Nothing is written for the failed message.

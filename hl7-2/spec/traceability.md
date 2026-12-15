@@ -19,6 +19,7 @@ shrink to a minimal failing case) in `tests/main/properties.rs`; derive tests in
 | 3.4 | every bundled release loads and reads | `version::tests::bundled_dictionaries_all_load`, `integration::every_bundled_release_reads_a_message_that_declares_it`, `integration::a_release_difference_changes_how_a_field_reads` |
 | 3.4 | the added v2.5 segments are typed and follow the release | `integration::the_segments_added_to_v2_5_are_typed_and_follow_the_release` |
 | 3.4, 8 | MSH-7 changes from TS to DTM | `integration::message_timestamp_follows_the_declared_release` |
+| 3.4 | MRG-6 uses CX and MRG-7 uses XPN | `integration::mrg_6_and_mrg_7_use_their_v25_types` |
 | 3.5 | release choice and nearest-older fallback | `version::tests::falls_back_to_the_nearest_older_release`, `message::tests::reads_the_version_from_msh_12`, `message::tests::rejects_an_absent_empty_or_unreadable_msh_12`, `tests::forcing_a_version_overrides_the_header`, `integration::rejects_malformed_release_numbers_before_selecting_a_dictionary` |
 | 4.1 | structure ID, aliases, MSH-9.3 | `message::tests::reads_version_and_structure_off_the_header` |
 | 4.2 | node names, typed and positional | `generic::tests::names_known_types_after_the_type_and_the_rest_positionally` |

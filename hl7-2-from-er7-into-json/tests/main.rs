@@ -641,12 +641,15 @@ fn converts_against_a_supplied_dictionary_and_cli_flag() {
     std::fs::write(&dict_path, json_dict).unwrap();
     std::fs::write(&bad_dict_path, "not json").unwrap();
 
-    let ok = run_cli(
-        &["--compact", "--dictionary", dict_path.to_str().unwrap()],
-        er7,
-    );
-    assert!(ok.status.success(), "{ok:?}");
-    assert_eq!(String::from_utf8(ok.stdout).unwrap(), out);
+    let path = dict_path.to_str().unwrap();
+    for args in [
+        &["--compact", "--dictionary", path][..],
+        &["--compact", "--dictionary", path, "--require-order"][..],
+    ] {
+        let ok = run_cli(args, er7);
+        assert!(ok.status.success(), "{ok:?}");
+        assert_eq!(String::from_utf8(ok.stdout).unwrap(), out);
+    }
 
     for bad_args in [
         &["--dictionary"][..],
@@ -658,6 +661,10 @@ fn converts_against_a_supplied_dictionary_and_cli_flag() {
     ] {
         let failed = run_cli(bad_args, er7);
         assert!(!failed.status.success(), "{bad_args:?}");
+        assert!(failed.stdout.is_empty());
+        if let Some(path) = bad_args.get(1) {
+            assert!(String::from_utf8_lossy(&failed.stderr).contains(path));
+        }
     }
     std::fs::remove_dir_all(directory).unwrap();
 }

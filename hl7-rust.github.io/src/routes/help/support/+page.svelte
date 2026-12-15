@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { checks } from '#lib/data/checks.js';
   import DocPage from '#lib/components/DocPage.svelte';
   import CodeSample from '#lib/components/CodeSample.svelte';
   import Callout from '#lib/components/Callout.svelte';
@@ -25,17 +26,9 @@
 PID|1||REDACTED^^^ACME&1.2.3.4&ISO^MR||REDACTED^REDACTED||REDACTED|F
 OBX|1|NM|2093-3^Cholesterol^LN||187|mg/dL|<200|N|||F`;
 
-  const checks = `cargo test                                # unit and integration tests
-cargo clippy --all-targets -- -D warnings # lint-clean
-cargo fmt --check                         # formatting
-cargo rustdoc --lib -- -W missing-docs    # every public item documented
-
-# And against the minimum supported Rust version
-cargo +1.98 check --workspace --all-targets`;
-
-  const workspace = `Cargo.toml           the workspace: [workspace] members, nothing else
+  const workspace = `Cargo.toml           members, MSRV, workspace lints, and build profiles
 Cargo.lock           one, at the root — never one inside a member
-spec/                workspace-wide specs (the MSRV policy)
+spec/                workspace-wide specs, including the MSRV policy
 <crate>/
   Cargo.toml         the member's own manifest
   README.md          a tour

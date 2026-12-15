@@ -20,7 +20,7 @@ directories are former standalone repositories merged in with
 directory.
 
 ```
-Cargo.toml          [workspace] members, nothing else — see below
+Cargo.toml          Members, MSRV, workspace lints, and build profiles
 <crate>/Cargo.toml   each member's own manifest, otherwise unchanged from
                      when it was a separate repo
 ```
@@ -104,17 +104,17 @@ affected crate's own `AGENTS.md` in the same change.**
 ## Before opening a pull request
 
 ```sh
-cargo test                                    # unit and integration tests
-cargo clippy --all-targets -- -D warnings     # lint-clean
-cargo fmt --check                             # formatting
+cargo fmt --check
+cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
+cargo test --locked --workspace --all-features && \
+  cargo test --locked -p hl7-2-from-xsd-into-json-dictionary --example compare_fields
 RUSTDOCFLAGS="-D missing-docs -D warnings" \
   cargo doc --locked --workspace --lib --all-features --no-deps
-                                              # every public item documented, all 17 libs
-cargo +1.98 check --workspace --all-targets   # the MSRV floor (moves with the policy)
-./bin/check-trademarks                        # HL7®/FHIR®/CDA® fair-use rules, T1–T3
-./bin/check-docs                              # doc size budget + relative-link integrity
-./bin/test-coverage                           # 100% distinct shipped source line coverage
-./bin/check-crypto                            # cryptographic dependencies match the inventory
+cargo +1.98 check --locked --workspace --all-targets --all-features
+./bin/check-trademarks
+./bin/check-docs
+./bin/test-coverage
+./bin/check-crypto
 ```
 
 Touched `hl7-rust.github.io/`? Run its own two gates from inside that

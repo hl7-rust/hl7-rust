@@ -206,6 +206,24 @@ cardinality, and structure all survive. That test is the contract in §0: the
 only thing that makes this crate's output correct is that the crate meant to
 read it can.
 
+### 7.1 Comparing field types
+
+The workspace example `compare_fields` checks a schema directory against
+the bundled v2.5 dictionary. It uses default generator options, so the
+generated document stands alone and its release comes from the base
+prefix. Both dictionaries must declare 2.5. The example reads the generated
+JSON in memory through `hl7_2::Dictionary::from_json`.
+
+Compare the union of stated field types by segment and 1-based numeric
+position, in that order. Empty type strings and gaps are unstated.
+Ignore cardinality, key order, descriptions, structures, and composites.
+Report each difference once with both types, marking the missing side.
+`--pilot` restricts the report to MRG-6, MRG-7, SPM-22, and SPM-25,
+including matches. An unstated pilot field on either side needs review,
+even when both are missing. Exit 0 for agreement, 1 for differences, and
+2 for usage, input, or release errors. A match only compares declarations.
+See the [provenance policy](../../spec/schema-data-provenance/index.md).
+
 ## 8. Command-line behavior (`src/main.rs`)
 
 ```text

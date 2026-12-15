@@ -15,12 +15,13 @@ works — that is what the crates' specs and tests are for. Day-to-day execution
 items live in [`tasks.md`](tasks.md), where a `[x]` means verified, not
 intended.
 
-## Where the workspace stands (verified 2026-12-07)
+## Where the workspace stands (2026-12-15)
 
 All 17 crates are published to crates.io (latest release recorded in
-`CHANGELOG.md`, 2026-12-05 — the fourteenth release, seven crates updated for
-the 13 added v2.5 segments). Fuzz targets exist in 9 of 17 crates
-(`spec/rust-fuzz/index.md`), and Criterion benches in 6. The root document set is nearly
+`CHANGELOG.md`, 2026-12-10 — the fifteenth release, fifteen crates updated for
+the December audit fixes, shared JSON dictionary, and `er7` 0.5.1).
+Fuzz targets exist in 9 of 17 crates (`spec/rust-fuzz/index.md`), and Criterion
+benches in 6. The root document set is nearly
 complete: GOVERNANCE, SECURITY, LICENSE, CONTRIBUTING, MAINTAINERS,
 AI_STATEMENT, RFC, CODEOWNERS, CITATION.cff, NEWS, COMPARISONS, BENCHMARKS,
 INSTALL, CHANGELOG, and `.github/FUNDING.yml` all exist and are substantive.
@@ -77,16 +78,16 @@ posture. Open items for each are in `tasks.md`.
 
 3. **Security and supply chain.** SECURITY.md is substantive and honest. Its
    declared gaps have been the work list; closed entries include:
-   `#![forbid(unsafe_code)]` is in all 20 crate roots; CI exists as of
+   `#![forbid(unsafe_code)]` is in all 23 library and binary roots; CI exists as of
    2026-08-26 — `.github/workflows/ci.yml` runs the CONTRIBUTING.md gates
    (fmt, clippy, test, rustdoc, MSRV) on every push and pull request, plus
    a `site` job (added 2026-08-29) that actually builds
    `hl7-rust.github.io`, closing a gap where Dependabot's green checkmark
    on a site PR used to prove nothing; `.github/workflows/security.yml`
    runs `cargo deny` (advisories, licenses, bans, sources per `deny.toml`)
-   on push plus a weekly cron; git tags exist for every crate release (70
-   tags, `<crate>-v<version>`, backfilled 2026-08-27 and cut going
-   forward); and commits/tags are SSH-signed as of 2026-08-27, verified
+   on push plus a weekly cron; release tags use `<crate>-v<version>` (four missing
+   converter tags are tracked in [`tasks.md`](tasks.md)). Commits and tags
+   are SSH-signed as of 2026-08-27, verified
    `verification.verified: true` on GitHub, GitLab, and Codeberg alike;
    and a CycloneDX SBOM (one document per crate) generates in CI on every
    push and pull request as of 2026-09-01, though only as a workflow
@@ -215,7 +216,7 @@ and examples are excluded from the denominator by path.
   `ci.yml` generates one CycloneDX document per crate on every push and
   pull request). That last one closes only the generation half, not the
   distribution half: nothing attaches these documents to a crates.io
-  release, since publishing itself is still a manual, untagged act — a
+  release, since publishing and tagging are separate manual steps — a
   narrower claim than the sibling `fhir-rust`'s SBOM-per-release, stated
   that way rather than implied to be the same thing.
 - BENCHMARKS.md's watch item made good on itself, once: it was re-measured

@@ -1,15 +1,8 @@
 # CI for the Rust workspace.
 #
-# The jobs run exactly the gates CONTRIBUTING.md ("Before you open a pull
-# request") names, so what a document claims is what a machine enforces:
-#
-#   cargo test                                # unit and integration tests
-#   cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
-#   cargo fmt --check                         # formatting
-#   RUSTDOCFLAGS='-D missing-docs -D warnings' cargo doc --locked --workspace --lib --all-features --no-deps
-#   cargo +1.98 check --workspace --all-targets   # the MSRV floor
-#   ./bin/test-coverage                         # workspace source line coverage
-#   ./bin/check-crypto                          # cryptographic inventory
+# CONTRIBUTING.md and hl7-rust-maintainer-skill/SKILL.md list the local
+# checks. The test step for compare_fields is separate because cargo test
+# compiles examples without running their unit tests by default.
 #
 # The MSRV toolchain below moves with the policy in
 # spec/rust-msrv-n-minus-2/index.md: current stable minus two releases,
@@ -31,7 +24,7 @@
 # CycloneDX 1.3 JSON document per crate, uploaded as a workflow artifact
 # on every push and pull request. It is *generation*, not distribution —
 # nothing attaches these documents to a crates.io release, because
-# publishing itself is still a manual, untagged act (see MAINTAINERS.md's
+# publishing and tagging are separate manual steps (see MAINTAINERS.md's
 # "No release automation"); a reviewer who wants the SBOM for a specific
 # published version has to reconstruct it against that version's
 # `Cargo.lock`, not download it from that release.
@@ -66,6 +59,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Free preinstalled runner bloat
         run: .github/workflows/free-disk-space.sh
+      - name: Start disk sampling
+        run: .github/workflows/disk-samples.sh start
       - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
         with:
           toolchain: "1.100.1"
@@ -75,11 +70,16 @@ jobs:
       - name: cargo clippy (workspace, all targets, all features)
         run: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
       - name: cargo test (all features)
-        run: cargo test --locked --all-features
+        run: cargo test --locked --workspace --all-features
+      - name: Compare field types on synthetic schemas
+        run: cargo test --locked -p hl7-2-from-xsd-into-json-dictionary --example compare_fields
       - name: cargo doc (workspace, lib, all features, no deps)
         env:
           RUSTDOCFLAGS: -D missing-docs -D warnings
         run: cargo doc --locked --workspace --lib --all-features --no-deps
+      - name: Report build disk use
+        if: always()
+        run: .github/workflows/disk-samples.sh report
 
   msrv:
     name: MSRV floor (1.98)
@@ -88,11 +88,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Free preinstalled runner bloat
         run: .github/workflows/free-disk-space.sh
+      - name: Start disk sampling
+        run: .github/workflows/disk-samples.sh start
       - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
         with:
           toolchain: "1.98"
       - name: cargo check --locked --workspace --all-targets --all-features
         run: cargo check --locked --workspace --all-targets --all-features
+      - name: Report build disk use
+        if: always()
+        run: .github/workflows/disk-samples.sh report
 
   coverage:
     name: workspace line coverage (100% required)
@@ -101,6 +106,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Free preinstalled runner bloat
         run: .github/workflows/free-disk-space.sh
+      - name: Start disk sampling
+        run: .github/workflows/disk-samples.sh start
       - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
         with:
           toolchain: "1.100.1"
@@ -109,9 +116,14 @@ jobs:
           key: cargo-llvm-cov-0.9.1
           cache-targets: false
       - name: Install cargo-llvm-cov 0.9.1
-        run: cargo install cargo-llvm-cov --version 0.9.1 --locked
+        run: |
+          cargo install --list | grep '^cargo-llvm-cov v' || echo "cargo-llvm-cov absent before installation"
+          cargo install cargo-llvm-cov --version 0.9.1 --locked
       - name: Enforce 100% workspace line coverage
         run: ./bin/test-coverage
+      - name: Report build disk use
+        if: always()
+        run: .github/workflows/disk-samples.sh report
 
   interoperability:
     name: interoperability (${{ matrix.os }}, Rust 1.100.1, default features)
@@ -141,6 +153,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Free preinstalled runner bloat
         run: .github/workflows/free-disk-space.sh
+      - name: Start disk sampling
+        run: .github/workflows/disk-samples.sh start
       - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
         with:
           toolchain: "stable"
@@ -152,13 +166,18 @@ jobs:
         with:
           key: cargo-cyclonedx-0.5.10
       - name: Install cargo-cyclonedx
-        run: cargo install cargo-cyclonedx --version 0.5.10 --locked
+        run: |
+          cargo install --list | grep '^cargo-cyclonedx v' || echo "cargo-cyclonedx absent before installation"
+          cargo install cargo-cyclonedx --version 0.5.10 --locked
       - name: Generate SBOM (one CycloneDX 1.3 JSON document per crate)
         run: cargo cyclonedx --format json --all
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sbom
           path: "*/*.cdx.json"
+      - name: Report build disk use
+        if: always()
+        run: .github/workflows/disk-samples.sh report
 
   trademarks:
     name: trademark fair-use rules (T1, T2, T3)

@@ -232,7 +232,7 @@ All done; the entries are in
 
 Distilled from three audits of revision `249fd38` (VS Code engineering,
 clinical interoperability, and a generic quality-improvement list); the audit
-files themselves were removed after this was written. Every item is open.
+files themselves were removed after this was written. Checkboxes below track subsequent work.
 Reproduce each finding before fixing it; the observed results were measured
 on the audited revision.
 
@@ -312,8 +312,8 @@ exist). Items not already covered above or elsewhere in this file:
 - [x] **Add mutation testing to CI as a non-blocking report, or on a schedule**
       (2026-11-27: `.github/workflows/mutation.yml`, weekly and on demand,
       uploads every crate's `mutants.out` and fails if more than the 8
-      accepted mutants survive. YAML parses; **not yet observed running on
-      GitHub**, like the other workflows' first run.)
+      accepted mutants survive. See the December comparison below for the
+      subsequent runs and updated limit.)
 - [x] Snapshot tests for message rendering and cross-version compatibility
       (2026-11-28). `the_cli_renders_a_v26_acknowledgement` checks the full
       tree and edited ER7 output. `message_timestamp_follows_the_declared_release`
@@ -326,8 +326,12 @@ exist). Items not already covered above or elsewhere in this file:
       `hl7-rust.github.io/static/.well-known/security.txt`, **expiring
       2027-05-27 — refresh it before then** — and verified served on
       2026-12-03.)
-- [ ] Website: in-browser "paste a message, see the parse" demo, glossary,
-      "which crate do I need?" decision tree, expanded FAQ.
+- [x] **Website selection guide and FAQ.** On 2026-12-15, linked the existing
+      concepts glossary from `/docs/#which-crate`, organized the choices by
+      input and task, and expanded `/help/faq/#formats` with the JSON order
+      check and XML-only schema shape flag. Site check and build passed.
+      Verified local links and anchors on all six changed pages.
+- [ ] Website demo to paste a synthetic message and inspect the parse in the browser.
 - [x] README badges (CI, crates.io, docs.rs, license) on each crate
       (2026-12-03).
 - [x] Maintainer onboarding checklist (2026-12-03, `MAINTAINERS.md`).
@@ -508,19 +512,27 @@ priority order):
       median time to the last required check, total runner-seconds, and any
       disk-space failure against the 6 December sample (median cleanup 438 s
       per run; stable job 160 s).
-- [ ] **Prove the one-call rustdoc gate still fails.** In a disposable
-      checkout, add an undocumented public item; `cargo doc --workspace --lib`
-      with `-D missing-docs -D warnings` must fail. Confirm all 17 library
-      index pages are produced on the Linux runner.
-- [ ] **Compare the sharded mutation run with the serial one** (27 min 44 s on
-      2026-12-06): elapsed time, billed runner-minutes, all 15 crates present
-      in the aggregate, and per-crate outcomes unchanged.
-- [ ] **Lessons from FerroTERM** (`spec/lessons/ferrohealth/`): run its
-      tasks in its plan's order — exercise the field-type comparison on the
-      synthetic XSDs, then the B10 four-field pilot (MRG-6/7 controls, SPM-22/25)
-      once v2.5 schemas are available, then one benchmark record that all three
-      published tables are checked against. The MSH-7 evidence link is done
-      (2026-12-10, `spec/conformance/index.md`).
+      Three 10 December runs (`48523613575`, `48526254798`, `48540944942`)
+      skipped cleanup in all four jobs. Stable took 57, 59, and 47 s.
+      Only initial free space was logged. Added one-second sampling after
+      cleanup in all four jobs. Locally verified start, minimum, final,
+      and stop behaviour. Keep 40 GiB until five instrumented runs exist.
+- [x] **Prove the one-call rustdoc gate still fails.** On 2026-12-15 a
+      disposable checkout of `612682a` built all 17 library indexes. Adding
+      `pub fn undocumented_probe() {}` to `hl7/src/lib.rs` failed the same
+      CI command with “missing documentation for a function”.
+      [Linux CI](https://github.com/hl7-rust/hl7-rust/actions/runs/48540944942)
+      logged all 17 libraries and the index plus 16 other outputs.
+- [x] **Compare the sharded mutation run with the serial one.** All 15
+      reports present, 14 min 28 s versus 27 min 44 s. Three crates changed
+      across revisions. [Timings and outcomes](spec/mutation-testing/index.md#first-hosted-run-across-two-shards).
+- [ ] Verify identical outcomes for both strategies on the same revision.
+- [x] **Exercise the synthetic field comparison.** Both example tests passed
+      on 2026-12-15. [Evidence and pilot command](spec/lessons/ferrohealth/tasks.md).
+- [ ] **Lessons from FerroTERM.** Run the B10 four-field pilot (MRG-6/7
+      controls, SPM-22/25) once v2.5 schemas are available. At the next idle
+      benchmark run check all three published tables against one record.
+      The MSH-7 evidence link is done (2026-12-10, `spec/conformance/index.md`).
 
 ### Audit of 2026-11-30, rechecked
 
@@ -559,7 +571,7 @@ Medium:
       is gone, structure and interaction faults still list theirs. (The other
       half, `serde-hl7-v2` errors quoting message text, was fixed 2026-12-04.)
 - [x] **B4. CI actions use moving tags.** Fixed 2026-12-04: actions pinned to
-      commit hashes, tools to versions. Not yet run on GitHub.
+      commit hashes, tools to versions. CI passed in run `48540944942`.
 
 Low:
 
@@ -568,7 +580,7 @@ Low:
       the reverse converter first or together.
 - [x] **B6. `v2.5.json` structures named 13 segments it did not define.**
       Added 2026-12-05 from `fernandojsg/hl7-dictionary` (maintainer's
-      decision), not checked against HL7's schemas: see B10. Not yet released.
+      decision), not checked against HL7's schemas: see B10. Shipped in the fourteenth release.
       Privacy review of `6d8b4cd` approved by the maintainer, 2026-12-05; it
       covers that commit only, and is not approval to publish.
 - [ ] **B10. Check the v2.5 types against HL7's v2.5 XML schemas** (maintainer
@@ -622,16 +634,19 @@ Per `spec/post-quantum-cryptography/`.
       and all the forges can verify one.
 - [ ] Review the inventory by 2027-12-04.
 
-## Work in progress (handoff 2026-12-10)
+## Work in progress (handoff 2026-12-15)
 
-- [x] Coverage: 13,027/13,027 lines (100.00%, 2026-12-10); CI requires 100%.
-      Mutation baseline: 1,516 caught / 10 missed (99.3%).
-- [x] The 2026-12-08 working tree was verified (fmt, clippy, tests) and
-      committed as `7defb14` and `80194c7` (2026-12-10).
-- Remaining open items above are maintainer- or environment-gated (`B10`
-  XSD check, 12th-release PHI review, WSDL redesign, clinical sample review,
-  idle benchmarks, longer fuzzing, missing tags, TypeScript 7, Trusted
-  Publishing, HL7® outreach, PQC decisions).
+- [x] The 2026-12-08 changes landed in `7defb14` and `80194c7` on 2026-12-10.
+- [x] Reviewed the JSON converter's shared dictionary path. It retains the
+      cached dictionary and resolves variable types on demand. Verified
+      `--dictionary` with `--require-order` and error output in
+      `converts_against_a_supplied_dictionary_and_cli_flag`. All-feature
+      and default workspace tests, the JSON round trip on `oru_r01.hl7`,
+      and `./bin/test-coverage` passed (13,022/13,022 lines).
+- Next evidence needed for the audit follow-ups above includes instrumented
+  CI runs, licensed v2.5 schemas from the maintainer, and an idle benchmark
+  host. The [mutation record](spec/mutation-testing/index.md) distinguishes
+  the hosted comparison from the local baseline.
 
 ## Trademarks
 

@@ -107,17 +107,14 @@ fn segment_key(name: &str) -> String {
 pub fn segment_to_node(seg: &Segment, separators: &Separators, dictionary: &Dictionary) -> Node {
     let seg_name = segment_key(&seg.name);
     let mut node = Node::group(&seg_name);
-    // OBX-5 has a variable type declared by the value of OBX-2.
-    let variable = dictionary
-        .variable_type(seg, separators)
-        .map(str::to_string);
     for (n, field) in (1_usize..).zip(&seg.fields) {
         if field.is_empty() {
             continue;
         }
         let name = format!("{seg_name}.{n}");
         let dt = match dictionary.field_type(&seg.name, n) {
-            Some(VARIABLE) => variable.as_deref(),
+            // Decode OBX-2 only when the dictionary asks for OBX-5's type.
+            Some(VARIABLE) => dictionary.variable_type(seg, separators),
             other => other,
         };
         for rep in &field.repetitions {

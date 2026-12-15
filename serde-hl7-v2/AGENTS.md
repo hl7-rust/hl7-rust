@@ -85,7 +85,8 @@ anything crossing module boundaries or using a real sample goes in
   cargo fmt --check
   cargo rustdoc -p serde-hl7-v2 --lib -- -W missing-docs
   ```
-  and the workspace-level `bin/check-trademarks` and `bin/check-docs` if
+  CI enforces missing docs across the workspace in one pass (spec §7.4).
+  Run the workspace-level `bin/check-trademarks` and `bin/check-docs` if
   you touched prose.
 
 ## Making a spec-affecting change

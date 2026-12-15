@@ -18,6 +18,13 @@ The full release runbook — the inter-crate version-requirement check, the
 tag-and-sign step, and who may decide a release is warranted — is
 [`spec/release-process/index.md`](spec/release-process/index.md).
 
+## Unreleased
+
+- `hl7-2-from-er7-into-json` reuses the cached bundled dictionary in the
+  CLI and reads variable types only for fields that require them.
+- The workspace example `compare_fields` compares v2.5 field types from
+  a local XSD directory with the bundled dictionary.
+
 ## 2026-12-10, fifteenth release
 
 Fixes from the 7 December audit, `er7` 0.5, and the JSON converter reading

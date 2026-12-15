@@ -1,0 +1,163 @@
+//! Compare v2.5 field types with an independent schema directory (spec §7.1).
+#![forbid(unsafe_code)]
+
+use hl7_2::{Dictionary, Version};
+use hl7_2_from_xsd_into_json_dictionary::{Options, convert_directory};
+use std::collections::BTreeSet;
+use std::error::Error;
+use std::path::Path;
+use std::process::ExitCode;
+
+type Position<'a> = (&'a str, usize);
+const PILOT: [Position<'static>; 4] = [("MRG", 6), ("MRG", 7), ("SPM", 22), ("SPM", 25)];
+
+fn positions(dictionary: &Dictionary) -> impl Iterator<Item = Position<'_>> {
+    dictionary.segment_names().flat_map(|name| {
+        let fields = dictionary.segment_fields(name).into_iter().flatten();
+        (1..).zip(fields).filter_map(move |(number, data_type)| {
+            (!data_type.is_empty()).then_some((name, number))
+        })
+    })
+}
+
+fn compare(
+    bundled: &Dictionary,
+    generated: &Dictionary,
+    pilot: bool,
+) -> Result<(Vec<String>, bool), &'static str> {
+    if bundled.version() != Some("2.5") || generated.version() != Some("2.5") {
+        return Err("both dictionaries must declare version 2.5");
+    }
+    let fields: BTreeSet<_> = if pilot {
+        PILOT.into_iter().collect()
+    } else {
+        positions(bundled).chain(positions(generated)).collect()
+    };
+    let mut rows = Vec::new();
+    let mut agree = true;
+    for (segment, number) in fields {
+        let left = bundled.field_type(segment, number);
+        let right = generated.field_type(segment, number);
+        agree &= left.is_some() && left == right;
+        let status = match (left, right) {
+            (None, _) | (_, None) => "missing",
+            (Some(a), Some(b)) if a != b => "mismatch",
+            _ if pilot => "match",
+            _ => continue,
+        };
+        rows.push(format!(
+            "{segment}-{number} {status} bundled={} generated={}",
+            left.unwrap_or("-"),
+            right.unwrap_or("-")
+        ));
+    }
+    Ok((rows, agree))
+}
+
+fn run() -> Result<ExitCode, Box<dyn Error>> {
+    let args: Vec<_> = std::env::args_os().skip(1).collect();
+    let (path, pilot) = match args.as_slice() {
+        [path] if path != "--pilot" => (path, false),
+        [flag, path] if flag == "--pilot" => (path, true),
+        _ => return Err("usage: compare_fields [--pilot] DIRECTORY".into()),
+    };
+    let document = convert_directory(Path::new(path), &Options::default())?;
+    let generated = Dictionary::from_json(&document.to_json(), "generated")?;
+    let bundled = Version::V2_5.dictionary()?;
+    let (rows, agree) = compare(&bundled, &generated, pilot)?;
+    for row in rows {
+        println!("{row}");
+    }
+    Ok(if agree {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    })
+}
+
+fn main() -> ExitCode {
+    run().unwrap_or_else(|err| {
+        eprintln!("compare_fields: {err}");
+        ExitCode::from(2)
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn compares_stated_types_at_numeric_positions() -> Result<(), Box<dyn Error>> {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("samples/example");
+        let document = convert_directory(&path, &Options::default())?;
+        let original = Dictionary::from_json(&document.to_json(), "original")?;
+        assert_eq!(compare(&original, &original, false)?, (vec![], true));
+
+        // Same ten declarations in reverse segment order, with sparse keys
+        // and no cardinalities. Gaps must not shift later fields.
+        let reordered = r#"{"segments":{
+            "PID":{"5":"ST","3":"CX","1":"SI"},
+            "MSH":{"10":"ST","7":"TS","3":"HD","2":"ST","1":"ST"},
+            "MRG":{"1":"CX"},"EVN":{"2":"TS"}
+        },"version":"2.5"}"#;
+        let read = |text: &str| Dictionary::from_json(text, "copy");
+        assert_eq!(
+            compare(&original, &read(reordered)?, false)?,
+            (vec![], true)
+        );
+        let changed = read(
+            &reordered
+                .replace(r#""10":"ST","#, "")
+                .replace(r#""3":"HD""#, r#""3":"IS""#),
+        )?;
+        let expected = (
+            vec![
+                "MSH-3 mismatch bundled=HD generated=IS".into(),
+                "MSH-10 missing bundled=ST generated=-".into(),
+            ],
+            false,
+        );
+        assert_eq!(compare(&original, &changed, false)?, expected);
+        assert_eq!(compare(&read(reordered)?, &changed, false)?, expected);
+        assert_eq!(
+            compare(&changed, &original, false)?.0,
+            [
+                "MSH-3 mismatch bundled=IS generated=HD",
+                "MSH-10 missing bundled=- generated=ST",
+            ]
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn pilot_requires_evidence_for_each_position_and_release() -> Result<(), Box<dyn Error>> {
+        let a = Dictionary::from_json(
+            r#"{"version":"2.5","segments":{"MRG":{"6":"A","7":"B"},"SPM":{"22":"C"}}}"#,
+            "a",
+        )?;
+        let b = Dictionary::from_json(
+            r#"{"version":"2.5","segments":{"MRG":{"6":"A","7":"B"},"SPM":{"22":"D"}}}"#,
+            "b",
+        )?;
+        let (rows, agree) = compare(&a, &b, true)?;
+        assert!(!agree);
+        assert_eq!(
+            rows,
+            [
+                "MRG-6 match bundled=A generated=A",
+                "MRG-7 match bundled=B generated=B",
+                "SPM-22 mismatch bundled=C generated=D",
+                "SPM-25 missing bundled=- generated=-",
+            ]
+        );
+        assert!(!compare(&a, &a, true)?.1);
+        for other in [r#"{}"#, r#"{"version":"2.5.1"}"#] {
+            let other = Dictionary::from_json(other, "wrong release")?;
+            assert_eq!(
+                compare(&a, &other, true),
+                Err("both dictionaries must declare version 2.5")
+            );
+        }
+        Ok(())
+    }
+}

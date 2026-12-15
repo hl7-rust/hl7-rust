@@ -104,9 +104,9 @@ let custom = convert_with_dictionary(er7, &dictionary, Options::default())?;`;
   <p>
     <code>convert</code>, <code>convert_with_options</code>, and
     <code>convert_with_dictionary</code> return
-    <code>Result&lt;String, Hl7Error&gt;</code>; an <code>Err</code> means the message has
-    no usable MSH header (or a dictionary file could not be loaded). Everything below the header
-    always converts.
+    <code>Result&lt;String, Hl7Error&gt;</code>. Each rejects an unusable MSH header.
+    The first two also report failures loading the bundled dictionary.
+    <code>convert_with_dictionary</code> takes a dictionary the caller has already loaded.
   </p>
 
   <h2 id="does">What it does</h2>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { checks } from '#lib/data/checks.js';
   import DocPage from '#lib/components/DocPage.svelte';
   import CodeSample from '#lib/components/CodeSample.svelte';
   import Callout from '#lib/components/Callout.svelte';
@@ -21,17 +22,6 @@ description: Technical, implementation-level guidance for maintainers
   (not when the task is merely using the published crates to process
   an HL7® message — see hl7-skill for that).
 ---`;
-
-  const checklist = `cargo test                                    # unit and integration tests
-cargo clippy --all-targets -- -D warnings     # lint-clean
-cargo fmt --check                             # formatting
-RUSTDOCFLAGS="-D missing-docs -D warnings" \\
-  cargo doc --locked --workspace --lib --all-features --no-deps
-cargo +1.98 check --workspace --all-targets   # the MSRV floor
-./bin/check-trademarks                        # HL7®/FHIR®/CDA® fair-use rules
-./bin/check-docs                              # doc size budget + link integrity
-./bin/test-coverage                           # 100% distinct shipped source line coverage
-./bin/check-crypto                            # cryptographic dependencies match the inventory`;
 </script>
 
 <DocPage
@@ -93,12 +83,12 @@ cargo +1.98 check --workspace --all-targets   # the MSRV floor
   </Callout>
 
   <h2 id="checklist">The checklist it exists to save you from forgetting</h2>
-  <CodeSample language="sh" code={checklist} />
+  <CodeSample language="sh" code={checks} />
   <p>
-    Every line here is exactly what <code>.github/workflows/ci.yml</code>
-    runs — passing it locally is passing CI, not a proxy for it. Touched
-    <code>hl7-rust.github.io/</code>? Its own <code>pnpm run check</code>
-    and <code>pnpm run build</code> are the remaining two gates.
+    For site changes, also run <code>pnpm run check</code> and
+    <code>pnpm run build</code> in <code>hl7-rust.github.io/</code>.
+    CI also runs interoperability tests on macOS and Windows and generates
+    a CycloneDX software bill of materials for each crate.
   </p>
   <Callout type="warning" heading="Never paste real patient data">
     Not into an issue, a commit, a test fixture, or a prompt to an AI

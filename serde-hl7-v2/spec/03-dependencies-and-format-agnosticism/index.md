@@ -19,12 +19,12 @@ is the whole transitive surface. No third runtime dependency should be
 added without updating this section and explaining, here, what it buys
 that these two do not.
 
-`0.6.0` is the `hl7-2` release required, so that this crate and its caller
-share one `hl7_2::Message` type. `0.4.0` introduced
+The `hl7-2` requirement above follows the workspace release so that
+this crate and its caller share one `hl7_2::Message` type. `0.4.0` introduced
 `Diagnostic::redacted_path`, which `RedactedDiagnostic` (rule S16) uses to
 mask a sender's segment name. It also carries `Node::new` (from `0.3.3`),
 which this crate's recursive `Node` deserializer uses to restore a detached
-tree. An earlier release cannot compile either implementation.
+tree.
 
 The `path` alongside `version` is the workspace convention (root
 `AGENTS.md`): the path is what a local build uses, the version is what

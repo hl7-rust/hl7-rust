@@ -113,9 +113,9 @@ that changed nothing.
 
 **Machine:** Apple M4 Max, 128 GB, macOS 26.6.1, arm64.
 **Toolchain:** rustc 1.98.0 (88d9e12ae 2026-08-18), release profile.
-**Date:** 2026-08-30 (historical against `hl7-2` `0.6.0` / `er7` `0.4.0`, the
-current crates.io releases; idle-machine re-measurement is tracked in
-[`tasks.md`](../../tasks.md)). **Crate:** `hl7-2` 0.3.0, `er7` 0.2.1.
+**Date:** 2026-08-30 (historical). Idle-machine remeasurement is tracked in
+[`tasks.md`](../../tasks.md).
+**Crates:** `hl7-2` 0.3.0, `er7` 0.2.1.
 **Method:** `cargo bench -p hl7-2`, Criterion defaults, machine otherwise
 idle.
 

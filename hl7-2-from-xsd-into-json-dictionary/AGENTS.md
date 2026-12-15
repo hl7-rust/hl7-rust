@@ -48,6 +48,7 @@ src/dictionary.rs  The output types (Document, Field, Item) and JSON writing.
 src/main.rs        The command-line tool: argument parsing and I/O.
 spec/index.md      Normative specification (source of truth).
 samples/example/   A small schema set used by the integration test.
+examples/compare_fields.rs  Workspace v2.5 field comparison and synthetic tests (§7.1).
 ```
 
 Each module has unit tests in a trailing `#[cfg(test)] mod tests` block;
@@ -91,6 +92,7 @@ and not worth a dependency, per spec/index.md §5–§6.
 - Before finishing a change, run:
   ```sh
   cargo test -p hl7-2-from-xsd-into-json-dictionary
+  cargo test -p hl7-2-from-xsd-into-json-dictionary --example compare_fields
   cargo clippy -p hl7-2-from-xsd-into-json-dictionary --all-targets -- -D warnings
   cargo fmt --check
   ```

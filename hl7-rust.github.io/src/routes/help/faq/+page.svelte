@@ -102,18 +102,28 @@ let message = hl7_2::parse_with_options(text, &options)?;`;
   <p>
     <code>hl7-2</code> checks a message against its dictionary and reports diagnostics, split into
     errors (the message contradicts the dictionary) and warnings (the dictionary does not cover the
-    message). It does not check HL7 table membership, field lengths, or clinical sense. The four
-    conversion crates check nothing at all.
+    message). It does not check HL7 table membership, field lengths, or clinical sense.
+    Successful format conversion alone does not establish that a message passes validation.
   </p>
 
   <h2 id="formats">Formats and conversion</h2>
 
   <h3>Is the conversion lossless?</h3>
   <p>
-    For values, yes, with two documented exceptions: a repetition that was present but entirely blank
-    is dropped by the forward encoding, and — in JSON only — a segment name that repeats
-    non-adjacently loses its place in the sequence. See
+    Keep the original ER7 if exact replay matters. Forward conversion can drop an entirely
+    blank repetition. JSON also collects repeated sibling keys into arrays, which can
+    change segment order. See
     <a href="/guides/converting/#fallbacks">Converting formats</a>.
+  </p>
+
+  <h3>How do I prevent JSON conversion from moving a note to another observation?</h3>
+  <p>
+    Pass <code>--require-order</code> to
+    <a href="/crates/hl7-2-from-er7-into-json/"><code>hl7-2-from-er7-into-json</code></a>.
+    Grouping can keep each note with its observation. In a flat object,
+    <code>OBX NTE OBX NTE</code> becomes <code>OBX OBX NTE NTE</code>.
+    The flag rejects that conversion before writing the affected message.
+    It also works with <code>--dictionary</code>.
   </p>
 
   <h3>Why is there no official “v2.json”?</h3>
@@ -152,8 +162,9 @@ let message = hl7_2::parse_with_options(text, &options)?;`;
     Yes — generate a dictionary with
     <a href="/crates/hl7-2-from-xsd-into-json-dictionary/"
       ><code>hl7-2-from-xsd-into-json-dictionary</code></a
-    >, and pass <code>--dictionary</code> (and, for schema-shaped output,
-    <code>--schema-shape</code>) to the converter.
+    >, then pass the JSON file with <code>--dictionary</code> to either forward converter.
+    Only the XML converter accepts <code>--schema-shape</code>.
+    See <a href="/guides/dictionaries/">Vendor dictionaries</a>.
   </p>
 
   <h2 id="v3">HL7 v3 and the HL7® FHIR® standard</h2>

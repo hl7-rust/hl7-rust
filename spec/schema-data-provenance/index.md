@@ -104,7 +104,7 @@ commits, not reconstructed from memory.
    spec) are deltas layered over this one, authored the same way, in the
    same kind of session.
 
-So: **`hl7-2-from-xml-into-er7`'s founding commit is the true root.**
+**The dictionary originated in the founding commit of `hl7-2-from-er7-into-xml`.**
 Everything else bundled in this workspace is a copy, a JSON re-encoding, or
 a stated delta of what that one commit introduced.
 

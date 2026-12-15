@@ -23,7 +23,7 @@ there's a JSON-specific reason not to
 [`hl7-2-from-json-into-er7`](https://github.com/hl7-rust/hl7-rust/tree/main/hl7-2-from-json-into-er7)
 reverses this crate's output without an HL7 v2.5 dictionary of its own,
 relying entirely on the rule that the number after a key's last `.` is
-always that level's position (`src/json.rs`, `src/types.rs`; see that
+always that level's position (`src/json.rs`; see that
 crate's `spec/index.md` §1.1). If you change how fields, components, or
 subcomponents are keyed — not just what they're keyed, but where the
 positional number appears — check that crate before merging, or its round
@@ -40,18 +40,17 @@ fix or a behavior change, check it against the spec first.
 ```
 er7 (dependency)  ER7 parsing, delimiters, escape sequences, batch
                    splitting. Not in this crate — see spec/index.md §2.
-src/lib.rs        Public API: convert(), convert_with_options(), Options,
-                   Hl7Error, split_messages(), normalize(), root_name.
-src/structure.rs   Message-structure grammars loaded from hl7_2::Dictionary
-                   (bundled v2.5 covers ACK, ADT_A01, ORM_O01, ORU_R01) and the
-                   greedy matcher that groups segments. Same grammars as the
-                   XML sibling; builds json::Node instead of xml::Node.
+src/lib.rs        Conversion and order checks with bundled or supplied
+                   dictionaries, Options, Hl7Error, and split_messages().
+src/structure.rs   Calls hl7_2::structure::group with the dictionary's grammar
+                   and builds json::Node values from the matched layout.
 src/json.rs        The Node tree (segment/field/component -> keyed tree,
                    same naming rules as the XML sibling's Node), the Value
                    enum (Object/Array/String/Null), the Node -> Value
                    conversion that collapses same-named siblings into JSON
                    arrays, and pretty/compact rendering.
-src/main.rs        CLI: argument parsing, stdin/file I/O, --flat/--compact/-o.
+src/main.rs        CLI: argument parsing, stdin/file I/O, --dictionary,
+                   --require-order, --flat, --compact, and -o.
 tests/main.rs  Black-box tests through the public API, incl. one
                    golden full-document comparison.
 spec/index.md      Normative specification (source of truth).
@@ -69,12 +68,12 @@ splitting, the CLI contract) is covered in `tests/main.rs` instead.
 - **Rust edition 2024**, two runtime dependencies:
   [`er7`](https://crates.io/crates/er7) for the ER7 encoding layer (which has
   no dependencies) and `hl7-2` (`default-features = false`) for `Dictionary`
-  and message structures (`serde` and `serde_json` live under `hl7-2`). Keep
+  and message structures. Neither pulls in `serde` or `serde_json`. Keep
   the dependency surface minimal unless the user asks for more; a small tree
   is part of this crate's value proposition in a domain where dependencies get
   audited.
-- **The layer boundary is the point.** This crate owns the HL7 v2.5
-  dictionary — data-type tables, message structures, the JSON renderer.
+- **The layer boundary is the point.** This crate owns JSON mapping and rendering.
+  `hl7-2` owns the shared dictionary, grammars, and matcher.
   `er7` owns the encoding. Anything about *how ER7 is written* belongs in
   `er7`, not here; see `spec/index.md` §2 for the inherited guarantees.
 - Hand-rolling the JSON writer
@@ -143,7 +142,7 @@ splitting, the CLI contract) is covered in `tests/main.rs` instead.
 - Adding message-structure grammars beyond ACK/ADT_A01/ORM_O01/ORU_R01
   speculatively; add one when a real need (a failing test case, a user
   request) motivates it, and give it the same grammar-table treatment as
-  the existing four in `src/structure.rs`.
+  the existing four in `hl7-2/schemas/v2.5.json`.
 - Pulling in `serde`/`serde_json` — see the dependency note above; the
   hand-rolled writer is deliberate, and Serde support for the family lives
   in `serde-hl7-v2`, not here.

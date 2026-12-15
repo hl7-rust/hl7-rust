@@ -6,6 +6,7 @@
 
 use std::io::{Read, Write};
 use std::process::ExitCode;
+use std::sync::Arc;
 
 const USAGE: &str = "\
 Convert HL7 v2.5 messages (pipe-delimited ER7) to JSON.
@@ -153,16 +154,14 @@ fn main() -> ExitCode {
 
 /// The dictionary to convert against: the file at `path`, or the bundled
 /// v2.5 one. Every failure is the message the CLI prints.
-fn load_dictionary(path: Option<&str>) -> Result<hl7_2::Dictionary, String> {
+fn load_dictionary(path: Option<&str>) -> Result<Arc<hl7_2::Dictionary>, String> {
     let Some(path) = path else {
-        let bundled = hl7_2::Version::V2_5.dictionary();
-        return bundled
-            .as_ref()
-            .map(|d| d.as_ref().clone())
-            .map_err(ToString::to_string);
+        return hl7_2::Version::V2_5.dictionary().map_err(|e| e.to_string());
     };
     let text = std::fs::read_to_string(path).map_err(|e| format!("reading {path}: {e}"))?;
-    hl7_2::Dictionary::from_json(&text, path).map_err(|e| format!("{path}: {e}"))
+    hl7_2::Dictionary::from_json(&text, path)
+        .map(Arc::new)
+        .map_err(|e| format!("{path}: {e}"))
 }
 
 fn fail(message: &str) -> ExitCode {

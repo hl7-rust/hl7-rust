@@ -61,7 +61,9 @@ for the section directories and [`index.md`](../index.md).
 
 `src/lib.rs` carries `#![warn(missing_docs)]`, and
 `cargo rustdoc -p serde-hl7-v3 --lib -- -W missing-docs` is one of the
-four required checks. CI runs the same command per crate.
+four required checks. CI sets `RUSTDOCFLAGS="-D missing-docs -D warnings"`
+and runs `cargo doc --locked --workspace --lib --all-features --no-deps`
+once for all workspace libraries.
 
 ## 7.5 Golden-fixture style
 
