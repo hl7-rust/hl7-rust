@@ -17,9 +17,9 @@ intended.
 
 ## Where the workspace stands (2026-12-15)
 
-All 17 crates are published to crates.io (latest release recorded in
-`CHANGELOG.md`, 2026-12-10 — the fifteenth release, fifteen crates updated for
-the December audit fixes, shared JSON dictionary, and `er7` 0.5.1).
+All 17 crates are published to crates.io. The sixteenth release
+(`CHANGELOG.md`, 2026-12-15) shipped `hl7-2-from-er7-into-json` 0.9.1
+with cached dictionary reuse and on-demand variable type lookups.
 Fuzz targets exist in 9 of 17 crates (`spec/rust-fuzz/index.md`), and Criterion
 benches in 6. The root document set is nearly
 complete: GOVERNANCE, SECURITY, LICENSE, CONTRIBUTING, MAINTAINERS,

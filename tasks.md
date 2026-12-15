@@ -381,6 +381,25 @@ The audit's findings are fixed and released in the twelfth release. Left:
       plus the uncommitted audit fixes): 45 survivors cut to 11, all
       equivalent; score and list in `spec/mutation-testing/index.md`.
 
+### Sixteenth release (2026-12-15)
+
+- [x] The maintainer reviewed and approved the JSON converter's dictionary
+      reuse and on-demand variable type lookup before publication.
+      Published [`hl7-2-from-er7-into-json` 0.9.1](https://crates.io/crates/hl7-2-from-er7-into-json/0.9.1)
+      from `4b8f902` after the local gates, [CI](https://github.com/hl7-rust/hl7-rust/actions/runs/49435545499),
+      and [security](https://github.com/hl7-rust/hl7-rust/actions/runs/49435545250)
+      passed. Coverage was 13,022/13,022. Checked the packaged manifest
+      (Rust 1.98), verified the publish dry run, and compared the downloaded archive
+      byte for byte with the local package.
+- [x] Pushed the signed `hl7-2-from-er7-into-json-v0.9.1` tag to GitHub,
+      GitLab, and CodeFloe. GitHub verified the signature on the tag
+      pointing to `4b8f902`.
+- [x] [GitHub Pages deployed](https://github.com/hl7-rust/hl7-rust.github.io/actions/runs/49529395358)
+      the site subtree as `82ab32a` via `make github-pages`. Verified
+      0.9.1 on the live converter page.
+- [ ] Resolve the Codeberg mirror. Its repository and organization returned
+      404 on 2026-12-15. The main branch and 0.9.1 tag could not be pushed there.
+
 ### Fifteenth release (2026-12-10)
 
 - [x] Fifteen crates published from commit `f84738e` (CI and security green
