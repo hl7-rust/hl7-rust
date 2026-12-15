@@ -193,7 +193,7 @@ export const CRATES: Crate[] = [
     summary:
       'There is no official "v2.json" to target, so this crate defines its own mapping — designed to preserve everything v2.xml preserves while using idiomatic JSON (real arrays, real `null`) instead of XML’s constructs. Same ER7 parser, same data-type tables, and same grammars as the XML sibling.',
     category: 'conversion',
-    version: '0.9.0',
+    version: '0.9.1',
     spec: true,
     binary: 'hl7-2-from-er7-into-json',
     dependencies: ['er7', 'hl7-2'],
