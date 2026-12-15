@@ -128,10 +128,11 @@ for message in split_messages(batch) {
   </p>
   <CodeSample language="rust" code={batch} />
   <p>
-    <code>convert</code> and <code>convert_with_options</code> return
-    <code>Result&lt;String, Hl7Error&gt;</code>; an <code>Err</code> only ever means the message has
-    no usable MSH header — empty input, missing MSH, or a malformed MSH header. Everything below
-    that always converts, falling back to generic names or a flat layout rather than failing.
+    <code>convert</code>, <code>convert_with_options</code>, and
+    <code>convert_with_dictionary</code> return
+    <code>Result&lt;String, Hl7Error&gt;</code>. Each rejects an unusable MSH header.
+    The first two also report failures loading the bundled dictionary.
+    <code>convert_with_dictionary</code> takes a dictionary the caller has already loaded.
   </p>
 
   <h2 id="does">What it does</h2>
@@ -150,10 +151,11 @@ for message in split_messages(batch) {
       sequences — formatting commands such as <code>\.br\</code> — are kept literally.
     </li>
     <li>
-      <strong>Typed element names</strong>: the dictionary maps each field of the common segments
-      (MSH, SFT, EVN, PID, PD1, NK1, PV1, PV2, ROL, DG1, PR1, ORC, OBR, OBX, NTE, AL1, IN1, MRG, MSA,
-      ERR, DSC, BLG, CTI, SPM) to its data type, and each composite type (CX, XPN, XCN, XAD, CE, CWE,
-      EI, HD, TS, …) to its component types — producing
+      <strong>Typed element names</strong>: the dictionary maps each field of the 37 known v2.5
+      segments (MSH, SFT, EVN, PID, PD1, NK1, PV1, PV2, ROL, DG1, PR1, ORC, OBR, OBX, NTE, AL1,
+      IN1, MRG, MSA, ERR, DSC, BLG, CTI, SPM, ACC, CTD, DB1, DRG, FT1, GT1, IN2, IN3, PDA, TQ1,
+      TQ2, UB1, UB2) to its data type, and each composite type (CX, XPN, XCN, XAD, CE, CWE, EI, HD,
+      TS, …) to its component types — producing
       <code>&lt;PID.5&gt;&lt;XPN.1&gt;&lt;FN.1&gt;</code> style nesting.
     </li>
     <li>

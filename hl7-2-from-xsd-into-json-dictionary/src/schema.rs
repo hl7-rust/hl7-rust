@@ -1,4 +1,4 @@
-//! Reading HL7 v2.xml XML Schema documents into dictionary tables.
+//! Reading HL7® v2.xml XML Schema documents into dictionary tables.
 //!
 //! The v2.xml encoding is published as a set of schemas, and a site that
 //! customises HL7 customises these files. Three of them describe everything

@@ -1,5 +1,5 @@
 {
-  "name": "HL7 Rust",
+  "name": "HL7® Rust",
   "trademark_notice": "HL7®, and FHIR® are the registered trademarks of Health Level Seven International and their use of these trademarks does not constitute an endorsement by HL7. This project is an independent work, not affiliated with or endorsed by Health Level Seven International.",
   "summary": "Parse, navigate, validate, modify, and render Health Level Seven (HL7) messages in Rust. A Cargo workspace of seventeen small, mostly dependency-free crates: HL7 v2 (releases 2.1-2.9) with three parsing modes and a command-line tool, a foundation for HL7 v3, format conversion between ER7 (pipe-delimited), the official v2.xml, and JSON, transports (MLLP, SOAP), tooling to build a vendor dictionary from a site's own XSDs, and opt-in Serde support in three separate bridge crates.",
   "sections": [
@@ -44,6 +44,7 @@
         { "title": "spec/post-quantum-cryptography/inventory", "url": "https://github.com/hl7-rust/hl7-rust/blob/main/spec/post-quantum-cryptography/inventory.md", "description": "Where cryptography is used, and what a deployment must supply" },
         { "title": "spec/benchmark", "url": "https://github.com/hl7-rust/hl7-rust/blob/main/spec/benchmark/index.md", "description": "How the published performance figures are measured" },
         { "title": "spec/rust-msrv-n-minus-2", "url": "https://github.com/hl7-rust/hl7-rust/blob/main/spec/rust-msrv-n-minus-2/index.md", "description": "The minimum supported Rust version policy" },
+        { "title": "spec/architecture-decisions", "url": "https://github.com/hl7-rust/hl7-rust/blob/main/spec/architecture-decisions/index.md", "description": "Architectural decisions (ADRs) behind zero-copy ER7, shared dictionaries, layered validation, opt-in Serde, and blocking MLLP" },
         { "title": "Specifications index", "url": "https://hl7-rust.github.io/spec/", "description": "Every crate's own spec/index.md, the single source of truth for that crate's behavior - where anything else disagrees with it, the spec wins" }
       ]
     },
@@ -62,7 +63,7 @@
         { "title": "GOVERNANCE.md", "url": "https://github.com/hl7-rust/hl7-rust/blob/main/GOVERNANCE.md", "description": "Who decides, what is in scope, and how to become a maintainer" },
         { "title": "SECURITY.md", "url": "https://github.com/hl7-rust/hl7-rust/blob/main/SECURITY.md", "description": "How to report a vulnerability and what counts as one" },
         { "title": "Patient data", "url": "https://hl7-rust.github.io/docs/patient-data/", "description": "Plain-language answers about patient data, for a privacy officer or reviewer" },
-        { "title": "TRADEMARKS.md", "url": "https://github.com/hl7-rust/hl7-rust/blob/main/TRADEMARKS.md", "description": "The consolidated HL7/FHIR trademark position" },
+        { "title": "TRADEMARKS.md", "url": "https://github.com/hl7-rust/hl7-rust/blob/main/TRADEMARKS.md", "description": "The consolidated trademark position for HL7® and the HL7® FHIR® standard" },
         { "title": "AI_STATEMENT.md", "url": "https://github.com/hl7-rust/hl7-rust/blob/main/AI_STATEMENT.md", "description": "How AI tools are used to build this, and who is accountable" },
         { "title": "LICENSE.md", "url": "https://github.com/hl7-rust/hl7-rust/blob/main/LICENSE.md", "description": "MIT OR Apache-2.0 OR BSD-3-Clause OR GPL-2.0-only OR GPL-3.0-only OR OGL-UK-3.0 OR CC-BY-SA-4.0" }
       ]

@@ -1,6 +1,6 @@
 //! The reply a receiver sends, and how a sender reads one.
 //!
-//! HL7 v3 has an unambiguous answer to "did that get through?", the same
+//! HL7® v3 has an unambiguous answer to "did that get through?", the same
 //! way v2's MSA-1 does: `acknowledgement/typeCode` inside an
 //! `MCCI_IN000002UV01` (Master Information Composite / Control Act
 //! acknowledgement interaction) — the real HL7 v3 acknowledgement message,

@@ -313,7 +313,7 @@ fn structure(message: &Message, dictionary: &Dictionary, found: &mut Vec<Diagnos
     }
 }
 
-/// True when `name` is an HL7 v2 Z-segment ID: three ASCII uppercase letters
+/// True when `name` is an HL7® v2 Z-segment ID: three ASCII uppercase letters
 /// or digits starting with `'Z'`.
 fn is_z_segment(name: &str) -> bool {
     name.len() == 3

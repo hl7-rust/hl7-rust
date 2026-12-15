@@ -18,6 +18,68 @@ The full release runbook — the inter-crate version-requirement check, the
 tag-and-sign step, and who may decide a release is warranted — is
 [`spec/release-process/index.md`](spec/release-process/index.md).
 
+## 2026-12-15, seventeenth release
+
+Patch releases for the twelve crates with source, CLI, documentation, or
+test updates since the fifteenth/sixteenth releases (the remaining five
+crates — `hl7`, `hl7-2-derive`, `hl7-3-derive`, `hl7-2-xml-lite-helper`,
+and `serde-hl7` — are unchanged).
+
+| Crate | Version |
+|---|---|
+| `hl7-2` | 0.7.1 |
+| `hl7-3` | 0.4.1 |
+| `hl7-2-mllp` | 0.6.1 |
+| `hl7-2-soap` | 0.3.1 |
+| `hl7-3-soap` | 0.4.1 |
+| `hl7-2-from-er7-into-json` | 0.9.2 |
+| `hl7-2-from-er7-into-xml` | 0.11.1 |
+| `hl7-2-from-json-into-er7` | 0.8.1 |
+| `hl7-2-from-xml-into-er7` | 0.10.1 |
+| `hl7-2-from-xsd-into-json-dictionary` | 0.2.4 |
+| `serde-hl7-v2` | 0.5.1 |
+| `serde-hl7-v3` | 0.3.1 |
+
+### Changed
+
+- **`hl7-2-from-er7-into-xml` 0.11.1**: reuses the cached bundled v2.5
+  `Arc<hl7_2::Dictionary>` in the CLI and looks up `OBX-2` variable
+  types on demand in `convert_with_dictionary` without per-segment
+  heap allocation (matching `hl7-2-from-er7-into-json` 0.9.1). The
+  public API and XML mapping are unchanged.
+- **CLI `--help` & `docs.rs` rustdoc across released crates**: added
+  `HL7®` first-use marks and the verbatim trademark disclaimer to all
+  six binaries' `--help` `USAGE` output (`hl7-2` 0.7.1,
+  `hl7-2-from-er7-into-json` 0.9.2, `hl7-2-from-er7-into-xml` 0.11.1,
+  `hl7-2-from-json-into-er7` 0.8.1, `hl7-2-from-xml-into-er7` 0.10.1,
+  and `hl7-2-from-xsd-into-json-dictionary` 0.2.4), and added `HL7®`
+  first-use marks in non-root module rustdoc across all twelve released
+  crates.
+
+### Fixed
+
+- **`hl7-2-mllp` 0.6.1**: replaced `saturating_sub` with `checked_sub` in
+  `Framer` (`RCA-INT-4`) and aligned `Error::TooLarge` display/rustdoc,
+  `hl7-2-mllp/spec/index.md`, and `spec/threat-model/index.md` with the
+  complete- and incomplete-frame byte limit.
+- **CI disk sampler & mutation workflow**: `.github/workflows/disk-samples.sh`
+  now detaches the background sampler from `RUNNER_TRACKING_ID` and
+  synchronizes shutdown before writing the final sample;
+  `.github/workflows/mutation.yml` pins `toolchain: "1.100.1"` and sets
+  `cache-targets: false`.
+
+### Added
+
+- **Specifications and checks**: added `spec/architecture-decisions/`
+  (ADR-001 through ADR-009) and `spec/benchmark/record.json`; widened
+  `bin/check-trademarks` to per-route website pages, `llms.{txt,json}`,
+  all `.rs` doc comments, and all six binaries' `--help` `USAGE` output;
+  extended `bin/check-docs` to enforce dependency snippets (Rule 4),
+  three-way benchmark table consistency (Rule 5), `/spec/` index
+  completeness (Rule 6), and `llms.{txt,json}` plus GitHub
+  `main/<path>` links (Rule 7); linked `spec/architecture-decisions/` in
+  `llms.{txt,json}`; and updated `Makefile` `help`.
+
 ## 2026-12-15, sixteenth release
 
 ### Changed

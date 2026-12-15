@@ -54,7 +54,7 @@ impl Node {
         }
     }
 
-    /// A leaf node holding `value`. The HL7 explicit null (`""`) and the
+    /// A leaf node holding `value`. The HL7® explicit null (`""`) and the
     /// empty string both produce a node with no text, which
     /// [`node_to_value`] renders as JSON `null`.
     pub fn leaf(name: impl Into<String>, value: &str) -> Self {

@@ -12,7 +12,7 @@ use crate::xml;
 /// The response element a receiver returns on success.
 pub const ACK_ELEMENT: &str = "AckResponse";
 
-/// HL7 acknowledgement codes that mean accepted.
+/// HL7® acknowledgement codes that mean accepted.
 const ACCEPTED: [&str; 2] = ["AA", "CA"];
 
 /// What a response says happened to the message.

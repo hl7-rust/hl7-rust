@@ -120,8 +120,9 @@ pub const END_BLOCK: u8 = 0x1C;
 /// `<FS>` rather than being mistaken for this one.
 pub const CARRIAGE_RETURN: u8 = 0x0D;
 
-/// The default cap on how much a [`Framer`] buffers while waiting for an
-/// end block: 16 MiB.
+/// The default cap on how many bytes a [`Framer`] accepts for a frame
+/// (incomplete or complete) or consecutive leniently discarded leading bytes:
+/// 16 MiB.
 ///
 /// MLLP has no length field, so a sender that never sends `<FS>` — or a
 /// peer speaking some other protocol entirely, or a port scanner — would
@@ -239,8 +240,9 @@ pub enum Error {
     /// Bytes arrived before `<VT>`, outside any frame. Carries how many.
     /// The `noncompliance` feature discards them instead.
     LeadingBytes(usize),
-    /// More bytes accumulated than the limit allows without a complete
-    /// frame arriving; see [`DEFAULT_LIMIT`].
+    /// More bytes accumulated than the frame limit allows (on an incomplete
+    /// frame, a complete frame, or consecutive leniently discarded leading
+    /// bytes); see [`DEFAULT_LIMIT`].
     TooLarge {
         /// How many bytes had accumulated.
         buffered: usize,
@@ -272,7 +274,7 @@ impl fmt::Display for Error {
             Error::LeadingBytes(count) => write!(f, "{count} byte(s) arrived outside any frame"),
             Error::TooLarge { buffered, limit } => write!(
                 f,
-                "buffered {buffered} bytes without a complete frame, over the {limit}-byte limit"
+                "buffered {buffered} bytes, over the {limit}-byte frame limit"
             ),
         }
     }

@@ -2,7 +2,7 @@
 //! how to read, change, and write it back.
 //!
 //! A [`Message`] is an `er7::Message` plus the two things `er7` cannot
-//! know — which HL7 release the sender used, and which dictionary that
+//! know — which HL7® release the sender used, and which dictionary that
 //! selects — and every mode reads it through those. It is also the
 //! multi-modal escape hatch the design calls for: the raw message is never
 //! consumed or discarded, so a caller who has decoded into a struct can

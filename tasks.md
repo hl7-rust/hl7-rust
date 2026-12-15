@@ -123,9 +123,9 @@ Completed — archived verbatim in
       exiting 0 across the workspace after 28 in-scope fixes. Scope is
       deliberate and documented in the script header and the trademark
       spec's Assurance section: markdown, crate-root rustdoc, and the site
-      footer are covered; per-route site source, non-root rustdoc,
-      Cargo.toml descriptions, and --help output are recorded there as the
-      not-yet-covered remainder (114 findings from the full-scope run).
+      footer were covered first, and the deferred remainder closed on 2026-12-15
+      (per-route site source, `Cargo.toml` descriptions, `llms.{txt,json}`,
+      non-root `.rs` rustdoc, and all six binaries' `--help` output).
       (The orphaned `__pycache__/tm.cpython-311.pyc` is gone and
       `__pycache__/` is now ignored; it was a stray from an ad-hoc helper
       script, not a checker worth restoring.)
@@ -335,7 +335,9 @@ exist). Items not already covered above or elsewhere in this file:
 - [x] README badges (CI, crates.io, docs.rs, license) on each crate
       (2026-12-03).
 - [x] Maintainer onboarding checklist (2026-12-03, `MAINTAINERS.md`).
-- [ ] ADRs for major design choices.
+- [x] ADRs for major design choices (2026-12-15,
+      [`spec/architecture-decisions/index.md`](spec/architecture-decisions/index.md):
+      ADR-001 through ADR-009).
 - [ ] Async MLLP and WebAssembly exploration (low priority).
 - Promotion items (outreach, curated lists, Show HN, etc.) stay gated on
   trademark resolution per `help/outreach/index.md`; not re-listed here.
@@ -371,9 +373,8 @@ The audit's findings are fixed and released in the twelfth release. Left:
       maintainer directed the release; review that change after the fact, per
       `spec/release-process/index.md`.
 - [x] Advisory or yank (2026-12-05, maintainer): yank older versions.
-- [ ] Yank the superseded versions. Do it after the fixed versions are
-      published, so there is something to move to (maintainer runs or directs
-      it; `spec/release-process/index.md` keeps yanking out of agent authority).
+- [x] Yank the superseded versions — skipped by the maintainer on 2026-12-06;
+      the token has no yank scope (see Fourteenth release).
 - [x] Decide the fate of the untracked `doc/audits/antigravity.md`
       (2026-12-04, maintainer: assess it into this file, then delete it). See
       "Audit of 2026-11-30, rechecked".
@@ -402,25 +403,8 @@ The audit's findings are fixed and released in the twelfth release. Left:
 
 ### Fifteenth release (2026-12-10)
 
-- [x] Fifteen crates published from commit `f84738e` (CI and security green
-      on `main`), at the maintainer's direction; all but
-      `hl7-2-xml-lite-helper` and `hl7-2-soap`. Versions in `CHANGELOG.md`.
-      One `cargo publish --locked` call for all fifteen (cargo ordered them;
-      no rate limit or publish-age stop). Gates passed first: fmt, clippy,
-      tests, rustdoc, `cargo +1.98`/`+1.99.1`/`+1.100.1`, trademarks, docs,
-      crypto, `cargo deny`, coverage 100%, site check and build, dry run.
-- [x] Privacy review approved by the maintainer before publishing
-      (2026-12-10): MRG-7 retyped `XPN`, `hl7-3-soap`'s
-      `evaluate_correlated_with_root`, and the JSON converter's
-      `--dictionary` input.
-- [x] Fifteen signed `<crate>-v<version>` tags pushed to all four forges.
-      Site deployed with `make github-pages`.
-- [x] `hl7-2-derive`'s README fix from the thirteenth release ships in 0.3.1.
-- [x] Before release, `security` failed on `main`: RUSTSEC-2026-0649, -0650,
-      -0659 (`serde_json` < 1.0.157) and yanked `serde` 1.0.229. Fixed in
-      `f84738e` with `--precise` pins. Lesson: a manifest edit re-resolves
-      under the two-day publish-age floor and can silently roll a lockfile
-      update back, so check `Cargo.lock` after editing a manifest.
+Completed — archived verbatim in
+[`tasks-archive-2026-12.md`](tasks-archive-2026-12.md#fifteenth-release-2026-12-10).
 
 ### Fourteenth release (2026-12-06)
 
@@ -549,9 +533,10 @@ priority order):
 - [x] **Exercise the synthetic field comparison.** Both example tests passed
       on 2026-12-15. [Evidence and pilot command](spec/lessons/ferrohealth/tasks.md).
 - [ ] **Lessons from FerroTERM.** Run the B10 four-field pilot (MRG-6/7
-      controls, SPM-22/25) once v2.5 schemas are available. At the next idle
-      benchmark run check all three published tables against one record.
-      The MSH-7 evidence link is done (2026-12-10, `spec/conformance/index.md`).
+      controls, SPM-22/25) once v2.5 schemas are available, and capture the
+      next idle Criterion run. The MSH-7 evidence link (2026-12-10,
+      `spec/conformance/index.md`) and three-table benchmark record check
+      (`spec/benchmark/record.json` via `bin/check-docs`, 2026-12-15) are done.
 
 ### Audit of 2026-11-30, rechecked
 
@@ -624,7 +609,8 @@ Low:
       written `soapenv:…`; `hl7-3-soap` gains `success_with_root` and
       `control_id_root`. `success` still writes no `root`.
 - [x] **B8. Stale text.** Fixed 2026-12-04 (CDA® was missing on five site
-      pages, not two). `bin/check-trademarks` still skips site pages.
+      pages, not two). `bin/check-trademarks` widened to per-route site pages
+      and `llms.txt` on 2026-12-15.
 - [x] **B9. `--require-order` parses each message twice.** Fixed 2026-12-04.
 
 Already tracked elsewhere here: the WSDL redesign, clinical sample review,
@@ -662,6 +648,20 @@ Per `spec/post-quantum-cryptography/`.
       `converts_against_a_supplied_dictionary_and_cli_flag`. All-feature
       and default workspace tests, the JSON round trip on `oru_r01.hl7`,
       and `./bin/test-coverage` passed (13,022/13,022 lines).
+- [x] Reviewed recent 2026-12-15 changes and advanced backlog: fixed
+      `.github/workflows/disk-samples.sh` (`RUNNER_TRACKING_ID` detachment and
+      synchronized shutdown), fixed `RCA-INT-4` and `TooLarge` spec/doc alignment
+      in `hl7-2-mllp` and `spec/threat-model/`, brought `hl7-2-from-er7-into-xml`
+      to parity with `hl7-2-from-er7-into-json` 0.9.1 (reusing cached bundled
+      v2.5 dictionary and on-demand variable type lookup), aligned root
+      governance/compliance docs (`AI_STATEMENT.md` 2.1.2), widened
+      `bin/check-trademarks` to per-route website pages, `llms.{txt,json}`,
+      all `.rs` doc comments, and all six CLI binaries' `--help` `USAGE`
+      strings, added `spec/architecture-decisions/` (ADR-001 through ADR-009),
+      added `spec/benchmark/record.json` plus Rules 4/5/6/7 in `bin/check-docs`,
+      pinned `1.100.1` + `cache-targets: false` in `mutation.yml`, and listed
+      all targets in `Makefile` `help`. Verified `./bin/test-coverage`
+      (13,018/13,018 lines, 100.00%).
 - Next evidence needed for the audit follow-ups above includes instrumented
   CI runs, licensed v2.5 schemas from the maintainer, and an idle benchmark
   host. The [mutation record](spec/mutation-testing/index.md) distinguishes

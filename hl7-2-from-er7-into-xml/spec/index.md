@@ -151,13 +151,22 @@ Two lookup tables, read from the `hl7-2` dictionary (`hl7_2::Dictionary`;
 until 0.5.0 these were hand-written here in `src/types.rs`), drive typed
 naming:
 
-- `segment_fields(seg)` — the ordered list of field data types for a known
-  segment (MSH, EVN, PID, PV1, PV2, NK1, ORC, OBR, OBX, NTE, AL1, DG1, IN1,
-  PR1, ROL, SFT, SPM, MSA, ERR, DSC, BLG, CTI, MRG, PD1, …).
-- `composite_components(dt)` — the ordered list of component data types for
+- `dict.field_type(seg, n)` — the type at field number `n` of a known
+  segment (the bundled v2.5 dictionary defines MSH, SFT, EVN, PID, PD1, NK1,
+  PV1, PV2, ROL, DG1, PR1, ORC, OBR, OBX, NTE, AL1, IN1, MRG, MSA, ERR,
+  DSC, BLG, CTI, SPM, ACC, CTD, DB1, DRG, FT1, GT1, IN2, IN3, PDA, TQ1,
+  TQ2, UB1, UB2; see `spec/schema-data-provenance/index.md` and
+  `hl7-2/spec/traceability.md` for schema verification and test coverage).
+- `dict.composite_components(dt)` — the ordered list of component data types for
   a known composite type (CX, XPN, XCN, XAD, CE, CWE, EI, HD, TS, MSG, PT,
   VID, SN, …). A type absent from this table is treated as primitive (ST,
   ID, IS, NM, SI, DT, DTM, TX, FT, …) or as unknown.
+
+`convert_with_dictionary` uses the supplied dictionary for both grouping and
+element names. `convert` and `convert_with_options` load
+`hl7_2::Version::V2_5.dictionary()` and report a failure to load that
+bundled dictionary as `Hl7Error::Dictionary`. The CLI reads a custom file
+itself (§8).
 
 Given a field's data type `DT`:
 
@@ -172,7 +181,7 @@ Given a field's data type `DT`:
   more than one component or subcomponent): positional **generic** names are
   used instead of type names — `<SEG.n.m>` per component, `<SEG.n.m.k>` per
   subcomponent. This is also what happens for every field of an unknown
-  (including Z-) segment, since it has no entry in `segment_fields` at all.
+  (including Z-) segment, since it has no entry in the segment table at all.
 
 ### 4.3 OBX-5 variable typing
 

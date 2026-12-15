@@ -1,4 +1,4 @@
-//! [`Version`]: an HL7 v2 release, serialized as the string MSH-12 spells.
+//! [`Version`]: an HL7® v2 release, serialized as the string MSH-12 spells.
 
 use std::fmt;
 use std::ops::Deref;

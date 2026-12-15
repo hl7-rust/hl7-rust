@@ -109,7 +109,7 @@ fn oru_r01_groups_flatten_to_the_original_segment_sequence() {
 }
 
 /// `samples/misc.xml` exercises field repetitions (as sibling elements),
-/// the explicit HL7 null (a self-closing element), decoded delimiter
+/// the explicit HL7® null (a self-closing element), decoded delimiter
 /// characters that must be re-escaped, a formatting escape sequence that
 /// must be left exactly as it was (the forward crate never decodes it),
 /// and an unrecognized (Z-)segment using the generic positional names.
@@ -276,6 +276,13 @@ fn cli_options_output_and_usage_errors_are_covered() {
                 .success()
         );
     }
+    let help =
+        String::from_utf8(Command::new(binary).arg("--help").output().unwrap().stdout).unwrap();
+    assert!(help.contains("HL7®"), "{help}");
+    assert!(
+        help.contains("are the registered trademarks of Health Level Seven"),
+        "{help}"
+    );
     let unknown = Command::new(binary)
         .arg("--unknown")
         .stdin(Stdio::null())

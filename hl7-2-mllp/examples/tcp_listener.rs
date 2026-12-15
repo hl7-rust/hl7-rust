@@ -21,7 +21,7 @@
 //!   next message — which is what senders expect and what makes MLLP
 //!   cheap.
 //! - **Not shown, and needed in production**: TLS (MLLP has no encryption
-//!   and HL7 messages are patient data), a read timeout so a silent peer
+//!   and HL7® messages are patient data), a read timeout so a silent peer
 //!   cannot hold a thread forever, a bound on concurrent connections,
 //!   persistence before acknowledging (an `AA` promises the message is
 //!   safe), and a real logger.

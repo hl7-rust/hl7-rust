@@ -2,7 +2,7 @@
 //! values, intervals, quantities, encapsulated data, and the explicit-null
 //! mechanism every one of them can carry instead of a value.
 //!
-//! HL7 v3's full "R2"/"ITS" data type hierarchy runs to dozens of types;
+//! HL7® v3's full "R2"/"ITS" data type hierarchy runs to dozens of types;
 //! this module models the ones that appear across the RIM backbone classes
 //! and real messages often enough to be worth a type of their own — see
 //! `spec/index.md` §1 for what's still deliberately out of scope (the rest

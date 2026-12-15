@@ -117,10 +117,10 @@ impl Framer {
         }
     }
 
-    /// A framer that gives up after buffering `limit` bytes without seeing
-    /// a complete frame. Set it to the largest message the interface can
-    /// legitimately send; the point is to bound what a peer can make this
-    /// process allocate.
+    /// A framer that rejects an incomplete frame, a complete frame, or
+    /// consecutive leniently discarded leading bytes exceeding `limit`. Set it
+    /// to the largest message the interface can legitimately send; the point
+    /// is to bound what a peer can make this process allocate.
     #[must_use]
     pub fn with_limit(mut self, limit: usize) -> Framer {
         self.limit = limit;
@@ -266,7 +266,13 @@ impl Framer {
                 // never counted: the same bytes must give the same answer
                 // however the reads split them.
                 let counted = if self.tolerance.allows_missing_carriage_return() {
-                    consumed.saturating_sub(1)
+                    // hl7-2-mllp/spec/index.md §4.3: `<VT>..<FS><CR>` is at least 3 bytes; `0` is the floor.
+                    #[expect(
+                        clippy::manual_saturating_arithmetic,
+                        reason = "RCA-INT-4: checked_sub with declared fallback rather than saturating_sub"
+                    )]
+                    let len = consumed.checked_sub(1).unwrap_or(0);
+                    len
                 } else {
                     consumed
                 };

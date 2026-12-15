@@ -152,7 +152,7 @@ rather than silenced in the code (rule 4).
   consulted for Z-segments, since other segments are kept regardless.
 - `hl7-2/src/typed.rs:132` — the default `check_hl7_text` replaced by
   `Ok(())`, which is what its body does.
-- `hl7-2-from-er7-into-xml/src/xml.rs:204` — `>` for `>=` on a field's
+- `hl7-2-from-er7-into-xml/src/xml.rs:201` — `>` for `>=` on a field's
   repetition count: with exactly one repetition the joined text is the
   repetition itself.
 - `hl7-2-mllp/src/framer.rs:183` — `>` for `>=` in `push`: at offset zero

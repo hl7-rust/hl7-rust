@@ -100,17 +100,20 @@ as the sender's identity.
 ### 4.2 Resource exhaustion
 
 Recursive JSON and XML parsing stops after 256 container or element levels.
-MLLP limits bytes buffered **without a complete frame** to 16 MiB by default,
-and callers can select a smaller or larger interface-specific limit.
+`hl7_2_mllp::Framer` enforces a frame byte limit (16 MiB by default,
+configurable per interface) on incomplete frames, complete frames, and
+consecutive leniently discarded leading bytes (`IoTransport::receive` reads in
+8 KiB chunks and checks `next_frame` before each read), whereas `Framer::push`
+appends the caller's slice before `next_frame` checks the limit and one-shot
+`hl7_2_mllp::decode` has no byte limit.
 
 There is no universal byte-size, segment-count, field-count, or repetition-count
 limit for a complete message, XML document, JSON document, dictionary, schema
 set, or CLI input. Parsers and converters allocate in proportion to accepted
-input, and the XML reader builds an owned tree. A complete MLLP frame can also
-exceed the incomplete-frame limit when its terminator is already present in the
-buffer. Applications exposed to untrusted or high-volume input must enforce
-byte limits before parsing, configure read timeouts, cap concurrent work, and
-apply rate limits at the boundary they own.
+input, and the XML reader builds an owned tree. Applications exposed to
+untrusted or high-volume input must enforce byte limits before parsing,
+configure read timeouts, cap concurrent work, and apply rate limits at the
+boundary they own.
 
 The project fuzzes the structured parsers named in
 [`spec/rust-fuzz/index.md`](../rust-fuzz/index.md). Fuzzing reduces known parser
@@ -175,7 +178,7 @@ Before accepting untrusted traffic, a system embedding these crates should:
    ([inventory](../post-quantum-cryptography/inventory.md#for-a-deployment-that-carries-messages));
 2. enforce complete-input byte limits, timeouts, concurrency limits, and rate
    limits before parsing;
-3. configure the MLLP incomplete-frame limit for the interface;
+3. configure the MLLP frame limit for the interface;
 4. compare acknowledgement control IDs and persist before promising acceptance;
 5. treat sender-declared authorities as claims until bound to an authenticated
    peer;

@@ -217,7 +217,7 @@
   <h2 id="workspace">The workspace's own specs</h2>
   <p>
     Several specs sit outside any crate, because what they state is true of the whole workspace
-    rather than of one member. Twenty-five today. The spec is the normative version in every case; the
+    rather than of one member. Twenty-seven today. The spec is the normative version in every case; the
     entries below summarise them and link back.
   </p>
   <dl>
@@ -298,12 +298,22 @@
       <a href={`${REPO}/blob/main/spec/post-quantum-cryptography/inventory.md`}>inventory</a>,
       checked against every lockfile by <code>bin/check-crypto</code>.
     </dd>
+    <dt>
+      <a href={`${REPO}/blob/main/spec/architecture-decisions/index.md`}
+        ><code>spec/architecture-decisions/index.md</code></a
+      >
+    </dt>
+    <dd>
+      Architecture Decision Records (ADRs) for the workspace's major cross-cutting design choices,
+      naming the context, decision, and consequences behind crate layering, degradation, converters,
+      Serde separation, transports, PHI diagnostics, standalone fuzzing, and verification gates.
+    </dd>
   </dl>
   <p>
-    The nine above are about what the crates do (and the cryptography around them). The sixteen below
-    are about how this repository runs itself — its own practice, not the code's behavior — but the
-    same rule applies: the spec is the source of truth, and a root document that disagrees with one
-    is the bug.
+    The ten above are about what the crates do (plus their architecture and the cryptography around
+    them). The seventeen below are about how this repository runs itself — its own practice, not the
+    code's behavior — but the same rule applies: the spec is the source of truth, and a root
+    document that disagrees with one is the bug.
   </p>
   <dl>
     <dt>
@@ -375,8 +385,8 @@
     </dt>
     <dd>
       The canonical list of root-level files a public repository in this family carries —
-      <code>README.md</code> through <code>AI_STATEMENT.md</code> — and, as of this workspace, a
-      status section naming which ones exist here and which do not yet.
+      <code>README.md</code> through <code>AI_STATEMENT.md</code> — and its status in this
+      repository, where all listed files exist as of 2026-08-26.
     </dd>
     <dt>
       <a href={`${REPO}/blob/main/spec/dependabot/index.md`}><code>spec/dependabot/index.md</code></a>
@@ -391,8 +401,8 @@
       >
     </dt>
     <dd>
-      What funding channels this project intends to set up — GitHub Sponsors, Open Collective, a
-      <code>FUNDING.yml</code> — and the other root documents that need to agree with it.
+      This project's funding posture — GitHub Sponsors and <code>FUNDING.yml</code> are live,
+      Open Collective is deliberately deferred — and the root documents that agree with it.
     </dd>
     <dt>
       <a href={`${REPO}/blob/main/spec/trusted-publishing/index.md`}
@@ -457,6 +467,16 @@
       here, never in the published repository. See "Publishing" in this directory's own
       <a href={`${REPO}/blob/main/hl7-rust.github.io/README.md`}><code>README.md</code></a> for the
       how-to.
+    </dd>
+    <dt>
+      <a href={`${REPO}/blob/main/spec/lessons/ferrohealth/index.md`}
+        ><code>spec/lessons/ferrohealth/index.md</code></a
+      >
+    </dt>
+    <dd>
+      Lessons from reviewing FerroTERM: independent v2.5 field-type checks (the B10 pilot),
+      linking reproducible evidence beside release claims, and checking all benchmark publications
+      against one measured record.
     </dd>
   </dl>
 </DocPage>

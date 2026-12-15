@@ -1,4 +1,4 @@
-//! Which release of HL7 v2 a message speaks, and which dictionary that
+//! Which release of HL7® v2 a message speaks, and which dictionary that
 //! selects.
 //!
 //! HL7 v2 is not one format but fourteen releases that share a syntax and

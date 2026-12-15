@@ -3,7 +3,7 @@
 //! The library's three modes are all reachable here — a tree for
 //! exploring, a path query for extracting, a schema for a vendor dialect,
 //! and validation for checking — because the first thing anyone does with
-//! an unfamiliar HL7 message is look at it, and that should not require
+//! an unfamiliar HL7® message is look at it, and that should not require
 //! writing a program.
 
 // No `unsafe` anywhere in this crate, enforced rather than merely true:
@@ -19,7 +19,7 @@ use std::process::ExitCode;
 use std::sync::Arc;
 
 const USAGE: &str = "\
-hl7-v2 — read, query, check, and modify HL7 v2 messages
+hl7-v2 — read, query, check, and modify HL7® v2 messages
 
 Usage: hl7-v2 [OPTIONS] [FILE]
 
@@ -50,6 +50,10 @@ Exit status is 0 on success, 1 on a usage or parse error — including a
 --strict validation failure, since strict mode turns a validation problem
 into a parse error — and 2 when --check (without --strict) finds a problem
 while still parsing and rendering successfully.
+
+HL7®, and FHIR® are the registered trademarks of Health Level Seven
+International and their use of these trademarks does not constitute an
+endorsement by HL7.
 ";
 
 /// Which of the four outputs to print.

@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| Version | 2.1.1 |
-| Effective date | 2026-12-04 |
+| Version | 2.1.2 |
+| Effective date | 2026-12-15 |
 | Status | Active |
 | Author and owner | Joel Parker Henderson, maintainer |
 | Canonical location | `AI_STATEMENT.md` at the workspace root |
@@ -148,11 +148,17 @@ AI-produced work is not a shortcut around engineering process. Every
 change, whoever or whatever wrote it, passes the same gates:
 
 ```sh
-cargo test                                # unit, integration, and doc tests
-cargo clippy --all-targets -- -D warnings # lint-clean, pedantic harmonized
-cargo fmt --check                         # formatting
-cargo rustdoc --lib -- -W missing-docs    # every public item documented
-cargo +1.98 check --workspace --all-targets   # the MSRV floor
+cargo fmt --check
+cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
+cargo test --locked --workspace --all-features && \
+  cargo test --locked -p hl7-2-from-xsd-into-json-dictionary --example compare_fields
+RUSTDOCFLAGS="-D missing-docs -D warnings" \
+  cargo doc --locked --workspace --lib --all-features --no-deps
+cargo +1.98 check --locked --workspace --all-targets --all-features
+./bin/check-trademarks
+./bin/check-docs
+./bin/test-coverage
+./bin/check-crypto
 ```
 
 - **Spec authority.** Each crate's `spec/index.md` is the single source of
@@ -177,8 +183,9 @@ cargo +1.98 check --workspace --all-targets   # the MSRV floor
   That is a standing hard rule, for humans and tools alike.
 
 What these controls do **not** prove is §12. Since 2026-08-26 these gates
-are enforced by machine: `.github/workflows/ci.yml` runs all five on every
-push and pull request. Before that date they were run on a laptop by one
+are enforced by machine: `.github/workflows/ci.yml` runs them on every
+push and pull request (alongside `cargo deny` in
+`.github/workflows/security.yml`). Before that date they were run on a laptop by one
 person, and the history carries that period.
 
 ## 8. Licensing and provenance of AI output
@@ -361,6 +368,7 @@ model for this one.
 | 2.0.0 | 2026-09-02 | Major, not minor: §5's table gained an `autonomous` row for the first time since 1.0.0 — the maintainer authorized an agentic tool to decide, on its own judgment, that a specific already-landed change warrants a crates.io release and to execute `cargo publish` for it, strictly bounded by the new [`spec/release-process/index.md`](spec/release-process/index.md). §5, §6, and §12 updated to state the exception precisely rather than let "no commit or release is automated" stand as a claim this version makes false. §4's accountability model is explicitly unchanged. |
 | 2.1.0 | 2026-09-02 | §4 and §10 made precise about the `Co-Authored-By:` trailer rather than left to imply a stricter rule than this project actually practices: the trailer does literally name the tool as a co-author, using git's own convention, deliberately; what stays exclusively the maintainer's is the `Author:`/`Committer:` fields and any signature. §10 also gained the `Claude-Session:` trailer (added to practice 2026-08-30, undocumented here until now) and named that the disclosed model varies by session. `CONTRIBUTING.md` gained a "Using AI tools" section stating the same thing — missing entirely before this, the family's `fhir-rust` had one and this repository did not. |
 | 2.1.1 | 2026-12-04 | §7's fuzz-targets row updated: nine crates now have targets. |
+| 2.1.2 | 2026-12-15 | §7's quality-control commands updated to match the nine local gates in `CONTRIBUTING.md` and `.github/workflows/ci.yml`. |
 
 ## Annex B. Machine-readable summary
 
@@ -369,8 +377,8 @@ is authoritative where the two could ever disagree.
 
 ```yaml
 ai-statement:
-  version: 2.1.1
-  last-updated: 2026-12-04
+  version: 2.1.2
+  last-updated: 2026-12-15
   vocabulary: w3c-ai-content-disclosure
   disclosure-default: ai-generated
   tools:

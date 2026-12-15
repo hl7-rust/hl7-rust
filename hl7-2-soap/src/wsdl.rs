@@ -6,7 +6,7 @@
 //! always right for the environment it came from — no hand-edited copy per
 //! environment, and no support call about a client pointed at dev.
 //!
-//! The payload is declared as `xsd:anyType` rather than importing the HL7
+//! The payload is declared as `xsd:anyType` rather than importing the HL7®
 //! schemas. Those schemas use relative `xsd:include` paths, which break the
 //! moment the WSDL is saved somewhere else — which is exactly what happens
 //! when someone imports it into a client tool. The real structural check

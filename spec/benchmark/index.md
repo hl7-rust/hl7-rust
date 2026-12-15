@@ -118,6 +118,7 @@ that changed nothing.
 **Crates:** `hl7-2` 0.3.0, `er7` 0.2.1.
 **Method:** `cargo bench -p hl7-2`, Criterion defaults, machine otherwise
 idle.
+**Record:** [`record.json`](record.json) (all three benchmark publications are checked against this record by `bin/check-docs`).
 
 (An earlier revision of this table, measured 2026-08-26 on `hl7-2` 0.2.6
 against `er7` 0.1.1, went stale as-is once `hl7-2` released twice more

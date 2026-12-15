@@ -122,11 +122,12 @@ for message in split_messages(batch) {
 }
 ```
 
-`convert`/`convert_with_options` return `Result<String, hl7_2_from_er7_into_xml::Hl7Error>`;
-an `Err` only ever means the message has no usable MSH header (empty input,
-missing MSH, or a malformed MSH header) — everything below that always
-converts, falling back to generic names or a flat layout rather than
-failing (`spec/index.md` §6).
+The conversion functions return `Result<String, hl7_2_from_er7_into_xml::Hl7Error>`.
+An unusable MSH header fails conversion. Unknown fields get generic names,
+and an unmatched structure gets a flat layout. Functions that use the
+bundled v2.5 dictionary can also return `Hl7Error::Dictionary` if it fails
+to load. With `convert_with_dictionary`, the caller supplies an already
+loaded dictionary.
 
 ## What it does
 
@@ -139,12 +140,14 @@ failing (`spec/index.md` §6).
   Unrecognized sequences (formatting commands such as `\.br\`) are kept
   literally.
 - **Typed element names**: the `hl7-2` dictionary's HL7 v2.5 tables map
-  each field of the common segments (MSH, SFT, EVN, PID, PD1, NK1, PV1, PV2, ROL, DG1, PR1,
-  ORC, OBR, OBX, NTE, AL1, IN1, MRG, MSA, ERR, DSC, BLG, CTI, SPM) to its
-  data type, and each composite type (CX, XPN, XCN, XAD, CE, CWE, EI, HD,
-  TS, ...) to its component types — producing `<PID.5><XPN.1><FN.1>` style
-  nesting. Anything outside these tables (Z-segments, uncommon types) still
-  converts, using positional generic names instead (`spec/index.md` §4.2).
+  each field of the 37 known v2.5 segments (MSH, SFT, EVN, PID, PD1, NK1,
+  PV1, PV2, ROL, DG1, PR1, ORC, OBR, OBX, NTE, AL1, IN1, MRG, MSA, ERR,
+  DSC, BLG, CTI, SPM, ACC, CTD, DB1, DRG, FT1, GT1, IN2, IN3, PDA, TQ1,
+  TQ2, UB1, UB2) to its data type, and each composite type (CX, XPN, XCN,
+  XAD, CE, CWE, EI, HD, TS, ...) to its component types — producing
+  `<PID.5><XPN.1><FN.1>` style nesting. Anything outside these tables
+  (Z-segments, uncommon types) still converts, using positional generic
+  names instead (`spec/index.md` §4.2).
 - **OBX-5 variable typing**: the value type declared in OBX-2 (CE, CX, SN,
   ...) names the OBX-5 components.
 - **HL7 null**: the explicit null `""` keeps its literal text

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Enforce spec/docs-budget-and-links/index.md: rules 1, 2, and 4.
+"""Enforce spec/docs-budget-and-links/index.md: rules 1, 2, 4, 5, 6, and 7.
 
 Rule 1: every tracked markdown document is at most 40 KB (40,960 bytes),
 except the explicit SYNCED_EXTERNAL allowlist of verbatim-synced specs.
@@ -14,10 +14,19 @@ Rule 4: catalog and citation metadata stay in sync with Cargo manifests —
 every workspace member's version and spec flag in
 `hl7-rust.github.io/src/lib/data/crates.ts`, plus `CITATION.cff`'s
 version against `hl7/Cargo.toml`.
+Rule 5: the three benchmark publications (`spec/benchmark/index.md`,
+`BENCHMARKS.md`, and `hl7-rust.github.io/src/routes/docs/benchmarks/+page.svelte`)
+match `spec/benchmark/record.json`.
+Rule 6: every `spec/**/index.md` workspace specification appears on
+`hl7-rust.github.io/src/routes/spec/+page.svelte` with matching counts.
+Rule 7: `llms.{txt,json}` and `hl7-rust.github.io/static/llms.{txt,json}`
+stay under 40 KB, keep matching sections, and all `llms` / GitHub
+`main/<path>` links resolve.
 
 Run from the workspace root:  bin/check-docs
 """
 
+import json
 import os
 import re
 import subprocess
@@ -176,8 +185,383 @@ def check_metadata_sync():
                 f"CITATION.cff: version '{match.group(1)}' != hl7/Cargo.toml '{versions['hl7']}'"
             )
 
+    dep_files = ["README.md", "INSTALL.md", "hl7-skill/SKILL.md", "hl7-rust-maintainer-skill/SKILL.md"]
+    for member in members:
+        readme = os.path.join(member, "README.md")
+        if os.path.exists(readme):
+            dep_files.append(readme)
+    for root, _, filenames in os.walk("hl7-rust.github.io/src"):
+        if "/routes/news" in root.replace("\\", "/"):
+            continue
+        for fn in sorted(filenames):
+            if fn.endswith((".svelte", ".ts")):
+                dep_files.append(os.path.join(root, fn))
+    dep_re = re.compile(
+        r'(?m)^[ \t]*(hl7(?:-[a-z0-9-]+)?|serde-hl7(?:-[a-z0-9-]+)?)\s*='
+        r'\s*(?:\{\s*version\s*=\s*)?"([0-9]+\.[0-9]+(?:\.[0-9]+)?)"'
+    )
+    for path in dep_files:
+        if not os.path.exists(path):
+            continue
+        with open(path, encoding="utf-8") as handle:
+            dtxt = handle.read()
+        for m in dep_re.finditer(dtxt):
+            crate, ver = m.group(1), m.group(2)
+            if crate not in versions:
+                continue
+            full = versions[crate]
+            major_minor = full.rsplit(".", 1)[0]
+            if ver not in (full, major_minor):
+                line = dtxt[: m.start()].count("\n") + 1
+                problems.append(
+                    f"{path}:{line}: dependency snippet {crate} = \"{ver}\" != "
+                    f"{crate}/Cargo.toml '{full}' (or '{major_minor}')"
+                )
+
+
+def parse_md_table_rows(section_text):
+    rows = []
+    for line in section_text.splitlines():
+        line = line.strip()
+        if not line.startswith("|"):
+            if rows:
+                break
+            continue
+        cells = [c.strip().replace("`", "") for c in line.strip("|").split("|")]
+        if not cells or cells[0].lower() == "group" or all(set(c) <= set("-:") for c in cells):
+            continue
+        rows.append(cells)
+    return rows
+
+
+def check_benchmarks():
+    record_path = "spec/benchmark/record.json"
+    if not os.path.exists(record_path):
+        problems.append(f"{record_path}: missing canonical benchmark record")
+        return
+    with open(record_path, encoding="utf-8") as handle:
+        rec = json.load(handle)
+
+    expected_rows = rec["rows"]
+    hl7_2_ver = rec["crates"]["hl7-2"]
+    er7_ver = rec["crates"]["er7"]
+    small_b = rec["inputs"]["small_bytes"]
+    large_b = rec["inputs"]["large_bytes"]
+    date = rec["date"]
+    date_prose = rec["date_prose"]
+
+    # 1. spec/benchmark/index.md
+    spec_bench = "spec/benchmark/index.md"
+    with open(spec_bench, encoding="utf-8") as handle:
+        stxt = handle.read()
+    if f"**Date:** {date}" not in stxt:
+        problems.append(f"{spec_bench}: missing or stale Date (expected {date})")
+    if f"**Crates:** `hl7-2` {hl7_2_ver}, `er7` {er7_ver}." not in stxt:
+        problems.append(
+            f"{spec_bench}: missing or stale Crates (expected hl7-2 {hl7_2_ver}, er7 {er7_ver})"
+        )
+    if f"**{small_b} bytes**" not in stxt or f"**{large_b:,} bytes**" not in stxt:
+        problems.append(
+            f"{spec_bench}: input sizes do not match record ({small_b} and {large_b:,} bytes)"
+        )
+    if "## Measured figures" in stxt and "Criterion's confidence intervals" in stxt:
+        fig_sec = stxt.split("## Measured figures", 1)[1].split(
+            "Criterion's confidence intervals", 1
+        )[0]
+        int_sec = stxt.split("Criterion's confidence intervals", 1)[1].split(
+            "## Reading those figures", 1
+        )[0]
+        fig_rows = parse_md_table_rows(fig_sec)
+        int_rows = parse_md_table_rows(int_sec)
+        got_fig = [(r[0], r[1], r[2], r[3]) for r in fig_rows if len(r) == 4]
+        exp_fig = [(r["group"], r["input"], r["time"], r["throughput"]) for r in expected_rows]
+        if got_fig != exp_fig:
+            problems.append(f"{spec_bench}: measured figures table differs from {record_path}")
+        got_int = [(r[0], r[1], r[2]) for r in int_rows if len(r) == 3]
+        exp_int = [
+            (r["group"], r["input"].split(",", 1)[0], r["interval"]) for r in expected_rows
+        ]
+        if got_int != exp_int:
+            problems.append(f"{spec_bench}: confidence interval table differs from {record_path}")
+    else:
+        problems.append(f"{spec_bench}: could not locate benchmark tables")
+
+    # 2. BENCHMARKS.md
+    root_bench = "BENCHMARKS.md"
+    with open(root_bench, encoding="utf-8") as handle:
+        rtxt = handle.read()
+    if f"**Date:** {date}" not in rtxt:
+        problems.append(f"{root_bench}: missing or stale Date (expected {date})")
+    if f"**Crates:** `hl7-2` {hl7_2_ver} over `er7` {er7_ver}" not in rtxt:
+        problems.append(
+            f"{root_bench}: missing or stale Crates (expected hl7-2 {hl7_2_ver} over er7 {er7_ver})"
+        )
+    if f"**small — {small_b} bytes.**" not in rtxt or f"**large — {large_b:,} bytes.**" not in rtxt:
+        problems.append(
+            f"{root_bench}: input sizes do not match record ({small_b} and {large_b:,} bytes)"
+        )
+    if "## The figures" in rtxt and "## What the numbers say" in rtxt:
+        tbl_sec = rtxt.split("## The figures", 1)[1].split("## What the numbers say", 1)[0]
+        tbl_rows = parse_md_table_rows(tbl_sec)
+        got_root = [tuple(r) for r in tbl_rows if len(r) == 5]
+        exp_root = [
+            (r["group"], r["input"], r["time"], r["interval"], r["throughput"])
+            for r in expected_rows
+        ]
+        if got_root != exp_root:
+            problems.append(f"{root_bench}: benchmark table differs from {record_path}")
+    else:
+        problems.append(f"{root_bench}: could not locate benchmark table")
+
+    # 3. hl7-rust.github.io/src/routes/docs/benchmarks/+page.svelte
+    web_bench = "hl7-rust.github.io/src/routes/docs/benchmarks/+page.svelte"
+    with open(web_bench, encoding="utf-8") as handle:
+        wtxt = handle.read()
+    if f"<strong>Date:</strong> {date_prose}" not in wtxt:
+        problems.append(f"{web_bench}: missing or stale Date (expected {date_prose})")
+    if f"<code>hl7-2</code> {hl7_2_ver} over <code>er7</code> {er7_ver}" not in wtxt:
+        problems.append(
+            f"{web_bench}: missing or stale Crates (expected hl7-2 {hl7_2_ver} over er7 {er7_ver})"
+        )
+    if (
+        f"<dt>small — {small_b} bytes</dt>" not in wtxt
+        or f"<dt>large — {large_b:,} bytes</dt>" not in wtxt
+    ):
+        problems.append(
+            f"{web_bench}: input sizes do not match record ({small_b} and {large_b:,} bytes)"
+        )
+    row_re = re.compile(
+        r"\{\s*group:\s*'([^']+)',\s*input:\s*'([^']+)',\s*time:\s*'([^']+)',"
+        r"\s*interval:\s*'([^']+)',\s*thrpt:\s*'([^']+)'\s*\}"
+    )
+    got_web = row_re.findall(wtxt)
+    exp_web = [
+        (r["group"], r["input"], r["time"], r["interval"], r["throughput"])
+        for r in expected_rows
+    ]
+    if got_web != exp_web:
+        problems.append(f"{web_bench}: benchmark rows differ from {record_path}")
+
+
+WORDS_TO_NUM = {
+    "zero": 0, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5,
+    "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
+    "eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14, "fifteen": 15,
+    "sixteen": 16, "seventeen": 17, "eighteen": 18, "nineteen": 19, "twenty": 20,
+    "twenty-one": 21, "twenty-two": 22, "twenty-three": 23, "twenty-four": 24,
+    "twenty-five": 25, "twenty-six": 26, "twenty-seven": 27, "twenty-eight": 28,
+    "twenty-nine": 29, "thirty": 30,
+}
+
+
+def parse_count_token(token):
+    low = token.lower()
+    if low.isdigit():
+        return int(low)
+    return WORDS_TO_NUM.get(low)
+
+
+def check_workspace_specs_index():
+    actual = set()
+    for dirpath, _, filenames in os.walk("spec"):
+        if dirpath != "spec" and "index.md" in filenames:
+            actual.add(os.path.normpath(os.path.join(dirpath, "index.md")))
+
+    spec_page = "hl7-rust.github.io/src/routes/spec/+page.svelte"
+    if not os.path.exists(spec_page):
+        problems.append(f"{spec_page}: missing workspace spec index page")
+        return
+    with open(spec_page, encoding="utf-8") as handle:
+        txt = handle.read()
+    if '<h2 id="workspace">' not in txt:
+        problems.append(f"{spec_page}: missing #workspace section")
+        return
+    ws_sec = txt.split('<h2 id="workspace">', 1)[1].split("</DocPage>", 1)[0]
+    dls = re.findall(r"(?s)<dl>(.*?)</dl>", ws_sec)
+    if len(dls) != 2:
+        problems.append(f"{spec_page}: expected 2 <dl> groups in #workspace, found {len(dls)}")
+        return
+    dl_links = []
+    for dl in dls:
+        dts = re.findall(r"(?s)<dt>(.*?)</dt>", dl)
+        links = []
+        for dt in dts:
+            m = re.search(r"/blob/main/(spec/[^\"'`\s}]+)", dt)
+            if m:
+                links.append(m.group(1))
+        dl_links.append(links)
+
+    listed = dl_links[0] + dl_links[1]
+    if len(listed) != len(set(listed)):
+        problems.append(f"{spec_page}: duplicate workspace spec entries in #workspace")
+    listed_set = set(listed)
+    for missing in sorted(actual - listed_set):
+        problems.append(f"{spec_page}: missing workspace spec '{missing}'")
+    for extra in sorted(listed_set - actual):
+        problems.append(f"{spec_page}: unknown workspace spec '{extra}'")
+
+    total_m = re.search(r"([A-Za-z0-9-]+)\s+today\.", ws_sec)
+    split_m = re.search(
+        r"The\s+([A-Za-z0-9-]+)\s+above.*?The\s+([A-Za-z0-9-]+)\s+below", ws_sec, flags=re.S
+    )
+    if not total_m or not split_m:
+        problems.append(f"{spec_page}: could not parse workspace spec counts")
+        return
+    total_claimed = parse_count_token(total_m.group(1))
+    above_claimed = parse_count_token(split_m.group(1))
+    below_claimed = parse_count_token(split_m.group(2))
+    if total_claimed != len(actual):
+        problems.append(
+            f"{spec_page}: claims '{total_m.group(1)}' total workspace specs, actual {len(actual)}"
+        )
+    if above_claimed != len(dl_links[0]):
+        problems.append(
+            f"{spec_page}: claims '{split_m.group(1)}' specs above, actual {len(dl_links[0])}"
+        )
+    if below_claimed != len(dl_links[1]):
+        problems.append(
+            f"{spec_page}: claims '{split_m.group(2)}' specs below, actual {len(dl_links[1])}"
+        )
+
+
+def check_repo_or_site_url(src, url):
+    if url.startswith("https://github.com/hl7-rust/hl7-rust/"):
+        m = re.match(r"^https://github\.com/hl7-rust/hl7-rust/(?:blob|tree)/main/(.+)$", url)
+        if m:
+            rel = m.group(1).split("#", 1)[0]
+            if not os.path.lexists(rel):
+                problems.append(f"{src}: broken GitHub main/{rel}")
+    elif url.startswith("https://hl7-rust.github.io/"):
+        route = url.removeprefix("https://hl7-rust.github.io/").split("#", 1)[0].strip("/")
+        if route:
+            sv = os.path.join("hl7-rust.github.io", "src", "routes", route, "+page.svelte")
+            st = os.path.join("hl7-rust.github.io", "static", route)
+            if not (os.path.exists(sv) or os.path.exists(st)):
+                problems.append(f"{src}: broken website route -> {url}")
+    elif not SCHEME.match(url) and not os.path.lexists(url):
+        problems.append(f"{src}: broken relative path -> {url}")
+
+
+def parse_llms_txt_sections(txt):
+    sections = []
+    cur_title = None
+    cur_count = 0
+    for line in txt.splitlines():
+        if line.startswith("## "):
+            if cur_title is not None:
+                sections.append((cur_title, cur_count))
+            cur_title = line[3:].strip()
+            cur_count = 0
+        elif cur_title is not None and line.startswith("- ["):
+            cur_count += 1
+    if cur_title is not None:
+        sections.append((cur_title, cur_count))
+    return sections
+
+
+def check_llms_and_repo_links():
+    llms_files = [
+        "llms.txt",
+        "llms.json",
+        "hl7-rust.github.io/static/llms.txt",
+        "hl7-rust.github.io/static/llms.json",
+    ]
+    for path in llms_files:
+        if not os.path.exists(path):
+            problems.append(f"{path}: missing LLM guidance file")
+            continue
+        size = os.path.getsize(path)
+        if size > BUDGET:
+            problems.append(f"{path}: {size} bytes exceeds the {BUDGET}-byte budget")
+
+    if os.path.exists("llms.txt"):
+        with open("llms.txt", encoding="utf-8") as handle:
+            root_txt = handle.read()
+        check_links("llms.txt", mask_code(root_txt))
+        root_txt_secs = parse_llms_txt_sections(root_txt)
+    else:
+        root_txt_secs = None
+
+    static_txt_path = "hl7-rust.github.io/static/llms.txt"
+    if os.path.exists(static_txt_path):
+        with open(static_txt_path, encoding="utf-8") as handle:
+            static_txt = handle.read()
+        for line in static_txt.splitlines():
+            for m in INLINE.finditer(line):
+                check_repo_or_site_url(static_txt_path, m.group(1))
+        static_txt_secs = parse_llms_txt_sections(static_txt)
+    else:
+        static_txt_secs = None
+
+    json_secs = {}
+    for jpath in ("llms.json", "hl7-rust.github.io/static/llms.json"):
+        if not os.path.exists(jpath):
+            continue
+        with open(jpath, encoding="utf-8") as handle:
+            try:
+                data = json.load(handle)
+            except json.JSONDecodeError as exc:
+                problems.append(f"{jpath}: invalid JSON: {exc}")
+                continue
+        secs = []
+        for s in data.get("sections", []):
+            title = s.get("title", "")
+            links = s.get("links", [])
+            secs.append((title, len(links)))
+            for link in links:
+                check_repo_or_site_url(jpath, link.get("url", ""))
+        json_secs[jpath] = secs
+
+    if root_txt_secs is not None and "llms.json" in json_secs:
+        if root_txt_secs != json_secs["llms.json"]:
+            problems.append(
+                f"llms.txt vs llms.json: section counts differ "
+                f"({root_txt_secs} != {json_secs['llms.json']})"
+            )
+    if static_txt_secs is not None and "hl7-rust.github.io/static/llms.json" in json_secs:
+        sjson = json_secs["hl7-rust.github.io/static/llms.json"]
+        if static_txt_secs != sjson:
+            problems.append(
+                f"static/llms.txt vs static/llms.json: section counts differ "
+                f"({static_txt_secs} != {sjson})"
+            )
+    if "llms.json" in json_secs and "hl7-rust.github.io/static/llms.json" in json_secs:
+        expected = [
+            (t, c + 1 if t == "Specifications (normative)" else c)
+            for (t, c) in json_secs["llms.json"]
+        ]
+        if json_secs["hl7-rust.github.io/static/llms.json"] != expected:
+            problems.append(
+                "llms.json vs static/llms.json: section layout drifted"
+            )
+
+    gh_re = re.compile(
+        r"(?:github\.com/hl7-rust/hl7-rust|\$\{REPO\})/(?:blob|tree)/main/([^\"'`\s)>#]+)"
+    )
+    skip_dirs = {".git", "target", "node_modules", "build", ".svelte-kit"}
+    for root, dirnames, filenames in os.walk("."):
+        dirnames[:] = [d for d in dirnames if d not in skip_dirs]
+        for fn in sorted(filenames):
+            p = os.path.normpath(os.path.join(root, fn))
+            if os.path.islink(p):
+                continue
+            if not p.endswith((".md", ".rs", ".svelte", ".ts", ".json", ".toml", ".yml", ".txt", ".sh")):
+                continue
+            with open(p, encoding="utf-8") as handle:
+                txt = handle.read()
+            for m in gh_re.finditer(txt):
+                rel = m.group(1).rstrip(".,;:")
+                if "${" in rel or "{" in rel or "<" in rel:
+                    continue
+                if not os.path.lexists(rel):
+                    line = txt[: m.start()].count("\n") + 1
+                    problems.append(f"{p}:{line}: broken GitHub main/{rel}")
+
 
 check_metadata_sync()
+check_benchmarks()
+check_workspace_specs_index()
+check_llms_and_repo_links()
 
 if problems:
     print("Docs check failed. See spec/docs-budget-and-links/index.md.\n")
@@ -188,6 +572,6 @@ if problems:
 
 print(
     f"Docs check passed: {len(files)} tracked markdown documents, every one "
-    f"within the {BUDGET}-byte budget, zero broken relative links, and "
-    "crate/citation versions in sync."
+    f"within the {BUDGET}-byte budget, zero broken relative links, "
+    "crate/citation/dependency versions, benchmark tables, /spec/ index, and llms links in sync."
 )

@@ -44,7 +44,7 @@ down is an inventory nobody can hand over.
 |---|---|---|---|
 | The GitHub organisation `hl7-rust` and its owner account | The repository, its issues, its settings | The maintainer's GitHub account, as sole owner | None. GitHub's account-recovery process is the only route, and it is between GitHub and the account holder. |
 | A crates.io API token | All seventeen crates | The maintainer, on his own machine — since 2026-09-02, also used there by an agentic tool he runs, within [`spec/release-process/index.md`](spec/release-process/index.md)'s bounds; never a separate credential or a CI secret | The crates.io owner list is the recovery surface, and it is the maintainer's account. |
-| An SSH key | Pushes to GitHub, and to the GitLab and Codeberg mirrors, which `origin` fans out to on one `git push` | The maintainer, on his own hardware | None; the key is not escrowed. A successor would use their own. |
+| An SSH key | Pushes to GitHub, GitLab, CodeFloe, and Codeberg, which `origin` fans out to on one `git push` (Codeberg mirror resolution is tracked in [`tasks.md`](tasks.md)) | The maintainer, on his own hardware | None; the key is not escrowed. A successor would use their own. |
 | The same SSH key, via `make publish` | <https://hl7-rust.github.io> — the website, pushed by `git subtree split` into the `hl7-rust.github.io` repository, which deploys it | The maintainer | As above. Deliberately *not* a CI credential: a workflow doing this would need a token able to write another repository's workflow file, and GitHub refuses that. |
 
 **The honest reading of that table:** every publishing identity terminates
@@ -58,23 +58,25 @@ Publishing, and that is a deliberate wait rather than an oversight** —
 [`spec/trusted-publishing/index.md`](spec/trusted-publishing/index.md)
 states the intent: adopt it once it works the same way across every code
 forge this project publishes from and every destination it publishes to,
-not piecemeal per forge. Re-checked 2026-09-01 (previously 2026-08-28), so
+not piecemeal per forge. Re-checked 2026-11-20 (previously 2026-09-01), so
 the wait is against current fact rather than an old assumption:
 crates.io's OIDC-based Trusted Publishing has been generally available
-for GitHub Actions since July 2025; GitLab CI/CD support landed in 2026
-but is GitLab.com only, with self-hosted GitLab and Codeberg/Forgejo not
-yet supported on crates.io's side at all. Since this project mirrors to
-GitHub, GitLab, and Codeberg equally, adopting it for GitHub alone would
+for GitHub Actions since July 2025; GitLab CI/CD support is still
+GitLab.com-only beta (self-hosted GitLab is not supported); and
+Codeberg/Forgejo still has no support on crates.io's side (Forgejo's
+tracking issue `codeberg.org/forgejo/forgejo/issues/9939` was closed
+2026-03-20 as awaiting crates.io). Since this project mirrors across
+GitHub, GitLab, CodeFloe, and Codeberg, adopting it for GitHub alone would
 mean the one credential this
 table cannot yet retire staying long-lived regardless — a partial win, not
 the one this project is holding out for. Revisit when Codeberg support
 lands; `tasks.md` tracks it.
 
-**Every release is tagged; commits and tags are signed from 2026-08-27
-onward.** Since the fourth release (2026-08-26), each crate's release
-commit carries an annotated `<crate>-v<version>` tag, backdated onto the
-first three releases so the convention covers every version actually on
-crates.io. A tag alone is not proof of anything by itself — anyone with
+**Release tags use `<crate>-v<version>`; commits and tags are signed from 2026-08-27
+onward.** Annotated `<crate>-v<version>` tags were backdated onto the
+first three releases and are cut on releases going forward (four untagged
+converter versions from 2026-11-15 are tracked in [`tasks.md`](tasks.md)).
+A tag alone is not proof of anything by itself — anyone with
 push access could retarget one — which is what signing adds.
 
 This repository signs with SSH (`gpg.format ssh`, `commit.gpgsign` and
@@ -145,7 +147,7 @@ instead:
 - **Nothing new ships.** No release, no fix, no dictionary coverage, no
   security patch.
 - **The work is not lost.** The licence is seven-way permissive-or-copyleft
-  at your option, the history is public and mirrored on three hosts, every
+  at your option, the history is public and mirrored across code forges (GitHub, GitLab, CodeFloe, and Codeberg), every
   behavioral rule is written down in a numbered `spec/index.md`, and every
   claim the project makes about itself is in
   [`spec/conformance/index.md`](spec/conformance/index.md),
@@ -169,8 +171,9 @@ For a new maintainer, in order:
 1. Read [`AGENTS.md`](AGENTS.md), then every file under `spec/`.
 2. Run the gates in [`CONTRIBUTING.md`](CONTRIBUTING.md) §Before you open a
    pull request.
-3. Read [`spec/release-process/index.md`](spec/release-process/index.md) and
-   [`spec/threat-model/index.md`](spec/threat-model/index.md).
+3. Read [`spec/release-process/index.md`](spec/release-process/index.md),
+   [`spec/threat-model/index.md`](spec/threat-model/index.md), and
+   [`spec/architecture-decisions/index.md`](spec/architecture-decisions/index.md).
 4. Set up SSH commit signing, and confirm a signed commit verifies.
 5. Receive access only from the current maintainer: repository mirrors,
    crates.io ownership, and the security-report channel.

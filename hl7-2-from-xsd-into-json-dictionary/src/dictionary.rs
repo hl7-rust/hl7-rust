@@ -49,7 +49,7 @@ pub enum Item {
 /// A whole dictionary document, ready to write.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Document {
-    /// The HL7 release the schemas describe, e.g. `2.5.1`.
+    /// The HL7® release the schemas describe, e.g. `2.5.1`.
     pub version: Option<String>,
     /// A sentence saying where this document came from.
     pub description: Option<String>,

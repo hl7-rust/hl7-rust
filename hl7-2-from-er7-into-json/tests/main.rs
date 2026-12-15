@@ -48,6 +48,12 @@ fn cli_contract_covers_success_and_argument_errors() {
     for flag in ["--help", "--version"] {
         assert!(run_cli(&[flag], "").status.success());
     }
+    let help = String::from_utf8(run_cli(&["--help"], "").stdout).unwrap();
+    assert!(help.contains("HL7®"), "{help}");
+    assert!(
+        help.contains("are the registered trademarks of Health Level Seven"),
+        "{help}"
+    );
     let unknown = run_cli(&["--unknown"], "");
     assert!(
         String::from_utf8(unknown.stderr)
@@ -331,7 +337,7 @@ fn subcomponents_use_component_type_names() {
     ));
 }
 
-/// The HL7 explicit null `""` becomes JSON `null`.
+/// The HL7® explicit null `""` becomes JSON `null`.
 #[test]
 fn explicit_null_becomes_json_null() {
     let er7 = "MSH|^~\\&|APP||||20260814||XXX^X01|1|P|2.5\rPID|1|\"\"";

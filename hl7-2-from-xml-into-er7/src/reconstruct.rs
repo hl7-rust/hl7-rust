@@ -1,7 +1,7 @@
 //! Rebuilding the ER7 value tree from the parsed XML [`Element`] tree.
 //!
 //! This is the inverse of the sibling `hl7-2-from-er7-into-xml` crate's
-//! `src/xml.rs`. That crate names every element after either an HL7 v2.5
+//! `src/xml.rs`. That crate names every element after either an HL7® v2.5
 //! data type (`<XPN.1>`) or a bare position (`<PID.5.1>`) — but in both
 //! cases, the number after the element name's *last* dot is always the
 //! 1-based position at that level: field number under a segment, component

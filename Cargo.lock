@@ -255,7 +255,7 @@ dependencies = [
 
 [[package]]
 name = "hl7-2"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "criterion",
  "er7",
@@ -275,7 +275,7 @@ dependencies = [
 
 [[package]]
 name = "hl7-2-from-er7-into-json"
-version = "0.9.1"
+version = "0.9.2"
 dependencies = [
  "criterion",
  "er7",
@@ -284,7 +284,7 @@ dependencies = [
 
 [[package]]
 name = "hl7-2-from-er7-into-xml"
-version = "0.11.0"
+version = "0.11.1"
 dependencies = [
  "criterion",
  "er7",
@@ -293,7 +293,7 @@ dependencies = [
 
 [[package]]
 name = "hl7-2-from-json-into-er7"
-version = "0.8.0"
+version = "0.8.1"
 dependencies = [
  "criterion",
  "er7",
@@ -301,7 +301,7 @@ dependencies = [
 
 [[package]]
 name = "hl7-2-from-xml-into-er7"
-version = "0.10.0"
+version = "0.10.1"
 dependencies = [
  "criterion",
  "er7",
@@ -310,7 +310,7 @@ dependencies = [
 
 [[package]]
 name = "hl7-2-from-xsd-into-json-dictionary"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "hl7-2",
  "hl7-2-xml-lite-helper",
@@ -318,7 +318,7 @@ dependencies = [
 
 [[package]]
 name = "hl7-2-mllp"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "hl7-2",
  "jiff",
@@ -326,7 +326,7 @@ dependencies = [
 
 [[package]]
 name = "hl7-2-soap"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "hl7-2-xml-lite-helper",
 ]
@@ -340,7 +340,7 @@ dependencies = [
 
 [[package]]
 name = "hl7-3"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "hl7-2-xml-lite-helper",
  "hl7-3-derive",
@@ -358,7 +358,7 @@ dependencies = [
 
 [[package]]
 name = "hl7-3-soap"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "hl7-2-xml-lite-helper",
 ]
@@ -608,7 +608,7 @@ dependencies = [
 
 [[package]]
 name = "serde-hl7-v2"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "hl7-2",
  "postcard",
@@ -618,7 +618,7 @@ dependencies = [
 
 [[package]]
 name = "serde-hl7-v3"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "hl7-3",
  "postcard",

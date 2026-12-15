@@ -21,7 +21,8 @@ document that uses the marks, and in the footer of every page of
 | Mark | Owner | How it is used here |
 | ---- | ----- | ------------------- |
 | HL7® | Health Level Seven International | Descriptively, to say what these crates read and write: HL7® v2 and v3 messages. Also in names — see below. |
-| FHIR® | Health Level Seven International | Descriptively, and only to say that this project does **not** implement the HL7® FHIR® standard |
+| FHIR® | Health Level Seven International | Descriptively, and only to say that this project does **not** implement the HL7® FHIR® standard. |
+| CDA® | Health Level Seven International | Descriptively, to note that this project does **not** implement the Clinical Document Architecture (CDA®) and to situate HL7® v3's RIM backbone. |
 
 No other HL7® word mark appears in this project.
 

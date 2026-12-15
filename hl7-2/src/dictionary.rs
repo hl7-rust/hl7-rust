@@ -1,4 +1,4 @@
-//! The HL7 v2 dictionary: what a segment's fields mean, what a composite
+//! The HL7® v2 dictionary: what a segment's fields mean, what a composite
 //! data type is made of, and how a message's segments group.
 //!
 //! This is the knowledge that turns `PID|1||241900||TEST^FOUAZ` from text

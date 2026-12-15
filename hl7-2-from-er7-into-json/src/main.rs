@@ -9,7 +9,7 @@ use std::process::ExitCode;
 use std::sync::Arc;
 
 const USAGE: &str = "\
-Convert HL7 v2.5 messages (pipe-delimited ER7) to JSON.
+Convert HL7® v2.5 messages (pipe-delimited ER7) to JSON.
 
 Usage: hl7-2-from-er7-into-json [OPTIONS] [FILE]
 
@@ -25,7 +25,11 @@ Options:
       --require-order        Fail when the JSON cannot keep the segments in their original order
       --compact              Emit compact (single-line) JSON instead of pretty-printed
   -h, --help                 Print help
-  -V, --version              Print version";
+  -V, --version              Print version
+
+HL7®, and FHIR® are the registered trademarks of Health Level Seven
+International and their use of these trademarks does not constitute an
+endorsement by HL7.";
 
 fn main() -> ExitCode {
     let mut flat = false;

@@ -36,21 +36,49 @@ root document.
    anchors are stripped before the path is checked, so a wrong fragment on
    a correct path is **not** caught; that is a stated limitation, not an
    oversight.
-3. **`bin/check-docs` enforces rules 1, 2, and 4 and runs in CI** (the `docs`
+3. **`bin/check-docs` enforces rules 1, 2, 4, 5, 6, and 7 and runs in CI** (the `docs`
    job in `.github/workflows/ci.yml`) on every push and pull request, per
    rule 4 of [`spec/professionalization/index.md`](../professionalization/index.md):
    a laptop-only check is a claim, not a guarantee. The checker scans the
    files `git ls-files` reports, so untracked and generated trees are out
    of scope by construction; symlinked documents are skipped, since their
    target is scanned once already.
-4. **Catalog and citation versions stay in sync with Cargo manifests.**
+4. **Catalog, dependency snippets, and citation versions stay in sync with Cargo manifests.**
    Every workspace member listed in the root `Cargo.toml` must appear in
    `hl7-rust.github.io/src/lib/data/crates.ts` with the same `version` as
    its `<crate>/Cargo.toml` and a `spec` boolean matching whether
    `<crate>/spec/index.md` exists, and `CITATION.cff` must match
-   `hl7/Cargo.toml`'s `version`. Keeping version sync mechanical prevents
-   release metadata drift between the workspace, the documentation site,
-   and citation metadata.
+   `hl7/Cargo.toml`'s `version`. Any `[dependencies]` snippet (`<crate> = "<ver>"`
+   or `<crate> = { version = "<ver>"`) in `README.md`, `INSTALL.md`,
+   `*/README.md`, Agent Skill files, and non-news pages under
+   `hl7-rust.github.io/src/` must match the workspace manifest's `X.Y.Z`
+   or `X.Y` version. Keeping version sync mechanical prevents drift
+   between the workspace, examples, the documentation site, and citation
+   metadata.
+5. **Benchmark publications match the canonical run record.**
+   [`spec/benchmark/index.md`](../benchmark/index.md),
+   [`BENCHMARKS.md`](../../BENCHMARKS.md), and
+   [`hl7-rust.github.io/src/routes/docs/benchmarks/+page.svelte`](../../hl7-rust.github.io/src/routes/docs/benchmarks/+page.svelte)
+   must agree with [`spec/benchmark/record.json`](../benchmark/record.json) on
+   the measured date, `hl7-2` and `er7` versions, input byte sizes, point
+   estimates, confidence intervals, and measured throughputs.
+6. **The workspace specification index stays complete and accurate.**
+   Every `index.md` under `spec/` must be linked from the workspace specs
+   section of
+   [`hl7-rust.github.io/src/routes/spec/+page.svelte`](../../hl7-rust.github.io/src/routes/spec/+page.svelte),
+   and the page's stated total and subgroup counts must match the listed
+   entries.
+7. **LLM guides and GitHub repository links stay valid and in sync.**
+   [`llms.txt`](../../llms.txt), [`llms.json`](../../llms.json),
+   [`hl7-rust.github.io/static/llms.txt`](../../hl7-rust.github.io/static/llms.txt),
+   and [`hl7-rust.github.io/static/llms.json`](../../hl7-rust.github.io/static/llms.json)
+   must stay under the 40,960-byte budget, parse cleanly, keep matching
+   sections (`Specifications (normative)` on the site copies includes the
+   `/spec/` index link), and resolve every repo-relative path, website
+   route, and `github.com/hl7-rust/hl7-rust/(blob|tree)/main/<path>` link.
+   Every `github.com/hl7-rust/hl7-rust/(blob|tree)/main/<path>` (or
+   `${REPO}/(blob|tree)/main/<path>`) reference across workspace docs and
+   website source must likewise resolve to an existing file or directory.
 
 ## What the checker deliberately does not do
 

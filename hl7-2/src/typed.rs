@@ -102,7 +102,7 @@ pub trait ToHl7Value {
     fn to_hl7_value(&self, message: &mut Message, path: &str) -> Result<(), Error>;
 }
 
-/// A scalar that can be converted from the text of one HL7 value.
+/// A scalar that can be converted from the text of one HL7® value.
 ///
 /// This is the piece to implement for a domain type of your own — a
 /// `PatientId`, a date type from whichever calendar crate you use — after

@@ -20,3 +20,13 @@ copies under `*.github.io/static/` are not byte-identical: each entry
 points at wherever it actually resolves from the site's own domain — a
 site page (`/docs/...`, `/crates/<slug>/`, ...) where one covers the same
 content, a `github.com/hl7-rust/hl7-rust` blob URL otherwise.
+
+[`bin/check-docs`](../../bin/check-docs) (Rule 7 of
+[`spec/docs-budget-and-links/index.md`](../docs-budget-and-links/index.md))
+enforces the byte budget, section parity, and link validity across all
+four files; [`bin/check-trademarks`](../../bin/check-trademarks) enforces
+T1, T2, and T3 on both the Markdown and JSON pairs.
+
+---
+
+HL7®, and FHIR® are the registered trademarks of Health Level Seven International and their use of these trademarks does not constitute an endorsement by HL7.

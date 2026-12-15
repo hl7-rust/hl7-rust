@@ -1,4 +1,4 @@
-//! The HL7 v3 data types: [`Ii`], [`Cd`], [`Ivl`], [`Pq`], and [`Ed`],
+//! The HL7® v3 data types: [`Ii`], [`Cd`], [`Ivl`], [`Pq`], and [`Ed`],
 //! each serialized as an object. (The sixth, [`crate::NullFlavor`], is a
 //! bare string and lives in its own module.)
 

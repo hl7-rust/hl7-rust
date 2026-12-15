@@ -8,7 +8,7 @@ use std::io::{Read, Write};
 use std::process::ExitCode;
 
 const USAGE: &str = "\
-Convert HL7 v2.xml XML documents back to HL7 v2.5 ER7 (pipe-delimited).
+Convert HL7® v2.xml XML documents back to HL7 v2.5 ER7 (pipe-delimited).
 
 Usage: hl7-2-from-xml-into-er7 [OPTIONS] [FILE]
 
@@ -20,7 +20,11 @@ Options:
   -t, --terminator <KIND>    Segment terminator to write: cr (default), lf, crlf
       --trailing-terminator  End the last segment with a terminator too
   -h, --help                 Print help
-  -V, --version               Print version";
+  -V, --version               Print version
+
+HL7®, and FHIR® are the registered trademarks of Health Level Seven
+International and their use of these trademarks does not constitute an
+endorsement by HL7.";
 
 fn main() -> ExitCode {
     let mut terminator = er7::Terminator::Cr;

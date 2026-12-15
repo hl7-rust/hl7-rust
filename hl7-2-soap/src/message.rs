@@ -1,6 +1,6 @@
 //! What a SOAP body is carrying, and how to read it.
 //!
-//! HL7 travels over SOAP in two shapes, and an interface picks one:
+//! HL7® travels over SOAP in two shapes, and an interface picks one:
 //!
 //! - **As v2.xml.** The body holds the message's own elements, so the
 //!   payload element is named for the message structure

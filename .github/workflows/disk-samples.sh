@@ -8,27 +8,40 @@ sample() {
   df -Pk . | awk 'NR == 2 { print $4 }'
 }
 
-case "$1" in
+case "${1:-}" in
   start)
+    rm -f "$samples.done" "$samples.pid"
     sample > "$samples"
-    (
+    env -u RUNNER_TRACKING_ID bash -c '
+      samples="$1"
       while sleep 1 && [[ ! -e "$samples.done" ]]; do
-        sample >> "$samples"
+        df -Pk . | awk "NR == 2 { print \$4 }" >> "$samples"
       done
-    ) </dev/null >/dev/null 2>&1 &
+    ' _ "$samples" </dev/null >/dev/null 2>&1 &
+    echo "$!" > "$samples.pid"
     ;;
   report)
     touch "$samples.done"
+    if [[ -f "$samples.pid" ]]; then
+      pid=$(<"$samples.pid")
+      kill "$pid" 2>/dev/null || true
+      for _ in 1 2 3 4 5 6 7 8 9 10; do
+        kill -0 "$pid" 2>/dev/null || break
+        sleep 0.1
+      done
+    fi
     sample >> "$samples"
+    rm -f "$samples.pid" "$samples.done"
     awk '
-      NR == 1 { start = low = $1 }
-      $1 < low { low = $1 }
+      { val = $1 + 0 }
+      NR == 1 { start = low = val }
+      val < low { low = val }
       END {
         if (NR < 3) {
           print "::warning::No intermediate disk samples"
           exit
         }
-        printf "disk KiB: start=%.0f minimum=%.0f final=%.0f samples=%d\n", start, low, $1, NR
+        printf "disk KiB: start=%.0f minimum=%.0f final=%.0f samples=%d\n", start, low, val, NR
       }
     ' "$samples"
     ;;

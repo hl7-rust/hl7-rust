@@ -47,6 +47,12 @@ fn cli_contract_covers_success_and_argument_errors() {
     for flag in ["--help", "--version"] {
         assert!(run_cli(&[flag], "").status.success());
     }
+    let help = String::from_utf8(run_cli(&["--help"], "").stdout).unwrap();
+    assert!(help.contains("HL7®"), "{help}");
+    assert!(
+        help.contains("are the registered trademarks of Health Level Seven"),
+        "{help}"
+    );
     let unknown = run_cli(&["--unknown"], "");
     assert!(
         String::from_utf8(unknown.stderr)
@@ -66,24 +72,25 @@ fn cli_contract_covers_success_and_argument_errors() {
     }
     assert!(!run_cli(&[], "not a message").status.success());
     assert!(!run_cli(&[], "").status.success());
-    assert!(
-        !run_cli(&["--dictionary", "missing.json"], message)
-            .status
-            .success()
-    );
+    let missing_dict = run_cli(&["--dictionary", "missing.json"], message);
+    assert!(!missing_dict.status.success());
+    assert!(missing_dict.stdout.is_empty());
+    assert!(String::from_utf8_lossy(&missing_dict.stderr).contains("missing.json"));
 
     let directory =
         std::env::temp_dir().join(format!("hl7-er7-xml-cli-errors-{}", std::process::id()));
     std::fs::create_dir_all(&directory).unwrap();
     let invalid_dictionary = directory.join("invalid.json");
     std::fs::write(&invalid_dictionary, "{").unwrap();
+    let invalid_dict_out = run_cli(
+        &["--dictionary", invalid_dictionary.to_str().unwrap()],
+        message,
+    );
+    assert!(!invalid_dict_out.status.success());
+    assert!(invalid_dict_out.stdout.is_empty());
     assert!(
-        !run_cli(
-            &["--dictionary", invalid_dictionary.to_str().unwrap()],
-            message
-        )
-        .status
-        .success()
+        String::from_utf8_lossy(&invalid_dict_out.stderr)
+            .contains(invalid_dictionary.to_str().unwrap())
     );
     assert!(
         !run_cli(&["--output", directory.to_str().unwrap()], message)
@@ -340,7 +347,7 @@ fn subcomponents_use_component_type_names() {
     ));
 }
 
-/// The HL7 explicit null `""` keeps its literal text, and an empty value
+/// The HL7® explicit null `""` keeps its literal text, and an empty value
 /// is the thing that produces an empty element — the XML Encoding Rules
 /// give the two opposite meanings, so they must not share an encoding.
 #[test]

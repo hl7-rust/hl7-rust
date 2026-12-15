@@ -126,7 +126,7 @@ pub use hl7_3 as v3;`;
   <CodeSample language="rust" code={umbrella} />
   <p>
     Nothing lives at its root, and that is a decision rather than an omission. A “message”, a
-    “segment”, and a “code” mean different things in v2, v3, and FHIR®, and flattening them into one
+    “segment”, and a “code” mean different things in v2, v3, and the HL7® FHIR® standard, and flattening them into one
     namespace would invite mixing them up — in a domain where mixing them up means a clinical
     record. Depend on <code>hl7-2</code> or <code>hl7-3</code> directly if you want one standard
     without the indirection; the umbrella exists for callers who want the room left for
@@ -253,6 +253,10 @@ pub use hl7_3 as v3;`;
   {/each}
   <p>
     {CRATES.length} crates here, plus <code>er7</code> in its own repository. See
-    <a href="/crates/">the crate reference</a> for a page on each.
+    <a href="/crates/">the crate reference</a> for a page on each, and
+    <a href="https://github.com/hl7-rust/hl7-rust/blob/main/spec/architecture-decisions/index.md"
+      >the Architecture Decision Records</a
+    >
+    for the recorded context and trade-offs behind these boundaries.
   </p>
 </DocPage>

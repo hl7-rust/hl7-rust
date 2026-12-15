@@ -1,6 +1,6 @@
 //! What a SOAP body is carrying, and how to read it.
 //!
-//! Unlike `hl7-2-soap`, there is only one shape here: HL7 v3 is XML
+//! Unlike `hl7-2-soap`, there is only one shape here: HL7® v3 is XML
 //! natively, so the payload is always a complete v3 message — the same
 //! transport wrapper, control act wrapper, and domain payload `hl7-3`
 //! reads, root element named for the interaction

@@ -141,7 +141,7 @@ distinguish a complete message from a truncated one.
 | `TrailingBytes` | a complete frame, then bytes that do not begin another |
 | `EmbeddedStartBlock` | a `<VT>` inside the payload |
 | `LeadingBytes` | bytes before `<VT>`, outside any frame |
-| `TooLarge` | more buffered than the limit allows without a complete frame (§4.3) |
+| `TooLarge` | more buffered than the frame limit allows (§4.3) |
 
 Every variant means the *bytes* are not MLLP. None means the *message* is
 wrong: that question belongs to `hl7_2::Message::validate`, one layer up,

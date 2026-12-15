@@ -1,4 +1,4 @@
-//! [`Message`]: a parsed HL7 v2 message, serialized as its release plus its
+//! [`Message`]: a parsed HL7® v2 message, serialized as its release plus its
 //! ER7 text.
 
 use std::fmt;

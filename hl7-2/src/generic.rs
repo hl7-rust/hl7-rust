@@ -26,7 +26,7 @@
 use crate::dictionary::{Dictionary, VARIABLE};
 use er7::{Component, Repetition, Segment, Separators};
 
-/// Which level of the HL7 tree a node sits at.
+/// Which level of the HL7® tree a node sits at.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
     /// The whole message, or a message-structure group such as

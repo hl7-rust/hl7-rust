@@ -88,24 +88,24 @@ Assessed 2026-08-26, rule by rule, with evidence paths. Open items cite the
    calls for — a smaller instance of the exact drift this rule exists to
    catch, closed within the hour rather than left for the next sweep.
 4. **Met.** `.github/workflows/ci.yml` (2026-08-26) runs the
-   CONTRIBUTING.md gates — fmt, clippy, test, rustdoc, the 1.98 MSRV floor —
-   and the rule-5 trademark check on every push and pull request. Its
+   CONTRIBUTING.md gates — fmt, clippy, test, coverage, rustdoc, the 1.98
+   MSRV floor, trademarks, docs, crypto, and website build/check — on every
+   push and pull request. Its
    interoperability matrix runs named CLI, terminator, and loopback MLLP
    regressions on Rust 1.100.1 with default features on macOS and Windows.
    Its `sbom` job (2026-09-01) generates a CycloneDX document per crate
-   on the same triggers. The `docs` job runs the link check and
-   document-size budget (`bin/check-docs`), and
+   on the same triggers, and
    `.github/workflows/security.yml` runs the
    dependency audit (`cargo deny`, per `deny.toml`) on push and a weekly
    cron.
-5. **Partly met.** The prose rules are implemented, and since later on
-   2026-08-26 `bin/check-trademarks` enforces them in CI over a deliberate,
-   documented scope (markdown, crate-root rustdoc, the site's shared
-   footer, every publishable crate's `Cargo.toml` `description`); the
-   not-yet-covered remainder is recorded in the trademark
-   spec's Assurance section. The beyond-fair-use permission request still
-   has no recorded status — tracked under Compliance, and asked as
-   `RFC.md` §11.
+5. **Partly met.** The prose rules are implemented and, as of 2026-12-15,
+   `bin/check-trademarks` enforces them in CI across every fair-use
+   surface (markdown, `llms.txt` and `llms.json`, all `.rs` doc comments,
+   the site's shared layout and per-route pages, every publishable
+   crate's `Cargo.toml` `description`, and all six binaries' `--help`
+   output). The beyond-fair-use written permission request was sent
+   2026-08-25 and is awaiting HL7®'s reply — tracked under Compliance, and
+   asked as `RFC.md` §11.
 6. **Met.** `PHI.md` at the root, 2026-08-26, fronting
    [`spec/phi/index.md`](../phi/index.md); it claims no compliance or
    certification.

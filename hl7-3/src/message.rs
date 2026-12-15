@@ -1,4 +1,4 @@
-//! The three-level structure every HL7 v3 message shares, whatever domain
+//! The three-level structure every HL7® v3 message shares, whatever domain
 //! it carries: a transport wrapper, a control act wrapper, and a domain
 //! payload.
 //!

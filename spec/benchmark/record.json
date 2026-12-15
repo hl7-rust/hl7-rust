@@ -1,0 +1,87 @@
+{
+  "date": "2026-08-30",
+  "date_prose": "30 August 2026",
+  "historical": true,
+  "machine": "Apple M4 Max, 128 GB, macOS 26.6.1, arm64",
+  "toolchain": "rustc 1.98.0 (88d9e12ae 2026-08-18), release profile",
+  "crates": {
+    "hl7-2": "0.3.0",
+    "er7": "0.2.1"
+  },
+  "inputs": {
+    "small_bytes": 177,
+    "large_bytes": 29104
+  },
+  "rows": [
+    {
+      "group": "parse",
+      "input": "small, 177 B",
+      "time": "2.81 µs",
+      "interval": "2.79 – 2.82 µs",
+      "throughput": "60.1 MiB/s"
+    },
+    {
+      "group": "parse",
+      "input": "large, 29,104 B",
+      "time": "373 µs",
+      "interval": "371 – 376 µs",
+      "throughput": "74.3 MiB/s"
+    },
+    {
+      "group": "get",
+      "input": "small, PID-5.1",
+      "time": "79.2 ns",
+      "interval": "78.4 – 80.1 ns",
+      "throughput": "—"
+    },
+    {
+      "group": "get",
+      "input": "large, OBX[200]-5",
+      "time": "1.80 µs",
+      "interval": "1.77 – 1.83 µs",
+      "throughput": "—"
+    },
+    {
+      "group": "tree",
+      "input": "small",
+      "time": "13.0 µs",
+      "interval": "12.8 – 13.1 µs",
+      "throughput": "—"
+    },
+    {
+      "group": "tree",
+      "input": "large",
+      "time": "1.44 ms",
+      "interval": "1.44 – 1.45 ms",
+      "throughput": "—"
+    },
+    {
+      "group": "validate",
+      "input": "small",
+      "time": "6.40 µs",
+      "interval": "6.38 – 6.42 µs",
+      "throughput": "—"
+    },
+    {
+      "group": "validate",
+      "input": "large",
+      "time": "602 µs",
+      "interval": "598 – 607 µs",
+      "throughput": "—"
+    },
+    {
+      "group": "render",
+      "input": "small, 177 B",
+      "time": "367 ns",
+      "interval": "365 – 369 ns",
+      "throughput": "460 MiB/s"
+    },
+    {
+      "group": "render",
+      "input": "large, 29,104 B",
+      "time": "28.5 µs",
+      "interval": "28.3 – 28.7 µs",
+      "throughput": "974 MiB/s"
+    }
+  ]
+}

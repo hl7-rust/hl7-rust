@@ -62,6 +62,12 @@ fn cli_contract_covers_success_and_argument_errors() {
     for flag in ["--help", "--version"] {
         assert!(run_cli(&[flag], "").status.success());
     }
+    let help = String::from_utf8(run_cli(&["--help"], "").stdout).unwrap();
+    assert!(help.contains("HL7®"), "{help}");
+    assert!(
+        help.contains("are the registered trademarks of Health Level Seven"),
+        "{help}"
+    );
     assert!(run_cli(&["--terminator", "lf"], json).status.success());
     assert!(run_cli(&["--terminator", "cr"], json).status.success());
     let unknown = run_cli(&["--unknown"], "");
@@ -305,7 +311,7 @@ fn oru_r01_groups_and_arrays_flatten_to_the_original_segment_sequence() {
 }
 
 /// `samples/misc.json` exercises field repetitions (a JSON array), the
-/// explicit HL7 null (JSON `null`), decoded delimiter characters that must
+/// explicit HL7® null (JSON `null`), decoded delimiter characters that must
 /// be re-escaped, a formatting escape sequence that must be left exactly
 /// as it was (the forward crate never decodes it), and an unrecognized
 /// (Z-)segment using the generic positional names.

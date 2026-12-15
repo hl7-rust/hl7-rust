@@ -12,7 +12,7 @@ pub const V2XML_NAMESPACE: &str = "urn:hl7-org:v2xml";
 /// meaningful at a time: a node with children is rendered as a container
 /// element, a childless node with `text` as a text-bearing leaf, and a
 /// childless node without `text` as a self-closing empty element (used for
-/// the HL7 explicit null `""`).
+/// the HL7® explicit null `""`).
 #[derive(Debug, Clone)]
 pub struct Node {
     /// XML element name, already sanitized by [`xml_name`].
@@ -154,10 +154,6 @@ pub fn segment_to_node(
 ) -> Node {
     let seg_name = xml_segment_name(&seg.name);
     let mut node = Node::group(&seg_name);
-    // OBX-5 has a variable type declared by the value of OBX-2.
-    let variable = dictionary
-        .variable_type(seg, separators)
-        .map(str::to_string);
 
     // In schema mode the dictionary decides which positions exist, so that a
     // required-but-empty field still gets an element and nothing outside the
@@ -173,7 +169,8 @@ pub fn segment_to_node(
     for (index, n) in (0..count).zip(1_usize..) {
         let name = format!("{seg_name}.{n}");
         let data_type = match dictionary.field_type(&seg.name, n) {
-            Some(VARIABLE) => variable.as_deref(),
+            // Decode OBX-2 only when the dictionary asks for OBX-5's type.
+            Some(VARIABLE) => dictionary.variable_type(seg, separators),
             other => other,
         };
         let field = seg.fields.get(index);

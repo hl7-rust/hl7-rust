@@ -6,9 +6,10 @@
 
 use std::io::{Read, Write};
 use std::process::ExitCode;
+use std::sync::Arc;
 
 const USAGE: &str = "\
-Convert HL7 v2.5 messages (pipe-delimited ER7) to HL7 v2.xml.
+Convert HL7® v2.5 messages (pipe-delimited ER7) to HL7 v2.xml.
 
 Usage: hl7-2-from-er7-into-xml [OPTIONS] [FILE]
 
@@ -27,7 +28,11 @@ Options:
                            and write no field the dictionary does not declare.
                            Intended for a dictionary generated from XSDs.
   -h, --help               Print help
-  -V, --version            Print version";
+  -V, --version            Print version
+
+HL7®, and FHIR® are the registered trademarks of Health Level Seven
+International and their use of these trademarks does not constitute an
+endorsement by HL7.";
 
 fn main() -> ExitCode {
     let mut flat = false;
@@ -134,17 +139,14 @@ fn main() -> ExitCode {
 
 /// The dictionary to convert against: the file at `path`, or the bundled
 /// v2.5 one. Every failure is the message the CLI prints.
-fn load_dictionary(path: Option<&str>) -> Result<hl7_2::Dictionary, String> {
+fn load_dictionary(path: Option<&str>) -> Result<Arc<hl7_2::Dictionary>, String> {
     let Some(path) = path else {
-        // The error names the bundled file it failed to load (`v2.5`).
-        let bundled = hl7_2::Version::V2_5.dictionary();
-        return bundled
-            .as_ref()
-            .map(|d| d.as_ref().clone())
-            .map_err(ToString::to_string);
+        return hl7_2::Version::V2_5.dictionary().map_err(|e| e.to_string());
     };
     let text = std::fs::read_to_string(path).map_err(|e| format!("reading {path}: {e}"))?;
-    hl7_2::Dictionary::from_json(&text, path).map_err(|e| format!("{path}: {e}"))
+    hl7_2::Dictionary::from_json(&text, path)
+        .map(Arc::new)
+        .map_err(|e| format!("{path}: {e}"))
 }
 
 fn fail(message: &str) -> ExitCode {

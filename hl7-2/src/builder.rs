@@ -1,6 +1,6 @@
 //! Building a message from nothing.
 //!
-//! Reading is the common case, but a system that reads HL7 usually has to
+//! Reading is the common case, but a system that reads HL7® usually has to
 //! answer in it too — an `ACK` at minimum. A [`Builder`] starts from a
 //! well-formed MSH header for a chosen release and adds segments and
 //! values from there.

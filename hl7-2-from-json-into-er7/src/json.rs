@@ -36,7 +36,7 @@ pub enum Value {
 }
 
 /// What can go wrong reading the JSON itself (as opposed to what it means
-/// as HL7, which is [`crate::Hl7Error`]).
+/// as HL7®, which is [`crate::Hl7Error`]).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum JsonError {
     /// The input holds no value at all.

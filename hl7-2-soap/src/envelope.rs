@@ -1,7 +1,7 @@
 //! Reading a SOAP envelope, and writing one.
 //!
 //! An envelope carries exactly one business payload in its body. That is
-//! not a SOAP rule — SOAP permits several — but it is the rule every HL7
+//! not a SOAP rule — SOAP permits several — but it is the rule every HL7®
 //! SOAP interface actually operates on, and enforcing it turns an ambiguous
 //! request into a clear rejection rather than a silent choice of the first
 //! child.

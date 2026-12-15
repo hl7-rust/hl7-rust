@@ -1,6 +1,6 @@
 //! Matching a message's segments against an abstract message structure.
 //!
-//! HL7 sends a flat list of segments and expects the receiver to know that
+//! HL7® sends a flat list of segments and expects the receiver to know that
 //! in an `ORU_R01` the third `OBX` belongs to the second `OBR`. The
 //! grammars that say so live in the dictionary ([`crate::dictionary::Item`]);
 //! this module is the memoized backtracking matcher that applies one to

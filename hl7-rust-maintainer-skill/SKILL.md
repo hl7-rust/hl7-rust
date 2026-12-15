@@ -166,14 +166,15 @@ CI rather than as a per-PR local step.
   [`spec/phi/index.md`](../spec/phi/index.md) for what the libraries
   themselves do and don't do with message content, including where a
   value can escape into a log via error handling you write.
-- **Trademark fair use.** Every markdown page, every crate root's
-  rustdoc, and every publishable `Cargo.toml` description that uses a
+- **Trademark fair use.** Every markdown page, `llms.txt` and `llms.json`,
+  every `.rs` doc comment, every publishable `Cargo.toml` description,
+  per-route website page, and binary `--help` string that uses a
   word mark — HL7®, FHIR® (as in the "HL7® FHIR® standard"), or CDA® —
   needs the ® immediately after that mark's *first* use on the page, plus
-  the verbatim disclaimer somewhere on it. `bin/check-trademarks`
+  the verbatim disclaimer where required. `bin/check-trademarks`
   enforces this; see
   [`spec/hl7-trademarks-fair-use/index.md`](../spec/hl7-trademarks-fair-use/index.md)
-  for the exact rules (T1–T3) and current scope.
+  for the exact rules (T1–T3).
 
 ## Recipes
 
@@ -242,7 +243,7 @@ before adding a dependency.
 
 ## Make targets and bin scripts
 
-`make test-coverage` (`bin/test-coverage`), `make test-mutants` (`bin/test-mutants`, cargo-mutants; weekly/on-demand `.github/workflows/mutation.yml`), `make test-benchmarks`, `make ci-minimum-supported-rust-version`, and `make website-remote` / `make github-pages-remote` (publish aliases `publish`, `github-pages`). Toolchain pinned in `rust-toolchain.toml` (1.100.1); workspace `rust-version = "1.98"`. Workspace `[workspace.lints]` enforce checked arithmetic (spec/rust-checked-arithmetic), and all 17 members inherit them via `[lints] workspace = true`. Open work: `plan.md`, `tasks.md` (older items in `tasks-archive*.md`). Other policy specs under `spec/`: release-process, trusted-publishing, mutation-testing, rust-fuzz, threat-model, phi, schema-data-provenance, docs-budget-and-links, agent-skills.
+`make test-coverage` (`bin/test-coverage`), `make test-mutants` (`bin/test-mutants`, cargo-mutants; weekly/on-demand `.github/workflows/mutation.yml`), `make test-benchmarks`, `make ci-minimum-supported-rust-version`, and `make website-remote` / `make github-pages-remote` (publish aliases `publish`, `github-pages`). Toolchain pinned in `rust-toolchain.toml` (1.100.1); workspace `rust-version = "1.98"`. Workspace `[workspace.lints]` enforce checked arithmetic (spec/rust-checked-arithmetic), and all 17 members inherit them via `[lints] workspace = true`. Open work: `plan.md`, `tasks.md` (older items in `tasks-archive*.md`). Other policy specs under `spec/`: architecture-decisions, release-process, trusted-publishing, mutation-testing, rust-fuzz, threat-model, phi, schema-data-provenance, docs-budget-and-links, agent-skills.
 
 ## Where the rest of the detail lives
 

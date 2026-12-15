@@ -1,7 +1,7 @@
 //! Arranging a message's segments into the groups its structure defines.
 //!
 //! This crate's JSON encoding nests segments inside group objects keyed
-//! `"ORM_O01.PATIENT"` or `"ORU_R01.ORDER_OBSERVATION"` (the official HL7
+//! `"ORM_O01.PATIENT"` or `"ORU_R01.ORDER_OBSERVATION"` (the official HL7®
 //! group names, same keys the sibling `hl7-2-from-er7-into-xml` crate
 //! uses as XML element names). Which groups exist, and which segments go in
 //! them, is dictionary knowledge; the matching is done by

@@ -15,25 +15,26 @@ run over everything (2026-08-26) found 142 problems in over a hundred
 files, so coverage was scoped to what is fixed and gated today, the way
 fhir-rust/scripts/check-trademarks.sh scopes its FILES list:
 
-  covered:  every markdown page in the workspace outside SKIP_DIRS;
-            every crate root's rustdoc (src/lib.rs: T1, T2, T3);
-            the website's shared layout footer (T2 for every page);
+  covered:  every markdown page in the workspace outside SKIP_DIRS (plus
+            llms.txt and hl7-rust.github.io/static/llms.txt, and
+            llms.json and hl7-rust.github.io/static/llms.json);
+            every `.rs` file's rustdoc (T1, T3 across all .rs files; T2 on
+            every src/lib.rs crate root);
+            the website's shared layout footer (T2 for every page) and
+            per-route website source (src/routes/**/+page.svelte and
+            src/lib/data/crates.ts under the shared layout: T1, T2, T3);
             every publishable crate's Cargo.toml `description` (T1,
             the verbatim disclaimer, and the trailing independence
             sentence, per the three-part format the family's facade
             crates use: description, disclaimer, "This project is an
-            independent work.").
-  not yet:  per-route website source (T1/T3 in src/routes, src/lib);
-            rustdoc in non-root .rs files; the six binaries' --help
-            output.
-
-The not-yet-covered remainder is recorded in
-spec/hl7-trademarks-fair-use/index.md under "Assurance", so widening this
-scope is a visible task rather than a silent gap.
+            independent work.");
+            every workspace binary's `--help` `USAGE` string (T1, T2, T3).
+  deferred: none — all documented fair-use surfaces are checked.
 
 Run from the workspace root:  bin/check-trademarks
 """
 
+import json
 import os
 import re
 import sys
@@ -87,16 +88,26 @@ def prose_markdown(text):
 
 def prose_web(text):
     text = text.replace("&reg;", R)
-    return blanked(
+    props = " ".join(
+        m.group(2)
+        for m in re.finditer(
+            r"\b(?:lede|heading|caption|label)=([\"'])(.*?)\1", text, flags=re.S
+        )
+    )
+    tmpl = blanked(
         text,
         [
-            r"(?is)<pre.*?</pre>",
-            r"(?is)<code.*?</code>",
-            r"(?s)`[^`]*?@software\{.*?`",
+            r"(?is)<script(?:\s[^>]*)?>.*?</script>",
+            r"(?is)<style(?:\s[^>]*)?>.*?</style>",
+            r"(?is)<pre(?:\s[^>]*)?>.*?</pre>",
+            r"(?is)<code(?:\s[^>]*)?>.*?</code>",
+            r"(?s)<!--.*?-->",
             r"`[^`\n]+`",
             r'https?://[^\s"\'<>)]+',
+            r"<[^>]+>",
         ],
     )
+    return props + "\n" + tmpl
 
 
 def prose_rust_docs(text):
@@ -132,6 +143,7 @@ def check_fhir_standard(page, prose, full_text):
     A page whose only "FHIR" is the one inside the disclaimer is not
     referring to the standard at all, so the disclaimer comes out first.
     """
+    flat = re.sub(r"\s+", " ", full_text.replace("&reg;", R))
     body = re.sub(
         r"HL7®,? and FHIR® are the registered trademarks.*?"
         r"endorsement by HL7\.",
@@ -139,7 +151,7 @@ def check_fhir_standard(page, prose, full_text):
         prose.replace("\n", " "),
         flags=re.S,
     )
-    if re.search(r"\bFHIR\b", body) and FHIR_STANDARD not in full_text:
+    if re.search(r"\bFHIR\b", body) and FHIR_STANDARD not in flat:
         fail(page, "T3", f'uses "FHIR" but never says "{FHIR_STANDARD}"')
 
 
@@ -162,9 +174,15 @@ def read(path):
         return handle.read()
 
 
-# --- Markdown: T1, T2, T3 --------------------------------------------------
+# --- Markdown (plus static/llms.txt): T1, T2, T3 ----------------------------
 
-for path in walk(".md"):
+STATIC_LLMS_TXT = os.path.join("hl7-rust.github.io", "static", "llms.txt")
+md_paths = list(walk(".md"))
+for extra_md in ("llms.txt", STATIC_LLMS_TXT):
+    if os.path.exists(extra_md):
+        md_paths.append(extra_md)
+
+for path in md_paths:
     text = read(path)
     prose = prose_markdown(text)
     if not uses_a_mark(prose):
@@ -174,30 +192,151 @@ for path in walk(".md"):
     if not has_disclaimer(text):
         fail(path, "T2", "no trademark disclaimer")
 
-# --- Website: T2 satisfied once, for every page, by the shared layout ------
-# (Per-route T1/T3 is outside the current scope; see the header.)
+# --- Website: T1, T2, T3 on every route under the shared layout -------------
+
+def load_crate_prose():
+    crates_path = os.path.join("hl7-rust.github.io", "src", "lib", "data", "crates.ts")
+    if not os.path.exists(crates_path):
+        return {}
+    entries = re.split(r"\n  \{\n    name:", read(crates_path))
+    by_slug = {}
+    for entry in entries[1:]:
+        slug_m = re.search(r"slug:\s*'([^']+)'", entry)
+        if not slug_m:
+            continue
+        parts = []
+        tag_m = re.search(r"tagline:\s*'([^']+)'", entry)
+        if tag_m:
+            parts.append(tag_m.group(1))
+        sum_m = re.search(r"summary:\s*'((?:\\.|[^'])*)'", entry)
+        if sum_m:
+            parts.append(sum_m.group(1).replace("\\'", "'"))
+        by_slug[slug_m.group(1)] = "\n".join(parts)
+    return by_slug
 
 LAYOUT = os.path.join("hl7-rust.github.io", "src", "routes", "+layout.svelte")
 if os.path.exists(LAYOUT):
-    if not has_disclaimer(read(LAYOUT)):
+    layout_text = read(LAYOUT)
+    if not has_disclaimer(layout_text):
         fail(LAYOUT, "T2", "the shared site footer carries no disclaimer")
+    elif "{@render children()}" not in layout_text:
+        fail(LAYOUT, "T2", "missing {@render children()} split point")
+    else:
+        header_raw, footer_raw = layout_text.split("{@render children()}", 1)
+        header_prose = prose_web(header_raw)
+        footer_prose = prose_web(footer_raw)
+        crate_prose = load_crate_prose()
+        for path in walk("+page.svelte"):
+            if not path.startswith(os.path.join("hl7-rust.github.io", "src", "routes") + os.sep):
+                continue
+            page_text = read(path)
+            extra = ""
+            crate_m = re.search(r"crateBySlug\('([^']+)'\)", page_text)
+            if crate_m and crate_m.group(1) in crate_prose:
+                extra = crate_prose[crate_m.group(1)]
+            combined_prose = "\n".join(
+                p for p in (header_prose, extra, prose_web(page_text), footer_prose) if p
+            )
+            combined_full = "\n".join((header_raw, extra, page_text, footer_raw))
+            if not uses_a_mark(combined_prose):
+                continue
+            check_marks(path, combined_prose)
+            check_fhir_standard(path, combined_prose, combined_full)
+            if not has_disclaimer(combined_full):
+                fail(path, "T2", "rendered page carries no trademark disclaimer")
+        crates_ts_path = os.path.join("hl7-rust.github.io", "src", "lib", "data", "crates.ts")
+        if crate_prose and os.path.exists(crates_ts_path):
+            catalog_prose = "\n".join(crate_prose.values())
+            combined_catalog = "\n".join((header_prose, catalog_prose, footer_prose))
+            combined_catalog_full = "\n".join((header_raw, catalog_prose, footer_raw))
+            if uses_a_mark(combined_catalog):
+                check_marks(crates_ts_path, combined_catalog)
+                check_fhir_standard(crates_ts_path, combined_catalog, combined_catalog_full)
 else:
     fail(LAYOUT, "T2", "missing; nothing carries the site-wide disclaimer")
 
-# --- Rust: T1 and T3 per crate root's docs; T2 on each crate root ----------
-# (Non-root .rs files are outside the current scope; see the header.)
+# --- Rust: T1 and T3 across all .rs doc comments; T2 on each crate root ----
 
 for path in walk(".rs"):
-    if os.path.basename(path) != "lib.rs":
-        continue
     text = read(path)
     prose = prose_rust_docs(text)
     if not uses_a_mark(prose):
         continue
     check_marks(path, prose)
     check_fhir_standard(path, prose, text)
-    if not has_disclaimer(prose):
+    if os.path.basename(path) == "lib.rs" and not has_disclaimer(prose):
         fail(path, "T2", "crate root documentation carries no disclaimer")
+
+# --- Binaries: `--help` USAGE text carries T1, T2, T3 ----------------------
+
+USAGE_RE = re.compile(r'const\s+USAGE\s*:\s*&str\s*=\s*"((?:\\.|[^"\\])*)"\s*;', re.S)
+
+
+def decode_rust_str(raw):
+    raw = re.sub(r"\\\n[ \t]*", "", raw)
+    return raw.replace('\\"', '"').replace("\\\\", "\\").replace("\\n", "\n")
+
+
+checked_bins = set()
+for cargo_path in walk(("Cargo.toml",)):
+    pkg_dir = os.path.dirname(cargo_path)
+    if not pkg_dir or pkg_dir == "." or "/fuzz" in cargo_path:
+        continue
+    with open(cargo_path, "rb") as handle:
+        try:
+            manifest = tomllib.load(handle)
+        except tomllib.TOMLDecodeError:
+            continue
+    if "package" not in manifest:
+        continue
+    bin_paths = []
+    for entry in manifest.get("bin", []):
+        bin_paths.append(os.path.normpath(os.path.join(pkg_dir, entry.get("path", "src/main.rs"))))
+    default_main = os.path.normpath(os.path.join(pkg_dir, "src", "main.rs"))
+    if os.path.exists(default_main) and default_main not in bin_paths:
+        bin_paths.append(default_main)
+    for bin_path in bin_paths:
+        if bin_path in checked_bins or not os.path.exists(bin_path):
+            continue
+        checked_bins.add(bin_path)
+        text = read(bin_path)
+        m = USAGE_RE.search(text)
+        if not m:
+            fail(f"{bin_path} [const USAGE]", "T2", "could not locate --help USAGE string")
+            continue
+        usage = decode_rust_str(m.group(1))
+        prose = blanked(usage, [r"`[^`\n]+`"])
+        if uses_a_mark(prose):
+            check_marks(f"{bin_path} [--help]", prose)
+            check_fhir_standard(f"{bin_path} [--help]", prose, usage)
+            if not has_disclaimer(usage):
+                fail(f"{bin_path} [--help]", "T2", "--help USAGE carries no disclaimer")
+
+# --- llms.json / static/llms.json: T1, T2, T3 ------------------------------
+
+for json_path in ("llms.json", os.path.join("hl7-rust.github.io", "static", "llms.json")):
+    if not os.path.exists(json_path):
+        continue
+    raw = read(json_path)
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        fail(json_path, "T2", f"invalid JSON: {exc}")
+        continue
+    parts = [data.get("name", ""), data.get("trademark_notice", ""), data.get("summary", "")]
+    for section in data.get("sections", []):
+        parts.append(section.get("title", ""))
+        for link in section.get("links", []):
+            parts.append(link.get("description", ""))
+        if section.get("note"):
+            parts.append(section["note"])
+    combined = "\n".join(p for p in parts if p)
+    prose = blanked(combined, [r"`[^`\n]+`"])
+    if uses_a_mark(prose):
+        check_marks(json_path, prose)
+        check_fhir_standard(json_path, prose, combined)
+        if not has_disclaimer(combined):
+            fail(json_path, "T2", "llms.json carries no trademark disclaimer")
 
 # --- Cargo.toml: every publishable crate's `description` -------------------
 # Three parts, in order: the description proper (T1: ® after the first use

@@ -1,4 +1,4 @@
-//! [`Message`] and [`ControlAct`]: the three-level HL7 v3 envelope,
+//! [`Message`] and [`ControlAct`]: the three-level HL7® v3 envelope,
 //! serialized as nested objects.
 
 use crate::{Cd, Element, Ii};

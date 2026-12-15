@@ -10,7 +10,8 @@
 # repository, where that directory's own `.github/workflows/deploy.yml` —
 # arriving at the repository root — builds it and deploys it to Pages.
 #
-# Building and testing the crates is cargo's job, not this file's:
+# Building and testing the crates is cargo's job; helper targets at the end
+# invoke the workspace's own verification scripts (`bin/*`):
 #
 #     cargo build       cargo test       cargo build -p hl7-2
 
@@ -32,8 +33,12 @@ GITHUB_PAGES_REMOTE := github-pages
 .PHONY: help publish website-remote github-pages github-pages-remote
 
 help:
-	@echo 'make publish       Push $(WEBSITE_PREFIX)/ to $(WEBSITE_URL), forced'
-	@echo 'make github-pages  The same push, via git subtree push, not forced'
+	@echo 'make publish                             Push $(WEBSITE_PREFIX)/ to $(WEBSITE_URL), forced'
+	@echo 'make github-pages                        The same push, via git subtree push, not forced'
+	@echo 'make ci-minimum-supported-rust-version   Run workspace MSRV (1.98) and N-1 checks'
+	@echo 'make test-coverage                       Run 100% distinct line coverage gate'
+	@echo 'make test-mutants                        Run cargo-mutants across workspace crates'
+	@echo 'make test-benchmarks                     Run Criterion benchmarks across workspace'
 
 # Add the remote if this clone does not have it yet, so a fresh clone can
 # publish without a separate setup step.

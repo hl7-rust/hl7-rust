@@ -47,26 +47,7 @@ runs in CI (`.github/workflows/ci.yml`). Code spans, fenced blocks, link
 targets, and URLs are masked first, so `hl7-2` and `chat.fhir.org` are
 correctly not treated as uses of a mark.
 
-**Covered today:** every markdown page in the workspace, every crate
-root's rustdoc (`src/lib.rs`), the website's shared layout footer —
-which is what puts the disclaimer on every rendered page of
-<https://hl7-rust.github.io> — and, since the second 2026-08-26 widening,
-every publishable crate's `Cargo.toml` `description`. crates.io renders
-the description as-is, so each one carries three parts in order: the
-description proper with ® on the first use of a mark, the verbatim
-disclaimer, and the sentence "This project is an independent work." (the
-three-part format the family's facade crates use). The checker enforces
-all three and was plant-tested: removing the ®, the disclaimer, or the
-independence sentence each fails the run.
-
-**Not yet covered**, recorded here so widening the scope stays a visible
-task rather than a silent gap: per-route website source under
-`hl7-rust.github.io/src`, rustdoc in non-root `.rs` files, and the six
-binaries' `--help` output. A full-scope run on 2026-08-26 found 142
-problems; the 28 inside the first scope were fixed then, and the
-`Cargo.toml` descriptions came inside the fence later the same day.
-Widening further is a matter of re-enabling the corresponding sections of
-the script and fixing what they report.
+**Covered today (all surfaces, completed 2026-12-15):** [`bin/check-trademarks`](../../bin/check-trademarks) enforces T1, T2, and T3 across every markdown page in the workspace (plus `llms.txt`, `llms.json`, and their `hl7-rust.github.io/static/` copies), every `.rs` source file's doc comments (`src/lib.rs` crate roots require T1/T2/T3; non-root `.rs` files require T1/T3), the website's shared layout footer and per-route source (`hl7-rust.github.io/src/routes/**/+page.svelte` and `hl7-rust.github.io/src/lib/data/crates.ts`), every publishable crate's `Cargo.toml` `description` (three-part format: description with ®, verbatim disclaimer, and "This project is an independent work."), and all six CLI binaries' `--help` `USAGE` strings. No fair-use surface from the 2026-08-26 full-scope audit remains uncovered.
 
 ---
 

@@ -133,8 +133,9 @@ here will eventually be read as an answer.
 
 ## 6. Should the HL7® FHIR® standard be implemented here at all?
 
-**The question.** Not implemented. Nothing in the workspace reserves a
-place for it.
+**The question.** Not implemented. `hl7`'s package description mentions room for
+`hl7::fhir` once that standard is implemented, though no `fhir` module or code
+exists anywhere in source ([`spec/conformance/index.md`](spec/conformance/index.md)).
 
 **Why it is open.** There are existing Rust efforts, the standard is very
 large, and a half-built implementation is worse than none in a domain where
@@ -217,7 +218,7 @@ production, and what your message sizes are.
 find?
 
 **Why it is open.** Known gaps are easy to list — memory measurement in the
-benchmarks, a fair cross-library comparison, CI. Unknown ones are the
+benchmarks and a fair cross-library comparison. Unknown ones are the
 expensive kind, and they show up as somebody quietly choosing a different
 library and never saying why.
 
@@ -231,9 +232,9 @@ be read as information rather than as criticism.
 domain all use the HL7® mark, which is branding rather than fair use, and
 [`spec/hl7-trademarks-fair-use/index.md`](spec/hl7-trademarks-fair-use/index.md)
 says written consent is expected for that. The README states permission is
-being requested; [`plan.md`](plan.md) §Open decisions records that the
-request's status — sent, answered — is written down nowhere, which is
-itself the first thing to fix.
+being requested; [`plan.md`](plan.md) §Open decisions and
+[`TRADEMARKS.md`](TRADEMARKS.md) record that the written-permission request was
+sent on 2026-08-25 and its reply is pending.
 
 **Why it is open.** If HL7® grants permission, nothing moves. If it
 declines, seventeen published crate names, a GitHub organization, and a
@@ -288,6 +289,7 @@ have chosen differently.
 | One dependency, no runtime, no logging, no telemetry | [`spec/phi/index.md`](spec/phi/index.md) |
 | English prose uses the serial comma | [`spec/serial-comma/index.md`](spec/serial-comma/index.md) |
 | CI is one root workflow over the whole workspace, running the CONTRIBUTING.md gates | [`plan.md`](plan.md) §Open decisions, decided 2026-08-26 |
+| Cross-cutting crate layering, strict/degrade, Serde split, transport, and verification choices | [`spec/architecture-decisions/index.md`](spec/architecture-decisions/index.md) |
 
 ## How feedback gets handled
 

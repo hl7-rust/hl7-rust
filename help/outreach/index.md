@@ -446,8 +446,11 @@ And its coverage has widened since this document was first written: as of
 2026-08-26 the disclaimer is carried in the website footer (every rendered
 page), in every crate root's rustdoc, which is what docs.rs renders, and
 in every publishable crate's `Cargo.toml` `description`, which is what
-crates.io renders — not only in the READMEs and the licence. All of it is
-checked; the remaining unchecked surfaces are recorded in
+crates.io renders — not only in the READMEs and the licence. Since 2026-12-15, every
+fair-use surface — markdown, `llms.txt` and `llms.json`, all `.rs` doc
+comments, per-route website pages, crate descriptions, and binary `--help`
+output — is checked by
+[`bin/check-trademarks`](../../bin/check-trademarks), per
 [`spec/hl7-trademarks-fair-use/index.md`](../../spec/hl7-trademarks-fair-use/index.md).
 
 ## A ninety-day sequence

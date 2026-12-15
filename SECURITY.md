@@ -141,8 +141,9 @@ Each one is checkable in a few minutes, which is the point:
   separate opt-in crates (`serde-hl7`, `serde-hl7-v2`, `serde-hl7-v3`)
   whose only addition is `serde` itself; no parsing, transport, or
   conversion crate depends on them, or on it.
-- **Bounded dictionary nesting**, at 256 levels, so a malformed dictionary
-  is an error rather than a stack overflow.
+- **Bounded JSON and XML nesting**, at 256 levels across the recursive JSON
+  and XML readers, so deeply nested input is an error rather than a stack
+  overflow ([`spec/threat-model/index.md`](spec/threat-model/index.md)).
 - **Fuzzing** on the parsing surfaces that take untrusted structured input:
   twelve targets across nine crates, listed in
   [`spec/rust-fuzz/index.md`](spec/rust-fuzz/index.md). None runs in CI.

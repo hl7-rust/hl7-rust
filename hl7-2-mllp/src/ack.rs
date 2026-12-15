@@ -1,7 +1,7 @@
 //! Answering a message.
 //!
 //! MLLP itself has no acknowledgement: it frames bytes and stops there. The
-//! acknowledgement HL7 expects is an HL7 message of its own — an `ACK`,
+//! acknowledgement HL7® expects is an HL7 message of its own — an `ACK`,
 //! carrying an `MSA` whose second field echoes the control ID of the
 //! message being answered — framed and sent back over the same connection.
 //! That echo is the whole mechanism: it is what lets a sender match an

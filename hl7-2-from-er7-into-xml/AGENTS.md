@@ -48,8 +48,8 @@ hl7-2 (dependency)  The HL7 v2.5 dictionary: data-type tables, message
 src/lib.rs        Public API: convert(), convert_with_options(),
                    convert_with_dictionary(), Options, Hl7Error,
                    split_messages(); private normalize() and root_name().
-src/structure.rs   Message-structure grammars (ACK, ADT_A01, ORM_O01,
-                   ORU_R01) and the greedy matcher that groups segments.
+src/structure.rs   Calls hl7_2::structure::group with the dictionary's grammar
+                   and builds xml::Node values from the matched layout.
 src/xml.rs         The Node tree, element-name sanitizing, XML rendering.
 src/main.rs        CLI: argument parsing, stdin/file I/O,
                    --flat/--dictionary/--schema-shape/-o.
@@ -136,7 +136,7 @@ contract) is covered in `tests/main.rs` instead.
 - Adding message-structure grammars beyond ACK/ADT_A01/ORM_O01/ORU_R01
   speculatively; add one when a real need (a failing test case, a user
   request) motivates it, and give it the same grammar-table treatment as
-  the existing four in `src/structure.rs`.
+  the existing four in `hl7-2/schemas/v2.5.json`.
 
 ## Benchmarks
 

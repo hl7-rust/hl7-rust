@@ -1,6 +1,6 @@
 # Tasks archive, December 2026
 
-Completed entries moved verbatim out of [`tasks.md`](tasks.md) on 2026-12-04, 2026-12-07, and 2026-12-10 to keep it inside its size budget. Earlier entries are in [`tasks-archive.md`](tasks-archive.md) and [`tasks-archive-2026-11.md`](tasks-archive-2026-11.md).
+Completed entries moved verbatim out of [`tasks.md`](tasks.md) on 2026-12-04, 2026-12-07, 2026-12-10, and 2026-12-15 to keep it inside its size budget. Earlier entries are in [`tasks-archive.md`](tasks-archive.md) and [`tasks-archive-2026-11.md`](tasks-archive-2026-11.md).
 
 ### Audit and harmonization
 
@@ -303,6 +303,28 @@ Not covered by the audit: live TCP (its sandbox refused the bind).
       Freed room for this entry by moving the "Sign commits and tags"
       entry above to `tasks-archive.md`, its own budget pressure from
       today's earlier entries.
+
+### Fifteenth release (2026-12-10)
+
+- [x] Fifteen crates published from commit `f84738e` (CI and security green
+      on `main`), at the maintainer's direction; all but
+      `hl7-2-xml-lite-helper` and `hl7-2-soap`. Versions in `CHANGELOG.md`.
+      One `cargo publish --locked` call for all fifteen (cargo ordered them;
+      no rate limit or publish-age stop). Gates passed first: fmt, clippy,
+      tests, rustdoc, `cargo +1.98`/`+1.99.1`/`+1.100.1`, trademarks, docs,
+      crypto, `cargo deny`, coverage 100%, site check and build, dry run.
+- [x] Privacy review approved by the maintainer before publishing
+      (2026-12-10): MRG-7 retyped `XPN`, `hl7-3-soap`'s
+      `evaluate_correlated_with_root`, and the JSON converter's
+      `--dictionary` input.
+- [x] Fifteen signed `<crate>-v<version>` tags pushed to all four forges.
+      Site deployed with `make github-pages`.
+- [x] `hl7-2-derive`'s README fix from the thirteenth release ships in 0.3.1.
+- [x] Before release, `security` failed on `main`: RUSTSEC-2026-0649, -0650,
+      -0659 (`serde_json` < 1.0.157) and yanked `serde` 1.0.229. Fixed in
+      `f84738e` with `--precise` pins. Lesson: a manifest edit re-resolves
+      under the two-day publish-age floor and can silently roll a lockfile
+      update back, so check `Cargo.lock` after editing a manifest.
 
 ## Trademarks
 

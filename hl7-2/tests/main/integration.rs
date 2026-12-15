@@ -835,6 +835,11 @@ fn the_cli_reports_bad_usage_without_a_stack_trace() {
     let (status, out) = cli(&["--help"], "");
     assert_eq!(status, 0);
     assert!(out.contains("Usage: hl7-v2"), "{out}");
+    assert!(out.contains("HL7®"), "{out}");
+    assert!(
+        out.contains("are the registered trademarks of Health Level Seven"),
+        "{out}"
+    );
 }
 
 #[test]

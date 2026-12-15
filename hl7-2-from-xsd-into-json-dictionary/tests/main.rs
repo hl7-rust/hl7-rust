@@ -293,6 +293,13 @@ fn cli_contract_covers_conversion_and_argument_errors() {
                 .success()
         );
     }
+    let help =
+        String::from_utf8(Command::new(binary).arg("--help").output().unwrap().stdout).unwrap();
+    assert!(help.contains("HL7®"), "{help}");
+    assert!(
+        help.contains("are the registered trademarks of Health Level Seven"),
+        "{help}"
+    );
     for args in [
         vec!["--unknown"],
         vec!["--output"],

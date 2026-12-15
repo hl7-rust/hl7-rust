@@ -1,5 +1,5 @@
 //! The Reference Information Model (RIM): the six backbone classes every
-//! HL7 v3 domain payload is built from.
+//! HL7® v3 domain payload is built from.
 //!
 //! Where HL7 v2 names segments and fields per message type, HL7 v3 names
 //! six classes once and reuses them everywhere:
