@@ -17,9 +17,11 @@ intended.
 
 ## Where the workspace stands (2026-12-15)
 
-All 17 crates are published to crates.io. The sixteenth release
-(`CHANGELOG.md`, 2026-12-15) shipped `hl7-2-from-er7-into-json` 0.9.1
-with cached dictionary reuse and on-demand variable type lookups.
+All 17 crates are published to crates.io. The seventeenth release
+(`CHANGELOG.md`, 2026-12-15) shipped twelve patch releases with XML
+dictionary reuse, `hl7-2-mllp` limit/checked-arithmetic alignment, full
+trademark checks (`--help`, all `.rs` doc comments, site routes, `llms.{txt,json}`),
+and ADRs/CI gate hardening after the sixteenth release (`hl7-2-from-er7-into-json` 0.9.1).
 Fuzz targets exist in 9 of 17 crates (`spec/rust-fuzz/index.md`), and Criterion
 benches in 6. The root document set is nearly
 complete: GOVERNANCE, SECURITY, LICENSE, CONTRIBUTING, MAINTAINERS,

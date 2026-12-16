@@ -382,6 +382,19 @@ The audit's findings are fixed and released in the twelfth release. Left:
       plus the uncommitted audit fixes): 45 survivors cut to 11, all
       equivalent; score and list in `spec/mutation-testing/index.md`.
 
+### Seventeenth release (2026-12-15)
+
+- [x] Twelve crates published in one `cargo publish --locked` run from
+      `3ac1a6e` after local gates (`13,018/13,018` coverage, `rust-version = "1.98"`
+      packaged manifests, dry run), [CI](https://github.com/hl7-rust/hl7-rust/actions/runs/49640227143),
+      and [security](https://github.com/hl7-rust/hl7-rust/actions/runs/49640227177)
+      passed (`macos-latest` required one targeted rerun after GitHub capacity
+      timeout); versions in `CHANGELOG.md`.
+- [x] Pushed twelve SSH-signed `<crate>-v<version>` tags (`3ac1a6e`) to
+      GitHub, GitLab, and CodeFloe (Codeberg mirror still 404).
+- [x] [GitHub Pages deployed](https://github.com/hl7-rust/hl7-rust.github.io/actions/runs/49694449201)
+      subtree `68a634b` via `make github-pages`.
+
 ### Sixteenth release (2026-12-15)
 
 - [x] The maintainer reviewed and approved the JSON converter's dictionary
@@ -517,9 +530,13 @@ priority order):
       per run; stable job 160 s).
       Three 10 December runs (`48523613575`, `48526254798`, `48540944942`)
       skipped cleanup in all four jobs. Stable took 57, 59, and 47 s.
-      Only initial free space was logged. Added one-second sampling after
-      cleanup in all four jobs. Locally verified start, minimum, final,
-      and stop behaviour. Keep 40 GiB until five instrumented runs exist.
+      Locally verified start, minimum, final, and stop behaviour.
+      Instrumented run `49640227143` (1 of 5, 1s sampling): `checks`
+      91,070,192 → min 89,362,052 KiB (46 samples, 1.63 GiB peak); `msrv`
+      91,070,208 → min 89,443,148 KiB (41 samples, 1.55 GiB peak); `coverage`
+      94,642,556 → min 93,059,544 KiB (47 samples, 1.51 GiB peak); `sbom`
+      94,633,060 → min 93,643,296 KiB (18 samples, 0.94 GiB peak).
+      Keep 40 GiB until five instrumented runs exist.
 - [x] **Prove the one-call rustdoc gate still fails.** On 2026-12-15 a
       disposable checkout of `612682a` built all 17 library indexes. Adding
       `pub fn undocumented_probe() {}` to `hl7/src/lib.rs` failed the same
@@ -648,20 +665,12 @@ Per `spec/post-quantum-cryptography/`.
       `converts_against_a_supplied_dictionary_and_cli_flag`. All-feature
       and default workspace tests, the JSON round trip on `oru_r01.hl7`,
       and `./bin/test-coverage` passed (13,022/13,022 lines).
-- [x] Reviewed recent 2026-12-15 changes and advanced backlog: fixed
-      `.github/workflows/disk-samples.sh` (`RUNNER_TRACKING_ID` detachment and
-      synchronized shutdown), fixed `RCA-INT-4` and `TooLarge` spec/doc alignment
-      in `hl7-2-mllp` and `spec/threat-model/`, brought `hl7-2-from-er7-into-xml`
-      to parity with `hl7-2-from-er7-into-json` 0.9.1 (reusing cached bundled
-      v2.5 dictionary and on-demand variable type lookup), aligned root
-      governance/compliance docs (`AI_STATEMENT.md` 2.1.2), widened
-      `bin/check-trademarks` to per-route website pages, `llms.{txt,json}`,
-      all `.rs` doc comments, and all six CLI binaries' `--help` `USAGE`
-      strings, added `spec/architecture-decisions/` (ADR-001 through ADR-009),
-      added `spec/benchmark/record.json` plus Rules 4/5/6/7 in `bin/check-docs`,
-      pinned `1.100.1` + `cache-targets: false` in `mutation.yml`, and listed
-      all targets in `Makefile` `help`. Verified `./bin/test-coverage`
-      (13,018/13,018 lines, 100.00%).
+- [x] Shipped the seventeenth release (`3ac1a6e`, 2026-12-15): `hl7-2-from-er7-into-xml`
+      dictionary reuse & on-demand variable type lookup, `hl7-2-mllp` `RCA-INT-4`
+      and limit docs, detached `disk-samples.sh` + `mutation.yml` `1.100.1`/cache fix,
+      `spec/architecture-decisions/` (ADR-001–009), `spec/benchmark/record.json`,
+      and full `bin/check-trademarks` + `bin/check-docs` Rules 4–7 (`13,018/13,018`
+      lines, 100.00%).
 - Next evidence needed for the audit follow-ups above includes instrumented
   CI runs, licensed v2.5 schemas from the maintainer, and an idle benchmark
   host. The [mutation record](spec/mutation-testing/index.md) distinguishes
