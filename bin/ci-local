@@ -1,0 +1,280 @@
+#!/bin/sh
+# Fast, tiered local CI runner for hl7-rust.
+#
+# Modes:
+#   --smoke            Cheap-first fail-fast workspace gate (default)
+#   --changed [BASE]   Run only checks impacted by changed files (0 Cargo calls for docs/site)
+#   --fast             Full workspace clippy/tests/doctests/compare_fields/rustdoc (+ site if installed)
+#   --full             --fast plus MSRV (N-2/N-1) and 100% workspace coverage gate
+#
+# Options:
+#   --list             Print the planned steps without executing them
+#   --keep-going       Run all planned steps instead of stopping on the first failure
+#   -h, --help         Show this help
+#
+# Environment:
+#   CARGO_NEXTEST=0    Force fallback from `cargo nextest` to `cargo test`
+#   CI_KEEP_CACHE=1    Preserve RUSTC_WRAPPER / kache / target runner settings
+set -eu
+
+cd "$(dirname "$0")/.."
+
+mode="smoke"
+base=""
+list_only=0
+keep_going=0
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --smoke)
+      mode="smoke"
+      shift
+      ;;
+    --changed)
+      mode="changed"
+      shift
+      if [ "$#" -gt 0 ]; then
+        case "$1" in
+          -*) ;;
+          *)
+            base=$1
+            shift
+            ;;
+        esac
+      fi
+      ;;
+    --fast)
+      mode="fast"
+      shift
+      ;;
+    --full)
+      mode="full"
+      shift
+      ;;
+    --list)
+      list_only=1
+      shift
+      ;;
+    --keep-going)
+      keep_going=1
+      shift
+      ;;
+    -h|--help)
+      sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'
+      exit 0
+      ;;
+    *)
+      echo "unknown argument: $1" >&2
+      exit 2
+      ;;
+  esac
+done
+
+sanitize_env() {
+  if [ "${CI_KEEP_CACHE:-0}" = "1" ]; then
+    return
+  fi
+  unset RUSTC_WRAPPER RUSTC_WORKSPACE_WRAPPER || true
+  export CARGO_BUILD_RUSTC_WRAPPER=""
+  export CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER=""
+  export CARGO_BUILD_RUSTDOC="rustdoc"
+  export HOST_CC="cc"
+  export HOST_CXX="c++"
+  export CC_KNOWN_WRAPPER_CUSTOM=""
+  for var in $(env | sed -nE 's/^(CARGO_TARGET_[A-Za-z0-9_]+_RUNNER)=.*/\1/p'); do
+    unset "$var" || true
+  done
+}
+
+use_nextest=0
+if [ "${CARGO_NEXTEST:-1}" != "0" ] && command -v cargo >/dev/null 2>&1; then
+  if cargo nextest --version >/dev/null 2>&1; then
+    use_nextest=1
+  fi
+fi
+
+sanitize_env
+
+failed_count=0
+failed_steps=""
+ran_count=0
+
+run_step() {
+  label=$1
+  shift
+  ran_count=$((ran_count + 1))
+  if [ "$list_only" -eq 1 ]; then
+    printf '[plan] %s:' "$label"
+    for arg in "$@"; do
+      printf ' %s' "$arg"
+    done
+    printf '\n'
+    return 0
+  fi
+
+  printf '==> %s\n' "$label"
+  if "$@"; then
+    return 0
+  fi
+  status=$?
+  failed_count=$((failed_count + 1))
+  if [ -z "$failed_steps" ]; then
+    failed_steps="$label"
+  else
+    failed_steps="$failed_steps, $label"
+  fi
+  printf 'FAILED (%s): %s\n' "$status" "$label" >&2
+  if [ "$keep_going" -eq 0 ]; then
+    exit "$status"
+  fi
+  return 0
+}
+
+run_rustdoc_all() {
+  RUSTDOCFLAGS="-D missing-docs -D warnings" \
+    cargo doc --locked --workspace --lib --all-features --no-deps
+}
+
+run_site_checks() {
+  (
+    cd hl7-rust.github.io
+    pnpm run check && pnpm run build
+  )
+}
+
+run_smoke_crates() {
+  # $1: package selector string ("--workspace" or "-p c1 -p c2 ...")
+  pkg_args=$1
+  run_step "cargo fmt --check" cargo fmt --check
+  # shellcheck disable=SC2086
+  run_step "cargo clippy ($pkg_args)" \
+    cargo clippy --locked $pkg_args -- -D warnings
+  if [ "$use_nextest" -eq 1 ]; then
+    # shellcheck disable=SC2086
+    run_step "cargo nextest smoke ($pkg_args)" \
+      cargo nextest run --locked --profile smoke $pkg_args --lib
+  else
+    # shellcheck disable=SC2086
+    run_step "cargo test --lib ($pkg_args)" \
+      cargo test --locked $pkg_args --lib
+  fi
+}
+
+case "$mode" in
+  smoke)
+    run_step "bin/check-docs" bin/check-docs
+    run_step "bin/check-trademarks" bin/check-trademarks
+    run_step "bin/check-crypto" bin/check-crypto
+    if [ "${CI_LOCAL_SKIP_SELF_TEST:-0}" != "1" ]; then
+      run_step "bin/test-ci-local" bin/test-ci-local
+    fi
+    run_smoke_crates "--workspace"
+    ;;
+
+  changed)
+    if [ -n "$base" ]; then
+      changes_out=$(bin/ci-changes "$base")
+    else
+      changes_out=$(bin/ci-changes)
+    fi
+    eval "$changes_out"
+
+    if [ "$list_only" -eq 1 ]; then
+      printf '# changes: files=%s rust=%s scope=%s crates="%s" docs=%s trademarks=%s crypto=%s site=%s ci=%s\n' \
+        "$files" "$rust" "$scope" "$crates" "$docs" "$trademarks" "$crypto" "$site" "$ci"
+    fi
+
+    if [ "$files" -eq 0 ]; then
+      printf 'No changed files detected; nothing to run.\n'
+      exit 0
+    fi
+
+    if [ "$docs" = "true" ]; then
+      run_step "bin/check-docs" bin/check-docs
+    fi
+    if [ "$trademarks" = "true" ]; then
+      run_step "bin/check-trademarks" bin/check-trademarks
+    fi
+    if [ "$crypto" = "true" ]; then
+      run_step "bin/check-crypto" bin/check-crypto
+    fi
+    if [ "$ci" = "true" ] && [ "${CI_LOCAL_SKIP_SELF_TEST:-0}" != "1" ]; then
+      run_step "bin/test-ci-local" bin/test-ci-local
+    fi
+    if [ "$site" = "true" ]; then
+      if [ -d hl7-rust.github.io/node_modules ] && command -v pnpm >/dev/null 2>&1; then
+        run_step "site (pnpm check + build)" run_site_checks
+      else
+        printf 'Note: skipping site check (hl7-rust.github.io/node_modules or pnpm missing)\n'
+      fi
+    fi
+    if [ "$rust" = "true" ]; then
+      run_smoke_crates "$packages"
+    fi
+    ;;
+
+  fast)
+    run_step "bin/check-docs" bin/check-docs
+    run_step "bin/check-trademarks" bin/check-trademarks
+    run_step "bin/check-crypto" bin/check-crypto
+    if [ "${CI_LOCAL_SKIP_SELF_TEST:-0}" != "1" ]; then
+      run_step "bin/test-ci-local" bin/test-ci-local
+    fi
+    run_step "cargo fmt --check" cargo fmt --check
+    run_step "cargo clippy (--all-targets --all-features)" \
+      cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
+    if [ "$use_nextest" -eq 1 ]; then
+      run_step "cargo nextest ci (--all-features)" \
+        cargo nextest run --locked --profile ci --workspace --all-features
+      run_step "cargo test --doc (--all-features)" \
+        cargo test --locked --doc --workspace --all-features
+    else
+      run_step "cargo test (--all-features)" \
+        cargo test --locked --workspace --all-features
+    fi
+    run_step "compare_fields example" \
+      cargo test --locked -p hl7-2-from-xsd-into-json-dictionary --example compare_fields
+    run_step "cargo doc (missing-docs, warnings)" run_rustdoc_all
+    if [ -d hl7-rust.github.io/node_modules ] && command -v pnpm >/dev/null 2>&1; then
+      run_step "site (pnpm check + build)" run_site_checks
+    fi
+    ;;
+
+  full)
+    run_step "bin/check-docs" bin/check-docs
+    run_step "bin/check-trademarks" bin/check-trademarks
+    run_step "bin/check-crypto" bin/check-crypto
+    if [ "${CI_LOCAL_SKIP_SELF_TEST:-0}" != "1" ]; then
+      run_step "bin/test-ci-local" bin/test-ci-local
+    fi
+    run_step "cargo fmt --check" cargo fmt --check
+    run_step "cargo clippy (--all-targets --all-features)" \
+      cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
+    if [ "$use_nextest" -eq 1 ]; then
+      run_step "cargo nextest ci (--all-features)" \
+        cargo nextest run --locked --profile ci --workspace --all-features
+      run_step "cargo test --doc (--all-features)" \
+        cargo test --locked --doc --workspace --all-features
+    else
+      run_step "cargo test (--all-features)" \
+        cargo test --locked --workspace --all-features
+    fi
+    run_step "compare_fields example" \
+      cargo test --locked -p hl7-2-from-xsd-into-json-dictionary --example compare_fields
+    run_step "cargo doc (missing-docs, warnings)" run_rustdoc_all
+    if command -v pnpm >/dev/null 2>&1; then
+      run_step "site (pnpm check + build)" run_site_checks
+    fi
+    run_step "MSRV (N-2 / N-1)" bin/make-ci-minimum-supported-rust-version
+    run_step "coverage (100% workspace)" bin/test-coverage
+    ;;
+esac
+
+if [ "$failed_count" -gt 0 ]; then
+  printf 'ci-local (%s): %d failed (%s)\n' "$mode" "$failed_count" "$failed_steps" >&2
+  exit 1
+fi
+
+if [ "$list_only" -eq 0 ]; then
+  printf 'ci-local (%s): %d step(s) passed.\n' "$mode" "$ran_count"
+fi

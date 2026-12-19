@@ -1,0 +1,59 @@
+[hl7-rust](../../../README.md) → spec → Testing and local CI optimizations
+
+# Testing and local CI optimizations
+
+This specification defines the tiered local verification workflow, dependency-aware change selection, and four-mirror pre-push deduplication for the HL7® for Rust workspace.
+
+## 1. Goals and invariants
+
+- **Never weaken a workspace gate.** Workspace Clippy checked-arithmetic lints (`-D warnings`), `overflow-checks = true` in `[profile.release]`, `retries = 0` across all `cargo-nextest` profiles, `bin/check-docs`, `bin/check-trademarks`, `bin/check-crypto`, and the 100% distinct source line coverage requirement remain unchanged.
+- **Cheap-first, fail-fast feedback.** Fast repository checks (`bin/check-docs`, `bin/check-trademarks`, `bin/check-crypto`, `bin/test-ci-local`, `cargo fmt --check`) execute before compilation or tests and abort on the first failure unless `--keep-going` is passed.
+- **Clean-room environment by default.** `bin/ci-local` strips `RUSTC_WRAPPER`, `RUSTC_WORKSPACE_WRAPPER`, `CARGO_BUILD_RUSTDOC`, `HOST_CC`/`HOST_CXX` wrapper overrides, and `CARGO_TARGET_*_RUNNER` unless `CI_KEEP_CACHE=1` is explicitly set.
+
+## 2. Nextest profiles
+
+[`.config/nextest.toml`](../../../.config/nextest.toml) defines three profiles, each with `retries = 0` so flaky tests are never hidden:
+
+- `[profile.default]`: `fail-fast = false`, `retries = 0`, `slow-timeout = { period = "60s" }`, `status-level = "pass"`, `final-status-level = "slow"`.
+- `[profile.ci]`: `fail-fast = false`, `retries = 0`, `slow-timeout = { period = "60s" }`.
+- `[profile.smoke]`: `fail-fast = true`, `retries = 0`, `slow-timeout = { period = "60s" }`, `status-level = "fail"`, `final-status-level = "slow"`.
+
+## 3. Dependency-aware change selection (`bin/ci-changes`)
+
+[`bin/ci-changes`](../../../bin/ci-changes) inspects changed paths (uncommitted worktree edits, upstream divergence, `HEAD~1..HEAD`, an explicit `[BASE]` ref, or `CI_CHANGED_FILES`) and resolves the reverse transitive dependency closure across the 17 workspace members via `cargo metadata --no-deps --format-version=1`:
+
+- **Leaf crates** (such as `hl7-2-mllp`, `hl7-2-soap`, `hl7-3-soap`, `hl7-2-from-er7-into-json`, `hl7-2-from-er7-into-xml`, `hl7-2-from-json-into-er7`, `hl7-2-from-xml-into-er7`, `hl7-2-from-xsd-into-json-dictionary`, `hl7`, and `serde-hl7`) select only that crate (`-p <crate>`).
+- **Bridge and shared crates** fan out to their reverse dependents: `serde-hl7-v2` and `serde-hl7-v3` include `serde-hl7`; `hl7-2`, `hl7-2-derive`, `hl7-3`, `hl7-3-derive`, and `hl7-2-xml-lite-helper` expand to all direct and transitive workspace dependents.
+- **Root manifests and test config** (`Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`, `.config/nextest.toml`, `.cargo/mutants.toml`) select the entire workspace (`--workspace`).
+- **Docs-only and website-only changes** (`README.md`, `spec/**`, `llms.txt`, `llms.json`, `hl7-rust.github.io/**`, and non-Rust crate docs) set `rust=false` so Cargo is not invoked.
+
+## 4. Tiered runner (`bin/ci-local`) and `Makefile` targets
+
+[`bin/ci-local`](../../../bin/ci-local) provides four modes plus `--list`, `--keep-going`, `CARGO_NEXTEST=0` (fallback to `cargo test`), and `CI_KEEP_CACHE=1`:
+
+| Mode / Make target | What runs | What stays deferred |
+|---|---|---|
+| `--smoke` (`make smoke`, default) | `bin/check-docs`, `bin/check-trademarks`, `bin/check-crypto`, `bin/test-ci-local`, `cargo fmt --check`, single-pass `cargo clippy --locked --workspace -- -D warnings` (default features), `cargo nextest run --locked --profile smoke --workspace --lib` (fallback `cargo test --locked --workspace --lib`) | Integration tests (`tests/`), doctests, `--all-features`, `--all-targets`, `compare_fields` example, rustdoc, website build, MSRV/N-1, coverage, mutation testing, benchmarks, SBOM |
+| `--changed [BASE]` (`make test-changed`) | Only the docs, trademark, crypto, self-test, site, and `--smoke`-level Rust checks matching `bin/ci-changes` (zero Cargo calls for docs-only or site-only diffs) | Unaffected crates, integration tests, doctests, `--all-features`, rustdoc, MSRV/N-1, coverage, mutation testing, benchmarks |
+| `--fast` (`make ci-fast`) | Repo checks, `cargo fmt --check`, `cargo clippy --locked --workspace --all-targets --all-features -- -D warnings`, `cargo nextest run --locked --profile ci --workspace --all-features`, `cargo test --locked --doc --workspace --all-features`, `compare_fields` example, `RUSTDOCFLAGS="-D missing-docs -D warnings" cargo doc --locked --workspace --lib --all-features --no-deps`, and `hl7-rust.github.io` `pnpm run check && pnpm run build` when installed | MSRV (1.98) and N-1 (`1.99`) checks, 100% `cargo-llvm-cov` coverage, `cargo-mutants`, Criterion benchmarks, `cargo-deny`, CycloneDX SBOM, cross-OS interoperability |
+| `--full` | Everything in `--fast`, plus [`bin/make-ci-minimum-supported-rust-version`](../../../bin/make-ci-minimum-supported-rust-version) and [`bin/test-coverage`](../../../bin/test-coverage) | `cargo-mutants` (`make test-mutants`), Criterion benchmarks (`make test-benchmarks`), `cargo-deny` (`security.yml`), CycloneDX SBOM, and macOS/Windows matrix runs in [`.github/workflows/ci.yml`](../../../.github/workflows/ci.yml) |
+
+## 5. Four-mirror pre-push deduplication
+
+`origin` pushes to four mirrors (`github.com`, `gitlab.com`, `codefloe.org`, and `codeberg.org`), so Git invokes [`.githooks/pre-push`](../../../.githooks/pre-push) four times per `git push origin main`. [`bin/install-hooks`](../../../bin/install-hooks) (`make install-hooks`) sets `core.hooksPath = .githooks`. On the first mirror push, the hook runs `bin/ci-local --$CI_PRE_PUSH_MODE` (default `smoke`; allowed values `smoke`, `changed`, `fast`, `full`, `off`) and records `mode=<mode>;refs=<sorted local_ref=local_oid>` in `$(git rev-parse --git-dir)/ci-local-pre-push.stamp`. Mirrors two through four match that stamp and skip re-running. `CI_PRE_PUSH_NO_CACHE=1` bypasses stamp lookup, and `CI_PRE_PUSH_DRY_RUN=1` prints the planned invocation without running or stamping. [`bin/test-ci-local`](../../../bin/test-ci-local) (`make test-ci-local`) verifies change selection, `--list`, docs-only zero-Cargo skips, and isolated four-mirror stamp deduplication.
+
+## 6. Measured timings (2026-12-19, Apple Silicon warm target)
+
+Measured with `/usr/bin/time -p` on Rust 1.100.1 (`cargo-nextest` 0.9.149):
+
+| Command | Real | User | Sys | Notes |
+|---|---|---|---|---|
+| Baseline `cargo test --locked --workspace --all-features` | 7.72s | 6.92s | 2.62s | Full workspace tests + doctests |
+| Baseline `cargo clippy --locked --workspace --all-targets --all-features -- -D warnings` | 5.23s | 4.02s | 1.54s | Full workspace all-targets/all-features lint |
+| `bin/ci-local --smoke` | 6.91s | 4.50s | 3.99s | Includes all 3 repo Python checks, `bin/test-ci-local`, `fmt`, workspace `clippy`, and 460 unit tests (0.295s in nextest) |
+| `CI_CHANGED_FILES=hl7-2-mllp/src/lib.rs bin/ci-local --changed` | 1.17s | 0.91s | 0.43s | Leaf-crate clippy + 42 unit tests (0.026s in nextest) |
+| `CI_CHANGED_FILES=README.md bin/ci-local --changed` | 0.61s | 0.39s | 0.20s | Docs/trademark checks only; 0 Cargo invocations |
+
+---
+
+HL7®, and FHIR® are the registered trademarks of Health Level Seven International and their use of these trademarks does not constitute an endorsement by HL7.

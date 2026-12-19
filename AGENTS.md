@@ -63,7 +63,16 @@ workspace root, each self-contained in its own `SKILL.md`:
 - `cargo build` / `cargo test` from the workspace root builds and tests
   every member in one pass. Use `-p <crate>` to scope to one.
 - Faster local runs, optional: `cargo nextest run` plus `cargo test --doc`
-  (nextest skips doctests). Config is `.config/nextest.toml`; retries are off.
+  (nextest skips doctests). Config is `.config/nextest.toml`; retries are off
+  across `default`, `ci`, and `smoke`.
+- Tiered local CI: run `bin/ci-local` (`--smoke` default, `--changed [BASE]`,
+  `--fast`, `--full`, `--list`, `--keep-going`) or `make smoke` / `make test-changed`
+  / `make ci-fast`. `bin/ci-changes` scopes `--changed` via reverse workspace
+  dependencies and skips Cargo entirely for docs/site-only diffs. Run
+  `bin/install-hooks` (`make install-hooks`) once per clone so `.githooks/pre-push`
+  runs `bin/ci-local` once across the four `origin` push mirrors using
+  `$(git rev-parse --git-dir)/ci-local-pre-push.stamp`. See
+  [`spec/tests/optimizations/index.md`](spec/tests/optimizations/index.md).
 - Each crate keeps its own edition, feature set, and dependency list. The
   one deliberate exception is `rust-version`, below — everything else
   stays per-crate; there is still no shared `[workspace.dependencies]`

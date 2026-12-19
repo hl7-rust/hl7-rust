@@ -18,6 +18,26 @@ The full release runbook — the inter-crate version-requirement check, the
 tag-and-sign step, and who may decide a release is warranted — is
 [`spec/release-process/index.md`](spec/release-process/index.md).
 
+## Unreleased
+
+### Added
+
+- **Testing and local CI optimizations** ([`spec/tests/optimizations/index.md`](spec/tests/optimizations/index.md)):
+  added `bin/ci-changes` (reverse-dependency crate selection across the
+  17 workspace members and zero-Cargo skip for docs/site-only edits),
+  `bin/ci-local` (`--smoke`, `--changed [BASE]`, `--fast`, `--full`,
+  `--list`, `--keep-going`, `CARGO_NEXTEST=0` fallback, and clean-room
+  wrapper sanitization unless `CI_KEEP_CACHE=1`), `bin/test-ci-local`,
+  `.githooks/pre-push` (4-mirror stamp deduplication with
+  `CI_PRE_PUSH_MODE`, `CI_PRE_PUSH_NO_CACHE`, and `CI_PRE_PUSH_DRY_RUN`),
+  `bin/install-hooks`, `[profile.smoke]` and explicit `retries = 0` in
+  `[profile.default]` in `.config/nextest.toml`, and `Makefile` targets
+  `smoke`, `test-changed`, `ci-fast`, `test-ci-local`, and `install-hooks`.
+  Default `--smoke` defers integration tests, doctests, `--all-features`,
+  `compare_fields`, rustdoc, website build, MSRV/N-1, coverage, mutation
+  testing, benchmarks, and hosted CI matrix/SBOM jobs to `--fast`,
+  `--full`, or `.github/workflows/ci.yml`.
+
 ## 2026-12-15, seventeenth release
 
 Patch releases for the twelve crates with source, CLI, documentation, or

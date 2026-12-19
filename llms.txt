@@ -49,6 +49,7 @@ endorsed by Health Level Seven International.
 - [spec/benchmark](spec/benchmark/index.md): how the published performance figures are measured
 - [spec/rust-msrv-n-minus-2](spec/rust-msrv-n-minus-2/index.md): the minimum supported Rust version policy
 - [spec/architecture-decisions](spec/architecture-decisions/index.md): architectural decisions (ADRs) behind zero-copy ER7, shared dictionaries, layered validation, opt-in Serde, and blocking MLLP
+- [spec/tests/optimizations](spec/tests/optimizations/index.md): tiered local CI, crate-scoped change selection, and 4-mirror pre-push deduplication
 - Each crate's own `spec/index.md` (linked from its `README.md`) is the single source of truth for that crate's behavior; where anything else disagrees with it, the spec wins
 
 ## Agent skills

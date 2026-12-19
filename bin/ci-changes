@@ -1,0 +1,291 @@
+#!/bin/sh
+# Classify changed files and compute impacted workspace crates via reverse
+# dependencies (`cargo metadata --no-deps --format-version=1`).
+#
+# Usage:
+#   bin/ci-changes [--verbose] [BASE]
+#   CI_CHANGED_FILES="path1\npath2" bin/ci-changes
+#
+# Outputs POSIX-shell key=value assignments:
+#   rust=true|false
+#   scope=none|crates|all
+#   crates='...'
+#   packages='...'
+#   docs=true|false
+#   trademarks=true|false
+#   crypto=true|false
+#   site=true|false
+#   ci=true|false
+#   files=N
+set -eu
+
+cd "$(dirname "$0")/.."
+
+verbose=0
+base=""
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --verbose|-v)
+      verbose=1
+      shift
+      ;;
+    --base)
+      if [ "$#" -lt 2 ]; then
+        echo "usage: $0 [--verbose] [--base REF | BASE]" >&2
+        exit 2
+      fi
+      base=$2
+      shift 2
+      ;;
+    -h|--help)
+      sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'
+      exit 0
+      ;;
+    -*)
+      echo "unknown option: $1" >&2
+      exit 2
+      ;;
+    *)
+      if [ -n "$base" ]; then
+        echo "unexpected extra argument: $1" >&2
+        exit 2
+      fi
+      base=$1
+      shift
+      ;;
+  esac
+done
+
+collect_git_changes() {
+  if [ -n "$base" ]; then
+    merge_base=$(git merge-base "$base" HEAD 2>/dev/null || printf '%s' "$base")
+    {
+      git diff --name-only "$merge_base"..HEAD
+      git diff --name-only
+      git diff --cached --name-only
+      git ls-files --others --exclude-standard
+    } | awk 'NF && !seen[$0]++'
+    return
+  fi
+
+  worktree=$(
+    {
+      git diff --name-only
+      git diff --cached --name-only
+      git ls-files --others --exclude-standard
+    } | awk 'NF && !seen[$0]++'
+  )
+  if [ -n "$worktree" ]; then
+    printf '%s\n' "$worktree"
+    return
+  fi
+
+  if upstream=$(git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' 2>/dev/null); then
+    up_oid=$(git rev-parse "$upstream")
+    head_oid=$(git rev-parse HEAD)
+    if [ "$up_oid" != "$head_oid" ]; then
+      merge_base=$(git merge-base "$upstream" HEAD 2>/dev/null || printf '%s' "$upstream")
+      git diff --name-only "$merge_base"..HEAD
+      return
+    fi
+  fi
+
+  if git rev-parse --verify -q HEAD~1 >/dev/null 2>&1; then
+    git diff --name-only HEAD~1..HEAD
+  else
+    git ls-files
+  fi
+}
+
+if [ "${CI_CHANGED_FILES+set}" = set ]; then
+  changed_files=$(printf '%s\n' "$CI_CHANGED_FILES" | awk 'NF && !seen[$0]++')
+else
+  changed_files=$(collect_git_changes)
+fi
+
+if [ "$verbose" -eq 1 ] && [ -n "$changed_files" ]; then
+  printf '%s\n' "$changed_files" | sed 's/^/# changed: /' >&2
+fi
+
+CI_CHANGES_LIST="$changed_files" python3 - <<'PY'
+import json
+import os
+import shlex
+import subprocess
+
+raw_files = os.environ.get("CI_CHANGES_LIST", "")
+files = [
+    line.strip().removeprefix("./")
+    for line in raw_files.splitlines()
+    if line.strip()
+]
+
+meta = json.loads(
+    subprocess.check_output(
+        ["cargo", "metadata", "--no-deps", "--format-version=1"],
+        text=True,
+    )
+)
+ws_root = os.path.realpath(meta["workspace_root"])
+ws_members = set(meta["workspace_members"])
+
+pkg_by_dir = {}
+ws_names = set()
+rev_deps = {}
+
+for pkg in meta["packages"]:
+    if pkg["id"] not in ws_members:
+        continue
+    name = pkg["name"]
+    ws_names.add(name)
+    rev_deps.setdefault(name, set())
+    manifest_dir = os.path.dirname(os.path.realpath(pkg["manifest_path"]))
+    rel_dir = os.path.relpath(manifest_dir, ws_root).replace("\\", "/")
+    pkg_by_dir[rel_dir] = name
+
+for pkg in meta["packages"]:
+    if pkg["id"] not in ws_members:
+        continue
+    name = pkg["name"]
+    for dep in pkg.get("dependencies", []):
+        dep_name = dep["name"]
+        if dep_name in ws_names:
+            rev_deps.setdefault(dep_name, set()).add(name)
+
+rust = False
+scope_all = False
+seed_crates = set()
+docs = False
+trademarks = False
+crypto = False
+site = False
+ci = False
+
+doc_only_in_crate = {
+    "README.md",
+    "AGENTS.md",
+    "CLAUDE.md",
+    "LICENSE.md",
+    "CHANGELOG.md",
+}
+
+for path in files:
+    parts = path.split("/", 1)
+    top = parts[0]
+    rest = parts[1] if len(parts) > 1 else ""
+
+    if path in ("Cargo.toml", "Cargo.lock", "rust-toolchain.toml", ".config/nextest.toml", ".cargo/mutants.toml"):
+        rust = True
+        scope_all = True
+        docs = True
+        trademarks = True
+        if path == "Cargo.lock":
+            crypto = True
+        continue
+
+    if path == "deny.toml":
+        docs = True
+        crypto = True
+        continue
+
+    if top == "hl7-rust.github.io":
+        site = True
+        docs = True
+        trademarks = True
+        if rest == "pnpm-lock.yaml":
+            crypto = True
+        continue
+
+    if top in pkg_by_dir:
+        crate = pkg_by_dir[top]
+        if rest.startswith("fuzz/"):
+            if path.endswith(".md"):
+                docs = True
+                trademarks = True
+            elif path.endswith((".rs", ".toml")):
+                trademarks = True
+            continue
+        if rest in doc_only_in_crate:
+            docs = True
+            trademarks = True
+            continue
+        rust = True
+        seed_crates.add(crate)
+        if path.endswith((".md", ".rs", ".toml", ".json", ".txt")):
+            docs = True
+            trademarks = True
+        if rest == "Cargo.toml":
+            crypto = True
+        continue
+
+    if top in ("bin", ".githooks", ".github") or path == "Makefile":
+        ci = True
+        if path == "bin/check-docs" or path.endswith((".md", ".yml", ".sh")):
+            docs = True
+        if path == "bin/check-trademarks":
+            trademarks = True
+        if path == "bin/check-crypto":
+            crypto = True
+        continue
+
+    if (
+        path.endswith(".md")
+        or top in ("spec", "hl7-skill", "hl7-rust-maintainer-skill", "LICENSES", "help")
+        or path in ("llms.txt", "llms.json", "CITATION.cff")
+    ):
+        docs = True
+        trademarks = True
+        if path == "spec/post-quantum-cryptography/inventory.md":
+            crypto = True
+        continue
+
+    docs = True
+    trademarks = True
+    crypto = True
+
+selected = set()
+if rust:
+    if scope_all:
+        selected = set(ws_names)
+    else:
+        stack = list(seed_crates)
+        while stack:
+            cur = stack.pop()
+            if cur in selected:
+                continue
+            selected.add(cur)
+            for parent in rev_deps.get(cur, ()):
+                if parent not in selected:
+                    stack.append(parent)
+        if selected == ws_names:
+            scope_all = True
+
+if not rust:
+    scope = "none"
+    crates_str = ""
+    packages_str = ""
+elif scope_all:
+    scope = "all"
+    sorted_crates = sorted(ws_names)
+    crates_str = " ".join(sorted_crates)
+    packages_str = "--workspace"
+else:
+    scope = "crates"
+    sorted_crates = sorted(selected)
+    crates_str = " ".join(sorted_crates)
+    packages_str = " ".join(f"-p {c}" for c in sorted_crates)
+
+def b(val):
+    return "true" if val else "false"
+
+print(f"rust={b(rust)}")
+print(f"scope={scope}")
+print(f"crates={shlex.quote(crates_str)}")
+print(f"packages={shlex.quote(packages_str)}")
+print(f"docs={b(docs)}")
+print(f"trademarks={b(trademarks)}")
+print(f"crypto={b(crypto)}")
+print(f"site={b(site)}")
+print(f"ci={b(ci)}")
+print(f"files={len(files)}")
+PY

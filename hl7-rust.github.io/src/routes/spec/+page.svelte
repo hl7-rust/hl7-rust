@@ -217,7 +217,7 @@
   <h2 id="workspace">The workspace's own specs</h2>
   <p>
     Several specs sit outside any crate, because what they state is true of the whole workspace
-    rather than of one member. Twenty-seven today. The spec is the normative version in every case; the
+    rather than of one member. Twenty-eight today. The spec is the normative version in every case; the
     entries below summarise them and link back.
   </p>
   <dl>
@@ -311,7 +311,7 @@
   </dl>
   <p>
     The ten above are about what the crates do (plus their architecture and the cryptography around
-    them). The seventeen below are about how this repository runs itself — its own practice, not the
+    them). The eighteen below are about how this repository runs itself — its own practice, not the
     code's behavior — but the same rule applies: the spec is the source of truth, and a root
     document that disagrees with one is the bug.
   </p>
@@ -371,6 +371,16 @@
     </dt>
     <dd>
       The weekly <code>cargo-mutants</code> gate, score tracking, and accepted equivalent mutants.
+    </dd>
+    <dt>
+      <a href={`${REPO}/blob/main/spec/tests/optimizations/index.md`}
+        ><code>spec/tests/optimizations/index.md</code></a
+      >
+    </dt>
+    <dd>
+      Tiered local CI (<code>bin/ci-local</code>), dependency-aware crate selection
+      (<code>bin/ci-changes</code>), 4-mirror <code>.githooks/pre-push</code> deduplication, and
+      <code>[profile.smoke]</code> in <code>.config/nextest.toml</code>.
     </dd>
     <dt>
       <a href={`${REPO}/blob/main/spec/serial-comma/index.md`}

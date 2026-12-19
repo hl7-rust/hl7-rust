@@ -1,0 +1,59 @@
+#!/bin/sh
+# Pre-push hook with 4-mirror deduplication for hl7-rust.
+#
+# Environment:
+#   CI_PRE_PUSH_MODE=smoke|changed|fast|full|off   (default: smoke)
+#   CI_PRE_PUSH_NO_CACHE=1                         Ignore any cached pass stamp
+#   CI_PRE_PUSH_DRY_RUN=1                          Print planned action without running or stamping
+set -eu
+
+mode=${CI_PRE_PUSH_MODE:-smoke}
+case "$mode" in
+  off)
+    exit 0
+    ;;
+  smoke|changed|fast|full)
+    ;;
+  *)
+    echo "[pre-push] invalid CI_PRE_PUSH_MODE='$mode' (expected smoke|changed|fast|full|off)" >&2
+    exit 2
+    ;;
+esac
+
+# Capture pushed refs from stdin (<local ref> <local oid> <remote ref> <remote oid>).
+refs=$(
+  awk '
+    NF >= 2 && $2 !~ /^0+$/ {
+      print $1 "=" $2
+    }
+  ' | LC_ALL=C sort -u | tr '\n' ',' | sed 's/,$//'
+)
+
+if [ -z "$refs" ]; then
+  exit 0
+fi
+
+repo_root=$(git rev-parse --show-toplevel)
+cd "$repo_root"
+git_dir=$(git rev-parse --git-dir)
+stamp_file="$git_dir/ci-local-pre-push.stamp"
+stamp_key="mode=$mode;refs=$refs"
+
+if [ "${CI_PRE_PUSH_NO_CACHE:-0}" != "1" ] && [ -f "$stamp_file" ]; then
+  cached_key=$(cat "$stamp_file" 2>/dev/null || true)
+  if [ "$cached_key" = "$stamp_key" ]; then
+    printf '[pre-push] stamp matched (%s); skipping duplicate mirror check.\n' "$mode"
+    exit 0
+  fi
+fi
+
+if [ "${CI_PRE_PUSH_DRY_RUN:-0}" = "1" ]; then
+  printf '[pre-push] dry-run: would run bin/ci-local --%s\n' "$mode"
+  exit 0
+fi
+
+bin/ci-local "--$mode"
+
+tmp_stamp="$stamp_file.tmp.$$"
+printf '%s\n' "$stamp_key" > "$tmp_stamp"
+mv "$tmp_stamp" "$stamp_file"

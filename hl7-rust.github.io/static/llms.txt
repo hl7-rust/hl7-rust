@@ -49,6 +49,7 @@ endorsed by Health Level Seven International.
 - [spec/benchmark](https://github.com/hl7-rust/hl7-rust/blob/main/spec/benchmark/index.md): how the published performance figures are measured
 - [spec/rust-msrv-n-minus-2](https://github.com/hl7-rust/hl7-rust/blob/main/spec/rust-msrv-n-minus-2/index.md): the minimum supported Rust version policy
 - [spec/architecture-decisions](https://github.com/hl7-rust/hl7-rust/blob/main/spec/architecture-decisions/index.md): architectural decisions (ADRs) behind zero-copy ER7, shared dictionaries, layered validation, opt-in Serde, and blocking MLLP
+- [spec/tests/optimizations](https://github.com/hl7-rust/hl7-rust/blob/main/spec/tests/optimizations/index.md): tiered local CI, crate-scoped change selection, and 4-mirror pre-push deduplication
 - [Specifications index](https://hl7-rust.github.io/spec/): every crate's own `spec/index.md`, the single source of truth for that crate's behavior — where anything else disagrees with it, the spec wins
 
 ## Agent skills

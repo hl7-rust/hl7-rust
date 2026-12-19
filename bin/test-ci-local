@@ -1,0 +1,217 @@
+#!/bin/sh
+# Tests for bin/ci-changes, bin/ci-local --list, docs-only zero-Cargo skip,
+# and isolated temp-repo 4-mirror .githooks/pre-push stamp deduplication.
+set -eu
+
+cd "$(dirname "$0")/.."
+repo_root=$PWD
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/hl7-test-ci-local.XXXXXX")
+cleanup() {
+  rm -rf "$tmpdir"
+}
+trap cleanup EXIT INT TERM
+
+fail() {
+  printf 'FAIL: %s\n' "$1" >&2
+  exit 1
+}
+
+assert_eq() {
+  got=$1
+  want=$2
+  label=$3
+  if [ "$got" != "$want" ]; then
+    fail "$label: got '$got', want '$want'"
+  fi
+}
+
+assert_contains() {
+  haystack=$1
+  needle=$2
+  label=$3
+  case "$haystack" in
+    *"$needle"*) ;;
+    *) fail "$label: expected output to contain '$needle'" ;;
+  esac
+}
+
+assert_not_contains() {
+  haystack=$1
+  needle=$2
+  label=$3
+  case "$haystack" in
+    *"$needle"*) fail "$label: did not expect output to contain '$needle'" ;;
+    *) ;;
+  esac
+}
+
+check_changes() {
+  files_arg=$1
+  want_rust=$2
+  want_scope=$3
+  want_crates=$4
+  want_docs=$5
+  want_site=$6
+  label=$7
+
+  out=$(CI_CHANGED_FILES="$files_arg" "$repo_root/bin/ci-changes")
+  rust="" scope="" crates="" docs="" site=""
+  eval "$out"
+  assert_eq "$rust" "$want_rust" "$label (rust)"
+  assert_eq "$scope" "$want_scope" "$label (scope)"
+  assert_eq "$crates" "$want_crates" "$label (crates)"
+  assert_eq "$docs" "$want_docs" "$label (docs)"
+  assert_eq "$site" "$want_site" "$label (site)"
+}
+
+echo "==> Testing bin/ci-changes"
+check_changes "hl7-2-mllp/src/lib.rs" "true" "crates" "hl7-2-mllp" "true" "false" "leaf hl7-2-mllp"
+check_changes "hl7-2-soap/src/lib.rs" "true" "crates" "hl7-2-soap" "true" "false" "leaf hl7-2-soap"
+check_changes "hl7-3-soap/src/lib.rs" "true" "crates" "hl7-3-soap" "true" "false" "leaf hl7-3-soap"
+check_changes "hl7/src/lib.rs" "true" "crates" "hl7" "true" "false" "leaf hl7"
+check_changes "serde-hl7/src/lib.rs" "true" "crates" "serde-hl7" "true" "false" "leaf serde-hl7"
+check_changes "serde-hl7-v2/src/lib.rs" "true" "crates" "serde-hl7 serde-hl7-v2" "true" "false" "serde-hl7-v2 + umbrella"
+check_changes "serde-hl7-v3/src/lib.rs" "true" "crates" "serde-hl7 serde-hl7-v3" "true" "false" "serde-hl7-v3 + umbrella"
+check_changes "hl7-2/src/lib.rs" "true" "crates" "hl7 hl7-2 hl7-2-derive hl7-2-from-er7-into-json hl7-2-from-er7-into-xml hl7-2-from-xsd-into-json-dictionary hl7-2-mllp serde-hl7 serde-hl7-v2" "true" "false" "foundation hl7-2"
+check_changes "hl7-3/src/lib.rs" "true" "crates" "hl7 hl7-3 hl7-3-derive serde-hl7 serde-hl7-v3" "true" "false" "foundation hl7-3"
+check_changes "hl7-2-xml-lite-helper/src/lib.rs" "true" "crates" "hl7 hl7-2-from-xml-into-er7 hl7-2-from-xsd-into-json-dictionary hl7-2-soap hl7-2-xml-lite-helper hl7-3 hl7-3-derive hl7-3-soap serde-hl7 serde-hl7-v3" "true" "false" "shared hl7-2-xml-lite-helper"
+check_changes "Cargo.toml" "true" "all" "hl7 hl7-2 hl7-2-derive hl7-2-from-er7-into-json hl7-2-from-er7-into-xml hl7-2-from-json-into-er7 hl7-2-from-xml-into-er7 hl7-2-from-xsd-into-json-dictionary hl7-2-mllp hl7-2-soap hl7-2-xml-lite-helper hl7-3 hl7-3-derive hl7-3-soap serde-hl7 serde-hl7-v2 serde-hl7-v3" "true" "false" "root Cargo.toml"
+check_changes "Cargo.lock" "true" "all" "hl7 hl7-2 hl7-2-derive hl7-2-from-er7-into-json hl7-2-from-er7-into-xml hl7-2-from-json-into-er7 hl7-2-from-xml-into-er7 hl7-2-from-xsd-into-json-dictionary hl7-2-mllp hl7-2-soap hl7-2-xml-lite-helper hl7-3 hl7-3-derive hl7-3-soap serde-hl7 serde-hl7-v2 serde-hl7-v3" "true" "false" "root Cargo.lock"
+check_changes ".config/nextest.toml" "true" "all" "hl7 hl7-2 hl7-2-derive hl7-2-from-er7-into-json hl7-2-from-er7-into-xml hl7-2-from-json-into-er7 hl7-2-from-xml-into-er7 hl7-2-from-xsd-into-json-dictionary hl7-2-mllp hl7-2-soap hl7-2-xml-lite-helper hl7-3 hl7-3-derive hl7-3-soap serde-hl7 serde-hl7-v2 serde-hl7-v3" "true" "false" ".config/nextest.toml"
+check_changes ".githooks/pre-push" "false" "none" "" "false" "false" ".githooks/pre-push"
+check_changes "README.md
+spec/tests/optimizations/index.md" "false" "none" "" "true" "false" "docs only"
+check_changes "hl7-rust.github.io/src/routes/spec/+page.svelte" "false" "none" "" "true" "true" "site only"
+check_changes "" "false" "none" "" "false" "false" "empty changes"
+
+echo "==> Testing bin/ci-local --list"
+smoke_plan=$("$repo_root/bin/ci-local" --list)
+assert_contains "$smoke_plan" "bin/check-docs" "smoke list docs"
+assert_contains "$smoke_plan" "bin/check-trademarks" "smoke list trademarks"
+assert_contains "$smoke_plan" "bin/check-crypto" "smoke list crypto"
+assert_contains "$smoke_plan" "bin/test-ci-local" "smoke list self-test"
+assert_contains "$smoke_plan" "cargo fmt --check" "smoke list fmt"
+assert_contains "$smoke_plan" "cargo clippy --locked --workspace -- -D warnings" "smoke list clippy"
+
+fallback_plan=$(CARGO_NEXTEST=0 "$repo_root/bin/ci-local" --list)
+assert_contains "$fallback_plan" "cargo test --locked --workspace --lib" "CARGO_NEXTEST=0 fallback"
+assert_not_contains "$fallback_plan" "cargo nextest" "CARGO_NEXTEST=0 omits nextest"
+
+fast_plan=$("$repo_root/bin/ci-local" --fast --list)
+assert_contains "$fast_plan" "--all-targets --all-features" "fast list clippy"
+assert_contains "$fast_plan" "compare_fields" "fast list compare_fields"
+assert_contains "$fast_plan" "cargo doc" "fast list rustdoc"
+
+full_plan=$("$repo_root/bin/ci-local" --full --list)
+assert_contains "$full_plan" "bin/make-ci-minimum-supported-rust-version" "full list msrv"
+assert_contains "$full_plan" "bin/test-coverage" "full list coverage"
+
+leaf_plan=$(CI_CHANGED_FILES="hl7-2-mllp/src/lib.rs" "$repo_root/bin/ci-local" --changed --list)
+assert_contains "$leaf_plan" "-p hl7-2-mllp" "changed leaf crate -p"
+assert_not_contains "$leaf_plan" "cargo clippy --locked --workspace" "changed leaf crate omits --workspace"
+
+docs_plan=$(CI_CHANGED_FILES="README.md" "$repo_root/bin/ci-local" --changed --list)
+assert_contains "$docs_plan" "bin/check-docs" "changed docs-only includes check-docs"
+assert_not_contains "$docs_plan" "[plan] cargo" "changed docs-only skips cargo"
+
+echo "==> Testing docs-only zero-Cargo skip execution"
+real_cargo=$(command -v cargo)
+mkdir -p "$tmpdir/shim"
+cat > "$tmpdir/shim/cargo" <<EOF
+#!/bin/sh
+if [ "\${1:-}" = "metadata" ]; then
+  exec "$real_cargo" "\$@"
+fi
+echo "ERROR: unexpected cargo invocation during docs-only check: cargo \$*" >&2
+exit 99
+EOF
+chmod +x "$tmpdir/shim/cargo"
+
+PATH="$tmpdir/shim:$PATH" CI_CHANGED_FILES="README.md" \
+  "$repo_root/bin/ci-local" --changed >/dev/null
+
+echo "==> Testing isolated 4-mirror .githooks/pre-push stamp deduplication"
+for n in 1 2 3 4; do
+  git init --bare -q "$tmpdir/m$n.git"
+done
+
+git init -q -b main "$tmpdir/work"
+(
+  cd "$tmpdir/work"
+  git config user.email "ci-test@example.com"
+  git config user.name "CI Test"
+  mkdir -p .githooks bin
+  cp "$repo_root/.githooks/pre-push" .githooks/pre-push
+  chmod +x .githooks/pre-push
+  git config core.hooksPath .githooks
+
+  cat > bin/ci-local <<EOF
+#!/bin/sh
+printf '%s\n' "\$*" >> "$tmpdir/runs.log"
+exit 0
+EOF
+  chmod +x bin/ci-local
+
+  git remote add origin "$tmpdir/m1.git"
+  git remote set-url --add --push origin "$tmpdir/m1.git"
+  git remote set-url --add --push origin "$tmpdir/m2.git"
+  git remote set-url --add --push origin "$tmpdir/m3.git"
+  git remote set-url --add --push origin "$tmpdir/m4.git"
+
+  printf 'hello\n' > README.md
+  git add README.md .githooks/pre-push bin/ci-local
+  git commit -q -m "Initial commit"
+  sha1=$(git rev-parse HEAD)
+
+  git push -q origin main
+  runs=$(wc -l < "$tmpdir/runs.log" | tr -d ' ')
+  assert_eq "$runs" "1" "4-mirror push runs ci-local once"
+  assert_eq "$(cat "$tmpdir/runs.log")" "--smoke" "default pre-push mode is smoke"
+
+  stamp_file="$(git rev-parse --git-dir)/ci-local-pre-push.stamp"
+  [ -f "$stamp_file" ] || fail "pre-push stamp file missing"
+  assert_eq "$(cat "$stamp_file")" "mode=smoke;refs=refs/heads/main=$sha1" "stamp contents"
+
+  for n in 1 2 3 4; do
+    mirror_sha=$(git --git-dir="$tmpdir/m$n.git" rev-parse refs/heads/main)
+    assert_eq "$mirror_sha" "$sha1" "mirror m$n received main"
+  done
+
+  # CI_PRE_PUSH_NO_CACHE=1 must bypass the existing stamp.
+  printf 'refs/heads/main %s refs/heads/main %s\n' "$sha1" "$sha1" \
+    | CI_PRE_PUSH_NO_CACHE=1 .githooks/pre-push origin "$tmpdir/m1.git"
+  runs=$(wc -l < "$tmpdir/runs.log" | tr -d ' ')
+  assert_eq "$runs" "2" "CI_PRE_PUSH_NO_CACHE=1 bypasses stamp"
+
+  # CI_PRE_PUSH_DRY_RUN=1 must neither run ci-local nor advance the stamp.
+  printf 'two\n' >> README.md
+  git add README.md
+  git commit -q -m "Second commit"
+  CI_PRE_PUSH_DRY_RUN=1 git push -q origin main
+  runs=$(wc -l < "$tmpdir/runs.log" | tr -d ' ')
+  assert_eq "$runs" "2" "CI_PRE_PUSH_DRY_RUN=1 skips ci-local"
+  assert_eq "$(cat "$stamp_file")" "mode=smoke;refs=refs/heads/main=$sha1" "dry-run leaves stamp unchanged"
+
+  # CI_PRE_PUSH_MODE=off skips ci-local completely.
+  printf 'three\n' >> README.md
+  git add README.md
+  git commit -q -m "Third commit"
+  CI_PRE_PUSH_MODE=off git push -q origin main
+  runs=$(wc -l < "$tmpdir/runs.log" | tr -d ' ')
+  assert_eq "$runs" "2" "CI_PRE_PUSH_MODE=off skips ci-local"
+
+  # CI_PRE_PUSH_MODE=fast runs once across 4 mirrors with --fast.
+  printf 'four\n' >> README.md
+  git add README.md
+  git commit -q -m "Fourth commit"
+  sha4=$(git rev-parse HEAD)
+  CI_PRE_PUSH_MODE=fast git push -q origin main
+  runs=$(wc -l < "$tmpdir/runs.log" | tr -d ' ')
+  assert_eq "$runs" "3" "CI_PRE_PUSH_MODE=fast runs once across 4 mirrors"
+  last_run=$(tail -n 1 "$tmpdir/runs.log")
+  assert_eq "$last_run" "--fast" "CI_PRE_PUSH_MODE=fast passes --fast"
+  assert_eq "$(cat "$stamp_file")" "mode=fast;refs=refs/heads/main=$sha4" "fast stamp recorded"
+)
+
+echo "ci-local self-test passed."

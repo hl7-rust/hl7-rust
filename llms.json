@@ -44,7 +44,8 @@
         { "title": "spec/post-quantum-cryptography/inventory", "url": "spec/post-quantum-cryptography/inventory.md", "description": "Where cryptography is used, and what a deployment must supply" },
         { "title": "spec/benchmark", "url": "spec/benchmark/index.md", "description": "How the published performance figures are measured" },
         { "title": "spec/rust-msrv-n-minus-2", "url": "spec/rust-msrv-n-minus-2/index.md", "description": "The minimum supported Rust version policy" },
-        { "title": "spec/architecture-decisions", "url": "spec/architecture-decisions/index.md", "description": "Architectural decisions (ADRs) behind zero-copy ER7, shared dictionaries, layered validation, opt-in Serde, and blocking MLLP" }
+        { "title": "spec/architecture-decisions", "url": "spec/architecture-decisions/index.md", "description": "Architectural decisions (ADRs) behind zero-copy ER7, shared dictionaries, layered validation, opt-in Serde, and blocking MLLP" },
+        { "title": "spec/tests/optimizations", "url": "spec/tests/optimizations/index.md", "description": "Tiered local CI, crate-scoped change selection, and 4-mirror pre-push deduplication" }
       ],
       "note": "Each crate's own spec/index.md (linked from its README.md) is the single source of truth for that crate's behavior; where anything else disagrees with it, the spec wins."
     },

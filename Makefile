@@ -33,6 +33,11 @@ GITHUB_PAGES_REMOTE := github-pages
 .PHONY: help publish website-remote github-pages github-pages-remote
 
 help:
+	@echo 'make smoke                               Run cheap-first fail-fast local CI smoke gate'
+	@echo 'make test-changed                        Run local CI only for changed crates/docs/site'
+	@echo 'make ci-fast                             Run full local clippy, nextest, doctests, rustdoc'
+	@echo 'make test-ci-local                       Run self-tests for local CI scripts and hooks'
+	@echo 'make install-hooks                       Configure git core.hooksPath to .githooks'
 	@echo 'make publish                             Push $(WEBSITE_PREFIX)/ to $(WEBSITE_URL), forced'
 	@echo 'make github-pages                        The same push, via git subtree push, not forced'
 	@echo 'make ci-minimum-supported-rust-version   Run workspace MSRV (1.98) and N-1 checks'
@@ -95,3 +100,20 @@ test-mutants:
 .PHONY: test-benchmarks
 test-benchmarks:
 	bin/test-benchmarks
+
+# Fast, tiered local CI and git-hook helpers (spec/tests/optimizations/index.md).
+.PHONY: smoke test-changed ci-fast test-ci-local install-hooks
+smoke:
+	bin/ci-local --smoke
+
+test-changed:
+	bin/ci-local --changed
+
+ci-fast:
+	bin/ci-local --fast
+
+test-ci-local:
+	bin/test-ci-local
+
+install-hooks:
+	bin/install-hooks
