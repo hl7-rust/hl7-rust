@@ -12,8 +12,8 @@ importers:
         specifier: ^0.13.1
         version: 0.13.1(svelte@5.60.2)
       '@lilydesignsystem/svelte-share-picker':
-        specifier: ^0.3.2
-        version: 0.3.2(@lilydesignsystem/svelte-headless@0.13.1(svelte@5.60.2))(svelte@5.60.2)
+        specifier: ^0.3.3
+        version: 0.3.3(@lilydesignsystem/svelte-headless@0.13.1(svelte@5.60.2))(svelte@5.60.2)
       '@lilydesignsystem/svelte-text-size-picker':
         specifier: ^0.3.2
         version: 0.3.2(@lilydesignsystem/svelte-headless@0.13.1(svelte@5.60.2))(svelte@5.60.2)
@@ -64,11 +64,12 @@ packages:
   '@lilydesignsystem/svelte-headless@0.13.1':
     resolution: {integrity: sha512-Ye3CIn6zAiFSFPlgxtwnYW6oud/nhDknL2SxusEsokMy6zusWFNc5TtMrtKkOhR7HwwvoXv7OlKQyoXMHONlTQ==}
     engines: {node: '>=26'}
+    deprecated: Known clinical safety defects (hazard log 4 to 7); upgrade to 0.17.0 or later.
     peerDependencies:
       svelte: ^5.0.0
 
-  '@lilydesignsystem/svelte-share-picker@0.3.2':
-    resolution: {integrity: sha512-GdFnr8TjLgqp5BTYX6YbKvt3vThYu6a/GJNu97zew3ZoxwV9h2VGNR18woTGZ3q53Wk20OuHTQ0JcqpE1DA5Mw==}
+  '@lilydesignsystem/svelte-share-picker@0.3.3':
+    resolution: {integrity: sha512-WJMAFwx6hXLo+2ouaLWEjp+sMWBDYcqMCvSNi04aOylhbjiXaG8Cg2Ym20e9+CZMd3DYBI6wvgesqHApyAMa9Q==}
     engines: {node: '>=26'}
     peerDependencies:
       '@lilydesignsystem/svelte-headless': '>=0.4.0 <1.0.0'
@@ -549,7 +550,7 @@ snapshots:
       aria-query: 5.3.2
       svelte: 5.60.2
 
-  '@lilydesignsystem/svelte-share-picker@0.3.2(@lilydesignsystem/svelte-headless@0.13.1(svelte@5.60.2))(svelte@5.60.2)':
+  '@lilydesignsystem/svelte-share-picker@0.3.3(@lilydesignsystem/svelte-headless@0.13.1(svelte@5.60.2))(svelte@5.60.2)':
     dependencies:
       '@lilydesignsystem/svelte-headless': 0.13.1(svelte@5.60.2)
       svelte: 5.60.2
