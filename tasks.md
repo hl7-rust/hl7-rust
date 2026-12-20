@@ -386,6 +386,23 @@ The audit's findings are fixed and released in the twelfth release. Left:
       plus the uncommitted audit fixes): 45 survivors cut to 11, all
       equivalent; score and list in `spec/mutation-testing/index.md`.
 
+### Eighteenth release (2026-12-20)
+
+- [x] Nine crates published in dependency order (`cargo publish --locked`) from
+      `2192bc6` after local gates (`13,018/13,018` coverage, MSRV `1.98`/`1.99`
+      and all nine fuzz checks, `make test-benchmarks`, literal
+      `rust-version = "1.98"` packaged manifests, dry run),
+      [CI](https://github.com/hl7-rust/hl7-rust/actions/runs/50597588047), and
+      [security](https://github.com/hl7-rust/hl7-rust/actions/runs/50597588062)
+      passed; versions in `CHANGELOG.md`.
+- [x] Pushed nine SSH-signed `<crate>-v<version>` tags (`2192bc6`) to GitHub,
+      GitLab, and CodeFloe (Codeberg still returns `Cannot find repository`).
+- [x] [GitHub Pages deployed](https://github.com/hl7-rust/hl7-rust.github.io/actions/runs/50602077128)
+      subtree `0f846c6` via `make github-pages`. Closed Dependabot PRs
+      `#39`–`#46`, cleared 10 notification threads, enabled vulnerability
+      alerts on both repos (`0` open alerts), and enabled private
+      vulnerability reporting on `hl7-rust.github.io`.
+
 ### Seventeenth release (2026-12-15)
 
 - [x] Twelve crates published in one `cargo publish --locked` run from

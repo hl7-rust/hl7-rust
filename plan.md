@@ -18,7 +18,7 @@ intended.
 ## Where the workspace stands (2026-12-20)
 
 All 17 crates are published to crates.io. The eighteenth release
-(`CHANGELOG.md`, 2026-12-20) prepares nine patch releases aligning `er7`
+(`CHANGELOG.md`, 2026-12-20) shipped nine patch releases (`2192bc6`) aligning `er7`
 `0.5.3`, `jiff` `1.1.1`, `hl7-2-xml-lite-helper` `0.2.3`, tiered local CI
 (`spec/tests/optimizations/`), `CODE_OF_CONDUCT.md` 3.0 harmonization, root
 `CLAUDE.md`, and website upgrades (Lily Design System 0.23, Schema.org
