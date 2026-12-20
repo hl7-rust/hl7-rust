@@ -8,20 +8,22 @@ settings where a wrong claim has clinical cost.
 
 Method: **specification-driven development.** Behavior is written down in the
 per-crate `spec/` directories before it is implemented, and repository-level
-policy lives in the workspace `spec/` (27 workspace specifications, including
+policy lives in the workspace `spec/` (28 workspace specifications, including
 [`spec/hl7-trademarks-fair-use/`](spec/hl7-trademarks-fair-use/index.md) and
 [`spec/phi/`](spec/phi/index.md)). Nothing in this file is a claim of what
 works — that is what the crates' specs and tests are for. Day-to-day execution
 items live in [`tasks.md`](tasks.md), where a `[x]` means verified, not
 intended.
 
-## Where the workspace stands (2026-12-15)
+## Where the workspace stands (2026-12-20)
 
-All 17 crates are published to crates.io. The seventeenth release
-(`CHANGELOG.md`, 2026-12-15) shipped twelve patch releases with XML
-dictionary reuse, `hl7-2-mllp` limit/checked-arithmetic alignment, full
-trademark checks (`--help`, all `.rs` doc comments, site routes, `llms.{txt,json}`),
-and ADRs/CI gate hardening after the sixteenth release (`hl7-2-from-er7-into-json` 0.9.1).
+All 17 crates are published to crates.io. The eighteenth release
+(`CHANGELOG.md`, 2026-12-20) prepares nine patch releases aligning `er7`
+`0.5.3`, `jiff` `1.1.1`, `hl7-2-xml-lite-helper` `0.2.3`, tiered local CI
+(`spec/tests/optimizations/`), `CODE_OF_CONDUCT.md` 3.0 harmonization, root
+`CLAUDE.md`, and website upgrades (Lily Design System 0.23, Schema.org
+JSON-LD, `security.txt` refreshed to `2027-12-20`, FAQ typo fix) after the
+seventeenth release (twelve patch releases, `3ac1a6e`, 2026-12-15).
 Fuzz targets exist in 9 of 17 crates (`spec/rust-fuzz/index.md`), and Criterion
 benches in 6. The root document set is nearly
 complete: GOVERNANCE, SECURITY, LICENSE, CONTRIBUTING, MAINTAINERS,
@@ -46,10 +48,10 @@ posture. Open items for each are in `tasks.md`.
 
 1. **Governance.** GOVERNANCE.md, MAINTAINERS.md, and RFC.md exist and are
    candid about the single-maintainer model. Conduct closed 2026-08-26:
-   root `CODE_OF_CONDUCT.md` (Contributor Covenant 2.1, adapted from
-   `fhir-rust`, plus a claim-accuracy clause this project takes as
-   seriously as harassment), with `CONTRIBUTING.md` §Conduct pointing to
-   it and carrying the reporting path. This paragraph said the opposite —
+   root `CODE_OF_CONDUCT.md` (Contributor Covenant 3.0, plus the
+   claim-accuracy clause this project takes as seriously as harassment,
+   single-maintainer escalation note, and trademark footer), with
+   `CONTRIBUTING.md` §Conduct pointing to it and carrying the reporting path. This paragraph said the opposite —
    "there is no `CODE_OF_CONDUCT.md`" — ever since, stale from before this
    file's own three comprehensive sweeps (all 2026-08-30, four days after
    the file it was contradicting existed); none of them caught it because

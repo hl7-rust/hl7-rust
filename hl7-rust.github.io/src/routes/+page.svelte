@@ -2,10 +2,45 @@
   import { Badge } from '@lilydesignsystem/svelte-headless';
   import CodeSample from '#lib/components/CodeSample.svelte';
   import LinkCards from '#lib/components/LinkCards.svelte';
-  import { CATEGORIES, CRATES, cratesIn, type CrateCategory } from '#lib/data/crates.js';
+  import { CATEGORIES, CRATES, REPO, crateBySlug, cratesIn, type CrateCategory } from '#lib/data/crates.js';
+  import { AUTHOR_ENTITY, LICENSE_URLS, SITE_URL, jsonLdScript } from '#lib/data/json-ld.js';
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
+
+  const homeSchema = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'WebSite',
+        '@id': `${SITE_URL}/#website`,
+        name: 'HL7® Rust',
+        url: `${SITE_URL}/`,
+        description:
+          'Documentation, guides, tutorials, examples, and crate reference for HL7® Rust.'
+      },
+      AUTHOR_ENTITY,
+      {
+        '@type': 'SoftwareSourceCode',
+        '@id': `${SITE_URL}/#workspace`,
+        name: 'hl7-rust',
+        codeRepository: REPO,
+        url: `${SITE_URL}/`,
+        programmingLanguage: 'Rust',
+        runtimePlatform: 'Rust 1.98+ (Edition 2024)',
+        version: crateBySlug('hl7').version,
+        license: [...LICENSE_URLS],
+        author: { '@id': AUTHOR_ENTITY['@id'] },
+        hasPart: CRATES.map((crate) => ({
+          '@type': 'SoftwareSourceCode',
+          name: crate.name,
+          version: crate.version,
+          description: crate.tagline,
+          url: `${SITE_URL}/crates/${crate.slug}/`
+        }))
+      }
+    ]
+  };
 
   const start = [
     {
@@ -117,6 +152,7 @@ serde-hl7                              Serde support, one module per
     name="description"
     content="HL7 Rust: parse, navigate, validate, modify, render, transport, convert, and serialize HL7 v2 and v3 messages in Rust. Documentation, guides, tutorials, examples, and a reference page for every crate."
   />
+  {@html jsonLdScript(homeSchema)}
 </svelte:head>
 
 <section class="site-hero">

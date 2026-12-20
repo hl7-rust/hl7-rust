@@ -84,7 +84,7 @@ export const CRATES: Crate[] = [
     summary:
       'Releases 2.1 through 2.9, in three modes that share one set of internals — generic for the vendor you have never seen, schema-based for the vendor whose format is not frozen, struct-based for the feed that does not change. Also a command-line tool. This is what everything else in the workspace builds on.',
     category: 'core',
-    version: '0.7.1',
+    version: '0.7.2',
     spec: true,
     binary: 'hl7-v2',
     features: [
@@ -121,7 +121,7 @@ export const CRATES: Crate[] = [
     summary:
       'The Minimal Lower Layer Protocol is three bytes of framing and nothing more. This crate is what people actually need on top of it: whole messages out of a chopped-up stream, an acknowledgement that names the message it answers, and a bound on what a broken peer can allocate.',
     category: 'transport',
-    version: '0.6.1',
+    version: '0.6.2',
     spec: true,
     features: [
       { name: 'ack', default: true, effect: 'Acknowledgement generation; pulls in `hl7-2`.' },
@@ -139,7 +139,7 @@ export const CRATES: Crate[] = [
     summary:
       'The other v2 transport — what an estate ends up with when messages have to cross a boundary that speaks HTTP, or when the far end was built by a team who had a WSDL and no socket. The envelope, faults that carry their HTTP status, payload carriage, WSDL, and response evaluation. No HTTP client and no HTTP server.',
     category: 'transport',
-    version: '0.3.1',
+    version: '0.3.2',
     spec: true,
     dependencies: ['hl7-2-xml-lite-helper'],
     related: ['hl7-2', 'hl7-2-mllp', 'hl7-3-soap']
@@ -152,7 +152,7 @@ export const CRATES: Crate[] = [
     summary:
       'For v3, SOAP is not the alternative transport — it is the transport. v3 was designed alongside SOAP/WS-*, and real deployments carry it that way. Same shape as its `hl7-2-soap` cousin, plus the real HL7 v3 acknowledgement (`MCCI_IN000002UV01`).',
     category: 'transport',
-    version: '0.4.1',
+    version: '0.4.2',
     spec: true,
     dependencies: ['hl7-2-xml-lite-helper'],
     related: ['hl7-3', 'hl7-2-soap']
@@ -165,7 +165,7 @@ export const CRATES: Crate[] = [
     summary:
       'Pipe-delimited ER7 into `urn:hl7-org:v2xml`, with components named after their HL7 v2.5 data types. Since 0.5.0 the tables and grammars come from the `hl7-2` dictionary, which is what lets `--dictionary` convert against a vendor’s own XML Schema instead of the bundled v2.5 release.',
     category: 'conversion',
-    version: '0.11.1',
+    version: '0.11.2',
     spec: true,
     binary: 'hl7-2-from-er7-into-xml',
     dependencies: ['er7', 'hl7-2'],
@@ -179,7 +179,7 @@ export const CRATES: Crate[] = [
     summary:
       'The inverse of the crate above, and it needs no HL7 v2.5 dictionary at all: every element name the forward crate writes already carries its own position as the number after the last dot, so reversal is a purely structural rebuild.',
     category: 'conversion',
-    version: '0.10.1',
+    version: '0.10.2',
     spec: true,
     binary: 'hl7-2-from-xml-into-er7',
     dependencies: ['er7', 'hl7-2-xml-lite-helper'],
@@ -193,7 +193,7 @@ export const CRATES: Crate[] = [
     summary:
       'There is no official "v2.json" to target, so this crate defines its own mapping — designed to preserve everything v2.xml preserves while using idiomatic JSON (real arrays, real `null`) instead of XML’s constructs. Same ER7 parser, same data-type tables, and same grammars as the XML sibling.',
     category: 'conversion',
-    version: '0.9.2',
+    version: '0.9.3',
     spec: true,
     binary: 'hl7-2-from-er7-into-json',
     dependencies: ['er7', 'hl7-2'],
@@ -207,7 +207,7 @@ export const CRATES: Crate[] = [
     summary:
       'The inverse of the JSON forward crate, on the same position-carries-the-name principle as the XML reverse crate, plus a minimal dependency-free JSON reader covering the full RFC 8259 grammar.',
     category: 'conversion',
-    version: '0.8.1',
+    version: '0.8.2',
     spec: true,
     binary: 'hl7-2-from-json-into-er7',
     dependencies: ['er7'],
@@ -247,7 +247,7 @@ export const CRATES: Crate[] = [
     summary:
       'HL7 publishes v2.xml as schemas; `hl7-2` reads a dictionary, because one dictionary format serves every release and every local dialect from one build. This crate is the bridge, and the dictionary it writes carries cardinality as well as data types — which is what lets schema mode emit a document that validates against the schemas it came from.',
     category: 'tooling',
-    version: '0.2.4',
+    version: '0.2.5',
     spec: true,
     binary: 'hl7-2-from-xsd-into-json-dictionary',
     dependencies: ['hl7-2-xml-lite-helper'],

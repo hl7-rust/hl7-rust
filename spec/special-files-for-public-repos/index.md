@@ -16,7 +16,7 @@ Special files that use top-level markdown:
 - AI_STATEMENT.md (use this as template: https://github.com/rubentalstra/FerroEHR/blob/develop/AI_STATEMENT.md)
 - GOVERNANCE.md how decisions are made, what binds them, how to disagree, how to become a maintainer
 - SECURITY.md how to report a vulnerability, what is in scope, response windows, known open issues
-- CODE_OF_CONDUCT.md Contributor Covenant 2.1, plus this project's claim-accuracy clause
+- CODE_OF_CONDUCT.md Contributor Covenant 3.0, plus this project's claim-accuracy clause
 - PHI.md what the software does and does not do with patient data, in plain language
 - RFC.md the open questions this project wants answered, and what feedback helps
 - TRADEMARKS.md the consolidated trademark position: verbatim notice, mark-by-mark table, what is and is not claimed

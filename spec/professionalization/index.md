@@ -44,7 +44,7 @@ and [`tasks.md`](../../tasks.md); this file holds the rules.
    reader who is a privacy officer, not a Rust programmer. It never claims
    compliance or certification.
 7. **Conduct has a document and a path.** `CODE_OF_CONDUCT.md` at the root
-   (Contributor Covenant 2.1 plus this family's claim-accuracy clause:
+   (Contributor Covenant 3.0 plus this family's claim-accuracy clause:
    overstating what the software does is a conduct matter, not only a bug).
 8. **Harmonization runs through the family.** The sibling repositories
    (`hl7-rust`, `er7-rust`, `fhir-rust`, `snomed-rust`, `openehr-rust`)
@@ -109,8 +109,9 @@ Assessed 2026-08-26, rule by rule, with evidence paths. Open items cite the
 6. **Met.** `PHI.md` at the root, 2026-08-26, fronting
    [`spec/phi/index.md`](../phi/index.md); it claims no compliance or
    certification.
-7. **Met.** `CODE_OF_CONDUCT.md` at the root, 2026-08-26, with the
-   claim-accuracy clause and the reporting path in CONTRIBUTING.md §Conduct.
+7. **Met.** `CODE_OF_CONDUCT.md` at the root, Contributor Covenant 3.0
+   with the claim-accuracy clause and the reporting path in
+   CONTRIBUTING.md §Conduct.
 8. **Ongoing.** This file is itself an instance: adapted from the family's
    canonical template. The special-files list (rule 2) was re-synced
    2026-08-26 and is no longer a known divergence.

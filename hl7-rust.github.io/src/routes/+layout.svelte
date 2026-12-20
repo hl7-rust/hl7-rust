@@ -237,9 +237,19 @@
     line-height: 1;
   }
 
-  /* The popup lists: without positioning every one renders in normal flow
-     and shoves the page down when it opens (each package's own README
-     names this as the one thing every consumer has to supply). */
+  /* The tooltips and popup lists: without positioning every one renders in
+     normal flow and shifts the flex bar buttons on hover/open (reported in
+     @lilydesignsystem/svelte-text-size-picker 0.4.1). */
+  :global(.site-controls .theme-picker-tooltip),
+  :global(.site-controls .text-size-picker-tooltip),
+  :global(.site-controls .share-picker-tooltip) {
+    position: absolute;
+    z-index: 20;
+    top: calc(100% + 0.25rem);
+    right: 0;
+    white-space: nowrap;
+  }
+
   :global(.site-controls .theme-picker-list),
   :global(.site-controls .text-size-picker-list),
   :global(.site-controls .share-picker-list) {

@@ -1,6 +1,7 @@
 <script lang="ts">
   import DocPage from '#lib/components/DocPage.svelte';
   import CodeSample from '#lib/components/CodeSample.svelte';
+  import { jsonLdScript } from '#lib/data/json-ld.js';
 
   const contents = [
     { id: 'choosing', label: 'Choosing' },
@@ -11,6 +12,109 @@
     { id: 'project', label: 'The project itself' }
   ];
 
+  const faqSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: [
+      {
+        '@type': 'Question',
+        name: 'Which crate should I depend on?',
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: 'Depend on hl7 and use hl7::v2 (a thin re-export of hl7-2), or depend on hl7-2 directly if you want one standard with no umbrella indirection.'
+        }
+      },
+      {
+        '@type': 'Question',
+        name: 'Do I have to take all seventeen crates?',
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: 'No. Each crate is a layer you can stop at. Most integrations use one or two crates, or a single conversion binary.'
+        }
+      },
+      {
+        '@type': 'Question',
+        name: 'Is there an async API?',
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: 'No. The parsing crates are synchronous and CPU-bound, and hl7-2-mllp IoTransport wraps any Read + Write stream so you can compose your own async runtime.'
+        }
+      },
+      {
+        '@type': 'Question',
+        name: 'Which HL7 releases are supported?',
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: 'All fourteen published HL7 v2 releases from 2.1 through 2.9, using v2.5 as the complete base dictionary and modeling the other releases as deltas.'
+        }
+      },
+      {
+        '@type': 'Question',
+        name: 'My message has a Z-segment. Will it parse?',
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: 'Yes, without warnings. Z-segments parse and read positionally until you supply a JSON dictionary that names their fields.'
+        }
+      },
+      {
+        '@type': 'Question',
+        name: 'How do I tell an explicit HL7 null from an empty field?',
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: 'Read the node from message.tree() rather than get(). Explicit null ("") is tracked distinctly from an absent field in the tree and value layer.'
+        }
+      },
+      {
+        '@type': 'Question',
+        name: 'Why is every JSON value a string in hl7-2-from-er7-into-json?',
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: 'HL7 numeric text carries leading zeros, explicit signs, and trailing precision that a JSON number would destroy.'
+        }
+      },
+      {
+        '@type': 'Question',
+        name: 'I want the message as JSON for Serde. Is that hl7-2-from-er7-into-json?',
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: 'Use serde-hl7-v2 (or serde-hl7) for Rust values flowing through Serde. hl7-2-from-er7-into-json defines a fixed typed JSON document shape for cross-language conversion.'
+        }
+      },
+      {
+        '@type': 'Question',
+        name: 'Is the HL7® FHIR® standard supported?',
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: 'Not yet. The umbrella crate leaves hl7::fhir free for future support. HL7 v3 is currently a foundation covering the RIM backbone classes, core data types, and the three-level message envelope.'
+        }
+      },
+      {
+        '@type': 'Question',
+        name: 'Does the MLLP crate do TLS?',
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: 'No. IoTransport wraps any caller-supplied Read + Write stream, so you compose TLS outside the crate with your approved TLS stack.'
+        }
+      },
+      {
+        '@type': 'Question',
+        name: 'What is the minimum Rust version?',
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: 'Current stable minus two releases (currently Rust 1.98), pinned once in the root Cargo.toml and inherited by every workspace member.'
+        }
+      },
+      {
+        '@type': 'Question',
+        name: 'Why seven licenses?',
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: 'Every crate is multi-licensed under MIT OR Apache-2.0 OR BSD-3-Clause OR GPL-2.0-only OR GPL-3.0-only OR OGL-UK-3.0 OR CC-BY-SA-4.0 so adopters can choose the one already cleared by their organization.'
+        }
+      }
+    ]
+  };
+
   const nullCheck = `// get returns the text at a path, and an explicit null and an empty
 // field both come back as an empty string. When the difference matters,
 // read the node from the tree instead of the value from the path.
@@ -19,6 +123,10 @@ let node = message.tree().find("PID.2");`;
   const forceVersion = `let options = hl7_2::Options::new().with_version(hl7_2::Version::V2_5);
 let message = hl7_2::parse_with_options(text, &options)?;`;
 </script>
+
+<svelte:head>
+  {@html jsonLdScript(faqSchema)}
+</svelte:head>
 
 <DocPage
   lede="The questions that come up before the first line of code, and a few that come up on the second day."
@@ -50,7 +158,7 @@ let message = hl7_2::parse_with_options(text, &options)?;`;
 
   <h3>Is there an async API?</h3>
   <p>
-    No. The parsing crates are synjiffus and CPU-bound, and
+    No. The parsing crates are synchronous and CPU-bound, and
     <a href="/crates/hl7-2-mllp/"><code>hl7-2-mllp</code></a>'s
     <code>IoTransport</code> works over any <code>Read</code> + <code>Write</code>. Wrapping the
     transport for an async runtime is left to you rather than being baked in, so the crate does not

@@ -1,6 +1,6 @@
 [package]
 name = "hl7-3-soap"
-version = "0.4.1"
+version = "0.4.2"
 authors = ["Joel Parker Henderson <joel@joelparkerhenderson.com>"]
 edition = "2024"
 rust-version.workspace = true
@@ -26,7 +26,7 @@ include = [
 # hl7-3 — a SOAP envelope is XML, and reading one requires no RIM
 # knowledge beyond the names of a few elements. See spec/index.md §1.
 [dependencies]
-hl7-2-xml-lite-helper = { version = "0.2.2", path = "../hl7-2-xml-lite-helper" }
+hl7-2-xml-lite-helper = { version = "0.2.3", path = "../hl7-2-xml-lite-helper" }
 
 # RCA-ENF-1: the workspace's checked-arithmetic lint set (root Cargo.toml).
 [lints]

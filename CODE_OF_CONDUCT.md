@@ -42,11 +42,27 @@ We agree to restrict the following behaviors in our community. Instances, threat
 4. **Irresponsible communication.** Failing to responsibly present content which includes, links or describes any other restricted behaviors.
 
 
+## One Addition Specific to This Project
+
+**Do not overstate what the software does.** These crates parse clinical
+messages, and the failure mode this project guards against hardest is a
+confident claim that nothing substantiates — the specs under `spec/` and each
+crate's `spec/index.md` exist precisely so that every claim can be checked
+rather than believed. Asserting in an issue, a pull request, a review, or a
+public post that a crate does something it has not been shown to do is treated
+here as a conduct problem as well as a technical one, because someone running a
+live clinical interface may act on it.
+
+Correcting such a claim — including one made by a maintainer — is welcome, and
+is not a hostile act. Say what you did not verify; that rule applies to
+everyone, the maintainer included.
+
+
 ## Reporting an Issue
 
 Tensions can occur between community members even when they are trying their best to collaborate. Not every conflict represents a code of conduct violation, and this Code of Conduct reinforces encouraged behaviors and norms that can help avoid conflicts and minimize harm.
 
-When an incident does occur, it is important to report it promptly. To report a possible violation, contact the maintainers privately through GitHub: use this repository's private reporting feature if it is enabled, or message a maintainer directly from their GitHub profile.
+When an incident does occur, it is important to report it promptly. To report a possible violation, contact the maintainer privately by email at <joel@joelparkerhenderson.com>, or use this repository's private reporting feature where enabled. Note that this project has a single maintainer ([`MAINTAINERS.md`](MAINTAINERS.md)); if your report concerns that person, there is no internal escalation path, and that limitation is stated here rather than hidden.
 
 Community Moderators take reports of violations seriously and will make every effort to respond in a timely manner. They will investigate all reports of code of conduct violations, reviewing messages, logs, and recordings, or interviewing witnesses and other participants. Community Moderators will keep investigation and enforcement actions as transparent as possible while prioritizing safety and confidentiality. In order to honor these values, enforcement actions are carried out in private with the involved parties, but communicating to the whole community may be part of a mutually agreed upon resolution.
 
@@ -79,6 +95,8 @@ This enforcement ladder is intended as a guideline. It does not limit the abilit
 
 This Code of Conduct applies within all community spaces, and also applies when an individual is officially representing the community in public or other spaces. Examples of representing our community include using an official email address, posting via an official social media account, or acting as an appointed representative at an online or offline event.
 
+Where participation happens in someone else's space — notably HL7® International's own forums, working groups, and chat — that community's own code of conduct and intellectual-property rules govern, and this one does not override them.
+
 
 ## Attribution
 
@@ -87,4 +105,8 @@ This Code of Conduct is adapted from the Contributor Covenant, version 3.0, perm
 Contributor Covenant is stewarded by the Organization for Ethical Source and licensed under CC BY-SA 4.0. To view a copy of this license, visit [https://creativecommons.org/licenses/by-sa/4.0/](https://creativecommons.org/licenses/by-sa/4.0/)
 
 For answers to common questions about Contributor Covenant, see the FAQ at [https://www.contributor-covenant.org/faq](https://www.contributor-covenant.org/faq). Translations are provided at [https://www.contributor-covenant.org/translations](https://www.contributor-covenant.org/translations). Additional enforcement and community guideline resources can be found at [https://www.contributor-covenant.org/resources](https://www.contributor-covenant.org/resources). The enforcement ladder was inspired by the work of [Mozilla’s code of conduct team](https://github.com/mozilla/inclusion).
+
+---
+
+HL7®, and FHIR® are the registered trademarks of Health Level Seven International and their use of these trademarks does not constitute an endorsement by HL7.
 

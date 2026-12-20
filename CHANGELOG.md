@@ -18,7 +18,25 @@ The full release runbook — the inter-crate version-requirement check, the
 tag-and-sign step, and who may decide a release is warranted — is
 [`spec/release-process/index.md`](spec/release-process/index.md).
 
-## Unreleased
+## 2026-12-20, eighteenth release
+
+Patch releases for the nine crates with dependency updates or local CI /
+packaging updates since the seventeenth release (the remaining eight
+crates — `hl7`, `hl7-3`, `hl7-2-derive`, `hl7-3-derive`,
+`hl7-2-xml-lite-helper`, `serde-hl7`, `serde-hl7-v2`, and `serde-hl7-v3`
+— are unchanged).
+
+| Crate | Version |
+|---|---|
+| `hl7-2` | 0.7.2 |
+| `hl7-2-mllp` | 0.6.2 |
+| `hl7-2-soap` | 0.3.2 |
+| `hl7-3-soap` | 0.4.2 |
+| `hl7-2-from-er7-into-json` | 0.9.3 |
+| `hl7-2-from-er7-into-xml` | 0.11.2 |
+| `hl7-2-from-json-into-er7` | 0.8.2 |
+| `hl7-2-from-xml-into-er7` | 0.10.2 |
+| `hl7-2-from-xsd-into-json-dictionary` | 0.2.5 |
 
 ### Added
 
@@ -37,6 +55,52 @@ tag-and-sign step, and who may decide a release is warranted — is
   `compare_fields`, rustdoc, website build, MSRV/N-1, coverage, mutation
   testing, benchmarks, and hosted CI matrix/SBOM jobs to `--fast`,
   `--full`, or `.github/workflows/ci.yml`.
+- **Root `CLAUDE.md`** pointing to `AGENTS.md`, `spec/`, and both Agent
+  Skills, matching the seventeen crate-level `CLAUDE.md` pointers.
+- **Website Schema.org JSON-LD** (`hl7-rust.github.io`): added
+  `src/lib/data/json-ld.ts` and structured `WebSite` / `Person` /
+  `SoftwareSourceCode` / `FAQPage` markup on the home page, crate pages,
+  and `/help/faq/`.
+
+### Changed
+
+- **Dependencies and lockfiles**: raised `er7` to `0.5.3` across `hl7-2`,
+  all four ER7 converters, and their two fuzz workspaces (picking up
+  `split_messages` / `read_messages` bare-`MSH` field-separator
+  retirement); raised `jiff` to `1.1.1` in `hl7-2-mllp`; raised
+  `hl7-2-xml-lite-helper` to `0.2.3` in `hl7-2-soap`, `hl7-3-soap`, and
+  `hl7-2-from-xsd-into-json-dictionary`; aligned `hl7-2-derive` (`0.3.1`)
+  and `hl7-2` (`0.7.1`) pins in `Cargo.toml`; updated `Cargo.lock`
+  (`serde` `1.0.230`, `rand` `0.10.5`, `cc` `1.14.0`, `autocfg` `1.5.2`,
+  `cpufeatures` `0.3.2`, `find-msvc-tools` `0.1.18`) and all nine fuzz
+  lockfiles.
+- **Website (`hl7-rust.github.io`)**: upgraded
+  `@lilydesignsystem/svelte-headless` (`0.23.0`),
+  `@lilydesignsystem/svelte-share-picker` (`0.3.3`),
+  `@lilydesignsystem/svelte-text-size-picker` (`0.4.1`),
+  `@lilydesignsystem/svelte-theme-picker` (`0.6.1`), `@sveltejs/kit`
+  (`3.5.3`), `svelte` (`5.61.1`), `svelte-check` (`4.8.1`), and `vite`
+  (`8.4.4`); kept `typescript` at `6.0.3` because `svelte-check` 4.8.1's
+  TypeScript 7 support is experimental and requires an extra
+  `@sveltejs/ts-content-mapper` package. Synced `static/lily-light.css`
+  and `static/lily-dark.css` with Lily Design System and added
+  out-of-flow tooltip positioning in `+layout.svelte`. Refreshed
+  `static/.well-known/security.txt` expiry to `2027-12-20`.
+- **Governance and doc harmonization**: kept Contributor Covenant 3.0 in
+  `CODE_OF_CONDUCT.md` while restoring the project-specific
+  claim-accuracy clause, private reporting email, single-maintainer
+  escalation note, HL7® spaces scope note, and trademark disclaimer;
+  updated `spec/professionalization/index.md`,
+  `spec/special-files-for-public-repos/index.md`, `CONTRIBUTING.md`,
+  `GOVERNANCE.md`, `spec/release-process/index.md`,
+  `hl7-rust-maintainer-skill/SKILL.md`, `plan.md`, and `tasks.md`.
+
+### Fixed
+
+- **Website text accuracy**: corrected `"synjiffus"` to `"synchronous"`
+  in `hl7-rust.github.io/src/routes/help/faq/+page.svelte` and updated
+  stale "seventh release / 0.1.0" Serde version prose in
+  `hl7-rust.github.io/src/routes/docs/versions/+page.svelte`.
 
 ## 2026-12-15, seventeenth release
 

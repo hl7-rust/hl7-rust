@@ -17,13 +17,32 @@
     specUrl,
     type Crate
   } from '#lib/data/crates.js';
+  import { AUTHOR_ENTITY, LICENSE_URLS, SITE_URL, jsonLdScript } from '#lib/data/json-ld.js';
 
   let { crate }: { crate: Crate } = $props();
 
   const spec = $derived(specUrl(crate));
   /** Dependencies that are themselves in this workspace get an internal link. */
   const internal = new Set(CRATES.map((candidate) => candidate.name));
+  const crateSchema = $derived({
+    '@context': 'https://schema.org',
+    '@type': 'SoftwareSourceCode',
+    name: crate.name,
+    version: crate.version,
+    description: crate.tagline,
+    url: `${SITE_URL}/crates/${crate.slug}/`,
+    codeRepository: repoUrl(crate),
+    downloadUrl: cratesIoUrl(crate),
+    programmingLanguage: 'Rust',
+    license: [...LICENSE_URLS],
+    author: AUTHOR_ENTITY,
+    isPartOf: { '@id': `${SITE_URL}/#workspace` }
+  });
 </script>
+
+<svelte:head>
+  {@html jsonLdScript(crateSchema)}
+</svelte:head>
 
 <div class="crate-meta">
   <p class="crate-meta-badges">

@@ -1,6 +1,6 @@
 [package]
 name = "hl7-2-from-er7-into-json"
-version = "0.9.2"
+version = "0.9.3"
 authors = ["Joel Parker Henderson <joel@joelparkerhenderson.com>"]
 edition = "2024"
 rust-version.workspace = true
@@ -13,13 +13,13 @@ categories = ["parser-implementations", "command-line-utilities"]
 [dependencies]
 # The ER7 encoding layer: parsing, escape sequences, and writing back out;
 # matches hl7-2's er7 version so Segment and Separators types align cleanly.
-er7 = "0.5.1"
+er7 = "0.5.3"
 # The HL7 v2 dictionary: data types, segment field tables, message
 # structures, and the matcher that groups segments. Previously this crate
 # carried its own copies of the v2.5 tables; now it reads them from the
 # dictionary, matching hl7-2-from-er7-into-xml and letting callers supply a
 # vendor dialect instead of the bundled release — see spec/index.md §2.
-hl7-2 = { version = "0.7.0", path = "../hl7-2", default-features = false }
+hl7-2 = { version = "0.7.1", path = "../hl7-2", default-features = false }
 
 # Criterion is a development dependency only: it is compiled for
 # `cargo bench` and never linked into the library or the binary, so the

@@ -85,7 +85,10 @@ description: Technical, implementation-level guidance for maintainers
   <h2 id="checklist">The checklist it exists to save you from forgetting</h2>
   <CodeSample language="sh" code={checks} />
   <p>
-    For site changes, also run <code>pnpm run check</code> and
+    For faster iterative checks during development, the workspace also provides
+    <code>bin/ci-local</code> (<code>make smoke</code>, <code>make test-changed</code>,
+    <code>make ci-fast</code>, and <code>make install-hooks</code> for four-mirror pre-push
+    deduplication). For site changes, also run <code>pnpm run check</code> and
     <code>pnpm run build</code> in <code>hl7-rust.github.io/</code>.
     CI also runs interoperability tests on macOS and Windows and generates
     a CycloneDX software bill of materials for each crate.

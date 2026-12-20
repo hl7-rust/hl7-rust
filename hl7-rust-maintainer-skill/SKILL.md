@@ -128,8 +128,12 @@ pnpm run build   # vite build
 The nine local checks above (plus the site pair when relevant) map to
 seven of `.github/workflows/ci.yml`'s nine jobs: `checks` covers fmt,
 clippy, test, and rustdoc in one job; `coverage`, `msrv`, `trademarks`,
-`docs`, and `crypto` each match one local check; `site` matches the site pair. The
-other two CI jobs — `interoperability` (cross-platform macOS/Windows
+`docs`, and `crypto` each match one local check; `site` matches the site pair.
+For faster local loops, use `bin/ci-local` (`--smoke` default via `make smoke`,
+`--changed [BASE]` via `make test-changed`, `--fast` via `make ci-fast`,
+`--full`) backed by `bin/ci-changes` and the four-mirror pre-push hook
+(`make install-hooks`; see [`spec/tests/optimizations/index.md`](../spec/tests/optimizations/index.md)).
+The other two CI jobs — `interoperability` (cross-platform macOS/Windows
 regressions) and `sbom` (CycloneDX SBOM via `cargo-cyclonedx`) — run in
 CI rather than as a per-PR local step.
 
@@ -243,7 +247,7 @@ before adding a dependency.
 
 ## Make targets and bin scripts
 
-`make test-coverage` (`bin/test-coverage`), `make test-mutants` (`bin/test-mutants`, cargo-mutants; weekly/on-demand `.github/workflows/mutation.yml`), `make test-benchmarks`, `make ci-minimum-supported-rust-version`, and `make website-remote` / `make github-pages-remote` (publish aliases `publish`, `github-pages`). Toolchain pinned in `rust-toolchain.toml` (1.100.1); workspace `rust-version = "1.98"`. Workspace `[workspace.lints]` enforce checked arithmetic (spec/rust-checked-arithmetic), and all 17 members inherit them via `[lints] workspace = true`. Open work: `plan.md`, `tasks.md` (older items in `tasks-archive*.md`). Other policy specs under `spec/`: architecture-decisions, release-process, trusted-publishing, mutation-testing, rust-fuzz, threat-model, phi, schema-data-provenance, docs-budget-and-links, agent-skills.
+`make smoke` (`bin/ci-local --smoke`), `make test-changed` (`bin/ci-local --changed`), `make ci-fast` (`bin/ci-local --fast`), `make test-ci-local` (`bin/test-ci-local`), `make install-hooks` (`bin/install-hooks`), `make test-coverage` (`bin/test-coverage`), `make test-mutants` (`bin/test-mutants`, cargo-mutants; weekly/on-demand `.github/workflows/mutation.yml`), `make test-benchmarks`, `make ci-minimum-supported-rust-version`, and `make website-remote` / `make github-pages-remote` (publish aliases `publish`, `github-pages`). Toolchain pinned in `rust-toolchain.toml` (1.100.1); workspace `rust-version = "1.98"`. Workspace `[workspace.lints]` enforce checked arithmetic (spec/rust-checked-arithmetic), and all 17 members inherit them via `[lints] workspace = true`. Open work: `plan.md`, `tasks.md` (older items in `tasks-archive*.md`). Other policy specs under `spec/`: architecture-decisions, release-process, trusted-publishing, mutation-testing, rust-fuzz, threat-model, phi, schema-data-provenance, docs-budget-and-links, agent-skills, tests/optimizations.
 
 ## Where the rest of the detail lives
 

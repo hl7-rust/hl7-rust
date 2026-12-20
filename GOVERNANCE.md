@@ -151,7 +151,7 @@ settleable by reading. A claim that a decision is *unwise* is not settleable
 that way, and the maintainer decides, in public, with reasons.
 
 If a decision is one you cannot live with, the licence is seven-way and the
-history is public and mirrored on three hosts. A fork is a legitimate
+history is public and mirrored across four code forges. A fork is a legitimate
 outcome and not a hostile one; the specs exist substantially so that a fork
 is maintainable by someone who never spoke to the author.
 

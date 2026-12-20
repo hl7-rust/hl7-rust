@@ -1,6 +1,40 @@
 # Tasks archive, December 2026
 
-Completed entries moved verbatim out of [`tasks.md`](tasks.md) on 2026-12-04, 2026-12-07, 2026-12-10, and 2026-12-15 to keep it inside its size budget. Earlier entries are in [`tasks-archive.md`](tasks-archive.md) and [`tasks-archive-2026-11.md`](tasks-archive-2026-11.md).
+Completed entries moved verbatim out of [`tasks.md`](tasks.md) on 2026-12-04, 2026-12-07, 2026-12-10, 2026-12-15, and 2026-12-20 to keep it inside its size budget. Earlier entries are in [`tasks-archive.md`](tasks-archive.md) and [`tasks-archive-2026-11.md`](tasks-archive-2026-11.md).
+
+### Fourteenth release (2026-12-06)
+
+- [x] Seven crates published from commit `d1a1813` (CI and security green on
+      `main`), at the maintainer's direction; versions in `CHANGELOG.md`.
+      Dry run and manifest check passed first. Seven signed tags pushed to all
+      four forges.
+- [x] Privacy review of `6d8b4cd` (13 more v2.5 segments) approved by the
+      maintainer, 2026-12-05; it covers that commit only.
+- [x] crates.io rate-limited the sixth upload (429). The retry of
+      `serde-hl7-v2` and `serde-hl7` then hit the two-day
+      `global-min-publish-age` on `hl7-2` 0.6.0. The maintainer approved
+      "hl7-2 0.6.0" for those two commands only, with `--locked`; the cargo
+      config is unchanged.
+- [x] Yank of the 143 superseded versions: skipped by the maintainer,
+      2026-12-06. The token has no yank scope; nothing was yanked.
+
+### Thirteenth release (2026-12-05)
+
+- [x] Twelve crates published from commit `f2852ce` (CI and security green on
+      `main`), at the maintainer's direction; versions in `CHANGELOG.md`.
+      Dry run and manifest check passed first. Twelve signed tags pushed to
+      all four forges. Site deployed.
+- [x] PHI-handling changes (`serde-hl7-v2` error text, SOAP 403 faults):
+      privacy review approved by the maintainer before publishing.
+- [x] The maintainer approved using `hl7-2-derive` 0.3.0 before the two-day
+      `global-min-publish-age` had passed; set for those commands only, with
+      `--locked`.
+- [x] The site's `deploy.yml` still uses actions by moving tag: audit item B4
+      pinned `.github/workflows/` only (fixed 2026-12-07; all six actions
+      SHA-pinned in `hl7-rust.github.io/.github/workflows/deploy.yml` and
+      `/hl7-rust.github.io` added to `.github/dependabot.yml`).
+- [x] `hl7-2-derive`'s published README still says `hl7-2 = "0.4"`; fixed in
+      0.3.1 (fifteenth release).
 
 ### Audit and harmonization
 

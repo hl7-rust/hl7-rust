@@ -127,8 +127,7 @@ cargo +1.98 check --workspace --all-targets`;
     Latest published at the time of writing. Each crate is versioned independently — they are
     released when they change, not on a common cadence. The dated entries in the repository's
     <a href={`${REPO}/blob/main/CHANGELOG.md`}><code>CHANGELOG.md</code></a> line up a release
-    with the crate versions that carried it; the most recent, the seventh release on 2026-09-10,
-    added the three Serde crates at 0.1.0 and changed nothing already published.
+    with the crate versions that carried it; the table below matches the current workspace manifests.
   </p>
   <div class="table-wrap">
     <table>
@@ -211,8 +210,9 @@ cargo +1.98 check --workspace --all-targets`;
     <li>
       The three Serde crates — <a href="/crates/serde-hl7/"><code>serde-hl7</code></a>,
       <a href="/crates/serde-hl7-v2/"><code>serde-hl7-v2</code></a>, and
-      <a href="/crates/serde-hl7-v3/"><code>serde-hl7-v3</code></a> — are at 0.1.0, their first
-      release, published 2026-09-10 as the workspace's seventh release. Their compatibility surface
+      <a href="/crates/serde-hl7-v3/"><code>serde-hl7-v3</code></a> — entered the workspace at
+      0.1.0 on 2026-09-10 (seventh release) and now version independently alongside the other
+      crates (current versions appear in the table above). Their compatibility surface
       is the wire shape of each wrapped type, tabulated in each crate's <code>spec/index.md</code>
       §2 and governed by its §8; a change to a key name or a required key is what a minor bump
       would signal.
