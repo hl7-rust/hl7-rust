@@ -121,7 +121,7 @@ grep -rn "^log = \\|^tracing" --include=Cargo.toml .  # nothing`;
     from <code>MSH-9</code>, <code>SegmentUnknown</code> puts the sender's segment name into both
     <code>path</code> and <code>detail</code>, and the <code>MSH-12</code> <code>Header</code>
     warning quotes an unmodelled version string in <code>detail</code>. Use
-    <code>Diagnostic::redacted()</code>, <code>hl7-v2 --check --redact</code>, or
+    <code>Diagnostic::redacted()</code>, <code>hl7 v2 --check --redact</code>, or
     <code>serde_hl7_v2::RedactedDiagnostic</code> when writing diagnostics to logs.
   </p>
   <p>

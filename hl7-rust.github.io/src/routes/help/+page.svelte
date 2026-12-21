@@ -49,10 +49,11 @@
       <code>cargo add hl7</code>, and use <code>hl7::v2</code>. See
       <a href="/docs/#which-crate">Which crate do I need?</a>
     </dd>
-    <dt>Why is the binary called <code>hl7-v2</code> when the crate is <code>hl7-2</code>?</dt>
+    <dt>Where did the <code>hl7-v2</code> command go?</dt>
     <dd>
-      <code>hl7-v2</code> on crates.io is an unrelated package, so the crate took the other name; the
-      binary kept the readable one. See <a href="/crates/hl7-2/#name">the crate page</a>.
+      It is <code>hl7 v2</code> now, in one binary, <code>hl7</code>, from
+      <a href="/crates/hl7-cli/"><code>hl7-cli</code></a>; the converters are
+      <code>hl7 convert</code> subcommands. The options are unchanged.
     </dd>
     <dt>My message has segments the standard does not define. Is that a problem?</dt>
     <dd>

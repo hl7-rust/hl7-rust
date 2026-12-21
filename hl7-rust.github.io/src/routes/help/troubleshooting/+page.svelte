@@ -16,13 +16,13 @@
   ];
 
   const triage = `# Does it parse at all, and what is actually in it?
-hl7-v2 --paths message.hl7
+hl7 v2 --paths message.hl7
 
 # What does the dictionary think is wrong with it?
-hl7-v2 --check message.hl7; echo "exit $?"
+hl7 v2 --check message.hl7; echo "exit $?"
 
 # Does the path you are using name anything?
-hl7-v2 --query 'PID-3.1' message.hl7`;
+hl7 v2 --query 'PID-3.1' message.hl7`;
 
   const showBytes = `# Segment terminators are carriage returns. If a file has been through a
 # text editor or a Windows share, check what is actually in it.
@@ -105,7 +105,7 @@ message.set("OBX-5", "90|100")?;`;
     <dt><code>get</code> returns <code>None</code> for a path you can see in the message</dt>
     <dd>
       Check the index. Paths are one-based, and a segment that occurs more than once needs
-      <code>SEG[n]</code>. Run <code>hl7-v2 --paths</code> and copy the bracketed path exactly.
+      <code>SEG[n]</code>. Run <code>hl7 v2 --paths</code> and copy the bracketed path exactly.
     </dd>
     <dt><code>get</code> returns an empty string and you cannot tell what that means</dt>
     <dd>
@@ -209,7 +209,7 @@ message.set("OBX-5", "90|100")?;`;
     <dt>The round trip does not match the input file</dt>
     <dd>
       It is not meant to — the output is the original message canonicalized. Compare against
-      <code>hl7-v2 --er7 input.hl7</code>. See <a href="/tutorials/round-trip/">A lossless round
+      <code>hl7 v2 --er7 input.hl7</code>. See <a href="/tutorials/round-trip/">A lossless round
       trip</a>.
     </dd>
     <dt>The XML does not validate against the vendor's XSDs</dt>
@@ -284,8 +284,11 @@ message.set("OBX-5", "90|100")?;`;
       stable minus two releases. If you are at or above it and it still fails, that is a bug worth
       reporting.
     </dd>
-    <dt><code>cargo install hl7-2</code> succeeded but <code>hl7-2</code> is not a command</dt>
-    <dd>The binary is named <code>hl7-v2</code>.</dd>
+    <dt><code>cargo install hl7-2</code> fails with “there is nothing to install”</dt>
+    <dd>
+      <code>hl7-2</code> is a library. The command is in <code>hl7-cli</code>:
+      <code>cargo install hl7-cli</code>, then <code>hl7 v2</code>.
+    </dd>
   </dl>
 
   <h2 id="still-stuck">Still stuck</h2>

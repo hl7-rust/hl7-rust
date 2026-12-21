@@ -14,27 +14,27 @@
   ];
 
   const shell = `# ER7 → v2.xml → ER7
-hl7-2-from-er7-into-xml samples/orm_o01.hl7 \\
+hl7 convert er7-to-xml samples/orm_o01.hl7 \\
   | hl7-2-from-xml-into-er7`;
 
   const canonical = `# The output is the ORIGINAL message, canonicalized. Compare against a
 # canonicalized original rather than the raw file:
-# hl7-v2 ends its output with a newline that the converters do not write;
+# hl7 v2 ends its output with a newline that the converters do not write;
 # $(...) removes it.
-printf '%s' "$(hl7-v2 --er7 samples/orm_o01.hl7)" > canonical.hl7
+printf '%s' "$(hl7 v2 --er7 samples/orm_o01.hl7)" > canonical.hl7
 
-hl7-2-from-er7-into-xml samples/orm_o01.hl7 \\
-  | hl7-2-from-xml-into-er7 \\
+hl7 convert er7-to-xml samples/orm_o01.hl7 \\
+  | hl7 convert xml-to-er7 \\
   | diff - canonical.hl7 && echo "round trip is lossless"
 
 # Check that the check can fail: change one field and expect a difference.
 sed 's/|ORM^O01/|ORM^O02/' canonical.hl7 > changed.hl7
-hl7-2-from-er7-into-xml samples/orm_o01.hl7 \\
-  | hl7-2-from-xml-into-er7 \\
+hl7 convert er7-to-xml samples/orm_o01.hl7 \\
+  | hl7 convert xml-to-er7 \\
   | diff -q - changed.hl7 > /dev/null || echo "a changed field is detected"`;
 
   const json = `hl7-2-from-er7-into-json samples/orm_o01.hl7 \\
-  | hl7-2-from-json-into-er7 \\
+  | hl7 convert json-to-er7 \\
   | diff - canonical.hl7`;
 
   const test = `#[test]
@@ -101,8 +101,8 @@ NTE|2||second
 # Round-trip every message in a directory and report the ones that drift.
 status=0
 for message in samples/*.hl7; do
-    canonical=$(hl7-v2 --er7 "$message")
-    actual=$(hl7-2-from-er7-into-xml "$message" | hl7-2-from-xml-into-er7)
+    canonical=$(hl7 v2 --er7 "$message")
+    actual=$(hl7 convert er7-to-xml "$message" | hl7 convert xml-to-er7)
     if [ "$canonical" != "$actual" ]; then
         echo "drift: $message"
         status=1
@@ -132,8 +132,8 @@ exit $status`;
   <CodeSample language="sh" code={shell} />
   <p>
     If you are working inside the workspace rather than with installed binaries, the same thing runs
-    as <code>cargo run -p hl7-2-from-er7-into-xml -- samples/orm_o01.hl7 | cargo run -p
-    hl7-2-from-xml-into-er7 --</code> — both crates live in one workspace, so no
+    as <code>cargo run -p hl7-cli --bin hl7 -- convert er7-to-xml samples/orm_o01.hl7 | cargo run -p
+    hl7-cli --bin hl7 -- convert xml-to-er7</code> — everything lives in one workspace, so no
     <code>cd</code> is needed.
   </p>
 
@@ -144,7 +144,7 @@ exit $status`;
       the reverse crate writes through it, so the result is normalized: a consistent segment
       terminator, trailing empty fields resolved consistently, escapes re-emitted in the crate's own
       form. Diff against a canonicalized original instead — which is exactly what
-      <code>hl7-v2 --er7</code> produces.
+      <code>hl7 v2 --er7</code> produces.
     </p>
   </Callout>
   <CodeSample language="sh" code={canonical} />

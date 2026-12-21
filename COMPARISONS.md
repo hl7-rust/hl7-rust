@@ -25,7 +25,7 @@ are building.
 |---|---|---|
 | *Run* interfaces: routes, retries, queues, monitoring, on-call | An interface engine | Not that. Useful alongside one. |
 | Write an application that happens to speak HL7® v2 | A library | Yes |
-| Do a one-off transformation at a shell prompt | A command-line tool | Yes — six binaries, no Rust required |
+| Do a one-off transformation at a shell prompt | A command-line tool | Yes — one binary, `hl7`, no Rust required |
 
 ## Interface engines
 

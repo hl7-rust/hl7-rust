@@ -23,7 +23,7 @@ consequences. Per-crate `spec/index.md` files and workspace policy specs under
 
 - **Context.** Healthcare adopters audit dependency trees line by line, and most
   deployments only need one layer (ER7 syntax, v2 parsing, MLLP framing, one
-  conversion direction, or opt-in Serde serialization). Meanwhile, all seventeen
+  conversion direction, or opt-in Serde serialization). Meanwhile, all nineteen
   workspace members share one Minimum Supported Rust Version (MSRV) floor.
 - **Decision.** Keep one flat directory per crate with per-crate editions,
   feature sets, and dependency lists, and share no `[workspace.dependencies]`
@@ -141,7 +141,7 @@ consequences. Per-crate `spec/index.md` files and workspace policy specs under
   if callers format errors verbatim.
 - **Decision.** Retain offending text in default `Error` and `Diagnostic`
   variants for feed debugging, and provide explicit log-safe redaction APIs
-  (`Diagnostic::redacted()`, `hl7-v2 --check --redact`,
+  (`Diagnostic::redacted()`, `hl7 v2 --check --redact`,
   `serde_hl7_v2::RedactedDiagnostic`, and `response::evaluate_correlated` /
   `evaluate_correlated_with_root` in the SOAP crates) alongside a complete
   inventory of every escaping error variant.

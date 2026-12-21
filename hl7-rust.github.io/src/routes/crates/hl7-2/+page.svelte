@@ -60,7 +60,7 @@ assert_eq!(admission.patient_id, "241900");
 // The one vendor field no struct models — same object, no second parse.
 assert_eq!(admission.raw.get("ZPD-1")?.as_deref(), Some("local"));`;
 
-  const stage1 = `$ hl7-v2 --paths samples/vendor.hl7
+  const stage1 = `$ hl7 v2 --paths samples/vendor.hl7
 ADT_A01
   ZAC  [ZAC[1]]
     ZAC.1 = 7           [ZAC[1]-1[1]]
@@ -91,15 +91,15 @@ match hl7_2::parse_with_options(text, &options) {
     Err(other) => { /* not a message at all */ }
 }`;
 
-  const cli = `hl7-v2 samples/oru_r01.hl7                       # look at it
-hl7-v2 --query OBX-5 samples/oru_r01.hl7         # pull out every result
-hl7-v2 --check samples/adt_a01.hl7               # check it
-hl7-v2 --dictionary samples/acme.json vendor.hl7 # read a dialect
-hl7-v2 --set 'PID-8=F' --er7 samples/orm_o01.hl7 # edit and re-emit`;
+  const cli = `hl7 v2 samples/oru_r01.hl7                       # look at it
+hl7 v2 --query OBX-5 samples/oru_r01.hl7         # pull out every result
+hl7 v2 --check samples/adt_a01.hl7               # check it
+hl7 v2 --dictionary samples/acme.json vendor.hl7 # read a dialect
+hl7 v2 --set 'PID-8=F' --er7 samples/orm_o01.hl7 # edit and re-emit`;
 
   const install = `cargo add hl7-2                     # library
 cargo add hl7-2 --features derive   # library with the derive macros
-cargo install hl7-2                 # command-line tool, named hl7-v2`;
+cargo install hl7-cli               # command-line tool: hl7 v2`;
 </script>
 
 <DocPage lede={crate.tagline} {contents}>
@@ -219,8 +219,10 @@ cargo install hl7-2                 # command-line tool, named hl7-v2`;
   <h2 id="cli">Command line</h2>
   <CodeSample language="sh" code={cli} />
   <p>
-    <code>hl7-v2 --help</code> lists everything. Exit status is 0 on success, 1 on a usage or parse
-    error, and 2 when <code>--check</code> or <code>--strict</code> found something wrong. Full
+    The command is <code>hl7 v2</code>, from <a href="/crates/hl7-cli/"><code>hl7-cli</code></a>;
+    this crate has no binary of its own. <code>hl7 v2 --help</code> lists everything. Exit status is
+    0 on success; 1 on a parse error, including a <code>--strict</code> failure; and 2 on a usage
+    error or when <code>--check</code> found something wrong. Full
     reference: <a href="/docs/cli/#hl7-v2">Command line</a>.
   </p>
 
@@ -236,11 +238,11 @@ cargo install hl7-2                 # command-line tool, named hl7-v2`;
 
   <h2 id="name">A note on the name</h2>
   <p>
-    The crate is published as <code>hl7-2</code>; the binary it installs is called
-    <code>hl7-v2</code>. The package could not take the readable name because
+    The crate is published as <code>hl7-2</code>. The package could not take the readable name because
     <code>hl7-v2</code> on crates.io is an unrelated crate, and the rest of the workspace was renamed
     from <code>hl7-v2*</code> to <code>hl7-2*</code> for consistency with it. The archived
-    repositories those directories came from still carry the original names.
+    repositories those directories came from still carry the original names. The binary this crate
+    used to install, <code>hl7-v2</code>, is now <code>hl7 v2</code> in <code>hl7-cli</code>.
   </p>
 
   <RelatedCrates slugs={crate.related} />

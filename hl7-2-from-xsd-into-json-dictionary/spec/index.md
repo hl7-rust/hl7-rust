@@ -224,21 +224,12 @@ even when both are missing. Exit 0 for agreement, 1 for differences, and
 2 for usage, input, or release errors. A match only compares declarations.
 See the [provenance policy](../../spec/schema-data-provenance/index.md).
 
-## 8. Command-line behavior (`src/main.rs`)
+## 8. Command line
 
-```text
-hl7-2-from-xsd-into-json-dictionary [OPTIONS] <DIRECTORY>
-```
-
-`-o/--output` writes to a file instead of stdout. `--name`, `--version-id`,
-`--inherits`, `--alias CODE_TRIGGER=ID` (repeatable) and `--structure ID`
-(repeatable) set the corresponding `Options`. `-h/--help` and `-V/--version`
-print and exit successfully. Any error prints to stderr prefixed with the
-program name and exits with a failure code; nothing is written to the output
-file when conversion fails.
-
-`--version-id` is spelled that way because `-V/--version` is the program's
-own version, and the two would otherwise collide.
+This crate has no binary and no argument parser. The command line that
+used to ship here as `hl7-2-from-xsd-into-json-dictionary` is `hl7 convert xsd-to-dictionary`, in the `hl7-cli`
+crate, and its contract — options, input and output, exit status — is
+[`hl7-cli/spec/index.md`](../../hl7-cli/spec/index.md) §4.4.
 
 ## 9. References
 

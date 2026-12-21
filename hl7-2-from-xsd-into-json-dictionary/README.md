@@ -34,7 +34,7 @@ written, and no field split into more elements than the schema allows.
 ## Install
 
 ```sh
-cargo install hl7-2-from-xsd-into-json-dictionary
+cargo install hl7-cli
 ```
 
 ## Use
@@ -56,13 +56,13 @@ the directory can be named for the sending system rather than for the HL7
 release.
 
 ```sh
-hl7-2-from-xsd-into-json-dictionary schemas/paris -o paris.json
+hl7 convert xsd-to-dictionary schemas/paris -o paris.json
 ```
 
 Two things the schemas cannot tell you, so you pass them in:
 
 ```sh
-hl7-2-from-xsd-into-json-dictionary schemas/paris \
+hl7 convert xsd-to-dictionary schemas/paris \
     --name paris \
     --alias ADT_A28=ADT_A05 \
     --alias ADT_A31=ADT_A05 \
@@ -87,7 +87,7 @@ assert!(dictionary.field_cardinality("PID", 3).repeats);
 Or hand it straight to a converter:
 
 ```sh
-hl7-2-from-er7-into-xml --dictionary paris.json --schema-shape message.hl7
+hl7 convert er7-to-xml --dictionary paris.json --schema-shape message.hl7
 ```
 
 ## As a library

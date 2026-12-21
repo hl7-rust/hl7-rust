@@ -83,7 +83,7 @@ let message = hl7_2::parse_with_options(text_of_message, &options)?;
 // The vendor's own segment now reads like any standard one.
 assert_eq!(message.tree().find("XPN.2").unwrap().text(), "JOHN");`;
 
-  const cli = `hl7-v2 --dictionary acme.json --flat vendor.hl7`;
+  const cli = `hl7 v2 --dictionary acme.json --flat vendor.hl7`;
 
   const layout = `schemas/paris/
   2_5_1_types.xsd      composite data types and their components
@@ -105,10 +105,10 @@ let document = convert_directory("schemas/paris".as_ref(), &Options::default())?
 std::fs::write("paris.json", document.to_json())?;`;
 
   const schemaShape = `# Name what a field IS, using the vendor's own types
-hl7-2-from-er7-into-xml --dictionary paris.json message.hl7
+hl7 convert er7-to-xml --dictionary paris.json message.hl7
 
 # Let the dictionary decide what the document CONTAINS
-hl7-2-from-er7-into-xml --dictionary paris.json --schema-shape message.hl7`;
+hl7 convert er7-to-xml --dictionary paris.json --schema-shape message.hl7`;
 </script>
 
 <DocPage

@@ -32,13 +32,13 @@
   ];
 
   const evaluate = `# 1. What does it name, and what does it miss?
-hl7-v2 --tree --paths redacted-sample.hl7
+hl7 v2 --tree --paths redacted-sample.hl7
 
 # 2. Does the round trip come back byte for byte?
-hl7-v2 --er7 redacted-sample.hl7 | diff - redacted-sample.hl7
+hl7 v2 --er7 redacted-sample.hl7 | diff - redacted-sample.hl7
 
 # 3. How big is the gap between this dictionary and your feed?
-hl7-v2 --check redacted-sample.hl7`;
+hl7 v2 --check redacted-sample.hl7`;
 </script>
 
 <DocPage

@@ -48,10 +48,10 @@ match hl7_2::parse_with_options(text, &options) {
     .build_valid()?;
 nack.set("MSA-3", &reason)?;`;
 
-  const shell = `$ hl7-v2 --check samples/adt_a01.hl7
+  const shell = `$ hl7 v2 --check samples/adt_a01.hl7
 ok
 
-$ hl7-v2 --check broken.hl7
+$ hl7 v2 --check broken.hl7
 error: MSH[1]-10[1]: message control ID is empty
 $ echo $?
 2`;

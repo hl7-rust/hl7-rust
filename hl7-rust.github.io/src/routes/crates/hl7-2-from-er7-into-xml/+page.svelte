@@ -36,19 +36,19 @@
 </PID>`;
 
   const cli = `# From a file to stdout
-hl7-2-from-er7-into-xml samples/orm_o01.hl7
+hl7 convert er7-to-xml samples/orm_o01.hl7
 
 # From stdin, to a file
-cat samples/oru_r01.hl7 | hl7-2-from-er7-into-xml -o out.xml
+cat samples/oru_r01.hl7 | hl7 convert er7-to-xml -o out.xml
 
 # Disable message-structure grouping
-hl7-2-from-er7-into-xml --flat samples/orm_o01.hl7
+hl7 convert er7-to-xml --flat samples/orm_o01.hl7
 
 # Convert against a dictionary built from XSDs instead of bundled v2.5
-hl7-2-from-er7-into-xml --dictionary my-dialect.json samples/orm_o01.hl7
+hl7 convert er7-to-xml --dictionary my-dialect.json samples/orm_o01.hl7
 
 # Let that dictionary decide the document's exact shape
-hl7-2-from-er7-into-xml --dictionary my-dialect.json --schema-shape samples/orm_o01.hl7`;
+hl7 convert er7-to-xml --dictionary my-dialect.json --schema-shape samples/orm_o01.hl7`;
 
   const library = `let er7 = "MSH|^~\\\\&|hphis||EPIC||20131011093851||ORM^O01|14AAACVDD|P|2.5\\r\\
            PID|1||241900||MEDIANO^FOUAZ\\r\\

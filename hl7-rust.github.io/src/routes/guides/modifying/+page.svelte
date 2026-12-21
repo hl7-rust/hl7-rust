@@ -56,13 +56,13 @@ assert_eq!(ack.get("MSA-2")?.as_deref(), Some("MSG00042"));`;
 nack.set("MSA-3", "OBR-4 is required")?;`;
 
   const cli = `# Change something and write it back out
-hl7-v2 --set 'PID-8=F' --er7 in.hl7 > out.hl7
+hl7 v2 --set 'PID-8=F' --er7 in.hl7 > out.hl7
 
 # Several edits in one pass; --set is repeatable
-hl7-v2 --set 'PID-8=F' --set 'PID-5.2=EVELYN' --er7 in.hl7
+hl7 v2 --set 'PID-8=F' --set 'PID-5.2=EVELYN' --er7 in.hl7
 
 # Write the explicit HL7 null
-hl7-v2 --null 'PID-11' --er7 in.hl7`;
+hl7 v2 --null 'PID-11' --er7 in.hl7`;
 </script>
 
 <DocPage

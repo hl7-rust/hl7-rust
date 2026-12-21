@@ -48,7 +48,7 @@ the value is often the only way to debug a malformed feed — and it is
 documented rather than hidden.
 
 The defence is on your side and it is short: use `Diagnostic::redacted()` (or
-`hl7-v2 --check --redact`, or `serde_hl7_v2::RedactedDiagnostic`) for
+`hl7 v2 --check --redact`, or `serde_hl7_v2::RedactedDiagnostic`) for
 validation logs, use `response::evaluate_correlated` for log-safe SOAP
 outcomes, and match on `hl7_2::Error` to log only paths and categories rather
 than raw values. [`spec/phi/index.md` § Where a value can escape](spec/phi/index.md#where-a-value-can-escape)

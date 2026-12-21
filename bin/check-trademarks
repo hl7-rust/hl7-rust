@@ -269,7 +269,7 @@ for path in walk(".rs"):
 
 # --- Binaries: `--help` USAGE text carries T1, T2, T3 ----------------------
 
-USAGE_RE = re.compile(r'const\s+USAGE\s*:\s*&str\s*=\s*"((?:\\.|[^"\\])*)"\s*;', re.S)
+USAGE_RE = re.compile(r'const\s+(?:USAGE|AFTER_HELP)\s*:\s*&str\s*=\s*"((?:\\.|[^"\\])*)"\s*;', re.S)
 
 
 def decode_rust_str(raw):

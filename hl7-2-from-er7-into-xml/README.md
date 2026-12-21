@@ -67,22 +67,26 @@ data types:
 
 ### Command line
 
+The command is `hl7 convert er7-to-xml`, from the
+[`hl7-cli`](https://github.com/hl7-rust/hl7-rust/tree/main/hl7-cli) crate
+(`cargo install hl7-cli`); this crate is a library and has no binary.
+
 ```sh
 # From a file to stdout
-cargo run -- samples/orm_o01.hl7
+hl7 convert er7-to-xml samples/orm_o01.hl7
 
 # From stdin, to a file
-cat samples/oru_r01.hl7 | cargo run -- -o out.xml
+cat samples/oru_r01.hl7 | hl7 convert er7-to-xml -o out.xml
 
 # Disable message-structure grouping
-cargo run -- --flat samples/orm_o01.hl7
+hl7 convert er7-to-xml --flat samples/orm_o01.hl7
 
 # Convert against a dictionary built from XSDs instead of the bundled v2.5 tables
-cargo run -- --dictionary my-dialect.json samples/orm_o01.hl7
+hl7 convert er7-to-xml --dictionary my-dialect.json samples/orm_o01.hl7
 
 # Let that dictionary decide the document's exact shape (required fields,
 # repeatability, declared components) rather than treating it as a table
-cargo run -- --dictionary my-dialect.json --schema-shape samples/orm_o01.hl7
+hl7 convert er7-to-xml --dictionary my-dialect.json --schema-shape samples/orm_o01.hl7
 ```
 
 `--dictionary <FILE>` reads a JSON dictionary — such as one built by
@@ -200,7 +204,7 @@ cargo test                                # unit + integration tests, incl. a go
 cargo clippy --all-targets -- -D warnings # lint-clean
 cargo fmt --check                         # formatting
 cargo rustdoc --lib -- -W missing-docs    # every public item is documented
-cargo run -- samples/orm_o01.hl7
+cargo run -p hl7-cli --bin hl7 -- convert er7-to-xml samples/orm_o01.hl7
 ```
 
 ## Related crates
@@ -223,8 +227,8 @@ round trip you can run from the shell — both crates live in this workspace,
 so no `cd` is needed:
 
 ```sh
-cargo run -- samples/orm_o01.hl7 \
-  | cargo run -p hl7-2-from-xml-into-er7 --
+cargo run -p hl7-cli --bin hl7 -- convert er7-to-xml samples/orm_o01.hl7 \
+  | cargo run -p hl7-cli --bin hl7 -- convert xml-to-er7
 ```
 
 The output is the original ER7 message, canonicalized (see

@@ -13,130 +13,6 @@
 use hl7_2_from_er7_into_json::{
     Options, convert, convert_with_options, preserves_segment_order, split_messages,
 };
-use std::io::Write;
-use std::process::{Command, Output, Stdio};
-
-fn run_cli(args: &[&str], stdin: &str) -> Output {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_hl7-2-from-er7-into-json"))
-        .args(args)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap();
-    child
-        .stdin
-        .take()
-        .unwrap()
-        .write_all(stdin.as_bytes())
-        .unwrap();
-    child.wait_with_output().unwrap()
-}
-
-#[test]
-fn cli_contract_covers_success_and_argument_errors() {
-    let message = "MSH|^~\\&|APP||||20260814||XXX^X01|1|P|2.5\rPID|1";
-
-    let output = run_cli(&["--compact", "--flat", "-"], message);
-    assert!(output.status.success());
-    assert!(
-        String::from_utf8(output.stdout)
-            .unwrap()
-            .contains("\"PID.1\":\"1\"")
-    );
-
-    for flag in ["--help", "--version"] {
-        assert!(run_cli(&[flag], "").status.success());
-    }
-    let help = String::from_utf8(run_cli(&["--help"], "").stdout).unwrap();
-    assert!(help.contains("HL7®"), "{help}");
-    assert!(
-        help.contains("are the registered trademarks of Health Level Seven"),
-        "{help}"
-    );
-    let unknown = run_cli(&["--unknown"], "");
-    assert!(
-        String::from_utf8(unknown.stderr)
-            .unwrap()
-            .contains("unknown option")
-    );
-    for args in [
-        &["--unknown"][..],
-        &["--output"][..],
-        &["first", "second"][..],
-        &["first", "-"][..],
-    ] {
-        let output = run_cli(args, "");
-        assert!(!output.status.success());
-        assert!(String::from_utf8(output.stderr).unwrap().contains("error:"));
-    }
-    assert!(!run_cli(&[], "not a message").status.success());
-    assert!(!run_cli(&[], "").status.success());
-
-    let directory =
-        std::env::temp_dir().join(format!("hl7-er7-json-cli-errors-{}", std::process::id()));
-    std::fs::create_dir_all(&directory).unwrap();
-    assert!(
-        !run_cli(&["--output", directory.to_str().unwrap()], message)
-            .status
-            .success()
-    );
-    let output = Command::new(env!("CARGO_BIN_EXE_hl7-2-from-er7-into-json"))
-        .stdin(Stdio::from(std::fs::File::open(&directory).unwrap()))
-        .output()
-        .unwrap();
-    assert!(!output.status.success());
-    assert!(
-        !Command::new(env!("CARGO_BIN_EXE_hl7-2-from-er7-into-json"))
-            .arg(directory.join("missing.hl7"))
-            .output()
-            .unwrap()
-            .status
-            .success()
-    );
-
-    let mut child = Command::new(env!("CARGO_BIN_EXE_hl7-2-from-er7-into-json"))
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .spawn()
-        .unwrap();
-    drop(child.stdout.take());
-    child
-        .stdin
-        .take()
-        .unwrap()
-        .write_all(message.as_bytes())
-        .unwrap();
-    assert!(!child.wait().unwrap().success());
-    std::fs::remove_dir_all(directory).unwrap();
-}
-
-#[test]
-fn cli_reads_and_writes_named_files() {
-    let directory = std::env::temp_dir().join(format!("hl7-er7-json-cli-{}", std::process::id()));
-    std::fs::create_dir_all(&directory).unwrap();
-    let input = directory.join("input.hl7");
-    let output = directory.join("output.json");
-    std::fs::write(&input, "MSH|^~\\&|APP||||20260814||XXX^X01|1|P|2.5\rPID|1").unwrap();
-    let result = Command::new(env!("CARGO_BIN_EXE_hl7-2-from-er7-into-json"))
-        .arg("--output")
-        .arg(&output)
-        .arg("--")
-        .arg(&input)
-        .output()
-        .unwrap();
-    assert!(
-        result.status.success(),
-        "{}",
-        String::from_utf8_lossy(&result.stderr)
-    );
-    assert!(
-        std::fs::read_to_string(&output)
-            .unwrap()
-            .contains("\"PID.1\": \"1\"")
-    );
-    std::fs::remove_dir_all(directory).unwrap();
-}
 
 /// The spec's ORM^O01 example (with an ORC/OBR order so the message is a
 /// complete ORM_O01), checked against the exact expected JSON document,
@@ -475,15 +351,6 @@ fn grouped_adt_roles_across_a_visit_lose_order() {
     assert!(json.contains("\"ADT_A01.PROCEDURE\""));
     assert!(json.find("\"visit\"").unwrap() < json.find("\"PV1\"").unwrap());
     assert!(!preserves_segment_order(message, Options::default()).unwrap());
-
-    let output = run_cli(&["--require-order"], message);
-    assert!(!output.status.success());
-    assert!(output.stdout.is_empty());
-    assert!(
-        String::from_utf8(output.stderr)
-            .unwrap()
-            .contains("message 1")
-    );
 }
 
 #[test]
@@ -499,25 +366,6 @@ fn order_uses_rendered_segment_keys() {
             preserved
         );
     }
-}
-
-#[test]
-fn require_order_fails_the_cli_only_when_order_would_be_lost() {
-    assert!(
-        run_cli(&["--require-order"], TWO_OBSERVATIONS)
-            .status
-            .success()
-    );
-    let output = run_cli(&["--require-order", "--flat"], TWO_OBSERVATIONS);
-    assert!(!output.status.success());
-    assert!(output.stdout.is_empty());
-    assert!(
-        String::from_utf8(output.stderr)
-            .unwrap()
-            .contains("message 1: the JSON cannot keep its segments")
-    );
-    assert!(run_cli(&["--flat"], TWO_OBSERVATIONS).status.success());
-    assert!(!run_cli(&["--require-order"], "").status.success());
 }
 
 #[test]
@@ -543,17 +391,6 @@ fn converting_with_the_order_check_agrees_with_the_two_calls() {
             .is_none()
     );
     assert!(convert_preserving_order("", Options::default()).is_err());
-}
-
-#[test]
-fn the_cli_takes_a_file_name_without_a_separator() {
-    let output = std::process::Command::new(env!("CARGO_BIN_EXE_hl7-2-from-er7-into-json"))
-        .arg("samples/oru_r01.hl7")
-        .stdin(std::process::Stdio::null())
-        .output()
-        .unwrap();
-    assert!(output.status.success(), "{output:?}");
-    assert!(!output.stdout.is_empty());
 }
 
 #[test]
@@ -603,7 +440,7 @@ fn mrg_6_is_cx_and_mrg_7_is_xpn() {
 }
 
 #[test]
-fn converts_against_a_supplied_dictionary_and_cli_flag() {
+fn converts_against_a_supplied_dictionary() {
     use hl7_2_from_er7_into_json::{
         convert_preserving_order_with_dictionary, convert_with_dictionary,
         preserves_segment_order_with_dictionary,
@@ -639,38 +476,4 @@ fn converts_against_a_supplied_dictionary_and_cli_flag() {
         convert_preserving_order_with_dictionary(er7, &dictionary, options).unwrap(),
         Some(out.clone())
     );
-
-    let directory = std::env::temp_dir().join(format!("hl7-er7-json-dict-{}", std::process::id()));
-    std::fs::create_dir_all(&directory).unwrap();
-    let dict_path = directory.join("vendor.json");
-    let bad_dict_path = directory.join("bad.json");
-    std::fs::write(&dict_path, json_dict).unwrap();
-    std::fs::write(&bad_dict_path, "not json").unwrap();
-
-    let path = dict_path.to_str().unwrap();
-    for args in [
-        &["--compact", "--dictionary", path][..],
-        &["--compact", "--dictionary", path, "--require-order"][..],
-    ] {
-        let ok = run_cli(args, er7);
-        assert!(ok.status.success(), "{ok:?}");
-        assert_eq!(String::from_utf8(ok.stdout).unwrap(), out);
-    }
-
-    for bad_args in [
-        &["--dictionary"][..],
-        &[
-            "--dictionary",
-            directory.join("missing.json").to_str().unwrap(),
-        ][..],
-        &["--dictionary", bad_dict_path.to_str().unwrap()][..],
-    ] {
-        let failed = run_cli(bad_args, er7);
-        assert!(!failed.status.success(), "{bad_args:?}");
-        assert!(failed.stdout.is_empty());
-        if let Some(path) = bad_args.get(1) {
-            assert!(String::from_utf8_lossy(&failed.stderr).contains(path));
-        }
-    }
-    std::fs::remove_dir_all(directory).unwrap();
 }

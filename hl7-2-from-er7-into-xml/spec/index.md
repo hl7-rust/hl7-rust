@@ -383,29 +383,12 @@ These are intentional scope boundaries, not defects:
   changing that convention here without checking there breaks the round
   trip.
 
-## 8. Command-line behavior (`src/main.rs`)
+## 8. Command line
 
-Documented here because it is spec-level (input/output contract), not an
-implementation detail:
-
-- `hl7-2-from-er7-into-xml [OPTIONS] [FILE]` reads `FILE`, or stdin when `FILE` is
-  omitted or `-`. At most one input may be named: a second one, `-`
-  included, is an error rather than a silent replacement of the first.
-- `-o, --output <FILE>` writes to `FILE` instead of stdout.
-- `--flat` forces flat rendering for every message in the input (§3.3).
-- `--dictionary <FILE>` converts against the JSON dictionary at `FILE`
-  instead of the bundled HL7 v2.5 tables (§4a); `FILE` is read with
-  `hl7_2::Dictionary::from_json`, and a build failure aborts the run.
-- `--schema-shape` sets `Options::schema_shape`, switching the dictionary
-  (bundled or `--dictionary`-supplied) from a table of what fields *are*
-  to a schema that also decides what the document *contains* (§4a).
-- Input is split into messages per §5; each converts independently, and a
-  conversion failure on any one message aborts the whole run (exit code 1,
-  an error naming that message's 1-based position on stderr). Multiple
-  output documents are joined with a blank line.
-- Exit code 0 on success; 1 on any error (bad arguments, I/O failure, or a
-  conversion error), with a message on stderr prefixed
-  `hl7-2-from-er7-into-xml: error:`.
+This crate has no binary and no argument parser. The command line that
+used to ship here as `hl7-2-from-er7-into-xml` is `hl7 convert er7-to-xml`, in the `hl7-cli`
+crate, and its contract — options, input and output, exit status — is
+[`hl7-cli/spec/index.md`](../../hl7-cli/spec/index.md) §4.2.
 
 ---
 

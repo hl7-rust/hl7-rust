@@ -51,8 +51,6 @@ src/lib.rs        Public API: convert(), convert_with_options(),
 src/structure.rs   Calls hl7_2::structure::group with the dictionary's grammar
                    and builds xml::Node values from the matched layout.
 src/xml.rs         The Node tree, element-name sanitizing, XML rendering.
-src/main.rs        CLI: argument parsing, stdin/file I/O,
-                   --flat/--dictionary/--schema-shape/-o.
 tests/main.rs  Black-box tests through the public API, incl. one
                    golden full-document comparison.
 spec/index.md      Normative specification (source of truth).
@@ -91,7 +89,7 @@ contract) is covered in `tests/main.rs` instead.
   from XSDs) instead of the bundled v2.5 tables; `--schema-shape` changes
   how that dictionary is read — from a table of what fields *are* to a
   schema that also decides what the document *contains* (`spec/index.md`
-  §4a). Both are implemented in `src/main.rs` and exercised by
+  §4a). Both are flags of `hl7 convert er7-to-xml` (in `hl7-cli`) and exercised by
   `Options::schema_shape` / `convert_with_dictionary` in `src/lib.rs`.
 - Every public item must have a doc comment; `src/lib.rs` carries
   `#![warn(missing_docs)]` to enforce it. Run `cargo doc --no-deps` (or the

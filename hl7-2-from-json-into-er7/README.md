@@ -49,15 +49,19 @@ PID|1||241900||TEST^FOUAZ
 
 ### Command line
 
+The command is `hl7 convert json-to-er7`, from the
+[`hl7-cli`](https://github.com/hl7-rust/hl7-rust/tree/main/hl7-cli) crate
+(`cargo install hl7-cli`); this crate is a library and has no binary.
+
 ```sh
 # From a file to stdout
-cargo run -- samples/orm_o01.json
+hl7 convert json-to-er7 samples/orm_o01.json
 
 # From stdin, to a file
-cat samples/oru_r01.json | cargo run -- -o out.hl7
+cat samples/oru_r01.json | hl7 convert json-to-er7 -o out.hl7
 
 # Choose the segment terminator
-cargo run -- --terminator crlf samples/orm_o01.json
+hl7 convert json-to-er7 --terminator crlf samples/orm_o01.json
 ```
 
 Message-structure group keys (`"ORM_O01.PATIENT"`,
@@ -154,7 +158,7 @@ cargo test                                # unit + integration tests, incl. roun
 cargo clippy --all-targets -- -D warnings # lint-clean
 cargo fmt --check                         # formatting
 cargo rustdoc --lib -- -W missing-docs    # every public item is documented
-cargo run -- samples/orm_o01.json
+cargo run -p hl7-cli --bin hl7 -- convert json-to-er7 samples/orm_o01.json
 ```
 
 ## Related crates

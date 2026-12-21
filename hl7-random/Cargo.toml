@@ -1,0 +1,27 @@
+[package]
+name = "hl7-random"
+version = "0.1.0"
+authors = ["Joel Parker Henderson <joel@joelparkerhenderson.com>"]
+edition = "2024"
+rust-version.workspace = true
+description = "HL7® v2 random messages: synthetic, seeded, deterministic Health Level Seven (HL7) version 2 test messages — ADT, ORM, and ORU — marked as test traffic, with made-up names and identifiers, for testing an interface without patient data. HL7®, and FHIR® are the registered trademarks of Health Level Seven International and their use of these trademarks does not constitute an endorsement by HL7. This project is an independent work."
+license = "MIT OR Apache-2.0 OR BSD-3-Clause OR GPL-2.0-only OR GPL-3.0-only OR OGL-UK-3.0 OR CC-BY-SA-4.0"
+repository = "https://github.com/hl7-rust/hl7-rust"
+keywords = ["hl7", "healthcare", "v2", "test-data", "fake"]
+categories = ["development-tools::testing"]
+
+[dependencies]
+# The messages are built, and checked, with the v2 dictionary layer.
+hl7-2 = { version = "0.7.2", path = "../hl7-2" }
+# Made-up names and addresses, from fake's English word lists. Default
+# features off: no derive macros, no extra locales or integrations.
+fake = { version = "5.1", default-features = false }
+# The seeded generator. ChaCha8 is named rather than StdRng because its
+# output for a seed is fixed, where StdRng's algorithm may change between
+# rand releases; default features off, so no operating-system randomness is
+# linked in for this crate's own use.
+rand = { version = "0.10", default-features = false, features = ["chacha"] }
+
+# RCA-ENF-1: the workspace's checked-arithmetic lint set (root Cargo.toml).
+[lints]
+workspace = true

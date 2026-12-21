@@ -42,14 +42,14 @@ let dictionary = hl7_2::Dictionary::from_json(&text, "paris")?;
 assert_eq!(dictionary.field_type("PID", 3), Some("CX"));
 assert!(dictionary.field_cardinality("PID", 3).repeats);`;
 
-  const converter = `hl7-2-from-er7-into-xml --dictionary paris.json --schema-shape message.hl7`;
+  const converter = `hl7 convert er7-to-xml --dictionary paris.json --schema-shape message.hl7`;
 
   const library = `use hl7_2_from_xsd_into_json_dictionary::{Options, convert_directory};
 
 let document = convert_directory("schemas/paris".as_ref(), &Options::default())?;
 std::fs::write("paris.json", document.to_json())?;`;
 
-  const install = `cargo install hl7-2-from-xsd-into-json-dictionary`;
+  const install = `cargo install hl7-cli`;
 </script>
 
 <DocPage lede={crate.tagline} {contents}>

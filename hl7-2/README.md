@@ -45,7 +45,9 @@ own there, alongside `hl7::v3`, leaving room only for `hl7::fhir`, because
 a "message", a "segment", and a "code" mean different things in each, and
 one flat namespace would only invite mixing them up. Depend on `hl7-2`
 directly only if you specifically want v2 with no umbrella indirection.
-The command-line tool is `hl7-v2` either way.
+The command-line tool, `hl7 v2`, is in the separate
+[`hl7-cli`](https://github.com/hl7-rust/hl7-rust/tree/main/hl7-cli) crate;
+this one has no binary and no argument parser.
 
 This README is a tour. [`spec/index.md`](spec/index.md) is the normative,
 section-by-section specification of every rule — the single source of truth
@@ -140,7 +142,7 @@ stages of the same job, and a real integration walks through them in order.
 in it. Start with the tool, not with code:
 
 ```sh
-$ hl7-v2 --paths samples/vendor.hl7
+$ hl7 v2 --paths samples/vendor.hl7
 ADT_A01
   MSH  [MSH[1]]
     ...
@@ -157,7 +159,7 @@ Everything standard is already named — `PID.5` broke into `XPN.1`, `XPN.2`
 bracketed paths are not decoration: each one is what reads that value back.
 
 ```sh
-$ hl7-v2 --query 'ZAC-2.1' samples/vendor.hl7
+$ hl7 v2 --query 'ZAC-2.1' samples/vendor.hl7
 SMITH
 JONES
 ```
@@ -173,7 +175,7 @@ so, in JSON, without touching the code:
 ```
 
 ```sh
-$ hl7-v2 --dictionary samples/acme.json --flat samples/vendor.hl7 | grep -A 2 'ZAC.2$'
+$ hl7 v2 --dictionary samples/acme.json --flat samples/vendor.hl7 | grep -A 2 'ZAC.2$'
     ZAC.2
       XPN.1 = SMITH
       XPN.2 = JOHN
@@ -289,26 +291,29 @@ name, never a rejected message or a lost value. See
 
 ```sh
 # Look at a message you have never seen
-hl7-v2 samples/oru_r01.hl7
+hl7 v2 samples/oru_r01.hl7
 
 # Pull out every result value
-hl7-v2 --query OBX-5 samples/oru_r01.hl7
+hl7 v2 --query OBX-5 samples/oru_r01.hl7
 
 # Check it, with an exit status a shell can act on
-hl7-v2 --check samples/adt_a01.hl7
+hl7 v2 --check samples/adt_a01.hl7
 
 # Read a vendor dialect
-hl7-v2 --dictionary samples/acme.json samples/vendor.hl7
+hl7 v2 --dictionary samples/acme.json samples/vendor.hl7
 
 # Change something and write it back out
-hl7-v2 --set 'PID-8=F' --er7 samples/orm_o01.hl7
+hl7 v2 --set 'PID-8=F' --er7 samples/orm_o01.hl7
 ```
 
-`hl7-v2 --help` lists everything. Exit status is 0 on success, 1 on a usage
-or parse error — including a `--strict` validation failure, since strict
-mode turns a validation problem into a parse error — and 2 when `--check`
-(without `--strict`) finds a problem while still parsing and rendering
-successfully.
+These run through `hl7 v2`, from the
+[`hl7-cli`](https://github.com/hl7-rust/hl7-rust/tree/main/hl7-cli) crate
+(`cargo install hl7-cli`); this crate has no binary of its own.
+`hl7 v2 --help` lists everything. Exit status is 0 on success; 1 on a parse
+error, including a `--strict` validation failure, since strict mode turns a
+validation problem into a parse error; and 2 on a usage error, or when
+`--check` (without `--strict`) finds a problem while still parsing and
+rendering successfully.
 
 ## Dependencies
 
@@ -325,7 +330,7 @@ feature: Serde support lives in the sibling `serde-hl7-v2` crate instead.
 ```sh
 cargo add hl7-2                            # library
 cargo add hl7-2 --features derive          # library with the derive macros
-cargo install hl7-2                        # command-line tool
+cargo install hl7-cli                      # command-line tool, `hl7 v2`
 ```
 
 Most users should instead depend on the [`hl7`](https://github.com/hl7-rust/hl7-rust/tree/main/hl7)

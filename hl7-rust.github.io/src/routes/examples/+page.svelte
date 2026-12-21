@@ -241,26 +241,26 @@ assert_eq!(root.child("item").unwrap().text, "widget");
 assert_eq!(root.find("item").unwrap().text, "widget");   // first descendant`;
 
   const shell = `# Look at an unfamiliar message
-hl7-v2 --paths message.hl7
+hl7 v2 --paths message.hl7
 
 # Every result value in a directory
-cat inbox/*.hl7 | hl7-v2 --query OBX-5
+cat inbox/*.hl7 | hl7 v2 --query OBX-5
 
 # Check, with an exit status a script can act on
-hl7-v2 --check message.hl7
+hl7 v2 --check message.hl7
 
 # Read a vendor dialect
-hl7-v2 --dictionary acme.json message.hl7
+hl7 v2 --dictionary acme.json message.hl7
 
 # Edit and re-emit
-hl7-v2 --set 'PID-8=F' --er7 message.hl7
+hl7 v2 --set 'PID-8=F' --er7 message.hl7
 
 # Convert, both ways
-hl7-2-from-er7-into-xml message.hl7 > message.xml
-hl7-2-from-xml-into-er7 message.xml
+hl7 convert er7-to-xml message.hl7 > message.xml
+hl7 convert xml-to-er7 message.xml
 
 # Round trip as a smoke test
-hl7-2-from-er7-into-xml message.hl7 | hl7-2-from-xml-into-er7 | diff - <(hl7-v2 --er7 message.hl7)`;
+hl7 convert er7-to-xml message.hl7 | hl7 convert xml-to-er7 | diff - <(hl7 v2 --er7 message.hl7)`;
 
   const runnable = `# Two programs that talk to each other
 cd hl7-2-mllp

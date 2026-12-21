@@ -18,31 +18,32 @@ same ground with more examples.
 
 ## The command line
 
-Six binaries ship in this workspace. Each is a single self-contained
-executable with no runtime to install alongside it — no JVM, no
-interpreter, no service.
+One binary ships in this workspace: `hl7`, from the `hl7-cli` crate. It
+is a single self-contained executable with no runtime to install alongside
+it — no JVM, no interpreter, no service.
 
 ```sh
-cargo install hl7-2                                   # installs `hl7-v2`
-cargo install hl7-2-from-er7-into-json
-cargo install hl7-2-from-er7-into-xml
-cargo install hl7-2-from-json-into-er7
-cargo install hl7-2-from-xml-into-er7
-cargo install hl7-2-from-xsd-into-json-dictionary
+cargo install hl7-cli                                 # installs `hl7`
 ```
 
-Note the first line: the crate is `hl7-2`, and the binary it installs is
-`hl7-v2`. The command keeps the name of the thing it works on. The other
-five install a binary named after the crate.
+`hl7 v2` reads, queries, checks, and edits; `hl7 generate` writes
+synthetic test messages; `hl7 convert` runs the five conversions
+(`er7-to-json`, `er7-to-xml`, `json-to-er7`, `xml-to-er7`,
+`xsd-to-dictionary`). Before `hl7-cli`, `hl7-2` shipped `hl7-v2` and each
+conversion crate shipped its own binary; those libraries no longer have a
+command line — see [`hl7-cli/README.md`](hl7-cli/README.md) for the
+old-to-new table.
 
 `cargo install` puts them in `~/.cargo/bin`, which Rust's installer adds to
 your `PATH`.
 
 ```sh
-hl7-v2 --tree --paths message.hl7   # every node, its value, and its path
-hl7-v2 --check message.hl7          # validate, and report
-hl7-v2 --query PID-5.1 message.hl7  # read one field
-hl7-v2 --er7 message.hl7            # parse and render back out
+hl7 v2 --tree --paths message.hl7   # every node, its value, and its path
+hl7 v2 --check message.hl7          # validate, and report
+hl7 v2 --query PID-5.1 message.hl7  # read one field
+hl7 v2 --er7 message.hl7            # parse and render back out
+hl7 generate --count 100 --seed 42  # synthetic test messages, no patient data
+hl7 convert er7-to-json message.hl7 # ER7 to JSON
 ```
 
 Reading is from a named file or standard input, writing to standard output
@@ -50,7 +51,7 @@ or a named file with `-o`. Nothing else is read or written — no config file
 is searched for and no environment variable is consulted. See
 [`spec/phi/index.md`](spec/phi/index.md) before piping patient data around.
 
-Every flag of every binary is documented at
+Every flag of every subcommand is documented at
 <https://hl7-rust.github.io/docs/cli/>.
 
 ## As a library
@@ -98,7 +99,7 @@ not carry its own. Use `-p <crate>` to scope a command to one member:
 
 ```sh
 cargo test -p hl7-2
-cargo run -p hl7-2 --bin hl7-v2 -- --tree message.hl7
+cargo run -p hl7-cli --bin hl7 -- v2 --tree message.hl7
 cargo bench -p hl7-2
 ```
 
@@ -155,8 +156,8 @@ cargo add serde-hl7 --no-default-features --features v2   # Serde for v2 alone
 ## Verifying the install
 
 ```sh
-hl7-v2 --version
-printf 'MSH|^~\\&|LAB|ACME|EHR|CLINIC|20260814080000||ADT^A08|MSG1|P|2.5\r' | hl7-v2 --tree
+hl7 v2 --version
+printf 'MSH|^~\\&|LAB|ACME|EHR|CLINIC|20260814080000||ADT^A08|MSG1|P|2.5\r' | hl7 v2 --tree
 ```
 
 The second prints a tree rooted at `ADT_A01` — the structure that

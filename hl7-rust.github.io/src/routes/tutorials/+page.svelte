@@ -39,8 +39,8 @@
       there is no C dependency anywhere in the workspace.
     </li>
     <li>
-      For the tutorials that use the shell, <code>cargo install hl7-2</code>, which gives you a
-      binary named <code>hl7-v2</code>. See <a href="/docs/install/#cli">Install</a>.
+      For the tutorials that use the shell, <code>cargo install hl7-cli</code>, which gives you the
+      <code>hl7</code> command. See <a href="/docs/install/#cli">Install</a>.
     </li>
     <li>
       Enough of <a href="/docs/concepts/">Concepts</a> to know what a segment, a field, and a

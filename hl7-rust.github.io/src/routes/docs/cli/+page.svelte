@@ -4,32 +4,42 @@
   import Callout from '#lib/components/Callout.svelte';
 
   const contents = [
-    { id: 'binaries', label: 'The six binaries' },
-    { id: 'hl7-v2', label: 'hl7-v2 — the HL7 v2 tool' },
+    { id: 'binaries', label: 'One binary, three subcommands' },
+    { id: 'generate', label: 'hl7 generate — synthetic test messages' },
+    { id: 'hl7-v2', label: 'hl7 v2 — the HL7 v2 tool' },
     { id: 'converters', label: 'The four converters' },
     { id: 'dictionary-builder', label: 'The dictionary builder' },
     { id: 'exit-status', label: 'Exit status, and using it in a shell' },
     { id: 'recipes', label: 'Recipes' }
   ];
 
-  const usage = `hl7-v2 [OPTIONS] [FILE]`;
+  const usage = `hl7 v2 [OPTIONS] [FILE]`;
+
+  const generate = `# 1000 admissions, the same 1000 for seed 42 every time
+hl7 generate --count 1000 --seed 42 > adt.hl7
+
+# Orders and results, taken in turn, for release 2.3
+hl7 generate --type ORM^O01 --type ORU^R01 -v 2.3 --count 100 -o feed.hl7
+
+# Generate, then validate
+hl7 generate --count 100 | hl7 v2 --check`;
 
   const examples = `# Look at a message you have never seen
-hl7-v2 samples/oru_r01.hl7
+hl7 v2 samples/oru_r01.hl7
 
 # Pull out every result value
-hl7-v2 --query OBX-5 samples/oru_r01.hl7
+hl7 v2 --query OBX-5 samples/oru_r01.hl7
 
 # Check it, with an exit status a shell can act on
-hl7-v2 --check samples/adt_a01.hl7
+hl7 v2 --check samples/adt_a01.hl7
 
 # Read a vendor dialect
-hl7-v2 --dictionary samples/acme.json samples/vendor.hl7
+hl7 v2 --dictionary samples/acme.json samples/vendor.hl7
 
 # Change something and write it back out
-hl7-v2 --set 'PID-8=F' --er7 samples/orm_o01.hl7`;
+hl7 v2 --set 'PID-8=F' --er7 samples/orm_o01.hl7`;
 
-  const paths = `$ hl7-v2 --paths samples/vendor.hl7
+  const paths = `$ hl7 v2 --paths samples/vendor.hl7
 ADT_A01
   MSH  [MSH[1]]
     ...
@@ -41,123 +51,139 @@ ADT_A01
     ZAC.3 = 20260814    [ZAC[1]-3[1]]`;
 
   const forward = `# From a file to stdout
-hl7-2-from-er7-into-xml samples/orm_o01.hl7
+hl7 convert er7-to-xml samples/orm_o01.hl7
 
 # From stdin, to a file
-cat samples/oru_r01.hl7 | hl7-2-from-er7-into-xml -o out.xml
+cat samples/oru_r01.hl7 | hl7 convert er7-to-xml -o out.xml
 
 # Disable message-structure grouping
-hl7-2-from-er7-into-xml --flat samples/orm_o01.hl7
+hl7 convert er7-to-xml --flat samples/orm_o01.hl7
 
 # Convert against a dictionary built from XSDs instead of bundled v2.5
-hl7-2-from-er7-into-xml --dictionary my-dialect.json samples/orm_o01.hl7
+hl7 convert er7-to-xml --dictionary my-dialect.json samples/orm_o01.hl7
 
 # Let that dictionary decide the document's exact shape
-hl7-2-from-er7-into-xml --dictionary my-dialect.json --schema-shape samples/orm_o01.hl7`;
+hl7 convert er7-to-xml --dictionary my-dialect.json --schema-shape samples/orm_o01.hl7`;
 
   const json = `# Compact (single-line) JSON instead of pretty-printed
-hl7-2-from-er7-into-json --compact samples/orm_o01.hl7`;
+hl7 convert er7-to-json --compact samples/orm_o01.hl7`;
 
   const reverse = `# v2.xml back to ER7
-hl7-2-from-xml-into-er7 samples/orm_o01.xml
+hl7 convert xml-to-er7 samples/orm_o01.xml
 
 # Typed JSON back to ER7
-hl7-2-from-json-into-er7 samples/orm_o01.json
+hl7 convert json-to-er7 samples/orm_o01.json
 
 # Choose the segment terminator
-hl7-2-from-xml-into-er7 --terminator crlf samples/orm_o01.xml`;
+hl7 convert xml-to-er7 --terminator crlf samples/orm_o01.xml`;
 
-  const xsd = `hl7-2-from-xsd-into-json-dictionary schemas/paris -o paris.json
+  const xsd = `hl7 convert xsd-to-dictionary schemas/paris -o paris.json
 
 # Two things the schemas cannot tell you, so you pass them in
-hl7-2-from-xsd-into-json-dictionary schemas/paris \\
+hl7 convert xsd-to-dictionary schemas/paris \\
     --name paris \\
     --alias ADT_A28=ADT_A05 \\
     --alias ADT_A31=ADT_A05 \\
     -o paris.json
 
 # Layer the document over a bundled release instead of standing alone
-hl7-2-from-xsd-into-json-dictionary schemas/paris --inherits 2.5 -o paris.json`;
+hl7 convert xsd-to-dictionary schemas/paris --inherits 2.5 -o paris.json`;
 
   const shell = `#!/bin/sh
 # Reject anything that does not conform before it reaches the interface engine.
 for message in inbox/*.hl7; do
-    if hl7-v2 --check "$message" >/dev/null; then
+    if hl7 v2 --check "$message" >/dev/null; then
         mv "$message" accepted/
     else
-        hl7-v2 --check "$message" >> rejected.log
+        hl7 v2 --check "$message" >> rejected.log
         mv "$message" rejected/
     fi
 done`;
 
   const recipes = `# Every patient identifier in a directory of messages
-cat inbox/*.hl7 | hl7-v2 --query PID-3
+cat inbox/*.hl7 | hl7 v2 --query PID-3
 
 # Fix a sex code and re-emit, in one pass
-hl7-v2 --set 'PID-8=F' --er7 in.hl7 > out.hl7
+hl7 v2 --set 'PID-8=F' --er7 in.hl7 > out.hl7
 
 # Clear a field with the explicit HL7 null rather than emptying it
-hl7-v2 --null 'PID-11' --er7 in.hl7
+hl7 v2 --null 'PID-11' --er7 in.hl7
 
 # Force a release when the sender's MSH-12 lies
-hl7-v2 --hl7-version 2.3 vendor.hl7
+hl7 v2 --hl7-version 2.3 vendor.hl7
 
 # Round trip, as a smoke test
-hl7-2-from-er7-into-xml in.hl7 | hl7-2-from-xml-into-er7 | diff - in.hl7`;
+hl7 convert er7-to-xml in.hl7 | hl7 convert xml-to-er7 | diff - in.hl7`;
 </script>
 
 <DocPage
-  lede="Six crates ship a binary. They are useful without writing any Rust at all — looking at an unfamiliar message, checking a batch in a shell script, converting a directory of files."
+  lede="One binary, hl7, from the hl7-cli crate. It is useful without writing any Rust at all — looking at an unfamiliar message, checking a batch in a shell script, converting a directory of files."
   {contents}
 >
-  <h2 id="binaries">The six binaries</h2>
+  <h2 id="binaries">One binary, three subcommands</h2>
   <div class="table-wrap">
     <table>
       <thead>
-        <tr><th>Binary</th><th>From crate</th><th>Does</th></tr>
+        <tr><th>Subcommand</th><th>Library</th><th>Does</th></tr>
       </thead>
       <tbody>
         <tr>
-          <td><code>hl7-v2</code></td>
+          <td><code>hl7 v2</code></td>
           <td><a href="/crates/hl7-2/"><code>hl7-2</code></a></td>
           <td>Tree, query, check, edit, and re-emit an HL7 v2 message</td>
         </tr>
         <tr>
-          <td><code>hl7-2-from-er7-into-xml</code></td>
-          <td><a href="/crates/hl7-2-from-er7-into-xml/">same name</a></td>
+          <td><code>hl7 generate</code></td>
+          <td><a href="/crates/hl7-random/"><code>hl7-random</code></a></td>
+          <td>Synthetic, seeded test messages, marked as test traffic</td>
+        </tr>
+        <tr>
+          <td><code>hl7 convert er7-to-xml</code></td>
+          <td><a href="/crates/hl7-2-from-er7-into-xml/"><code>hl7-2-from-er7-into-xml</code></a></td>
           <td>ER7 → v2.xml</td>
         </tr>
         <tr>
-          <td><code>hl7-2-from-xml-into-er7</code></td>
-          <td><a href="/crates/hl7-2-from-xml-into-er7/">same name</a></td>
+          <td><code>hl7 convert xml-to-er7</code></td>
+          <td><a href="/crates/hl7-2-from-xml-into-er7/"><code>hl7-2-from-xml-into-er7</code></a></td>
           <td>v2.xml → ER7</td>
         </tr>
         <tr>
-          <td><code>hl7-2-from-er7-into-json</code></td>
-          <td><a href="/crates/hl7-2-from-er7-into-json/">same name</a></td>
+          <td><code>hl7 convert er7-to-json</code></td>
+          <td><a href="/crates/hl7-2-from-er7-into-json/"><code>hl7-2-from-er7-into-json</code></a></td>
           <td>ER7 → typed JSON</td>
         </tr>
         <tr>
-          <td><code>hl7-2-from-json-into-er7</code></td>
-          <td><a href="/crates/hl7-2-from-json-into-er7/">same name</a></td>
+          <td><code>hl7 convert json-to-er7</code></td>
+          <td><a href="/crates/hl7-2-from-json-into-er7/"><code>hl7-2-from-json-into-er7</code></a></td>
           <td>typed JSON → ER7</td>
         </tr>
         <tr>
-          <td><code>hl7-2-from-xsd-into-json-dictionary</code></td>
-          <td><a href="/crates/hl7-2-from-xsd-into-json-dictionary/">same name</a></td>
+          <td><code>hl7 convert xsd-to-dictionary</code></td>
+          <td><a href="/crates/hl7-2-from-xsd-into-json-dictionary/"><code>hl7-2-from-xsd-into-json-dictionary</code></a></td>
           <td>A directory of v2.xml XSDs → the JSON dictionary <code>hl7-2</code> reads</td>
         </tr>
       </tbody>
     </table>
   </div>
   <p>
-    Install any of them with <code>cargo install &lt;crate&gt;</code> — see
-    <a href="/docs/install/#cli">Install</a>. Note that <code>cargo install hl7-2</code> gives you a
-    binary named <code>hl7-v2</code>.
+    Install it with <code>cargo install hl7-cli</code> — see
+    <a href="/docs/install/#cli">Install</a>. The libraries have no command line of their own. Before
+    <code>hl7-cli</code>, <code>hl7-2</code> shipped <code>hl7-v2</code> (now <code>hl7 v2</code>) and
+    each converter shipped a binary under its crate's name (now an <code>hl7 convert</code>
+    subcommand); the options are unchanged.
   </p>
 
-  <h2 id="hl7-v2">hl7-v2 — the HL7 v2 tool</h2>
-  <CodeSample language="text" code={usage} label="hl7-v2 usage" />
+  <h2 id="generate">hl7 generate — synthetic test messages</h2>
+  <CodeSample language="sh" code={generate} />
+  <p>
+    The same seed and the same <code>--type</code> list give the same messages, so a failure found
+    with generated data can be reproduced from the command line that made it. Every message has
+    MSH-11 <code>T</code>, facilities named <code>SYNTHETIC</code>, and made-up names and numbers;
+    see <a href="/crates/hl7-random/"><code>hl7-random</code></a>.
+  </p>
+
+  <h2 id="hl7-v2">hl7 v2 — the HL7 v2 tool</h2>
+  <CodeSample language="text" code={usage} label="hl7 v2 usage" />
   <p>
     Reads <code>FILE</code>, or standard input when <code>FILE</code> is absent or <code>-</code>.
     Input may hold one message, several, or a batch; each is handled separately.
@@ -256,27 +282,32 @@ hl7-2-from-er7-into-xml in.hl7 | hl7-2-from-xml-into-er7 | diff - in.hl7`;
   </p>
 
   <h2 id="exit-status">Exit status, and using it in a shell</h2>
-  <p><code>hl7-v2</code> exits:</p>
+  <p>Every <code>hl7</code> subcommand exits:</p>
   <ul>
     <li><strong>0</strong> — success.</li>
-    <li><strong>1</strong> — a usage error, or the input was not a message at all.</li>
     <li>
-      <strong>2</strong> — <code>--check</code> or <code>--strict</code> found something wrong with
-      the message.
+      <strong>1</strong> — reading, parsing, converting, or writing failed: the input was not a
+      message at all, or <code>--strict</code> refused one. The reason is on standard error.
+    </li>
+    <li>
+      <strong>2</strong> — <code>hl7 v2 --check</code> found something wrong with the message, or the
+      command line itself was wrong (clap's usage error, with nothing on standard output).
     </li>
   </ul>
   <p>
-    Those three are distinct on purpose: “this file is not HL7” and “this file is HL7 and it is
-    wrong” need different handling, and a script that conflates them will quarantine the wrong
-    things.
+    “This file is not HL7” and “this file is HL7 and it is wrong” are distinct on purpose: they need
+    different handling, and a script that conflates them will quarantine the wrong things. A usage
+    error shares status 2 with a failed check, so a script that acts on 2 should be tested once by
+    hand: a mistyped option fails every file the same way.
   </p>
   <CodeSample language="sh" caption="A triage script that uses the distinction" code={shell} />
 
   <h2 id="recipes">Recipes</h2>
   <CodeSample language="sh" code={recipes} />
   <p>
-    <code>hl7-v2 --help</code> lists everything, and each converter's own
-    <code>spec/index.md</code> §8 is the normative statement of its command-line contract. See
+    <code>hl7 --help</code> and each subcommand's <code>--help</code> list everything, with examples;
+    <code>hl7-cli</code>'s <code>spec/index.md</code> is the normative statement of the command-line
+    contract. See
     <a href="/spec/">Specifications</a>.
   </p>
 </DocPage>

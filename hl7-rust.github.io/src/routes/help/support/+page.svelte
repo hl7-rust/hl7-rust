@@ -91,7 +91,7 @@ spec/                workspace-wide specs, including the MSRV policy
     </li>
     <li>
       <strong>What you expected and what you got.</strong> The output of
-      <code>hl7-v2 --tree --paths</code> on the message is usually the clearest way to show both.
+      <code>hl7 v2 --tree --paths</code> on the message is usually the clearest way to show both.
     </li>
     <li>
       <strong>The spec section, if you can find it.</strong> Each crate's
@@ -160,7 +160,7 @@ spec/                workspace-wide specs, including the MSRV policy
       <strong>No shared <code>[workspace.dependencies]</code></strong> without discussion — it would
       touch every member's manifest at once. The one deliberate exception is
       <code>rust-version</code>, below, inherited via <code>[workspace.package]</code> because all
-      seventeen members must always agree on that one value.
+      nineteen members must always agree on that one value.
     </li>
     <li>
       <strong>MSRV is current stable minus two.</strong> Raising the floor is routine and expected,

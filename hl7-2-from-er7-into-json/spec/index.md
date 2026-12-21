@@ -135,14 +135,14 @@ group. Flattening `OBX NTE OBX NTE` collects both observations before both
 notes. Even with grouping enabled, an ADT_A01 can have a patient role before
 `PV1` and a visit role after it. Both use the root-level key `ROL`, so the
 visit role moves ahead of `PV1`. Call `preserves_segment_order(er7, options)`
-to detect this case or pass `--require-order` (§8) to reject the conversion.
+to detect this case or pass `--require-order` to `hl7 convert er7-to-json` (§8) to reject the conversion.
 `convert_preserving_order(er7, options)` checks and converts in one parse,
 returning `None` when order would be lost.
 Callers that need the exact sequence should keep the ER7 for replay. The
 regression tests are
 `order_loss_is_reported_for_flat_and_for_ungroupable_messages`,
 `grouped_adt_roles_across_a_visit_lose_order`, `order_uses_rendered_segment_keys`,
-`require_order_fails_the_cli_only_when_order_would_be_lost`.
+`require_order_fails_the_cli_only_when_order_would_be_lost` (in `hl7-cli`).
 
 ## 4. JSON key naming and rendering (`src/json.rs`)
 
@@ -359,35 +359,12 @@ Same scope boundaries as the XML sibling, restated for this crate:
   on — changing that convention here without checking there breaks the
   round trip.
 
-## 8. Command-line behavior (`src/main.rs`)
+## 8. Command line
 
-- `hl7-2-from-er7-into-json [OPTIONS] [FILE]` reads `FILE`, or stdin when `FILE` is
-  omitted or `-`. At most one input may be named: a second one, `-`
-  included, is an error rather than a silent replacement of the first.
-- `-o, --output <FILE>` writes to `FILE` instead of stdout.
-- `--flat` forces flat rendering for every message in the input (§3).
-- `--dictionary <FILE>` reads the file as UTF-8 and passes the text and
-  path to `hl7_2::Dictionary::from_json`. The selected dictionary applies
-  to every message, including with `--require-order`. A read or dictionary
-  error names the path and fails before writing output.
-- `--require-order` fails the run (exit code 1, naming the message) when a
-  message's JSON cannot keep its segments in their original order (§3.1).
-  Nothing is written for the failed message.
-- `--compact` emits compact JSON instead of the pretty-printed default
-  (§4.7).
-- Input is split into messages per §5; each converts independently, and a
-  conversion failure on any one message aborts the whole run (exit code 1,
-  an error naming that message's 1-based position on stderr). Multiple
-  output documents are joined with a single `\n`: in the pretty-printed
-  default (§4.7) each document already ends in its own trailing newline, so
-  the join reads as a blank line between documents; in `--compact` mode,
-  which has no trailing newline, the join reads as one newline with no
-  blank line. Either way, each document is still its own, independent JSON
-  document — the output as a whole is not itself one parseable JSON value
-  when there is more than one message.
-- Exit code 0 on success; 1 on any error (bad arguments, I/O failure, or a
-  conversion error), with a message on stderr prefixed
-  `hl7-2-from-er7-into-json: error:`.
+This crate has no binary and no argument parser. The command line that
+used to ship here as `hl7-2-from-er7-into-json` is `hl7 convert er7-to-json`, in the `hl7-cli`
+crate, and its contract — options, input and output, exit status — is
+[`hl7-cli/spec/index.md`](../../hl7-cli/spec/index.md) §4.1.
 
 ---
 

@@ -1,6 +1,6 @@
 [package]
 name = "hl7-2-from-xsd-into-json-dictionary"
-version = "0.2.5"
+version = "0.2.6"
 authors = ["Joel Parker Henderson <joel@joelparkerhenderson.com>"]
 edition = "2024"
 rust-version.workspace = true
@@ -9,7 +9,7 @@ license = "MIT OR Apache-2.0 OR BSD-3-Clause OR GPL-2.0-only OR GPL-3.0-only OR 
 repository = "https://github.com/hl7-rust/hl7-rust"
 readme = "README.md"
 keywords = ["hl7", "healthcare", "xsd", "v2xml", "schema"]
-categories = ["parser-implementations", "command-line-utilities", "encoding"]
+categories = ["parser-implementations", "encoding"]
 include = [
     "src/**/*",
     "spec/**/*",
@@ -30,10 +30,6 @@ hl7-2-xml-lite-helper = { version = "0.2.3", path = "../hl7-2-xml-lite-helper" }
 # The dictionaries this crate writes have to load in the crate that reads
 # them, and the only honest way to test that is to load one.
 hl7-2 = { version = "0.7.1", path = "../hl7-2", default-features = false }
-
-[[bin]]
-name = "hl7-2-from-xsd-into-json-dictionary"
-path = "src/main.rs"
 
 # RCA-ENF-1: the workspace's checked-arithmetic lint set (root Cargo.toml).
 [lints]

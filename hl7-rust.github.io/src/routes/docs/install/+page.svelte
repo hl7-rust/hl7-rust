@@ -50,17 +50,12 @@ cargo add hl7-2-mllp --no-default-features
 # Add acknowledge_now, which needs a clock
 cargo add hl7-2-mllp --features clock`;
 
-  const cli = `# The HL7 v2 tool. The binary is named hl7-v2.
-cargo install hl7-2
+  const cli = `# One binary, hl7, with every subcommand
+cargo install hl7-cli
 
-# The four converters, each its own binary
-cargo install hl7-2-from-er7-into-xml
-cargo install hl7-2-from-xml-into-er7
-cargo install hl7-2-from-er7-into-json
-cargo install hl7-2-from-json-into-er7
-
-# The dictionary builder
-cargo install hl7-2-from-xsd-into-json-dictionary`;
+hl7 v2 message.hl7                     # read, query, check, edit
+hl7 generate --count 100 --seed 42     # synthetic test messages
+hl7 convert er7-to-json message.hl7    # and the other four conversions`;
 
   const source = `git clone https://github.com/hl7-rust/hl7-rust
 cd hl7-rust
@@ -86,7 +81,7 @@ fn main() -> Result<(), v2::Error> {
 }`;
 
   const verifyCli = `$ printf 'MSH|^~\\\\&|LAB||EPIC||20260814080000||ORU^R01|1|P|2.5\\rPID|1||241900\\r' \\
-    | hl7-v2 --query PID-3
+    | hl7 v2 --query PID-3
 241900`;
 </script>
 
@@ -172,15 +167,15 @@ fn main() -> Result<(), v2::Error> {
 
   <h2 id="cli">As a command-line tool</h2>
   <p>
-    Six crates ship a binary. They are useful on their own — the first thing to do with a message
+    One crate, <code>hl7-cli</code>, ships the binary: <code>hl7</code>. It is useful on its own — the first thing to do with a message
     from a vendor you have never seen is look at it, and that does not need a Rust project.
   </p>
   <CodeSample language="sh" code={cli} />
   <p>
-    Note the name: <code>cargo install hl7-2</code> installs a binary called
-    <code>hl7-v2</code>. The crate is published as <code>hl7-2</code> because
-    <code>hl7-v2</code> on crates.io is an unrelated package; the binary kept the readable name.
-    Full flag reference: <a href="/docs/cli/">Command line</a>.
+    The libraries have no command line of their own, so adding one to a project never compiles an
+    argument parser. Before <code>hl7-cli</code>, <code>cargo install hl7-2</code> installed
+    <code>hl7-v2</code>, which is now <code>hl7 v2</code>; each converter's binary is now an
+    <code>hl7 convert</code> subcommand. Full flag reference: <a href="/docs/cli/">Command line</a>.
   </p>
 
   <h2 id="every-crate">Every crate, and its install line</h2>

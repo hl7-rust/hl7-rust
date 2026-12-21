@@ -57,7 +57,7 @@ assert_eq!(message.get("PID-3[2].1")?.as_deref(), Some("222"));
 assert_eq!(message.get("PID-3.1")?.as_deref(), Some("111"));
 
 // From the CLI, --query prints every value at the path, one per line.
-// $ hl7-v2 --query 'PID-3.1' message.hl7
+// $ hl7 v2 --query 'PID-3.1' message.hl7
 // 111
 // 222`;
 
@@ -77,7 +77,7 @@ message.get("OBX[2]-5")?;
 // So does this, when you want the group node itself:
 let group = tree.find("ORU_R01.ORDER_OBSERVATION").unwrap();`;
 
-  const discover = `$ hl7-v2 --paths samples/vendor.hl7
+  const discover = `$ hl7 v2 --paths samples/vendor.hl7
 ADT_A01
   ZAC  [ZAC[1]]
     ZAC.1 = 7           [ZAC[1]-1[1]]
@@ -85,7 +85,7 @@ ADT_A01
       ZAC.2.1 = SMITH   [ZAC[1]-2[1].1]
       ZAC.2.2 = JOHN    [ZAC[1]-2[1].2]
 
-$ hl7-v2 --query 'ZAC-2.1' samples/vendor.hl7
+$ hl7 v2 --query 'ZAC-2.1' samples/vendor.hl7
 SMITH
 JONES`;
 

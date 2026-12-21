@@ -24,6 +24,8 @@ hl7-2                                 the HL7 v2 dictionary: releases
   +-- hl7-2-from-er7-into-xml
   +-- hl7-2-from-json-into-er7
   +-- hl7-2-from-xml-into-er7
+  +-- hl7-random                      synthetic test messages: seeded,
+  |                                    marked as test traffic, made up
   +-- hl7-2-from-xsd-into-json-dictionary   writes the dictionaries
   |                                          hl7-2 reads, from HL7
   |                                          v2.xml XSDs
@@ -49,6 +51,10 @@ serde-hl7                               Serde support, one module per
   |                                     findings, and release
   +-- serde-hl7-v3                      Serde for hl7-3's envelope, RIM
                                         classes, data types, and elements
+
+hl7-cli                                 the one binary, hl7: hl7 v2,
+                                        hl7 generate, hl7 convert — over
+                                        hl7-2, hl7-random, the conversions
 ```
 
 `er7` is [its own crate](https://crates.io/crates/er7), outside this
@@ -59,7 +65,7 @@ workspace. Everything else above is a member here.
 | crate                                                                        | what it does                                                                                                           |
 | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
 | [`hl7`](hl7)                                                                 | Umbrella crate. `hl7::v2` and `hl7::v3` today; room for `hl7::fhir`.                                                   |
-| [`hl7-2`](hl7-2)                                                             | HL7 v2 itself: parse, navigate, validate, modify, render. Also a CLI (`hl7-v2`).                                       |
+| [`hl7-2`](hl7-2)                                                             | HL7 v2 itself: parse, navigate, validate, modify, render.                                                              |
 | [`hl7-3`](hl7-3)                                                             | HL7 v3: RIM backbone classes, coded values, the three-level message envelope. A foundation, not a full implementation. |
 | [`hl7-2-derive`](hl7-2-derive)                                               | `#[derive(FromHl7)]` / `#[derive(ToHl7)]`, behind `hl7-2`'s `derive` feature.                                          |
 | [`hl7-3-derive`](hl7-3-derive)                                               | `#[derive(FromElement)]`, behind `hl7-3`'s `derive` feature.                                                           |
@@ -72,6 +78,8 @@ workspace. Everything else above is a member here.
 | [`hl7-2-from-xml-into-er7`](hl7-2-from-xml-into-er7)                         | v2.xml XML → ER7                                                                                                       |
 | [`hl7-2-from-xsd-into-json-dictionary`](hl7-2-from-xsd-into-json-dictionary) | HL7 v2.xml XSDs → the JSON dictionary `hl7-2` reads                                                                    |
 | [`hl7-2-xml-lite-helper`](hl7-2-xml-lite-helper)                             | Minimal XML reader shared by the v2.xml crates and `hl7-3`                                                             |
+| [`hl7-random`](hl7-random)                                                   | Seeded, synthetic HL7 v2 test messages: test traffic (MSH-11 `T`), every name and identifier made up.                  |
+| [`hl7-cli`](hl7-cli)                                                         | The one binary, `hl7`: `hl7 v2` (tree, query, check, edit), `hl7 generate`, and `hl7 convert`.                         |
 | [`serde-hl7`](serde-hl7)                                                     | Serde umbrella. `serde_hl7::v2` and `serde_hl7::v3`, each behind a feature of the same name, both on by default.       |
 | [`serde-hl7-v2`](serde-hl7-v2)                                               | Serde for `hl7-2`: the message (as ER7 text plus release), the dictionary-named tree, validation findings.             |
 | [`serde-hl7-v3`](serde-hl7-v3)                                               | Serde for `hl7-3`: the envelope, the six RIM classes, the data types, and the XML element tree.                        |

@@ -13,7 +13,7 @@
     { id: 'checklist', label: 'Checklist' }
   ];
 
-  const paths = `$ hl7-v2 --paths samples/vendor.hl7
+  const paths = `$ hl7 v2 --paths samples/vendor.hl7
 ADT_A01
   MSH  [MSH[1]]
     ...
@@ -24,11 +24,11 @@ ADT_A01
       ZAC.2.2 = JOHN    [ZAC[1]-2[1].2]
     ZAC.3 = 20260814    [ZAC[1]-3[1]]`;
 
-  const query = `$ hl7-v2 --query 'ZAC-2.1' samples/vendor.hl7
+  const query = `$ hl7 v2 --query 'ZAC-2.1' samples/vendor.hl7
 SMITH
 JONES`;
 
-  const check = `$ hl7-v2 --check samples/vendor.hl7
+  const check = `$ hl7 v2 --check samples/vendor.hl7
 warning: ZAC[1]: segment is not defined in this dictionary
 ok`;
 
@@ -37,7 +37,7 @@ ok`;
   "segments": { "ZAC": ["SI", "XPN", "DT"] }
 }`;
 
-  const applied = `$ hl7-v2 --dictionary samples/acme.json --flat samples/vendor.hl7 | grep -A 2 'ZAC.2$'
+  const applied = `$ hl7 v2 --dictionary samples/acme.json --flat samples/vendor.hl7 | grep -A 2 'ZAC.2$'
     ZAC.2
       XPN.1 = SMITH
       XPN.2 = JOHN`;
@@ -196,15 +196,15 @@ if let Some(value) = admission.raw.get("ZAC-4")? {
   <h2 id="checklist">Checklist</h2>
   <ol>
     <li>
-      <strong>Look.</strong> <code>hl7-v2 --paths sample.hl7</code>. Confirm nothing is dropped, and
+      <strong>Look.</strong> <code>hl7 v2 --paths sample.hl7</code>. Confirm nothing is dropped, and
       collect paths.
     </li>
     <li>
-      <strong>Probe.</strong> <code>hl7-v2 --query</code> across every sample you have, to test each
+      <strong>Probe.</strong> <code>hl7 v2 --query</code> across every sample you have, to test each
       hypothesis about what a field means.
     </li>
     <li>
-      <strong>Check.</strong> <code>hl7-v2 --check</code>. Warnings tell you where the dictionary
+      <strong>Check.</strong> <code>hl7 v2 --check</code>. Warnings tell you where the dictionary
       needs extending.
     </li>
     <li>

@@ -35,13 +35,13 @@
   const er7 = `PID|1||241900||TEST^FOUAZ`;
 
   const cli = `# From a file to stdout
-hl7-2-from-xml-into-er7 samples/orm_o01.xml
+hl7 convert xml-to-er7 samples/orm_o01.xml
 
 # From stdin, to a file
-cat samples/oru_r01.xml | hl7-2-from-xml-into-er7 -o out.hl7
+cat samples/oru_r01.xml | hl7 convert xml-to-er7 -o out.hl7
 
 # Choose the segment terminator
-hl7-2-from-xml-into-er7 --terminator crlf samples/orm_o01.xml`;
+hl7 convert xml-to-er7 --terminator crlf samples/orm_o01.xml`;
 
   const library = `let xml = r#"<ORM_O01 xmlns="urn:hl7-org:v2xml">
   <MSH>

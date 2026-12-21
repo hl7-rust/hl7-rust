@@ -64,7 +64,7 @@
     {
       href: '/crates/',
       label: 'Crate reference',
-      blurb: 'Seventeen workspace members, each with its features, dependencies, and API tour.'
+      blurb: 'Nineteen workspace members, each with its features, dependencies, and API tour.'
     }
   ];
 
@@ -122,6 +122,8 @@ hl7-2                                  the HL7 v2 dictionary: releases
   +-- hl7-2-from-er7-into-xml
   +-- hl7-2-from-json-into-er7
   +-- hl7-2-from-xml-into-er7
+  +-- hl7-random                      synthetic test messages: seeded,
+  |                                    marked as test traffic, made up
   +-- hl7-2-from-xsd-into-json-dictionary   writes the dictionaries
   |                                          hl7-2 reads, from HL7
   |                                          v2.xml XSDs
@@ -141,7 +143,11 @@ serde-hl7                              Serde support, one module per
   +-- serde-hl7-v2                     Serde for hl7-2's message, tree,
   |                                    findings, and release
   +-- serde-hl7-v3                     Serde for hl7-3's envelope, RIM
-                                       classes, data types, and elements`;
+                                       classes, data types, and elements
+
+hl7-cli                                the one binary, hl7: hl7 v2,
+                                       hl7 generate, hl7 convert — over
+                                       hl7-2, hl7-random, the conversions`;
 
   const order: CrateCategory[] = ['core', 'transport', 'conversion', 'serde', 'tooling'];
 </script>

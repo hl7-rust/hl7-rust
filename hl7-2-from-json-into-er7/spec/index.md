@@ -315,24 +315,12 @@ structure the forward crate never actually produces all reconstruct into
   dependency of this crate, but the fourth member of the family.
 - [RFC 8259 — The JavaScript Object Notation (JSON) Data Interchange Format](https://www.rfc-editor.org/rfc/rfc8259)
 
-## 8. Command-line behavior (`src/main.rs`)
+## 8. Command line
 
-Documented here because it is spec-level (input/output contract), not an
-implementation detail:
-
-- `hl7-2-from-json-into-er7 [OPTIONS] [FILE]` reads `FILE`, or stdin when `FILE` is
-  omitted or `-`. The input holds one converted-JSON document. At most one
-  input may be named: a second one, `-` included, is an error rather than a
-  silent replacement of the first.
-- `-o, --output <FILE>` writes to `FILE` instead of stdout.
-- `-t, --terminator <cr|lf|crlf>` chooses the segment terminator; `cr` (a
-  bare carriage return) is the default and the only terminator HL7 permits
-  on the wire.
-- `--trailing-terminator` ends the last segment with a terminator too,
-  which the default does not (see `er7` spec §6.1 for why).
-- Exit code 0 on success; 1 on any error (bad arguments, I/O failure, or a
-  conversion error), with a message on stderr prefixed
-  `hl7-2-from-json-into-er7: error:`.
+This crate has no binary and no argument parser. The command line that
+used to ship here as `hl7-2-from-json-into-er7` is `hl7 convert json-to-er7`, in the `hl7-cli`
+crate, and its contract — options, input and output, exit status — is
+[`hl7-cli/spec/index.md`](../../hl7-cli/spec/index.md) §4.3.
 
 ---
 

@@ -45,7 +45,6 @@ src/lib.rs         convert_directory, Options, Error, and the crate
 src/schema.rs      Reading XSD: cardinality, Types (data type resolution),
                    segments, and structure (recursive groups/segments).
 src/dictionary.rs  The output types (Document, Field, Item) and JSON writing.
-src/main.rs        The command-line tool: argument parsing and I/O.
 spec/index.md      Normative specification (source of truth).
 samples/example/   A small schema set used by the integration test.
 examples/compare_fields.rs  Workspace v2.5 field comparison and synthetic tests (§7.1).

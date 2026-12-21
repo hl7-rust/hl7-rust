@@ -1,0 +1,65 @@
+<script lang="ts">
+  import DocPage from '#lib/components/DocPage.svelte';
+  import CodeSample from '#lib/components/CodeSample.svelte';
+  import CrateMeta from '#lib/components/CrateMeta.svelte';
+  import RelatedCrates from '#lib/components/RelatedCrates.svelte';
+  import { crateBySlug } from '#lib/data/crates.js';
+
+  const crate = crateBySlug('hl7-cli');
+
+  const contents = [
+    { id: 'what', label: 'What it is' },
+    { id: 'subcommands', label: 'Subcommands' },
+    { id: 'exit', label: 'Exit status' },
+    { id: 'old', label: 'Where the old commands went' },
+    { id: 'related', label: 'Related crates' }
+  ];
+
+  const install = `cargo install hl7-cli`;
+
+  const tour = `hl7 v2 message.hl7                       # the message as a tree
+hl7 v2 -q PID-5.1 message.hl7            # one value
+hl7 v2 --check --redact message.hl7      # validation, no message text printed
+hl7 generate --type ORU^R01 --count 1000 --seed 42 > test.hl7
+hl7 convert er7-to-json message.hl7`;
+</script>
+
+<DocPage lede={crate.tagline} {contents}>
+  <CrateMeta {crate} />
+
+  <h2 id="what">What it is</h2>
+  <p>
+    The one crate in the workspace that ships a binary. Every subcommand parses its arguments with
+    <code>clap</code>, calls one library, and writes what the library returns; the libraries have no
+    command line, so depending on one never compiles an argument parser.
+  </p>
+  <CodeSample language="sh" code={install} />
+  <CodeSample language="sh" code={tour} />
+
+  <h2 id="subcommands">Subcommands</h2>
+  <ul>
+    <li><code>hl7 v2</code> — tree, query, check, and edit, through <a href="/crates/hl7-2/"><code>hl7-2</code></a>.</li>
+    <li><code>hl7 generate</code> — synthetic test messages, through <a href="/crates/hl7-random/"><code>hl7-random</code></a>.</li>
+    <li>
+      <code>hl7 convert er7-to-json</code>, <code>er7-to-xml</code>, <code>json-to-er7</code>,
+      <code>xml-to-er7</code>, and <code>xsd-to-dictionary</code> — the five conversion crates.
+    </li>
+  </ul>
+  <p>See <a href="/docs/cli/">Command line</a> for every option.</p>
+
+  <h2 id="exit">Exit status</h2>
+  <p>
+    0 on success; 1 when reading, parsing, converting, or writing fails; 2 on a usage error (clap's
+    own status), or when <code>hl7 v2 --check</code> finds a problem.
+  </p>
+
+  <h2 id="old">Where the old commands went</h2>
+  <p>
+    <code>hl7-v2</code> is now <code>hl7 v2</code>, and each converter's binary is an
+    <code>hl7 convert</code> subcommand: <code>hl7-2-from-er7-into-json</code> is
+    <code>hl7 convert er7-to-json</code>, and so on. The options are the same; usage errors now
+    exit 2.
+  </p>
+
+  <RelatedCrates slugs={crate.related} />
+</DocPage>

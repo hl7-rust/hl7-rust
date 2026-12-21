@@ -60,7 +60,7 @@ not do with the data you hand them, is [`spec/phi/index.md`](spec/phi/index.md).
    sure what resolved.
 2. **A minimal redacted message that reproduces it.** One segment is often
    enough.
-3. **What you expected and what you got.** `hl7-v2 --tree --paths` on the message
+3. **What you expected and what you got.** `hl7 v2 --tree --paths` on the message
    is usually the clearest way to show both.
 4. **The spec section, if you can find it.** Each crate's `spec/index.md`
    is numbered so it can be cited. "§4.2 says positional names are used
@@ -108,7 +108,7 @@ workspace tests, and the website check, and one launch entry.
   failing assertion, is
   `cargo test --locked --all-features -p hl7-2 --test main integration::a_release_difference_changes_how_a_field_reads -- --exact`.
 - **A first breakpoint.** Set one on
-  `let messages = hl7_2::split_messages(&input);` in `hl7-2/src/main.rs`
+  `let messages = hl7_2::split_messages(&input);` in `hl7-cli/src/v2.rs`
   and press F5 on *Debug the synthetic vendor query*. The launch entry
   builds with `CARGO_PROFILE_DEV_DEBUG=2`, because the dev profile's
   `line-tables-only` would otherwise hide local variables. It runs the
@@ -151,7 +151,7 @@ And the conventions that a reviewer will otherwise ask about:
   inheritance beyond `rust-version`**, without discussion — either would
   touch every member's manifest at once. `rust-version` is the one
   deliberate exception: it's pinned once and inherited by every member as
-  `rust-version.workspace = true`, because seventeen crates that must
+  `rust-version.workspace = true`, because nineteen crates that must
   always agree on one MSRV is the case that inheritance exists for.
 - **The license boilerplate is byte-for-byte identical** in every crate.
   Don't invent different text for a new one.
@@ -213,8 +213,8 @@ vendor sends which segment.
 Ten minutes, no Rust, on a redacted sample:
 
 ```sh
-hl7-v2 --check redacted-sample.hl7      # counts what the dictionary misses
-hl7-v2 --tree --paths redacted-sample.hl7   # shows exactly which fields read positionally
+hl7 v2 --check redacted-sample.hl7      # counts what the dictionary misses
+hl7 v2 --tree --paths redacted-sample.hl7   # shows exactly which fields read positionally
 ```
 
 Open an issue with the counts and a redacted example. `SegmentUnknown` and

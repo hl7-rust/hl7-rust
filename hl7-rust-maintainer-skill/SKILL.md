@@ -25,7 +25,7 @@ Cargo.toml          Members, MSRV, workspace lints, and build profiles
                      when it was a separate repo
 ```
 
-Seventeen members, grouped by role (the root `README.md` has the full
+Nineteen members, grouped by role (the root `README.md` has the full
 table and the dependency graph):
 
 ```
@@ -34,8 +34,10 @@ hl7-2, hl7-3                           the two parsers
 hl7-2-derive, hl7-3-derive             proc-macro companions (behind a feature)
 hl7-2-mllp, hl7-2-soap, hl7-3-soap     transports
 hl7-2-from-er7-into-json, -into-xml,   the four ER7 conversions, forward and
-hl7-2-from-json-into-er7, -xml-into-er7  reverse (each is a lib + a bin)
-hl7-2-from-xsd-into-json-dictionary    dictionary tooling (lib + bin)
+hl7-2-from-json-into-er7, -xml-into-er7  reverse (libraries only)
+hl7-2-from-xsd-into-json-dictionary    dictionary tooling (library only)
+hl7-random                             synthetic test messages (library)
+hl7-cli                                the one binary, `hl7`: v2, generate, convert
 hl7-2-xml-lite-helper                  the XML reader hl7-3, both SOAP crates,
                                        and the XML-reading conversions share
 serde-hl7, serde-hl7-v2, serde-hl7-v3  the Serde bridge: umbrella + one per standard
@@ -66,7 +68,7 @@ serde-hl7, serde-hl7-v2, serde-hl7-v3  the Serde bridge: umbrella + one per stan
 
 Each crate with normative behavior has a `spec/index.md` — the single
 source of truth for what that crate does, numbered section by section.
-Thirteen of the seventeen have one (`ls */spec/index.md`); the two
+Fifteen of the nineteen have one (`ls */spec/index.md`); the two
 `*-derive` crates and the two umbrellas, `hl7` and `serde-hl7`, don't,
 and each one's own `AGENTS.md` says why. **A code change that contradicts
 the spec is either a bug fix (fix the code) or an unstated spec change
@@ -144,7 +146,7 @@ CI rather than as a per-PR local step.
   `-into-json`) silently breaks its reverse crate's assumptions
   (`hl7-2-from-xml-into-er7`, `-from-json-into-er7`) — run the round trip
   after touching either:
-  `hl7-2-from-er7-into-xml in.hl7 | hl7-2-from-xml-into-er7 | diff - in.hl7`.
+  `hl7 convert er7-to-xml in.hl7 | hl7 convert xml-to-er7 | diff - in.hl7`.
 - **Dependencies are per-crate and deliberately few.** `deny.toml`
   (run weekly by `security.yml`) is the audit trail, so read its comments
   before adding one anywhere. The three Serde bridge crates are the

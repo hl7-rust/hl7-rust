@@ -65,10 +65,9 @@ src/message.rs     Message: version, structure ID, get/set/clear, segments,
 src/typed.rs       Struct mode: FromHl7/ToHl7, value conversion, Raw.
 src/validate.rs    Diagnostics, severities, and the format checks.
 src/builder.rs     Builder and acknowledge(), including routing field swaps.
-src/main.rs        CLI: tree / query / check / er7, edits, schema, strict.
 schemas/*.json     Bundled dictionaries. v2.5 is complete; the rest are
                    deltas of it (spec/index.md §3.4).
-tests/main.rs  Black-box tests through the public API and the CLI.
+tests/main.rs  Black-box tests through the public API (the CLI's are in hl7-cli).
 tests/main/spec.rs The specification checking itself: every test named in
                    spec/index.md §13 must still exist.
 tests/main/scratch_nhs.rs  Loads dictionaries from a private NHS Wales corpus;

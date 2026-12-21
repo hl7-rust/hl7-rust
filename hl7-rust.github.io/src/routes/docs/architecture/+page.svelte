@@ -30,6 +30,8 @@ hl7-2                                  the HL7 v2 dictionary: releases
   +-- hl7-2-from-er7-into-xml
   +-- hl7-2-from-json-into-er7
   +-- hl7-2-from-xml-into-er7
+  +-- hl7-random                      synthetic test messages: seeded,
+  |                                    marked as test traffic, made up
   +-- hl7-2-from-xsd-into-json-dictionary   writes the dictionaries
   |                                          hl7-2 reads, from HL7
   |                                          v2.xml XSDs
@@ -51,7 +53,11 @@ serde-hl7                              Serde support, one module per
   +-- serde-hl7-v2                     Serde for hl7-2's message, tree,
   |                                    findings, and release
   +-- serde-hl7-v3                     Serde for hl7-3's envelope, RIM
-                                       classes, data types, and elements`;
+                                       classes, data types, and elements
+
+hl7-cli                                the one binary, hl7: hl7 v2,
+                                       hl7 generate, hl7 convert — over
+                                       hl7-2, hl7-random, the conversions`;
 
   const umbrella = `// hl7/src/lib.rs, in full, minus the documentation
 pub use hl7_2 as v2;
@@ -61,7 +67,7 @@ pub use hl7_3 as v3;`;
 </script>
 
 <DocPage
-  lede="Seventeen crates in one Cargo workspace, plus er7 outside it. This page is the reasoning: what each seam is for, and why you can stop at any of them."
+  lede="Nineteen crates in one Cargo workspace, plus er7 outside it. This page is the reasoning: what each seam is for, and why you can stop at any of them."
   {contents}
 >
   <h2 id="map">The map</h2>
@@ -75,7 +81,7 @@ pub use hl7_3 as v3;`;
   <h2 id="layers">One crate per layer</h2>
   <p>
     Read the map top to bottom and each line is a layer that can be taken on its own. That is the
-    organising principle, and it is worth spelling out because it is what makes seventeen crates
+    organising principle, and it is worth spelling out because it is what makes nineteen crates
     less alarming than it sounds.
   </p>
   <dl>
@@ -219,15 +225,15 @@ pub use hl7_3 as v3;`;
     adding one would touch every member's manifest at once. The one deliberate exception is
     <code>[workspace.package] rust-version</code>, inherited by every member as
     <code>rust-version.workspace = true</code>, because that single value has to move in lockstep
-    across all seventeen crates — see
+    across all nineteen crates — see
     <a href="/docs/versions/#msrv">Versions and compatibility</a>.
   </p>
   <p>
     One historical wrinkle shows up in names. Every <code>hl7-v2*</code> crate was renamed to
     <code>hl7-2*</code> — <code>hl7-v2</code> itself because that name was already taken on
     crates.io by an unrelated crate, and the rest for consistency. The archived repositories those
-    directories came from still carry the original names, and the installed CLI binary is still
-    called <code>hl7-v2</code>.
+    directories came from still carry the original names. The command line is one binary,
+    <code>hl7</code>, from <code>hl7-cli</code>; no library crate ships one.
   </p>
 
   <h2 id="table">Every crate, by layer</h2>

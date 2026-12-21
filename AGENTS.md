@@ -14,8 +14,8 @@ A Cargo workspace holding every crate in the HL7®-for-Rust project — see
 crate directories are former standalone repositories, merged in with
 `git subtree` so their commit history survived the move (`hl7-2-soap`,
 `hl7-2-xml-lite-helper`, `hl7-2-from-xsd-into-json-dictionary`, `hl7-3`,
-`hl7-3-derive`, `hl7-3-soap`, `serde-hl7`, `serde-hl7-v2`, and
-`serde-hl7-v3` are the exceptions so far — born directly in this
+`hl7-3-derive`, `hl7-3-soap`, `serde-hl7`, `serde-hl7-v2`, `serde-hl7-v3`,
+`hl7-random`, and `hl7-cli` are the exceptions so far — born directly in this
 workspace, no prior repo). Each crate has its own `README.md`, `AGENTS.md`,
 `CLAUDE.md`, and `LICENSE.md`, and — for behavior that's normative rather
 than incidental — a `spec/index.md` (the two `*-derive` crates and the two umbrella
@@ -81,7 +81,7 @@ workspace root, each self-contained in its own `SKILL.md`:
   root `Cargo.toml`'s `[workspace.package]` and inherited by every member
   as `rust-version.workspace = true` — see
   [`spec/rust-msrv-n-minus-2/index.md`](spec/rust-msrv-n-minus-2/index.md),
-  which also has the mechanical reason: seventeen crates that must always
+  which also has the mechanical reason: nineteen crates that must always
   agree on one value are the case `[workspace.package]` inheritance exists
   for. Check a change against it with
   `cargo +1.98 check --workspace --all-targets`; raising the floor is a
@@ -94,7 +94,7 @@ workspace root, each self-contained in its own `SKILL.md`:
   widens dictionary coverage, adds a way for message content to reach an
   error string, or moves a published benchmark figure updates the
   corresponding one in the same change.
-- Every crate, and the workspace root, has its own `LICENSE.md`. The 17
+- Every crate, and the workspace root, has its own `LICENSE.md`. The 19
   crate copies are byte-for-byte identical to each other, matching each
   `Cargo.toml`'s `license` field; the root's `LICENSE.md` is a longer,
   expanded document (SPDX block, `LICENSES/` reference, per-file

@@ -15,12 +15,12 @@ changing the workspace's own code — for that, see the sibling
 
 ## Install and quick start
 
-Seventeen crates; the binaries are `hl7-v2` (from `hl7-2`) and the conversion
-tools. Full install notes: [`INSTALL.md`](../INSTALL.md).
+Nineteen crates; one binary, `hl7` (from `hl7-cli`), with `hl7 v2`,
+`hl7 generate`, and `hl7 convert` subcommands. Full install notes: [`INSTALL.md`](../INSTALL.md).
 
 ```sh
-cargo install hl7-2                      # installs `hl7-v2`
-cargo install hl7-2-from-er7-into-json   # also -into-xml, hl7-2-from-json-into-er7, hl7-2-from-xml-into-er7
+cargo install hl7-cli                    # installs `hl7`
+hl7 generate --count 10 --seed 1         # synthetic test messages, to practice on
 ```
 
 ```toml
@@ -30,7 +30,7 @@ hl7 = "0.6"          # umbrella: hl7::v2 + hl7::v3 (hl7-2 is 0.7.x, hl7-3 0.4.x,
 ```
 
 Trouble? An unparseable message usually has no valid `MSH`; unknown segments
-and Z-segments are kept, not rejected. Run `hl7-v2 --check FILE` first, and
+and Z-segments are kept, not rejected. Run `hl7 v2 --check FILE` first, and
 never paste real patient data into issues (see `PHI.md`).
 
 ## HL7 is a family, not one standard
@@ -315,12 +315,12 @@ validation on its own. The cost is a lost typed *name*, never a lost
 at an unfamiliar message and reading back paths, names, and structure:
 
 ```sh
-hl7-v2 --paths samples/vendor.hl7      # every value, with its address
-hl7-v2 --query PID-3 samples/vendor.hl7 # one field, by path
-hl7-v2 --check samples/vendor.hl7       # does it parse and hold together?
+hl7 v2 --paths samples/vendor.hl7      # every value, with its address
+hl7 v2 --query PID-3 samples/vendor.hl7 # one field, by path
+hl7 v2 --check samples/vendor.hl7       # does it parse and hold together?
 
-hl7-2-from-er7-into-json samples/orm_o01.hl7   # ER7 -> the ideas above, as JSON
-hl7-2-from-er7-into-xml  samples/orm_o01.hl7   # ER7 -> the official v2.xml
+hl7 convert er7-to-json samples/orm_o01.hl7   # ER7 -> the ideas above, as JSON
+hl7 convert er7-to-xml  samples/orm_o01.hl7   # ER7 -> the official v2.xml
 ```
 
 For the technical detail behind each command — every crate, every flag,

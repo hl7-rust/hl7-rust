@@ -73,21 +73,25 @@ converts to:
 
 ### Command line
 
+The command is `hl7 convert er7-to-json`, from the
+[`hl7-cli`](https://github.com/hl7-rust/hl7-rust/tree/main/hl7-cli) crate
+(`cargo install hl7-cli`); this crate is a library and has no binary.
+
 ```sh
 # From a file to stdout
-cargo run -- samples/orm_o01.hl7
+hl7 convert er7-to-json samples/orm_o01.hl7
 
 # From stdin, to a file
-cat samples/oru_r01.hl7 | cargo run -- -o out.json
+cat samples/oru_r01.hl7 | hl7 convert er7-to-json -o out.json
 
 # Disable message-structure grouping
-cargo run -- --flat samples/orm_o01.hl7
+hl7 convert er7-to-json --flat samples/orm_o01.hl7
 
 # Compact (single-line) JSON instead of pretty-printed
-cargo run -- --compact samples/orm_o01.hl7
+hl7 convert er7-to-json --compact samples/orm_o01.hl7
 
 # Convert against a custom JSON schema dictionary instead of bundled v2.5
-cargo run -- --dictionary my-dialect.json samples/orm_o01.hl7
+hl7 convert er7-to-json --dictionary my-dialect.json samples/orm_o01.hl7
 ```
 
 Input may hold one message, several messages, or an HL7 batch file (FHS/BHS
@@ -211,7 +215,7 @@ cargo test                                # unit + integration tests, incl. a go
 cargo clippy --all-targets -- -D warnings # lint-clean
 cargo fmt --check                         # formatting
 cargo rustdoc --lib -- -W missing-docs    # every public item is documented
-cargo run -- samples/orm_o01.hl7
+cargo run -p hl7-cli --bin hl7 -- convert er7-to-json samples/orm_o01.hl7
 ```
 
 ## Related crates
@@ -236,8 +240,8 @@ sequence caveats above — and both crates live in this workspace, so no
 `cd` is needed:
 
 ```sh
-cargo run -- samples/orm_o01.hl7 \
-  | cargo run -p hl7-2-from-json-into-er7 --
+cargo run -p hl7-cli --bin hl7 -- convert er7-to-json samples/orm_o01.hl7 \
+  | cargo run -p hl7-cli --bin hl7 -- convert json-to-er7
 ```
 
 The output is the original ER7 message, canonicalized (see

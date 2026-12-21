@@ -20,7 +20,7 @@ This specification defines the tiered local verification workflow, dependency-aw
 
 ## 3. Dependency-aware change selection (`bin/ci-changes`)
 
-[`bin/ci-changes`](../../../bin/ci-changes) inspects changed paths (uncommitted worktree edits, upstream divergence, `HEAD~1..HEAD`, an explicit `[BASE]` ref, or `CI_CHANGED_FILES`) and resolves the reverse transitive dependency closure across the 17 workspace members via `cargo metadata --no-deps --format-version=1`:
+[`bin/ci-changes`](../../../bin/ci-changes) inspects changed paths (uncommitted worktree edits, upstream divergence, `HEAD~1..HEAD`, an explicit `[BASE]` ref, or `CI_CHANGED_FILES`) and resolves the reverse transitive dependency closure across the 19 workspace members via `cargo metadata --no-deps --format-version=1`:
 
 - **Leaf crates** (such as `hl7-2-mllp`, `hl7-2-soap`, `hl7-3-soap`, `hl7-2-from-er7-into-json`, `hl7-2-from-er7-into-xml`, `hl7-2-from-json-into-er7`, `hl7-2-from-xml-into-er7`, `hl7-2-from-xsd-into-json-dictionary`, `hl7`, and `serde-hl7`) select only that crate (`-p <crate>`).
 - **Bridge and shared crates** fan out to their reverse dependents: `serde-hl7-v2` and `serde-hl7-v3` include `serde-hl7`; `hl7-2`, `hl7-2-derive`, `hl7-3`, `hl7-3-derive`, and `hl7-2-xml-lite-helper` expand to all direct and transitive workspace dependents.

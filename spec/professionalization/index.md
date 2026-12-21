@@ -102,7 +102,7 @@ Assessed 2026-08-26, rule by rule, with evidence paths. Open items cite the
    `bin/check-trademarks` enforces them in CI across every fair-use
    surface (markdown, `llms.txt` and `llms.json`, all `.rs` doc comments,
    the site's shared layout and per-route pages, every publishable
-   crate's `Cargo.toml` `description`, and all six binaries' `--help`
+   crate's `Cargo.toml` `description`, and the `hl7` binary's `--help`, on every subcommand,
    output). The beyond-fair-use written permission request was sent
    2026-08-25 and is awaiting HL7®'s reply — tracked under Compliance, and
    asked as `RFC.md` §11.

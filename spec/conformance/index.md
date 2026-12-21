@@ -165,7 +165,7 @@ release and state only its differences.
 
 ## HL7 v2: encoding
 
-`hl7_2::parse` accepts a Rust `&str`, and the `hl7-v2` CLI reads files and
+`hl7_2::parse` accepts a Rust `&str`, and the `hl7 v2` command reads files and
 stdin as UTF-8. MSH-18 is message data. A receiver handling another wire
 encoding must decode it using the sender's agreed character set and apply
 the agreed encoding again when writing bytes to that interface.
@@ -305,7 +305,7 @@ the HL7® FHIR® standard today, this project is not it.
 
 Do not take the above on trust; it takes about an hour to check.
 
-1. **Run your own messages through the CLI.** `hl7-v2 --tree --paths` on a
+1. **Run your own messages through the CLI.** `hl7 v2 --tree --paths` on a
    redacted sample prints every node, its value, and its path. A field that
    reads as `PID.34` rather than by its data type is a dictionary gap, and
    you will see exactly which ones you have.

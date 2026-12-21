@@ -122,7 +122,7 @@
 </script>
 
 <DocPage
-  lede="Thirteen of the seventeen crates carry a normative spec/index.md — the single source of truth for that crate's behavior. This site does not restate them; it points at them and says what each one covers."
+  lede="Fifteen of the nineteen crates carry a normative spec/index.md — the single source of truth for that crate's behavior. This site does not restate them; it points at them and says what each one covers."
   {contents}
 >
   <h2 id="what-a-spec-is">What a spec is here</h2>

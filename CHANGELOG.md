@@ -4,7 +4,7 @@ Notable changes to this workspace, newest first.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 loosely, with one deliberate departure: **this workspace has no single
-version number.** Seventeen crates version independently on crates.io, so
+version number.** Nineteen crates version independently on crates.io, so
 each entry below is dated and lists the crate versions that carried it.
 `cargo` resolves per crate; a date here is what a person needs to line up
 "the release where X changed" with what is in their `Cargo.lock`.
@@ -17,6 +17,61 @@ and never lands in a patch
 The full release runbook — the inter-crate version-requirement check, the
 tag-and-sign step, and who may decide a release is warranted — is
 [`spec/release-process/index.md`](spec/release-process/index.md).
+
+## 2026-12-21, nineteenth release
+
+Two new crates, and patch releases for the six crates whose binaries moved
+into one of them (the remaining eleven crates are unchanged).
+
+| Crate | Version |
+|---|---|
+| `hl7-cli` | 0.1.0 (new) |
+| `hl7-random` | 0.1.0 (new) |
+| `hl7-2` | 0.7.3 |
+| `hl7-2-from-er7-into-json` | 0.9.4 |
+| `hl7-2-from-er7-into-xml` | 0.11.3 |
+| `hl7-2-from-json-into-er7` | 0.8.3 |
+| `hl7-2-from-xml-into-er7` | 0.10.3 |
+| `hl7-2-from-xsd-into-json-dictionary` | 0.2.6 |
+
+### Added
+
+- **`hl7-cli`**: the workspace's one binary, `hl7`, with `hl7 v2` (the
+  former `hl7-v2`: tree, query, check, edit, `--strict`, `--redact`),
+  `hl7 generate`, and `hl7 convert er7-to-json | er7-to-xml | json-to-er7 |
+  xml-to-er7 | xsd-to-dictionary` (the five former converter binaries).
+  Arguments are parsed with `clap`; every `--help` has an Examples
+  section, and `EXAMPLES.md` is a cookbook. Exit status: 0 success, 1
+  failure, 2 usage error or a problem `hl7 v2 --check` found
+  (`hl7-cli/spec/index.md`).
+- **`hl7-random`**: seeded, synthetic `ADT^A01`, `ADT^A04`, `ADT^A08`,
+  `ORM^O01`, and `ORU^R01` messages for testing an interface without
+  patient data. Deterministic per seed (ChaCha8), MSH-11 `T`, `SYNTHETIC`
+  facilities and assigning authority, word-list names and addresses,
+  555-01xx telephone numbers; every kind validates under every release
+  2.1–2.9. `Generator::{new, message, messages, count, seed, version}`, and
+  three runnable examples (`hl7-random/spec/index.md`).
+
+### Removed
+
+- **The binaries of `hl7-2` (`hl7-v2`) and the five conversion crates**,
+  with their argument parsing and CLI tests, which moved to `hl7-cli`. The
+  library APIs are unchanged, so no dependent's `Cargo.toml` or code
+  breaks, which is why these are patch releases; `cargo install hl7-2` (or a
+  converter) now has nothing to install, and `cargo install hl7-cli` is
+  the replacement. `hl7-2-from-xsd-into-json-dictionary` drops the
+  `command-line-utilities` category.
+
+### Changed
+
+- **Documentation and website** follow the move: every command example
+  uses `hl7 v2` / `hl7 convert`, install instructions name `hl7-cli`, crate
+  counts read nineteen, new crate pages and a news post. `spec/phi/index.md`
+  names the new dependencies (`clap` in `hl7-cli`; `fake` and `rand`, which
+  links `getrandom`, in `hl7-random`) and states that generated messages
+  are synthetic by construction; `spec/post-quantum-cryptography/inventory.md`
+  lists `chacha20` and `getrandom` as runtime in `hl7-random`. CI's
+  interoperability job runs the moved file-and-stdin test from `hl7-cli`.
 
 ## 2026-12-20, eighteenth release
 

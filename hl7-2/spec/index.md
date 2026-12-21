@@ -71,7 +71,7 @@ The crate is published standalone as `hl7-2`, and its library is named
 whose library re-exports it as `hl7::v2` — one module per HL7 standard,
 alongside `hl7::v3`, leaving only `hl7::fhir` free for later. Sources live
 under `src/`.
-The command-line tool is `hl7-v2`.
+It has no command-line tool of its own; `hl7 v2`, in `hl7-cli`, is the one built on it (§12).
 
 Read one or more HL7 v2 messages in the pipe-delimited **ER7** encoding
 and, through a dictionary for the release the sender speaks:
@@ -588,7 +588,7 @@ numeric position, with a `SegmentUnknown` segment name replaced by `?`
 (`warning segment-unknown ?[1]`). It never contains message text, so an
 operator can count and locate failures from it. Callers that log diagnostics
 should use it, or log `severity`, `kind` and a numeric position themselves;
-see `spec/phi/index.md`. The CLI's `--redact` (§12) uses it. Test:
+see `spec/phi/index.md`. The `hl7 v2 --redact` command-line option (§12) uses it. Test:
 `validate::tests::redacted_diagnostics_never_carry_message_text`, and for the CLI
 `integration::redact_keeps_message_text_out_of_check_output_and_errors`.
 
@@ -651,39 +651,12 @@ types, unmodelled releases, and structure mismatches produce diagnostics, not er
   formatting escapes (`\.br\`, `\H\`) are left as sent, as `er7` leaves
   them.
 
-## 12. Command line (`src/main.rs`)
+## 12. Command line
 
-```
-hl7-v2 [OPTIONS] [FILE]
-```
-
-Reads FILE, or standard input when FILE is absent or `-`. At most one input operand may be given, `-` included; a second one is a usage error rather than a silent replacement of the first, failing before reading input or opening an output file. Input may hold one message, several, or a batch; each is handled separately.
-
-Output — the first one given wins, and the default is `--tree`:
-
-| option | prints |
-|---|---|
-| `-t, --tree` | the message as an indented tree (§4) |
-| `-q, --query PATH` | every value at PATH, one per line |
-| `-c, --check` | validation diagnostics (§8), or `ok` |
-| `-e, --er7` | the message back as ER7 |
-
-Options: `-s, --set PATH=VALUE` (repeatable) and `-n, --null PATH` edit
-before printing; `-v, --hl7-version VER` forces a release; `-d,
---dictionary FILE` reads through a schema (§5); `-f, --flat` suppresses
-grouping; `-p, --paths` shows each node's path; `-S, --strict` fails on a
-validation error; `-R, --redact` keeps message text out of what is printed:
-`--check` prints `Diagnostic::redacted()` lines (§8.0), a `--strict` failure
-lists its errors the same way. `--strict` validates the input and, when there are edits, re-parses and validates the edited message under the same options (including any edited `MSH-12` release or `--hl7-version` / `--dictionary` override) before printing; and any other parse error says only that parsing failed (`message N: cannot parse (details withheld by --redact)`);
-`-o, --output FILE` writes to a file.
-
-Successive trees are separated by a blank line; the value and ER7 outputs
-are not, so they can be piped into another tool.
-
-Exit status: 0 on success, 1 on a usage or parse error — including a
-`--strict` validation failure, since strict mode turns a validation problem
-into a parse error — and 2 when `--check` (without `--strict`) finds a
-problem while still parsing and rendering successfully.
+This crate has no binary and no argument parser. The command line that
+used to ship here as `hl7-v2` is `hl7 v2`, in the `hl7-cli` crate; its
+contract — options, output, `--strict`, `--redact`, exit status — is
+[`hl7-cli/spec/index.md`](../../hl7-cli/spec/index.md) §2.
 
 ## 13. Traceability
 

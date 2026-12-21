@@ -24,7 +24,7 @@ OBX|1|NM|2093-3^Cholesterol^LN||187|mg/dL|<200|N|||F
 OBX|2|NM|2085-9^HDL Cholesterol^LN||55|mg/dL|>40|N|||F`;
 
   const cliTree = `$ cargo install hl7-2
-$ hl7-v2 oru_r01.hl7
+$ hl7 v2 oru_r01.hl7
 ORU_R01
   MSH
     MSH.1 = |
@@ -40,12 +40,12 @@ ORU_R01
           XPN.1 = EVERYWOMAN
           XPN.2 = EVE`;
 
-  const cliQuery = `$ hl7-v2 --query OBX-5 oru_r01.hl7
+  const cliQuery = `$ hl7 v2 --query OBX-5 oru_r01.hl7
 187
 55
 
-$ hl7-v2 --paths oru_r01.hl7 | head -3
-$ hl7-v2 --check oru_r01.hl7
+$ hl7 v2 --paths oru_r01.hl7 | head -3
+$ hl7 v2 --check oru_r01.hl7
 ok`;
 
   const cargo = `cargo new hl7-hello
@@ -106,10 +106,10 @@ message.set("NTE[2]-3", "Amended.")?;
 let er7 = message.to_er7();`;
 
   const convert = `$ hl7-2-from-er7-into-xml oru_r01.hl7 > oru_r01.xml
-$ hl7-2-from-er7-into-json oru_r01.hl7 > oru_r01.json
+$ hl7 convert er7-to-json oru_r01.hl7 > oru_r01.json
 
 # And back again — the round trip is the smoke test
-$ hl7-2-from-er7-into-xml oru_r01.hl7 | hl7-2-from-xml-into-er7`;
+$ hl7 convert er7-to-xml oru_r01.hl7 | hl7 convert xml-to-er7`;
 </script>
 
 <DocPage

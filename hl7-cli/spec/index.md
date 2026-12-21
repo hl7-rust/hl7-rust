@@ -1,0 +1,218 @@
+# Specification: the `hl7` command
+
+This is the single source of truth for what the `hl7` command does. It is
+the contract a script can rely on; `README.md` summarizes it. Every rule
+here is exercised by a test in `tests/main.rs` (§6).
+
+## 0. Relationship to the rest of the family
+
+`hl7-cli` is the only crate in the workspace that ships a binary. The
+libraries — `hl7-2`, `hl7-random`, and the five conversion crates — have no
+command line and no argument parser, so a program that depends on one of
+them never compiles `clap`. This crate holds no HL7® knowledge of its own:
+every subcommand parses its arguments, calls one library, and writes what
+the library returns. Where a rule below is about *what* is produced (a tree,
+a JSON key, a generated value), the library's own specification is
+normative and this one only says how the command reaches it.
+
+```
+hl7-cli (the `hl7` binary, clap)
+  |-- hl7 v2         -> hl7-2
+  |-- hl7 generate   -> hl7-random
+  +-- hl7 convert    -> hl7-2-from-er7-into-json, hl7-2-from-er7-into-xml,
+                        hl7-2-from-json-into-er7, hl7-2-from-xml-into-er7,
+                        hl7-2-from-xsd-into-json-dictionary
+```
+
+## 1. The command
+
+```
+cargo install hl7-cli
+
+hl7 v2 [OPTIONS] [FILE]
+hl7 generate [OPTIONS]
+hl7 convert er7-to-json | er7-to-xml | json-to-er7 | xml-to-er7 | xsd-to-dictionary [OPTIONS] ...
+```
+
+Arguments are parsed by `clap`, with its default features off: no colour,
+no terminal detection, and no environment variable is read. `hl7` with no
+subcommand prints its help and is a usage error. `-h, --help` and
+`-V, --version` work at every level and print to standard output.
+
+**Input and output.** Every subcommand that reads takes at most one input
+operand, read as a file, or standard input when it is absent or `-`; a
+second operand, `-` included, is a usage error, failing before any input is
+read or output file is opened. `-o, --output FILE` writes to FILE instead of
+standard output. Nothing else is read or written: no config file, no
+history, no temporary file (see [`spec/phi/index.md`](../../spec/phi/index.md)).
+
+**Exit status.**
+
+| status | when |
+|---|---|
+| 0 | success, including `--help` and `--version` |
+| 1 | reading, parsing, converting, editing, or writing fails, with a message on standard error prefixed `hl7: error:` |
+| 2 | a usage error — an unknown subcommand or option, a missing or malformed option value, a second input — reported by `clap` on standard error with nothing on standard output; also `hl7 v2 --check` (without `--strict`) finding a problem (§2) |
+
+2 is `clap`'s own usage-error status, kept rather than remapped. A script
+that must tell a usage error from a failed `--check` looks at standard
+output, which a usage error leaves empty.
+
+## 2. `hl7 v2` (`src/v2.rs`)
+
+Read, query, check, and modify HL7 v2 messages through `hl7-2` (its
+specification is normative for the tree, paths, validation, and edits).
+Input may hold one message, several, or a batch; each is handled
+separately (`hl7-2` §9).
+
+Output — the first one given wins, and the default is `--tree`; giving the
+same option twice keeps its last value:
+
+| option | prints |
+|---|---|
+| `-t, --tree` | the message as an indented tree (`hl7-2` §4) |
+| `-q, --query PATH` | every value at PATH, one per line |
+| `-c, --check` | validation diagnostics (`hl7-2` §8), or `ok` |
+| `-e, --er7` | the message back as ER7 |
+
+Options: `-s, --set PATH=VALUE` and `-n, --null PATH` (both repeatable) edit
+before printing, in the order given on the command line; `--set` without
+`=` is a usage error. `-v, --hl7-version VER` forces a release (2.1 ...
+2.9; anything else is a usage error); `-d, --dictionary FILE` reads through
+a schema (`hl7-2` §5), and a dictionary that cannot be read or loaded is a
+failure (1); `-f, --flat` suppresses grouping; `-p, --paths` shows each
+node's path; `-S, --strict` fails on a validation error; `-R, --redact`
+keeps message text out of what is printed: `--check` prints
+`Diagnostic::redacted()` lines (`hl7-2` §8.0), a `--strict` failure lists
+its errors the same way, and any other parse error says only that parsing
+failed (`message N: cannot parse (details withheld by --redact)`).
+`--strict` validates the input and, when there are edits, re-parses and
+validates the edited message under the same options (including any edited
+`MSH-12` release or `--hl7-version` / `--dictionary` override) before
+printing.
+
+Successive trees are separated by a blank line; the value and ER7 outputs
+are not, so they can be piped into another tool.
+
+Exit status as §1: 1 for a parse error, including a `--strict` validation
+failure, since strict mode turns a validation problem into a parse error;
+2 when `--check` (without `--strict`) finds a problem while still parsing
+and rendering successfully.
+
+## 3. `hl7 generate` (`src/generate.rs`)
+
+```
+hl7 generate [--type TYPE]... [--count N] [--seed SEED] [-v VER] [-o FILE]
+```
+
+Writes synthetic test messages made by `hl7-random`, whose specification
+is normative for what is in them: deterministic for a seed, marked as test
+traffic (MSH-11 `T`), and with made-up names and identifiers.
+
+- `--type TYPE` is `ADT^A01` (the default), `ADT^A04`, `ADT^A08`,
+  `ORM^O01`, or `ORU^R01`, also accepted with `_` for `^` and in any case.
+  It may be repeated; successive messages take the given types in turn.
+- `--count N` writes N messages, at least 1; the default is 1.
+- `--seed SEED` is an unsigned 64-bit number; the default is 0, so a run
+  with no seed is as repeatable as one with.
+- `-v, --hl7-version VER` writes messages for that release; the default
+  is 2.5.
+
+Output is what `hl7 v2 --er7` prints: each message's ER7, `\r` between
+segments, followed by `\n`, so `hl7 generate --count 100 | hl7 v2 --check`
+reads it straight back. Messages are written as they are made, so a large
+count does not have to fit in memory. The same arguments give the same
+bytes from the same build.
+
+## 4. `hl7 convert` (`src/convert.rs`)
+
+Each conversion reads its input, calls its library, and writes the result.
+The libraries' specifications are normative for the conversions themselves.
+
+### 4.1 `hl7 convert er7-to-json`
+
+`hl7-2-from-er7-into-json`. Input holds one or more ER7 messages, split
+per that crate's §5; each converts independently, and a failure on any one
+aborts the run (1, naming the message's 1-based position). Output documents
+are joined with a single `\n`: in the pretty-printed default each document
+already ends in a newline, so the join reads as a blank line; with
+`--compact` it reads as one newline. Each is its own JSON document; the
+output as a whole is not one JSON value when there is more than one message.
+
+- `--flat` forces flat rendering for every message.
+- `--dictionary FILE` reads the file as UTF-8 and passes the text and path
+  to `hl7_2::Dictionary::from_json`. It applies to every message, including
+  with `--require-order`. A read or dictionary error names the path and
+  fails (1) before writing output.
+- `--require-order` fails the run (1, naming the message) when a message's
+  JSON cannot keep its segments in their original order (that crate's §3.1).
+  Nothing is written for the failed message.
+- `--compact` emits compact JSON instead of pretty-printed.
+
+### 4.2 `hl7 convert er7-to-xml`
+
+`hl7-2-from-er7-into-xml`. Input is split and converted as for §4.1, and
+the documents are joined with a blank line.
+
+- `--flat` forces flat rendering for every message.
+- `--dictionary FILE` converts against that JSON dictionary instead of the
+  bundled v2.5 tables (that crate's §4a); a read or load failure aborts the
+  run (1).
+- `--schema-shape` sets `Options::schema_shape`, so the dictionary also
+  decides what the document contains (that crate's §4a).
+
+### 4.3 `hl7 convert json-to-er7` and `hl7 convert xml-to-er7`
+
+`hl7-2-from-json-into-er7` and `hl7-2-from-xml-into-er7`. Input holds one
+converted-JSON or v2.xml document.
+
+- `-t, --terminator <cr|lf|crlf>` chooses the segment terminator; `cr` (a
+  bare carriage return) is the default and the only terminator HL7 permits
+  on the wire. Any other value is a usage error.
+- `--trailing-terminator` ends the last segment with a terminator too,
+  which the default does not (`er7` spec §6.1).
+
+### 4.4 `hl7 convert xsd-to-dictionary`
+
+```
+hl7 convert xsd-to-dictionary [OPTIONS] <DIRECTORY>
+```
+
+`hl7-2-from-xsd-into-json-dictionary`. The directory operand is required.
+`--name`, `--version-id`, `--inherits`, `--alias CODE_TRIGGER=ID`
+(repeatable; both sides non-empty, else a usage error) and `--structure ID`
+(repeatable) set the corresponding `Options`. `--version-id` is spelled
+that way because `-V, --version` is the program's own version. Nothing is
+written to the output file when conversion fails.
+
+## 5. Limitations
+
+- **One binary.** The six commands that used to ship with the libraries
+  (`hl7-v2`, `hl7-2-from-er7-into-json`, and the rest) are subcommands of
+  `hl7` now; there are no aliases under the old names.
+- **Messages are read whole.** `hl7 v2` and `hl7 convert` read all their
+  input before writing; only `hl7 generate` streams.
+
+## 6. Traceability
+
+| § | rule | test |
+|---|---|---|
+| 1 | subcommands, help, version, and usage errors at the top level | `top_level::the_command_lists_its_subcommands_and_needs_one` |
+| 1, 2 | usage errors exit 2 with nothing on standard output; run-time failures exit 1 | `v2::the_cli_reports_bad_usage_without_a_stack_trace`, `v2::the_cli_rejects_missing_or_invalid_option_values`, `v2::the_cli_reports_an_unknown_option_and_hides_paths_unless_asked` |
+| 1 | a second input is refused before anything is read or written | `v2::the_cli_rejects_a_second_input_when_one_is_stdin`, `xml_to_er7::a_second_input_is_an_error_even_when_it_is_a_dash` |
+| 2 | tree, query, check, ER7, edits, batches, dictionaries | `v2::the_cli_prints_a_tree_by_default`, `v2::the_cli_queries_sets_and_checks`, `v2::the_cli_reads_a_batch_and_a_dictionary`, `v2::the_cli_renders_a_v26_acknowledgement`, `v2::the_cli_exercises_remaining_options_and_file_io`, `v2::the_cli_takes_a_file_name_without_a_separator` |
+| 2 | strict mode checks edits and header release changes | `v2::strict_mode_also_checks_what_the_edits_wrote`, `v2::strict_mode_revalidates_header_and_release_edits`, `v2::edits_are_only_validated_in_strict_mode` |
+| 2 | `--redact` keeps message text out of check output and errors | `v2::redact_keeps_message_text_out_of_check_output_and_errors` |
+| 3 | the same seed gives the same output; the default seed is fixed | `generate::the_cli_generates_the_same_messages_for_the_same_seed` |
+| 3 | generated messages take the types in turn and read back | `generate::the_cli_generates_test_messages_that_read_back` |
+| 3 | generate's usage errors and output file | `generate::the_cli_generate_rejects_bad_usage_and_writes_files` |
+| 3 | a failed write, inside the loop or at the final flush, exits 1 | `generate::the_cli_generate_reports_a_failed_write_while_generating_or_at_the_end` |
+| 4.1 | er7-to-json options, files, and errors | `er7_to_json::cli_contract_covers_success_and_argument_errors`, `er7_to_json::cli_reads_and_writes_named_files`, `er7_to_json::the_cli_takes_a_file_name_without_a_separator`, `er7_to_json::converts_against_a_supplied_dictionary_and_cli_flag` |
+| 4.1 | `--require-order` fails only when order would be lost | `er7_to_json::require_order_fails_the_cli_only_when_order_would_be_lost`, `er7_to_json::grouped_adt_roles_across_a_visit_lose_order` |
+| 4.2 | er7-to-xml options, files, and errors | `er7_to_xml::cli_contract_covers_success_and_argument_errors`, `er7_to_xml::cli_uses_a_dictionary_and_output_file`, `er7_to_xml::the_cli_takes_a_file_name_without_a_separator` |
+| 4.3 | json-to-er7 and xml-to-er7 options, files, and errors | `json_to_er7::cli_contract_covers_success_and_argument_errors`, `json_to_er7::cli_reads_and_writes_named_files`, `json_to_er7::the_cli_takes_a_file_name_without_a_separator`, `xml_to_er7::cli_converts_the_same_sample_from_a_file_and_stdin`, `xml_to_er7::cli_options_output_and_usage_errors_are_covered` |
+| 4.4 | xsd-to-dictionary options and errors | `xsd_to_dictionary::cli_contract_covers_conversion_and_argument_errors`, `xsd_to_dictionary::the_command_line_names_what_is_wrong_with_an_argument` |
+
+---
+
+HL7®, and FHIR® are the registered trademarks of Health Level Seven International and their use of these trademarks does not constitute an endorsement by HL7.

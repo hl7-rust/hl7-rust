@@ -26,7 +26,7 @@
       },
       {
         '@type': 'Question',
-        name: 'Do I have to take all seventeen crates?',
+        name: 'Do I have to take all nineteen crates?',
         acceptedAnswer: {
           '@type': 'Answer',
           text: 'No. Each crate is a layer you can stop at. Most integrations use one or two crates, or a single conversion binary.'
@@ -142,7 +142,7 @@ let message = hl7_2::parse_with_options(text, &options)?;`;
     there is no functional difference.
   </p>
 
-  <h3>Do I have to take all seventeen crates?</h3>
+  <h3>Do I have to take all nineteen crates?</h3>
   <p>
     No. Each is a layer you can stop at. Most integrations use one or two:
     <code>hl7</code> plus a transport, or just one conversion binary and no Rust at all. See
@@ -249,7 +249,7 @@ let message = hl7_2::parse_with_options(text, &options)?;`;
   <h3>The round trip does not match my input file byte for byte.</h3>
   <p>
     It is not supposed to. The output is the original message
-    <em>canonicalized</em>. Compare against <code>hl7-v2 --er7 input.hl7</code> rather than against
+    <em>canonicalized</em>. Compare against <code>hl7 v2 --er7 input.hl7</code> rather than against
     the raw file. See <a href="/tutorials/round-trip/">A lossless round trip</a>.
   </p>
 

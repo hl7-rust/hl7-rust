@@ -100,7 +100,7 @@ bumps, out of scope for this document and disclosed instead where
 
 The tooling is agentic AI coding assistance — Claude Code, by Anthropic,
 in sessions the maintainer directs and reviews. The repository carries
-`AGENTS.md` at the workspace root and in every one of the seventeen crates,
+`AGENTS.md` at the workspace root and in every one of the nineteen crates,
 each with a `CLAUDE.md` beside it pointing at it: those files are the
 standing instructions given to the tools, they are committed, and they are
 readable by anyone evaluating this claim.
@@ -174,7 +174,7 @@ cargo +1.98 check --locked --workspace --all-targets --all-features
   implementation produces, and the round trip is the assertion that now
   catches it.
 - **Fuzz targets**, in the nine crates whose surfaces take untrusted input
-  ([`spec/rust-fuzz/index.md`](spec/rust-fuzz/index.md)). Nine of seventeen
+  ([`spec/rust-fuzz/index.md`](spec/rust-fuzz/index.md)). Nine of nineteen
   is not full coverage, no CI job runs them, and short runs are no proof.
 - **Benchmarks with a published method**
   ([`spec/benchmark/index.md`](spec/benchmark/index.md)), so a performance

@@ -54,7 +54,7 @@ is sound and it has one consequence: **without reports, the dictionary
 cannot grow correctly.** No amount of maintainer effort substitutes for
 knowing what a Meditech feed in a Dutch hospital actually puts in PV2.
 
-**What would settle it.** Warning counts by kind from `hl7-v2 --check` over
+**What would settle it.** Warning counts by kind from `hl7 v2 --check` over
 a day of your traffic, and a redacted example of anything that reads
 positionally. Segment and structure names alone, with no message at all,
 are still useful.

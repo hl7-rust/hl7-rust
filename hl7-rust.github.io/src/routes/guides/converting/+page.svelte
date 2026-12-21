@@ -46,19 +46,19 @@
 }`;
 
   const xmlCli = `hl7-2-from-er7-into-xml samples/orm_o01.hl7
-cat samples/oru_r01.hl7 | hl7-2-from-er7-into-xml -o out.xml
-hl7-2-from-er7-into-xml --flat samples/orm_o01.hl7
-hl7-2-from-er7-into-xml --dictionary my-dialect.json samples/orm_o01.hl7
-hl7-2-from-er7-into-xml --dictionary my-dialect.json --schema-shape samples/orm_o01.hl7`;
+cat samples/oru_r01.hl7 | hl7 convert er7-to-xml -o out.xml
+hl7 convert er7-to-xml --flat samples/orm_o01.hl7
+hl7 convert er7-to-xml --dictionary my-dialect.json samples/orm_o01.hl7
+hl7 convert er7-to-xml --dictionary my-dialect.json --schema-shape samples/orm_o01.hl7`;
 
   const jsonCli = `hl7-2-from-er7-into-json samples/orm_o01.hl7
-hl7-2-from-er7-into-json --compact samples/orm_o01.hl7
-hl7-2-from-er7-into-json --flat samples/orm_o01.hl7
-hl7-2-from-er7-into-json --dictionary my-dialect.json samples/orm_o01.hl7`;
+hl7 convert er7-to-json --compact samples/orm_o01.hl7
+hl7 convert er7-to-json --flat samples/orm_o01.hl7
+hl7 convert er7-to-json --dictionary my-dialect.json samples/orm_o01.hl7`;
 
   const reverseCli = `hl7-2-from-xml-into-er7 samples/orm_o01.xml
-hl7-2-from-json-into-er7 samples/orm_o01.json
-hl7-2-from-xml-into-er7 --terminator crlf samples/orm_o01.xml`;
+hl7 convert json-to-er7 samples/orm_o01.json
+hl7 convert xml-to-er7 --terminator crlf samples/orm_o01.xml`;
 
   const libXml = `let er7 = "MSH|^~\\\\&|hphis||EPIC||20131011093851||ORM^O01|14AAACVDD|P|2.5\\r\\
            PID|1||241900||MEDIANO^FOUAZ\\r\\

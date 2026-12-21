@@ -49,8 +49,6 @@ src/json.rs        The Node tree (segment/field/component -> keyed tree,
                    enum (Object/Array/String/Null), the Node -> Value
                    conversion that collapses same-named siblings into JSON
                    arrays, and pretty/compact rendering.
-src/main.rs        CLI: argument parsing, stdin/file I/O, --dictionary,
-                   --require-order, --flat, --compact, and -o.
 tests/main.rs  Black-box tests through the public API, incl. one
                    golden full-document comparison.
 spec/index.md      Normative specification (source of truth).
@@ -105,7 +103,7 @@ splitting, the CLI contract) is covered in `tests/main.rs` instead.
   `tests/main.rs` for anything that touches the public API surface
   or the CLI contract. When adding a golden full-document test, generate
   the expected string by running the CLI and reading the output back
-  (`cargo run -- <input> > /tmp/x.json`, then read the file) rather than
+  (`cargo run -p hl7-cli --bin hl7 -- convert er7-to-json <input> > /tmp/x.json`, then read the file) rather than
   hand-typing indentation — it's easy to get JSON nesting depth wrong by
   hand, and a mismatched test failure doesn't tell you which of the two is
   wrong.

@@ -51,8 +51,6 @@ src/reconstruct.rs      Rebuilds the er7::Message value tree from a Value
                        un-nesting, delimiter recovery, the positional
                        field/component/subcomponent rules, and
                        re-escaping — spec §3–§4.
-src/main.rs            CLI: argument parsing, stdin/file I/O,
-                       --terminator/--trailing-terminator/-o.
 tests/main.rs   Black-box tests through the public API, including
                        round trips through the sibling crate's own golden
                        fixtures (samples/*.json).

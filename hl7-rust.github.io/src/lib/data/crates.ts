@@ -55,7 +55,7 @@ export const CATEGORIES: Record<CrateCategory, { label: string; blurb: string }>
   },
   tooling: {
     label: 'Tooling and helpers',
-    blurb: 'The macros, the dictionary builder, and the shared XML reader.'
+    blurb: 'The macros, the dictionary builder, the shared XML reader, the test-message generator, and the hl7 command.'
   }
 };
 
@@ -84,9 +84,8 @@ export const CRATES: Crate[] = [
     summary:
       'Releases 2.1 through 2.9, in three modes that share one set of internals — generic for the vendor you have never seen, schema-based for the vendor whose format is not frozen, struct-based for the feed that does not change. Also a command-line tool. This is what everything else in the workspace builds on.',
     category: 'core',
-    version: '0.7.2',
+    version: '0.7.3',
     spec: true,
-    binary: 'hl7-v2',
     features: [
       {
         name: 'derive',
@@ -165,9 +164,8 @@ export const CRATES: Crate[] = [
     summary:
       'Pipe-delimited ER7 into `urn:hl7-org:v2xml`, with components named after their HL7 v2.5 data types. Since 0.5.0 the tables and grammars come from the `hl7-2` dictionary, which is what lets `--dictionary` convert against a vendor’s own XML Schema instead of the bundled v2.5 release.',
     category: 'conversion',
-    version: '0.11.2',
+    version: '0.11.3',
     spec: true,
-    binary: 'hl7-2-from-er7-into-xml',
     dependencies: ['er7', 'hl7-2'],
     related: ['hl7-2-from-xml-into-er7', 'hl7-2-from-er7-into-json', 'hl7-2-from-xsd-into-json-dictionary']
   },
@@ -179,9 +177,8 @@ export const CRATES: Crate[] = [
     summary:
       'The inverse of the crate above, and it needs no HL7 v2.5 dictionary at all: every element name the forward crate writes already carries its own position as the number after the last dot, so reversal is a purely structural rebuild.',
     category: 'conversion',
-    version: '0.10.2',
+    version: '0.10.3',
     spec: true,
-    binary: 'hl7-2-from-xml-into-er7',
     dependencies: ['er7', 'hl7-2-xml-lite-helper'],
     related: ['hl7-2-from-er7-into-xml', 'hl7-2-from-json-into-er7', 'hl7-2-xml-lite-helper']
   },
@@ -193,9 +190,8 @@ export const CRATES: Crate[] = [
     summary:
       'There is no official "v2.json" to target, so this crate defines its own mapping — designed to preserve everything v2.xml preserves while using idiomatic JSON (real arrays, real `null`) instead of XML’s constructs. Same ER7 parser, same data-type tables, and same grammars as the XML sibling.',
     category: 'conversion',
-    version: '0.9.3',
+    version: '0.9.4',
     spec: true,
-    binary: 'hl7-2-from-er7-into-json',
     dependencies: ['er7', 'hl7-2'],
     related: ['hl7-2-from-json-into-er7', 'hl7-2-from-er7-into-xml', 'hl7-2-from-xsd-into-json-dictionary', 'serde-hl7-v2']
   },
@@ -207,9 +203,8 @@ export const CRATES: Crate[] = [
     summary:
       'The inverse of the JSON forward crate, on the same position-carries-the-name principle as the XML reverse crate, plus a minimal dependency-free JSON reader covering the full RFC 8259 grammar.',
     category: 'conversion',
-    version: '0.8.2',
+    version: '0.8.3',
     spec: true,
-    binary: 'hl7-2-from-json-into-er7',
     dependencies: ['er7'],
     related: ['hl7-2-from-er7-into-json', 'hl7-2-from-xml-into-er7']
   },
@@ -247,9 +242,8 @@ export const CRATES: Crate[] = [
     summary:
       'HL7 publishes v2.xml as schemas; `hl7-2` reads a dictionary, because one dictionary format serves every release and every local dialect from one build. This crate is the bridge, and the dictionary it writes carries cardinality as well as data types — which is what lets schema mode emit a document that validates against the schemas it came from.',
     category: 'tooling',
-    version: '0.2.5',
+    version: '0.2.6',
     spec: true,
-    binary: 'hl7-2-from-xsd-into-json-dictionary',
     dependencies: ['hl7-2-xml-lite-helper'],
     related: ['hl7-2', 'hl7-2-from-er7-into-xml', 'hl7-2-xml-lite-helper']
   },
@@ -308,6 +302,43 @@ export const CRATES: Crate[] = [
     spec: true,
     dependencies: ['serde', 'hl7-3'],
     related: ['serde-hl7', 'hl7-3', 'hl7-2-xml-lite-helper']
+  },
+  {
+    name: 'hl7-cli',
+    ident: 'hl7_cli',
+    slug: 'hl7-cli',
+    tagline: 'The hl7 command: v2, convert, and generate',
+    summary:
+      'The one binary in the workspace. `hl7 v2` reads, queries, checks, and edits messages; `hl7 convert` runs the five conversions; `hl7 generate` writes synthetic test messages. The libraries have no command line, so depending on one never compiles an argument parser.',
+    category: 'tooling',
+    version: '0.1.0',
+    spec: true,
+    binary: 'hl7',
+    dependencies: [
+      'clap',
+      'er7',
+      'hl7-2',
+      'hl7-random',
+      'hl7-2-from-er7-into-json',
+      'hl7-2-from-er7-into-xml',
+      'hl7-2-from-json-into-er7',
+      'hl7-2-from-xml-into-er7',
+      'hl7-2-from-xsd-into-json-dictionary'
+    ],
+    related: ['hl7-2', 'hl7-random', 'hl7-2-from-er7-into-json', 'hl7-2-from-er7-into-xml']
+  },
+  {
+    name: 'hl7-random',
+    ident: 'hl7_random',
+    slug: 'hl7-random',
+    tagline: 'Synthetic, seeded HL7 v2 test messages',
+    summary:
+      'ADT, ORM, and ORU messages for testing an interface without patient data: the same seed gives the same messages, every message is marked as test traffic (MSH-11 `T`), and every name and identifier is made up. A library; `hl7 generate` is its command line.',
+    category: 'tooling',
+    version: '0.1.0',
+    spec: true,
+    dependencies: ['hl7-2', 'fake', 'rand'],
+    related: ['hl7-2', 'hl7-cli']
   }
 ];
 

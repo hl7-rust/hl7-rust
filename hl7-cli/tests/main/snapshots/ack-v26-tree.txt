@@ -1,0 +1,15 @@
+ACK
+  MSH
+    MSH.1 = |
+    MSH.2 = ^~\&
+    MSH.7 = 20240229
+    MSH.9
+      MSG.1 = ACK
+    MSH.10 = 1
+    MSH.11
+      PT.1 = P
+    MSH.12
+      VID.1 = 2.6
+  MSA
+    MSA.1 = AA
+    MSA.2 = 1

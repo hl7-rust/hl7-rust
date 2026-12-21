@@ -30,7 +30,7 @@
 # `Cargo.lock`, not download it from that release.
 #
 # Disk, not time, is the constraint these build jobs manage. A workspace
-# `target/` is one shared directory across all seventeen members, so
+# `target/` is one shared directory across all nineteen members, so
 # `cargo test`, `cargo clippy --all-targets --all-features`, and `cargo doc`
 # all write into the same place. Rather than deleting preinstalled runner
 # software unconditionally, `free-disk-space.sh` checks free space first and
@@ -140,7 +140,7 @@ jobs:
       - name: Record Rust toolchain
         run: rustc --version --verbose
       - name: CLI file and stdin conversion
-        run: cargo test -p hl7-2-from-xml-into-er7 --test main cli_converts_the_same_sample_from_a_file_and_stdin
+        run: cargo test -p hl7-cli --test main xml_to_er7::cli_converts_the_same_sample_from_a_file_and_stdin
       - name: CR and CRLF rendering
         run: cargo test -p hl7-2-from-xml-into-er7 --test main render_options_choose_the_terminator
       - name: Loopback MLLP exchange

@@ -37,19 +37,19 @@
 }`;
 
   const cli = `# From a file to stdout
-hl7-2-from-er7-into-json samples/orm_o01.hl7
+hl7 convert er7-to-json samples/orm_o01.hl7
 
 # From stdin, to a file
-cat samples/oru_r01.hl7 | hl7-2-from-er7-into-json -o out.json
+cat samples/oru_r01.hl7 | hl7 convert er7-to-json -o out.json
 
 # Disable message-structure grouping
-hl7-2-from-er7-into-json --flat samples/orm_o01.hl7
+hl7 convert er7-to-json --flat samples/orm_o01.hl7
 
 # Compact (single-line) JSON instead of pretty-printed
-hl7-2-from-er7-into-json --compact samples/orm_o01.hl7
+hl7 convert er7-to-json --compact samples/orm_o01.hl7
 
 # Convert against a dictionary built from XSDs instead of bundled v2.5
-hl7-2-from-er7-into-json --dictionary my-dialect.json samples/orm_o01.hl7`;
+hl7 convert er7-to-json --dictionary my-dialect.json samples/orm_o01.hl7`;
 
   const library = `let er7 = "MSH|^~\\\\&|hphis||EPIC||20131011093851||ORM^O01|14AAACVDD|P|2.5\\r\\
            PID|1||241900||MEDIANO^FOUAZ\\r\\

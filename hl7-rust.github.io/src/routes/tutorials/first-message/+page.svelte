@@ -167,7 +167,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     <code>structure_id</code> is the message's own claim about its shape, read from
     <code>MSH-9</code>. Because <code>ORU_R01</code> is one of the structures the dictionary has a
     grammar for, the segments are nested into groups rather than read flat — which you can see for
-    yourself with <code>hl7-v2 --paths oru_r01.hl7</code>.
+    yourself with <code>hl7 v2 --paths oru_r01.hl7</code>.
   </p>
 
   <h2 id="step-3">3. Find the patient</h2>

@@ -23,6 +23,13 @@ export interface Post {
 
 export const POSTS: Post[] = [
   {
+    slug: 'one-command-and-synthetic-messages',
+    title: 'Nineteenth release: one hl7 command, and synthetic test messages',
+    date: '2026-12-21',
+    summary:
+      'Two new crates. hl7-cli ships the one binary, hl7, with hl7 v2, hl7 generate, and hl7 convert; hl7-random makes seeded, synthetic test messages that are marked as test traffic and carry only made-up names. The libraries lose their binaries and gain nothing else.'
+  },
+  {
     slug: 'serde-support-for-hl7',
     title: 'Sixth release: Serde support for HL7 v2 and v3',
     date: '2026-09-10',
