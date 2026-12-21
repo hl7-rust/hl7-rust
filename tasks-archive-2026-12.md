@@ -1,6 +1,6 @@
 # Tasks archive, December 2026
 
-Completed entries moved verbatim out of [`tasks.md`](tasks.md) on 2026-12-04, 2026-12-07, 2026-12-10, 2026-12-15, and 2026-12-20 to keep it inside its size budget. Earlier entries are in [`tasks-archive.md`](tasks-archive.md) and [`tasks-archive-2026-11.md`](tasks-archive-2026-11.md).
+Completed entries moved verbatim out of [`tasks.md`](tasks.md) on 2026-12-04, 2026-12-07, 2026-12-10, 2026-12-15, 2026-12-20, and 2026-12-21 to keep it inside its size budget. Earlier entries are in [`tasks-archive.md`](tasks-archive.md) and [`tasks-archive-2026-11.md`](tasks-archive-2026-11.md).
 
 ### Fourteenth release (2026-12-06)
 
@@ -359,6 +359,36 @@ Not covered by the audit: live TCP (its sandbox refused the bind).
       `f84738e` with `--precise` pins. Lesson: a manifest edit re-resolves
       under the two-day publish-age floor and can silently roll a lockfile
       update back, so check `Cargo.lock` after editing a manifest.
+
+### Seventeenth release (2026-12-15)
+
+- [x] Twelve crates published in one `cargo publish --locked` run from
+      `3ac1a6e` after local gates (`13,018/13,018` coverage, `rust-version = "1.98"`
+      packaged manifests, dry run), [CI](https://github.com/hl7-rust/hl7-rust/actions/runs/49640227143),
+      and [security](https://github.com/hl7-rust/hl7-rust/actions/runs/49640227177)
+      passed (`macos-latest` required one targeted rerun after GitHub capacity
+      timeout); versions in `CHANGELOG.md`.
+- [x] Pushed twelve SSH-signed `<crate>-v<version>` tags (`3ac1a6e`) to
+      GitHub, GitLab, and CodeFloe (Codeberg mirror still 404).
+- [x] [GitHub Pages deployed](https://github.com/hl7-rust/hl7-rust.github.io/actions/runs/49694449201)
+      subtree `68a634b` via `make github-pages`.
+
+### Sixteenth release (2026-12-15)
+
+- [x] The maintainer reviewed and approved the JSON converter's dictionary
+      reuse and on-demand variable type lookup before publication.
+      Published [`hl7-2-from-er7-into-json` 0.9.1](https://crates.io/crates/hl7-2-from-er7-into-json/0.9.1)
+      from `4b8f902` after the local gates, [CI](https://github.com/hl7-rust/hl7-rust/actions/runs/49435545499),
+      and [security](https://github.com/hl7-rust/hl7-rust/actions/runs/49435545250)
+      passed. Coverage was 13,022/13,022. Checked the packaged manifest
+      (Rust 1.98), verified the publish dry run, and compared the downloaded archive
+      byte for byte with the local package.
+- [x] Pushed the signed `hl7-2-from-er7-into-json-v0.9.1` tag to GitHub,
+      GitLab, and CodeFloe. GitHub verified the signature on the tag
+      pointing to `4b8f902`.
+- [x] [GitHub Pages deployed](https://github.com/hl7-rust/hl7-rust.github.io/actions/runs/49529395358)
+      the site subtree as `82ab32a` via `make github-pages`. Verified
+      0.9.1 on the live converter page.
 
 ## Trademarks
 

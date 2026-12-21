@@ -428,33 +428,14 @@ The audit's findings are fixed and released in the twelfth release. Left:
 
 ### Seventeenth release (2026-12-15)
 
-- [x] Twelve crates published in one `cargo publish --locked` run from
-      `3ac1a6e` after local gates (`13,018/13,018` coverage, `rust-version = "1.98"`
-      packaged manifests, dry run), [CI](https://github.com/hl7-rust/hl7-rust/actions/runs/49640227143),
-      and [security](https://github.com/hl7-rust/hl7-rust/actions/runs/49640227177)
-      passed (`macos-latest` required one targeted rerun after GitHub capacity
-      timeout); versions in `CHANGELOG.md`.
-- [x] Pushed twelve SSH-signed `<crate>-v<version>` tags (`3ac1a6e`) to
-      GitHub, GitLab, and CodeFloe (Codeberg mirror still 404).
-- [x] [GitHub Pages deployed](https://github.com/hl7-rust/hl7-rust.github.io/actions/runs/49694449201)
-      subtree `68a634b` via `make github-pages`.
+Completed — archived verbatim in
+[`tasks-archive-2026-12.md`](tasks-archive-2026-12.md#seventeenth-release-2026-12-15).
 
 ### Sixteenth release (2026-12-15)
 
-- [x] The maintainer reviewed and approved the JSON converter's dictionary
-      reuse and on-demand variable type lookup before publication.
-      Published [`hl7-2-from-er7-into-json` 0.9.1](https://crates.io/crates/hl7-2-from-er7-into-json/0.9.1)
-      from `4b8f902` after the local gates, [CI](https://github.com/hl7-rust/hl7-rust/actions/runs/49435545499),
-      and [security](https://github.com/hl7-rust/hl7-rust/actions/runs/49435545250)
-      passed. Coverage was 13,022/13,022. Checked the packaged manifest
-      (Rust 1.98), verified the publish dry run, and compared the downloaded archive
-      byte for byte with the local package.
-- [x] Pushed the signed `hl7-2-from-er7-into-json-v0.9.1` tag to GitHub,
-      GitLab, and CodeFloe. GitHub verified the signature on the tag
-      pointing to `4b8f902`.
-- [x] [GitHub Pages deployed](https://github.com/hl7-rust/hl7-rust.github.io/actions/runs/49529395358)
-      the site subtree as `82ab32a` via `make github-pages`. Verified
-      0.9.1 on the live converter page.
+Completed items — archived verbatim in
+[`tasks-archive-2026-12.md`](tasks-archive-2026-12.md#sixteenth-release-2026-12-15).
+
 - [ ] Resolve the Codeberg mirror. Its repository and organization returned
       404 on 2026-12-15. The main branch and 0.9.1 tag could not be pushed there.
 
