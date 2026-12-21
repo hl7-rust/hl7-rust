@@ -386,6 +386,29 @@ The audit's findings are fixed and released in the twelfth release. Left:
       plus the uncommitted audit fixes): 45 survivors cut to 11, all
       equivalent; score and list in `spec/mutation-testing/index.md`.
 
+### Nineteenth release (2026-12-21)
+
+- [x] Eight crates published from `486890a` in one `cargo publish --locked`
+      (`hl7-cli` 0.1.0 and `hl7-random` 0.1.0, first releases, directed by the
+      maintainer in session; `hl7-2` 0.7.3 and the five conversion crates as
+      patches) after local gates (`12,978/12,978` coverage, MSRV `1.98`,
+      literal `rust-version = "1.98"` packaged manifests, no `src/main.rs` in
+      the six libraries, dry run),
+      [CI](https://github.com/hl7-rust/hl7-rust/actions/runs/50878025646), and
+      [security](https://github.com/hl7-rust/hl7-rust/actions/runs/50878025662)
+      passed; versions in `CHANGELOG.md`.
+- [x] Pushed eight SSH-signed `<crate>-v<version>` tags (`486890a`) to GitHub,
+      GitLab, and CodeFloe (Codeberg still returns `Cannot find repository`).
+- [x] [GitHub Pages deployed](https://github.com/hl7-rust/hl7-rust.github.io/actions/runs/50879009340)
+      subtree `9f985d0` via `make github-pages`; `/crates/hl7-cli/` and the
+      news post verified live.
+- [ ] `bin/test-ci-local` inside the pre-push hook fails on this machine
+      when `kache`'s Cargo shim recurses through the test's own shim; it
+      passes with `KACHE_REAL_CARGO` set. Not a code fault; fix the hook or
+      the shim lookup.
+- [ ] Decide whether `hl7-cli` and `hl7-random` join the mutation-testing
+      crate lists (`bin/test-mutants`, `.github/workflows/mutation.yml`).
+
 ### Eighteenth release (2026-12-20)
 
 - [x] Nine crates published in dependency order (`cargo publish --locked`) from

@@ -15,9 +15,14 @@ works — that is what the crates' specs and tests are for. Day-to-day execution
 items live in [`tasks.md`](tasks.md), where a `[x]` means verified, not
 intended.
 
-## Where the workspace stands (2026-12-20)
+## Where the workspace stands (2026-12-21)
 
-All 17 crates are published to crates.io. The eighteenth release
+All 19 crates are published to crates.io. The nineteenth release
+(`CHANGELOG.md`, 2026-12-21, `486890a`) added `hl7-cli` 0.1.0 — the one
+binary, `hl7`, with `hl7 v2`, `hl7 generate`, and `hl7 convert` — and
+`hl7-random` 0.1.0 (seeded synthetic test messages), and shipped patch
+releases of `hl7-2` and the five conversion crates, which no longer carry
+binaries. Before it, the eighteenth release
 (`CHANGELOG.md`, 2026-12-20) shipped nine patch releases (`2192bc6`) aligning `er7`
 `0.5.3`, `jiff` `1.1.1`, `hl7-2-xml-lite-helper` `0.2.3`, tiered local CI
 (`spec/tests/optimizations/`), `CODE_OF_CONDUCT.md` 3.0 harmonization, root
