@@ -1,0 +1,86 @@
+# Build the `hl7` command for each platform Homebrew installs, and attach the
+# archives to a GitHub release for the tag. The hl7-rust/homebrew-tap formula
+# downloads them.
+name: release-binaries
+
+on:
+  push:
+    tags: ["hl7-cli-v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: An existing hl7-cli-v<version> tag to build
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
+
+jobs:
+  build:
+    name: build ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, target: aarch64-apple-darwin }
+          - { os: macos-latest, target: x86_64-apple-darwin }
+          - { os: ubuntu-latest, target: x86_64-unknown-linux-musl }
+          - { os: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: "1.100.1"
+          targets: ${{ matrix.target }}
+      - name: Install the musl toolchain
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - name: Build and package
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          version=${TAG#hl7-cli-v}
+          grep -qx "version = \"$version\"" hl7-cli/Cargo.toml
+          cargo build --release --locked -p hl7-cli --target "$TARGET"
+          mkdir -p dist/root
+          cp "target/$TARGET/release/hl7" LICENSE.md dist/root/
+          tar -czf "dist/hl7-$version-$TARGET.tar.gz" -C dist/root hl7 LICENSE.md
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hl7-${{ matrix.target }}
+          path: dist/*.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    name: attach to the GitHub release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: hl7-*
+          merge-multiple: true
+          path: dist
+      - name: Publish the archives and their checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          (cd dist && sha256sum hl7-*.tar.gz > SHA256SUMS)
+          gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1 ||
+            gh release create "$TAG" --repo "$REPO" --verify-tag --title "$TAG" \
+              --notes "Prebuilt hl7 command. See CHANGELOG.md."
+          gh release upload "$TAG" --repo "$REPO" --clobber dist/*
