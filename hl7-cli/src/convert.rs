@@ -273,9 +273,8 @@ fn xsd_to_dictionary(arguments: XsdToDictionary) -> Result<ExitCode, String> {
 /// v2.5 one. Every failure is the message the CLI prints.
 fn load_dictionary(path: Option<&str>) -> Result<Arc<hl7_core::v2::Dictionary>, String> {
     let Some(path) = path else {
-        return hl7_core::v2::Version::V2_5
-            .dictionary()
-            .map_err(|e| e.to_string());
+        let bundled = hl7_core::v2::Version::V2_5;
+        return bundled.dictionary().map_err(|e| e.to_string());
     };
     let text = std::fs::read_to_string(path).map_err(|e| format!("reading {path}: {e}"))?;
     hl7_core::v2::Dictionary::from_json(&text, path)
