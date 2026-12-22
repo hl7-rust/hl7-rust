@@ -5,7 +5,7 @@
   import RelatedCrates from '#lib/components/RelatedCrates.svelte';
   import { crateBySlug } from '#lib/data/crates.js';
 
-  const crate = crateBySlug('hl7-random');
+  const crate = crateBySlug('hl7-fake');
 
   const contents = [
     { id: 'what', label: 'What it is' },
@@ -14,15 +14,15 @@
     { id: 'related', label: 'Related crates' }
   ];
 
-  const basic = `use hl7_random::{Generator, Kind};
+  const basic = `use hl7_fake::{Generator, Kind};
 
 let mut generator = Generator::new(42, hl7_2::Version::V2_5);
 let message = generator.message(Kind::OruR01)?;
 assert_eq!(message.get("MSH-11")?.as_deref(), Some("T"));      // test traffic
 println!("{}", message.to_er7());`;
 
-  const cli = `hl7 generate --type ADT^A01 --type ORU^R01 --count 1000 --seed 42 > test.hl7
-hl7 generate --count 100 | hl7 v2 --check`;
+  const cli = `hl7 fake --type ADT^A01 --type ORU^R01 --count 1000 --seed 42 > test.hl7
+hl7 fake --count 100 | hl7 v2 --check`;
 </script>
 
 <DocPage lede={crate.tagline} {contents}>
@@ -36,7 +36,7 @@ hl7 generate --count 100 | hl7 v2 --check`;
     every release from 2.1 to 2.9, validates with no error.
   </p>
   <CodeSample language="rust" code={basic} />
-  <p>The command line is <a href="/crates/hl7-cli/"><code>hl7 generate</code></a>:</p>
+  <p>The command line is <a href="/crates/hl7-cli/"><code>hl7 fake</code></a>:</p>
   <CodeSample language="sh" code={cli} />
 
   <h2 id="repeatable">Repeatable</h2>

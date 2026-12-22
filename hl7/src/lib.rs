@@ -6,20 +6,41 @@
 //! organized by standard, one module each, and the module you want is the
 //! version your senders speak:
 //!
-//! - [`v2`] — HL7 v2, releases 2.1 through 2.9. The format most healthcare
+//! - `v2` — HL7 v2, releases 2.1 through 2.9. The format most healthcare
 //!   data still moves in.
-//! - [`v3`] — HL7 v3: the Reference Information Model, and the
+//! - `v3` — HL7 v3: the Reference Information Model, and the
 //!   three-level message envelope built from it. A foundation, not a full
 //!   implementation — see that module's own documentation for scope.
 //!
+//! ## Features
+//!
+//! `v2` and `v3` are on by default; everything else is opt-in.
+//!
+//! | Feature | Adds |
+//! | ------- | ---- |
+//! | `v2`, `v3` | `hl7::v2`, `hl7::v3` |
+//! | `derive` | `#[derive(FromHl7, ToHl7)]` |
+//! | `fake` | `hl7::fake`: synthetic test messages |
+//! | `mllp`, `mllp-clock`, `mllp-noncompliance` | `hl7::mllp` and its options |
+//! | `soap-v2`, `soap-v3` | `hl7::soap_v2`, `hl7::soap_v3` |
+//! | `convert` | `hl7::convert`: ER7 to and from JSON and XML |
+//! | `dictionary` | `hl7::dictionary`: XSD to JSON dictionary |
+//! | `serde` | `hl7::serde`, for whichever of `v2` and `v3` are on |
+//! | `full` | all of the above |
+//!
 //! ```
+//! # #[cfg(feature = "v2")]
+//! # fn main() -> Result<(), hl7::v2::Error> {
 //! use hl7::v2;
 //!
 //! let message = v2::parse("MSH|^~\\&|LAB||EPIC||20240101||ORU^R01|1|P|2.5\r\
 //!                          PID|1||241900||SMITH^JOHN")?;
 //! assert_eq!(message.structure_id(), "ORU_R01");
 //! assert_eq!(message.get("PID-5.1")?.as_deref(), Some("SMITH"));
-//! # Ok::<(), v2::Error>(())
+//! # Ok(())
+//! # }
+//! # #[cfg(not(feature = "v2"))]
+//! # fn main() {}
 //! ```
 //!
 //! Each module is its own crate underneath — `hl7::v2` is the `hl7-2`
@@ -41,12 +62,10 @@
 //! in v2 means another in FHIR — a "message", a "segment", a "code" — and
 //! flattening them into one namespace would only invite mixing them up.
 //!
-//! Serde support is the same shape one layer up, in the opt-in `serde-hl7`
-//! umbrella crate: `serde_hl7::v2` is `serde-hl7-v2` (Serde for `hl7-2`'s
-//! types) and `serde_hl7::v3` is `serde-hl7-v3` (for `hl7-3`'s), so
-//! neither this crate nor the crates it re-exports depends on `serde`.
+//! Serde support is opt-in: without the `serde` feature, neither this crate
+//! nor the crates behind `v2` and `v3` depend on `serde`.
 //!
-//! See [`v2`] for everything HL7 v2, and `hl7-2`'s `spec/index.md` for the
+//! See `hl7::v2` for everything HL7 v2, and `hl7-2`'s `spec/index.md` for the
 //! normative specification of it.
 //!
 //! # Trademarks
@@ -62,5 +81,30 @@
 #![forbid(unsafe_code)]
 #![warn(missing_docs, clippy::pedantic)]
 
+#[cfg(feature = "v2")]
 pub use hl7_2 as v2;
+#[cfg(feature = "v3")]
 pub use hl7_3 as v3;
+
+#[cfg(feature = "mllp")]
+pub use hl7_2_mllp as mllp;
+#[cfg(feature = "soap-v2")]
+pub use hl7_2_soap as soap_v2;
+#[cfg(feature = "soap-v3")]
+pub use hl7_3_soap as soap_v3;
+#[cfg(feature = "fake")]
+pub use hl7_fake as fake;
+#[cfg(feature = "serde")]
+pub use serde_hl7 as serde;
+
+/// Conversion between HL7 v2's encodings.
+#[cfg(feature = "convert")]
+pub mod convert {
+    pub use hl7_2_from_er7_into_json as er7_to_json;
+    pub use hl7_2_from_er7_into_xml as er7_to_xml;
+    pub use hl7_2_from_json_into_er7 as json_to_er7;
+    pub use hl7_2_from_xml_into_er7 as xml_to_er7;
+}
+
+#[cfg(feature = "dictionary")]
+pub use hl7_2_from_xsd_into_json_dictionary as dictionary;

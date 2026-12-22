@@ -122,7 +122,7 @@ hl7-2                                  the HL7 v2 dictionary: releases
   +-- hl7-2-from-er7-into-xml
   +-- hl7-2-from-json-into-er7
   +-- hl7-2-from-xml-into-er7
-  +-- hl7-random                      synthetic test messages: seeded,
+  +-- hl7-fake                      synthetic test messages: seeded,
   |                                    marked as test traffic, made up
   +-- hl7-2-from-xsd-into-json-dictionary   writes the dictionaries
   |                                          hl7-2 reads, from HL7
@@ -146,8 +146,8 @@ serde-hl7                              Serde support, one module per
                                        classes, data types, and elements
 
 hl7-cli                                the one binary, hl7: hl7 v2,
-                                       hl7 generate, hl7 convert — over
-                                       hl7-2, hl7-random, the conversions`;
+                                       hl7 fake, hl7 convert — over
+                                       hl7-2, hl7-fake, the conversions`;
 
   const order: CrateCategory[] = ['core', 'transport', 'conversion', 'serde', 'tooling'];
 </script>

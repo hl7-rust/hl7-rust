@@ -1,8 +1,8 @@
 //! `hl7`: the command line for the HL7®-for-Rust crates.
 //!
 //! One binary, three subcommands — `hl7 v2` reads, queries, checks, and
-//! modifies messages through `hl7-2`; `hl7 generate` writes synthetic test
-//! messages through `hl7-random`; `hl7 convert` runs the five conversion
+//! modifies messages through `hl7-2`; `hl7 fake` writes synthetic test
+//! messages through `hl7-fake`; `hl7 convert` runs the five conversion
 //! crates. The libraries themselves have no command line and no argument
 //! parser, so depending on one of them never compiles `clap`. The contract
 //! is `spec/index.md`.
@@ -10,7 +10,7 @@
 //! ```sh
 //! hl7 v2 message.hl7                          # the message as a tree
 //! hl7 v2 -q PID-5.1 message.hl7               # one value
-//! hl7 generate --count 100 --seed 42 | hl7 v2 --check
+//! hl7 fake --count 100 --seed 42 | hl7 v2 --check
 //! hl7 convert er7-to-json message.hl7
 //! ```
 //!
@@ -37,7 +37,7 @@
 #![warn(clippy::missing_docs_in_private_items)]
 
 mod convert;
-mod generate;
+mod fake;
 mod v2;
 
 use clap::{CommandFactory, FromArgMatches};
@@ -56,7 +56,7 @@ endorsement by HL7.";
 /// `hl7 --help`'s examples: one line per subcommand, the tour.
 const TOP_EXAMPLES: &str = "  hl7 v2 message.hl7                          Print a message as a tree
   hl7 v2 --check batch.hl7                    Validate every message in a batch
-  hl7 generate --count 100 --seed 42          Write 100 synthetic test messages
+  hl7 fake --count 100 --seed 42          Write 100 synthetic test messages
   hl7 convert er7-to-json message.hl7         Convert ER7 to JSON
   hl7 <subcommand> --help                     Every option, with examples";
 
@@ -75,17 +75,16 @@ const V2_EXAMPLES: &str =
   hl7 v2 -d vendor.json -f message.hl7        Read through a vendor dictionary, flat
   cat feed.hl7 | hl7 v2 -q PID-3.1            Read standard input";
 
-/// `hl7 generate --help`'s examples.
-const GENERATE_EXAMPLES: &str =
-    "  hl7 generate                                One ADT^A01 from seed 0
-  hl7 generate --count 1000 --seed 42 > adt.hl7
+/// `hl7 fake --help`'s examples.
+const FAKE_EXAMPLES: &str = "  hl7 fake                                One ADT^A01 from seed 0
+  hl7 fake --count 1000 --seed 42 > adt.hl7
                                               A thousand admissions, repeatably
-  hl7 generate --type ORM^O01 --type ORU^R01 --count 10
+  hl7 fake --type ORM^O01 --type ORU^R01 --count 10
                                               Orders and results, in turn
-  hl7 generate --type oru_r01 -v 2.3          Results for release 2.3 (_ for ^)
-  hl7 generate --count 100 | hl7 v2 --check   Generate, then validate
-  hl7 generate --count 5 | hl7 convert er7-to-json --compact
-                                              Generate, then convert";
+  hl7 fake --type oru_r01 -v 2.3          Results for release 2.3 (_ for ^)
+  hl7 fake --count 100 | hl7 v2 --check   Fake, then validate
+  hl7 fake --count 5 | hl7 convert er7-to-json --compact
+                                              Fake, then convert";
 
 /// `hl7 convert --help`'s examples.
 const CONVERT_EXAMPLES: &str = "  hl7 convert er7-to-json message.hl7         ER7 to JSON
@@ -136,9 +135,7 @@ fn command() -> clap::Command {
     Cli::command()
         .after_long_help(long(TOP_EXAMPLES))
         .mut_subcommand("v2", |v2| v2.after_long_help(long(V2_EXAMPLES)))
-        .mut_subcommand("generate", |generate| {
-            generate.after_long_help(long(GENERATE_EXAMPLES))
-        })
+        .mut_subcommand("fake", |fake| fake.after_long_help(long(FAKE_EXAMPLES)))
         .mut_subcommand("convert", |convert| {
             convert
                 .after_long_help(long(CONVERT_EXAMPLES))
@@ -161,7 +158,7 @@ fn command() -> clap::Command {
 #[command(
     name = "hl7",
     version,
-    about = "hl7 — read, check, modify, convert, and generate HL7® v2 messages",
+    about = "hl7 — read, check, modify, convert, and fake HL7® v2 messages",
     after_help = AFTER_HELP,
     propagate_version = true,
     subcommand_required = true,
@@ -188,7 +185,7 @@ enum Command {
     V2(v2::Args),
     /// Write synthetic test messages as ER7
     #[command(after_help = AFTER_HELP)]
-    Generate(generate::Args),
+    Fake(fake::Args),
     /// Convert between ER7, JSON, and v2.xml, or XSDs into a dictionary
     #[command(subcommand, after_help = AFTER_HELP)]
     Convert(convert::Command),
@@ -204,7 +201,7 @@ fn main() -> ExitCode {
             Some(v2_matches) => v2::run(arguments, v2_matches),
             None => Err("internal error: no v2 arguments".to_string()),
         },
-        Command::Generate(arguments) => generate::run(&arguments),
+        Command::Fake(arguments) => fake::run(&arguments),
         Command::Convert(command) => convert::run(command),
     };
     match result {

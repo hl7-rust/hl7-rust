@@ -20,8 +20,8 @@
 mod er7_to_json;
 #[path = "main/er7_to_xml.rs"]
 mod er7_to_xml;
-#[path = "main/generate.rs"]
-mod generate;
+#[path = "main/fake.rs"]
+mod fake;
 #[path = "main/json_to_er7.rs"]
 mod json_to_er7;
 #[path = "main/top_level.rs"]

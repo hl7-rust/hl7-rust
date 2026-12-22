@@ -16,7 +16,7 @@ what the library returns:
 ```
 hl7-cli (the `hl7` binary)
   |-- hl7 v2         -> hl7-2
-  |-- hl7 generate   -> hl7-random
+  |-- hl7 fake   -> hl7-fake
   +-- hl7 convert    -> the five conversion crates
 ```
 
@@ -36,7 +36,7 @@ src/main.rs         The top-level `hl7` command, its subcommands, exit status,
                     and AFTER_HELP (the help text bin/check-trademarks checks).
 src/v2.rs           `hl7 v2`: options, first-output-wins, edits in
                     command-line order, strict, redact, rendering.
-src/generate.rs     `hl7 generate`: options, streaming output.
+src/fake.rs     `hl7 fake`: options, streaming output.
 src/convert.rs      `hl7 convert …`: the five conversions, shared input,
                     output, and dictionary loading.
 tests/main.rs       Black-box tests through the built binary, one module per

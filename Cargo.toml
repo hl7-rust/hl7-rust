@@ -18,7 +18,7 @@ members = [
   "serde-hl7",
   "serde-hl7-v2",
   "serde-hl7-v3",
-  "hl7-random",
+  "hl7-fake",
   "hl7-cli",
 ]
 

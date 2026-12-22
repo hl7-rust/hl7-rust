@@ -11,7 +11,7 @@
 > name, and its domain, which is beyond fair use; we are requesting
 > permission from HL7® for that.
 
-The `hl7` command: read, query, check, modify, convert, and generate HL7®
+The `hl7` command: read, query, check, modify, convert, and fake HL7®
 v2 messages from a shell, over the HL7®-for-Rust libraries.
 
 ```sh
@@ -24,8 +24,8 @@ hl7 v2 -q PID-5.1 message.hl7            # one value
 hl7 v2 --check --redact message.hl7      # validation, with no message text printed
 hl7 v2 -s PID-8=F -e message.hl7         # edit, then write ER7 back out
 
-hl7 generate --type ORU^R01 --count 1000 --seed 42 > test.hl7
-hl7 generate --count 100 | hl7 v2 --check
+hl7 fake --type ORU^R01 --count 1000 --seed 42 > test.hl7
+hl7 fake --count 100 | hl7 v2 --check
 
 hl7 convert er7-to-json message.hl7
 hl7 convert er7-to-xml --flat message.hl7
@@ -37,7 +37,7 @@ hl7 convert xsd-to-dictionary --inherits 2.5 schemas/ -o site.json
 | subcommand | library | what it does |
 |---|---|---|
 | `hl7 v2` | `hl7-2` | tree, query, check, and edit; batches; vendor dictionaries; `--strict`; `--redact` |
-| `hl7 generate` | `hl7-random` | synthetic, seeded test messages, marked as test traffic |
+| `hl7 fake` | `hl7-fake` | synthetic, seeded test messages, marked as test traffic |
 | `hl7 convert er7-to-json` | `hl7-2-from-er7-into-json` | ER7 to typed JSON |
 | `hl7 convert er7-to-xml` | `hl7-2-from-er7-into-xml` | ER7 to HL7 v2.xml |
 | `hl7 convert json-to-er7` | `hl7-2-from-json-into-er7` | typed JSON back to ER7 |

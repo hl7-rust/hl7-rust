@@ -6,8 +6,8 @@
 //! in your own parser, mapper, or MLLP client.
 //!
 //! ```sh
-//! cargo run -p hl7-random --example test_an_interface
-//! cargo run -p hl7-random --example test_an_interface -- 1000    # seeds to try
+//! cargo run -p hl7-fake --example test_an_interface
+//! cargo run -p hl7-fake --example test_an_interface -- 1000    # seeds to try
 //! ```
 //!
 //! HL7®, and FHIR® are the registered trademarks of Health Level Seven
@@ -15,7 +15,7 @@
 //! endorsement by HL7.
 
 use hl7_2::Severity;
-use hl7_random::{Generator, Kind};
+use hl7_fake::{Generator, Kind};
 
 /// The code under test: what it does with one message's ER7, or why it
 /// refused it.
@@ -54,13 +54,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let mut generator = Generator::new(seed, version);
             for kind in Kind::ALL {
                 let message = generator.message(kind)?;
-                tried = tried.saturating_add(1);
+                tried = tried.checked_add(1).ok_or("too many messages to count")?;
                 if let Err(reason) = interface(&message.to_er7()) {
                     // Everything needed to make the same message again.
                     eprintln!(
                         "refused {kind} for {version}: {reason}\n\
                          reproduce with Generator::new({seed}, Version::{version:?}), \
-                         message {} — or: hl7 generate --seed {seed} -v {version} \
+                         message {} — or: hl7 fake --seed {seed} -v {version} \
                          --type ADT^A01 --type ADT^A04 --type ADT^A08 --type ORM^O01 \
                          --type ORU^R01 --count {}",
                         generator.count(),

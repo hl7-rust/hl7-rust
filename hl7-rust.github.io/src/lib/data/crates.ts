@@ -307,9 +307,9 @@ export const CRATES: Crate[] = [
     name: 'hl7-cli',
     ident: 'hl7_cli',
     slug: 'hl7-cli',
-    tagline: 'The hl7 command: v2, convert, and generate',
+    tagline: 'The hl7 command: v2, convert, and fake',
     summary:
-      'The one binary in the workspace. `hl7 v2` reads, queries, checks, and edits messages; `hl7 convert` runs the five conversions; `hl7 generate` writes synthetic test messages. The libraries have no command line, so depending on one never compiles an argument parser.',
+      'The one binary in the workspace. `hl7 v2` reads, queries, checks, and edits messages; `hl7 convert` runs the five conversions; `hl7 fake` writes synthetic test messages. The libraries have no command line, so depending on one never compiles an argument parser.',
     category: 'tooling',
     version: '0.1.0',
     spec: true,
@@ -318,22 +318,22 @@ export const CRATES: Crate[] = [
       'clap',
       'er7',
       'hl7-2',
-      'hl7-random',
+      'hl7-fake',
       'hl7-2-from-er7-into-json',
       'hl7-2-from-er7-into-xml',
       'hl7-2-from-json-into-er7',
       'hl7-2-from-xml-into-er7',
       'hl7-2-from-xsd-into-json-dictionary'
     ],
-    related: ['hl7-2', 'hl7-random', 'hl7-2-from-er7-into-json', 'hl7-2-from-er7-into-xml']
+    related: ['hl7-2', 'hl7-fake', 'hl7-2-from-er7-into-json', 'hl7-2-from-er7-into-xml']
   },
   {
-    name: 'hl7-random',
-    ident: 'hl7_random',
-    slug: 'hl7-random',
+    name: 'hl7-fake',
+    ident: 'hl7_fake',
+    slug: 'hl7-fake',
     tagline: 'Synthetic, seeded HL7 v2 test messages',
     summary:
-      'ADT, ORM, and ORU messages for testing an interface without patient data: the same seed gives the same messages, every message is marked as test traffic (MSH-11 `T`), and every name and identifier is made up. A library; `hl7 generate` is its command line.',
+      'ADT, ORM, and ORU messages for testing an interface without patient data: the same seed gives the same messages, every message is marked as test traffic (MSH-11 `T`), and every name and identifier is made up. A library; `hl7 fake` is its command line.',
     category: 'tooling',
     version: '0.1.0',
     spec: true,

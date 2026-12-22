@@ -56,8 +56,8 @@ Verifiable by reading the manifests and grepping the sources:
 |---|---|
 | No logging or tracing | No `log`, `tracing`, or any logging facade in any `Cargo.toml` in the workspace |
 | No telemetry, analytics, or phone-home | No HTTP client anywhere; no network dependency of any kind |
-| No filesystem access from message-handling library code | `std::fs` and `File::open` appear in no message-handling library source, only in the `hl7-cli` binary (`src/v2.rs`, `src/convert.rs`, `src/generate.rs`) — and in one deliberate exception that touches no messages: `hl7-2-from-xsd-into-json-dictionary`'s library reads the XSD schema files you name (`src/lib.rs`, `structure_files` and `read_xml`), because reading them is that crate's entire purpose |
-| No environment variables | `std::env` appears in no library source, only in the `hl7` binary's argument parsing (through `clap`) and in `hl7-random`'s runnable examples, which read their own command-line arguments |
+| No filesystem access from message-handling library code | `std::fs` and `File::open` appear in no message-handling library source, only in the `hl7-cli` binary (`src/v2.rs`, `src/convert.rs`, `src/fake.rs`) — and in one deliberate exception that touches no messages: `hl7-2-from-xsd-into-json-dictionary`'s library reads the XSD schema files you name (`src/lib.rs`, `structure_files` and `read_xml`), because reading them is that crate's entire purpose |
+| No environment variables | `std::env` appears in no library source, only in the `hl7` binary's argument parsing (through `clap`) and in `hl7-fake`'s runnable examples, which read their own command-line arguments |
 | No sockets opened | No library source opens a socket; the MLLP crate is generic over a byte stream you supply. `std::net` does appear once, in `hl7-2-mllp/src/lib.rs`, but only inside a rustdoc usage example (`//! use std::net::TcpListener;`) — not runtime library code, and worth knowing about before you go looking, since it is the one `std::net` hit a source grep turns up |
 | No subprocesses | `std::process` appears in no library source |
 | No global or ambient state | Nothing is cached across calls except the lazily parsed bundled dictionaries, which contain no message data |
@@ -67,7 +67,7 @@ The whole runtime dependency surface of the workspace is `er7`, plus
 `jiff` in `hl7-2-mllp` — optional, off by default, and used only to stamp
 a generated acknowledgement with the wall clock — and `serde` in the three
 `serde-hl7` bridge crates, which nothing else here depends on. Two crates outside that surface touch no patient message by
-design: `hl7-random` adds `fake` (word lists for made-up names and
+design: `hl7-fake` adds `fake` (word lists for made-up names and
 addresses) and `rand` (the seeded ChaCha8 generator), which also links
 `getrandom`, although a seeded generator never calls it; and `hl7-cli`, the
 one binary, adds `clap` for argument parsing. Neither is a dependency of
@@ -177,14 +177,14 @@ worse than a limitation:
 
 ## The command-line tools
 
-The `hl7` binary, from `hl7-cli` — `hl7 v2`, `hl7 generate`, and the
+The `hl7` binary, from `hl7-cli` — `hl7 v2`, `hl7 fake`, and the
 `hl7 convert` subcommands — does what you point it at and nothing else:
 read a named file or standard input, write a named file or standard
 output, exit. No config file is searched
 for, no environment variable is consulted, no history is kept, no temporary
-file is written. `hl7 generate` reads nothing at all: its messages come
+file is written. `hl7 fake` reads nothing at all: its messages come
 from a seed, are marked as test traffic (MSH-11 `T`), and carry only
-made-up names and identifiers (`hl7-random/spec/index.md` §3–§4).
+made-up names and identifiers (`hl7-fake/spec/index.md` §3–§4).
 
 Two ordinary shell hazards are worth naming anyway, because they are how
 PHI most often leaks from a command line and neither is something a program
@@ -235,13 +235,13 @@ which is where a reviewer should look.
   `samples/orm_o01.*` that way. Either way the input is in the repository
   and reviewable. There is no external corpus, no downloaded fixture, and
   no benchmark that reads whatever happens to be on the machine.
-- **Generated test messages are synthetic by construction.** `hl7-random`
-  (and `hl7 generate`, built on it) makes messages from a seed alone:
+- **Generated test messages are synthetic by construction.** `hl7-fake`
+  (and `hl7 fake`, built on it) makes messages from a seed alone:
   MSH-11 is `T`, the processing ID for test traffic; facilities and the
   record-number assigning authority are `SYNTHETIC`; names and addresses
   are word-list combinations; telephone numbers are in the 555-01xx range
   reserved for fiction. No value is read from a record
-  ([`hl7-random/spec/index.md`](../../hl7-random/spec/index.md) §3–§4).
+  ([`hl7-fake/spec/index.md`](../../hl7-fake/spec/index.md) §3–§4).
 - **Reports must be redacted.** [`CONTRIBUTING.md`](../../CONTRIBUTING.md)
   says how: keep the structure, replace the values. Structure is what
   reproduces a parsing bug; names and identifiers are not.

@@ -54,7 +54,7 @@ cargo add hl7-2-mllp --features clock`;
 cargo install hl7-cli
 
 hl7 v2 message.hl7                     # read, query, check, edit
-hl7 generate --count 100 --seed 42     # synthetic test messages
+hl7 fake --count 100 --seed 42     # synthetic test messages
 hl7 convert er7-to-json message.hl7    # and the other four conversions`;
 
   const source = `git clone https://github.com/hl7-rust/hl7-rust

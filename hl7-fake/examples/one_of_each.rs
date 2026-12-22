@@ -2,15 +2,15 @@
 //! generator makes.
 //!
 //! ```sh
-//! cargo run -p hl7-random --example one_of_each
-//! cargo run -p hl7-random --example one_of_each -- 42      # another seed
+//! cargo run -p hl7-fake --example one_of_each
+//! cargo run -p hl7-fake --example one_of_each -- 42      # another seed
 //! ```
 //!
 //! HL7®, and FHIR® are the registered trademarks of Health Level Seven
 //! International and their use of these trademarks does not constitute an
 //! endorsement by HL7.
 
-use hl7_random::{Generator, Kind};
+use hl7_fake::{Generator, Kind};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     // The seed is the first argument, or 0: the same seed prints the same

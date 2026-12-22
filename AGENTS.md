@@ -15,7 +15,7 @@ crate directories are former standalone repositories, merged in with
 `git subtree` so their commit history survived the move (`hl7-2-soap`,
 `hl7-2-xml-lite-helper`, `hl7-2-from-xsd-into-json-dictionary`, `hl7-3`,
 `hl7-3-derive`, `hl7-3-soap`, `serde-hl7`, `serde-hl7-v2`, `serde-hl7-v3`,
-`hl7-random`, and `hl7-cli` are the exceptions so far — born directly in this
+`hl7-fake`, and `hl7-cli` are the exceptions so far — born directly in this
 workspace, no prior repo). Each crate has its own `README.md`, `AGENTS.md`,
 `CLAUDE.md`, and `LICENSE.md`, and — for behavior that's normative rather
 than incidental — a `spec/index.md` (the two `*-derive` crates and the two umbrella

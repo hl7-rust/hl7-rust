@@ -534,12 +534,12 @@ priority order):
       Three 10 December runs (`48523613575`, `48526254798`, `48540944942`)
       skipped cleanup in all four jobs. Stable took 57, 59, and 47 s.
       Locally verified start, minimum, final, and stop behaviour.
-      Instrumented run `49640227143` (1 of 5, 1s sampling): `checks`
-      91,070,192 → min 89,362,052 KiB (46 samples, 1.63 GiB peak); `msrv`
-      91,070,208 → min 89,443,148 KiB (41 samples, 1.55 GiB peak); `coverage`
-      94,642,556 → min 93,059,544 KiB (47 samples, 1.51 GiB peak); `sbom`
-      94,633,060 → min 93,643,296 KiB (18 samples, 0.94 GiB peak).
-      Keep 40 GiB until five instrumented runs exist.
+      Five instrumented runs (2026-12-15 to 12-21: `49640227143`,
+      `50597588047`, `50603936957`, `50878025646`, `50879459755`) peaked at
+      1.64 GiB (`checks`), 1.57 (`msrv`), 1.52 (`coverage`), and 0.97
+      (`sbom`), from 86 GiB or more free, so none cleaned up; the stable job
+      took a median 50 s. Still open: a cold-cache `coverage` and `sbom` run
+      (all five restored a cache), then choosing each threshold.
 - [x] **Prove the one-call rustdoc gate still fails.** On 2026-12-15 a
       disposable checkout of `612682a` built all 17 library indexes. Adding
       `pub fn undocumented_probe() {}` to `hl7/src/lib.rs` failed the same
@@ -659,21 +659,17 @@ Per `spec/post-quantum-cryptography/`.
       and all the forges can verify one.
 - [ ] Review the inventory by 2027-12-04.
 
-## Work in progress (handoff 2026-12-15)
+## Work in progress (handoff 2026-12-21)
 
-- [x] The 2026-12-08 changes landed in `7defb14` and `80194c7` on 2026-12-10.
-- [x] Reviewed the JSON converter's shared dictionary path. It retains the
-      cached dictionary and resolves variable types on demand. Verified
-      `--dictionary` with `--require-order` and error output in
-      `converts_against_a_supplied_dictionary_and_cli_flag`. All-feature
-      and default workspace tests, the JSON round trip on `oru_r01.hl7`,
-      and `./bin/test-coverage` passed (13,022/13,022 lines).
-- [x] Shipped the seventeenth release (`3ac1a6e`, 2026-12-15): `hl7-2-from-er7-into-xml`
-      dictionary reuse & on-demand variable type lookup, `hl7-2-mllp` `RCA-INT-4`
-      and limit docs, detached `disk-samples.sh` + `mutation.yml` `1.100.1`/cache fix,
-      `spec/architecture-decisions/` (ADR-001–009), `spec/benchmark/record.json`,
-      and full `bin/check-trademarks` + `bin/check-docs` Rules 4–7 (`13,018/13,018`
-      lines, 100.00%).
+- [x] 2026-12-15 handoff entries: archived in
+      [`tasks-archive-2026-12.md`](tasks-archive-2026-12.md).
+- [x] **`hl7-random` renamed `hl7-fake`; `hl7 generate` is now `hl7 fake`**
+      (maintainer's direction, 2026-12-21). Also fixed: results dated after
+      their message, a `saturating_add`, both crates missing from mutation
+      testing (now 0 missed), and `bin/test-ci-local` under a Cargo wrapper.
+      Coverage 12,992/12,992.
+- [ ] **Release** (maintainer): `hl7-fake` 0.1.0 is a new crate, and
+      `hl7-cli` needs 0.2.0 and depends on it.
 - Next evidence needed for the audit follow-ups above includes instrumented
   CI runs, licensed v2.5 schemas from the maintainer, and an idle benchmark
   host. The [mutation record](spec/mutation-testing/index.md) distinguishes

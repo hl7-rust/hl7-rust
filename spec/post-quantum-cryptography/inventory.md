@@ -27,8 +27,8 @@ still a person's job.
 
 | Package | Where | Use | At risk |
 |---|---|---|---|
-| `chacha20` | `Cargo.lock`: development, through `proptest` and `rand`; runtime in `hl7-random` (and so `hl7-cli`), through `rand` | Random test inputs, and `hl7-random`'s seeded generator of synthetic messages. Used as a repeatable random-number generator, not a cipher; protects nothing | No |
-| `getrandom` | `Cargo.lock` and the fuzz workspaces: development and build; linked at runtime into `hl7-random` (and so `hl7-cli`) through `rand` and `fake` | Operating system randomness for tests and build tools. `hl7-random` seeds its generator explicitly and never calls it | No |
+| `chacha20` | `Cargo.lock`: development, through `proptest` and `rand`; runtime in `hl7-fake` (and so `hl7-cli`), through `rand` | Random test inputs, and `hl7-fake`'s seeded generator of synthetic messages. Used as a repeatable random-number generator, not a cipher; protects nothing | No |
+| `getrandom` | `Cargo.lock` and the fuzz workspaces: development and build; linked at runtime into `hl7-fake` (and so `hl7-cli`) through `rand` and `fake` | Operating system randomness for tests and build tools. `hl7-fake` seeds its generator explicitly and never calls it | No |
 
 [`deny.toml`](../../deny.toml) also bans `ring`, `ml-kem`, `ml-dsa`, and
 `oqs`, for the reasons under "Rust" in [`index.md`](index.md).

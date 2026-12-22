@@ -4,26 +4,26 @@
 
 A cookbook for the `hl7` command. The files named here are the samples in
 this workspace (`hl7-2/samples/` and the converters' `samples/`), or ones
-`hl7 generate` makes; none holds patient data. Every option is in
+`hl7 fake` makes; none holds patient data. Every option is in
 `hl7 <subcommand> --help`; the contract is [`spec/index.md`](spec/index.md).
 
 ## Start with test data
 
 ```sh
 # 1000 admissions, the same 1000 every time for seed 42.
-hl7 generate --count 1000 --seed 42 > adt.hl7
+hl7 fake --count 1000 --seed 42 > adt.hl7
 
 # A mixed feed: the --type values are taken in turn.
-hl7 generate --type ADT^A01 --type ORM^O01 --type ORU^R01 --count 300 -o feed.hl7
+hl7 fake --type ADT^A01 --type ORM^O01 --type ORU^R01 --count 300 -o feed.hl7
 
 # For an older interface: messages for release 2.3. Use _ for ^ if your
 # shell treats ^ specially.
-hl7 generate --type oru_r01 -v 2.3 --count 50 > results-23.hl7
+hl7 fake --type oru_r01 -v 2.3 --count 50 > results-23.hl7
 ```
 
 Every generated message has MSH-11 `T` (test traffic), facilities called
 `SYNTHETIC`, control IDs `SYN00000001` and on, and made-up names and
-numbers — see [`hl7-random`](../hl7-random/README.md).
+numbers — see [`hl7-fake`](../hl7-fake/README.md).
 
 ## Look at a message
 
@@ -31,7 +31,7 @@ numbers — see [`hl7-random`](../hl7-random/README.md).
 hl7 v2 message.hl7                 # the tree, grouped by message structure
 hl7 v2 --paths message.hl7         # ... with the path that reads each value
 hl7 v2 --flat message.hl7          # segments in file order, no groups
-hl7 generate | hl7 v2              # standard input works everywhere
+hl7 fake | hl7 v2              # standard input works everywhere
 ```
 
 ## Pull values out
@@ -53,7 +53,7 @@ hl7 v2 --check message.hl7         # diagnostics, or "ok"; exit status 2 on an e
 hl7 v2 --check --redact feed.hl7   # the same, with no message text in the output
 
 # In a script: fail the build if a generated feed would not validate.
-hl7 generate --count 1000 --seed "$RANDOM" | hl7 v2 --check --redact > /dev/null \
+hl7 fake --count 1000 --seed "$RANDOM" | hl7 v2 --check --redact > /dev/null \
   || echo "a generated message failed validation"
 ```
 

@@ -5,7 +5,7 @@ fn the_command_lists_its_subcommands_and_needs_one() {
     let output = crate::hl7(&["--help"]).output().unwrap();
     assert!(output.status.success());
     let help = String::from_utf8(output.stdout).unwrap();
-    for subcommand in ["v2", "generate", "convert"] {
+    for subcommand in ["v2", "fake", "convert"] {
         assert!(help.contains(subcommand), "{help}");
     }
     assert!(
@@ -54,7 +54,7 @@ fn every_help_page_has_examples_and_the_trademark_notice() {
     for subcommand in [
         &[][..],
         &["v2"][..],
-        &["generate"][..],
+        &["fake"][..],
         &["convert"][..],
         &["convert", "er7-to-json"][..],
         &["convert", "er7-to-xml"][..],

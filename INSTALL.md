@@ -26,7 +26,7 @@ it — no JVM, no interpreter, no service.
 cargo install hl7-cli                                 # installs `hl7`
 ```
 
-`hl7 v2` reads, queries, checks, and edits; `hl7 generate` writes
+`hl7 v2` reads, queries, checks, and edits; `hl7 fake` writes
 synthetic test messages; `hl7 convert` runs the five conversions
 (`er7-to-json`, `er7-to-xml`, `json-to-er7`, `xml-to-er7`,
 `xsd-to-dictionary`). Before `hl7-cli`, `hl7-2` shipped `hl7-v2` and each
@@ -42,7 +42,7 @@ hl7 v2 --tree --paths message.hl7   # every node, its value, and its path
 hl7 v2 --check message.hl7          # validate, and report
 hl7 v2 --query PID-5.1 message.hl7  # read one field
 hl7 v2 --er7 message.hl7            # parse and render back out
-hl7 generate --count 100 --seed 42  # synthetic test messages, no patient data
+hl7 fake --count 100 --seed 42  # synthetic test messages, no patient data
 hl7 convert er7-to-json message.hl7 # ER7 to JSON
 ```
 

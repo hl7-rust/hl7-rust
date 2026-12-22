@@ -83,7 +83,7 @@ announcement in their space.
 Assets that exist today:
 
 - Nineteen published crates on crates.io, plus `er7` outside the workspace.
-- A CLI (`hl7`, with `hl7 v2`, `hl7 generate`, and `hl7 convert`), which is the single easiest thing for a non-Rust
+- A CLI (`hl7`, with `hl7 v2`, `hl7 fake`, and `hl7 convert`), which is the single easiest thing for a non-Rust
   integration engineer to try — no toolchain, no dependencies, pipe a
   message in.
 - <https://hl7-rust.github.io>: docs, guides, tutorials, examples, and a

@@ -1,20 +1,20 @@
-//! `hl7 generate`: synthetic test messages (spec §3), made by `hl7-random`.
+//! `hl7 fake`: synthetic test messages (spec §3), made by `hl7-fake`.
 //!
-//! A thin layer: clap reads the options, `hl7_random::Generator` makes the
+//! A thin layer: clap reads the options, `hl7_fake::Generator` makes the
 //! messages, and this module only writes them. Everything about what a
 //! message holds — test traffic, made-up names, validity under every
-//! release — is `hl7-random`'s contract, not this one's.
+//! release — is `hl7-fake`'s contract, not this one's.
 //!
 //! ```sh
-//! hl7 generate --type ORM^O01 --type ORU^R01 --count 1000 --seed 42 -o feed.hl7
+//! hl7 fake --type ORM^O01 --type ORU^R01 --count 1000 --seed 42 -o feed.hl7
 //! ```
 
 use hl7_2::Version;
-use hl7_random::{Generator, Kind};
+use hl7_fake::{Generator, Kind};
 use std::io::Write;
 use std::process::ExitCode;
 
-/// `hl7 generate`'s arguments.
+/// `hl7 fake`'s arguments.
 #[derive(Debug, clap::Args)]
 pub(crate) struct Args {
     /// Message type: ADT^A01, ADT^A04, ADT^A08, ORM^O01, or ORU^R01 (or with
@@ -40,7 +40,7 @@ fn parse_kind(text: &str) -> Result<Kind, String> {
     text.parse().map_err(|error| format!("{error}"))
 }
 
-/// Run `hl7 generate`: write `count` messages as `hl7 v2 --er7` prints
+/// Run `hl7 fake`: write `count` messages as `hl7 v2 --er7` prints
 /// them, each as soon as it is made.
 pub(crate) fn run(arguments: &Args) -> Result<ExitCode, String> {
     let sink: Box<dyn Write> = match &arguments.output {

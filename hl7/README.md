@@ -32,14 +32,23 @@ here the same way. Serde support is the same umbrella shape one layer up:
 [`serde-hl7`](https://github.com/hl7-rust/hl7-rust/tree/main/serde-hl7)
 re-exports `serde_hl7::v2` (the `serde-hl7-v2` crate, for `hl7-2`'s
 types) and `serde_hl7::v3` (`serde-hl7-v3`, for `hl7-3`'s), so neither
-`hl7-2` nor `hl7-3` depends on `serde` itself.
+`hl7-2` nor `hl7-3` depends on `serde` itself. The `serde` feature brings it
+into `hl7`.
 
 ## Install
 
 ```sh
 cargo add hl7
 cargo add hl7 --features derive   # pulls in hl7-2's derive macros
+cargo add hl7 --features fake,mllp,convert
+cargo add hl7 --features full     # everything
 ```
+
+`v2` and `v3` are on by default. The opt-in features are `derive`, `fake`,
+`mllp` (with `mllp-clock` and `mllp-noncompliance`), `soap-v2`, `soap-v3`,
+`convert`, `dictionary`, `serde`, and `full`. The `hl7` command is the
+separate [`hl7-cli`](https://github.com/hl7-rust/hl7-rust/tree/main/hl7-cli)
+crate.
 
 Depend on [`hl7-2`](https://github.com/hl7-rust/hl7-rust/tree/main/hl7-2) (or
 [`hl7-3`](https://github.com/hl7-rust/hl7-rust/tree/main/hl7-3)) directly

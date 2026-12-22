@@ -7,7 +7,7 @@ here is exercised by a test in `tests/main.rs` (§6).
 ## 0. Relationship to the rest of the family
 
 `hl7-cli` is the only crate in the workspace that ships a binary. The
-libraries — `hl7-2`, `hl7-random`, and the five conversion crates — have no
+libraries — `hl7-2`, `hl7-fake`, and the five conversion crates — have no
 command line and no argument parser, so a program that depends on one of
 them never compiles `clap`. This crate holds no HL7® knowledge of its own:
 every subcommand parses its arguments, calls one library, and writes what
@@ -18,7 +18,7 @@ normative and this one only says how the command reaches it.
 ```
 hl7-cli (the `hl7` binary, clap)
   |-- hl7 v2         -> hl7-2
-  |-- hl7 generate   -> hl7-random
+  |-- hl7 fake   -> hl7-fake
   +-- hl7 convert    -> hl7-2-from-er7-into-json, hl7-2-from-er7-into-xml,
                         hl7-2-from-json-into-er7, hl7-2-from-xml-into-er7,
                         hl7-2-from-xsd-into-json-dictionary
@@ -30,7 +30,7 @@ hl7-cli (the `hl7` binary, clap)
 cargo install hl7-cli
 
 hl7 v2 [OPTIONS] [FILE]
-hl7 generate [OPTIONS]
+hl7 fake [OPTIONS]
 hl7 convert er7-to-json | er7-to-xml | json-to-er7 | xml-to-er7 | xsd-to-dictionary [OPTIONS] ...
 ```
 
@@ -99,13 +99,13 @@ failure, since strict mode turns a validation problem into a parse error;
 2 when `--check` (without `--strict`) finds a problem while still parsing
 and rendering successfully.
 
-## 3. `hl7 generate` (`src/generate.rs`)
+## 3. `hl7 fake` (`src/fake.rs`)
 
 ```
-hl7 generate [--type TYPE]... [--count N] [--seed SEED] [-v VER] [-o FILE]
+hl7 fake [--type TYPE]... [--count N] [--seed SEED] [-v VER] [-o FILE]
 ```
 
-Writes synthetic test messages made by `hl7-random`, whose specification
+Writes synthetic test messages made by `hl7-fake`, whose specification
 is normative for what is in them: deterministic for a seed, marked as test
 traffic (MSH-11 `T`), and with made-up names and identifiers.
 
@@ -119,7 +119,7 @@ traffic (MSH-11 `T`), and with made-up names and identifiers.
   is 2.5.
 
 Output is what `hl7 v2 --er7` prints: each message's ER7, `\r` between
-segments, followed by `\n`, so `hl7 generate --count 100 | hl7 v2 --check`
+segments, followed by `\n`, so `hl7 fake --count 100 | hl7 v2 --check`
 reads it straight back. Messages are written as they are made, so a large
 count does not have to fit in memory. The same arguments give the same
 bytes from the same build.
@@ -191,7 +191,7 @@ written to the output file when conversion fails.
   (`hl7-v2`, `hl7-2-from-er7-into-json`, and the rest) are subcommands of
   `hl7` now; there are no aliases under the old names.
 - **Messages are read whole.** `hl7 v2` and `hl7 convert` read all their
-  input before writing; only `hl7 generate` streams.
+  input before writing; only `hl7 fake` streams.
 
 ## 6. Traceability
 
@@ -203,10 +203,10 @@ written to the output file when conversion fails.
 | 2 | tree, query, check, ER7, edits, batches, dictionaries | `v2::the_cli_prints_a_tree_by_default`, `v2::the_cli_queries_sets_and_checks`, `v2::the_cli_reads_a_batch_and_a_dictionary`, `v2::the_cli_renders_a_v26_acknowledgement`, `v2::the_cli_exercises_remaining_options_and_file_io`, `v2::the_cli_takes_a_file_name_without_a_separator` |
 | 2 | strict mode checks edits and header release changes | `v2::strict_mode_also_checks_what_the_edits_wrote`, `v2::strict_mode_revalidates_header_and_release_edits`, `v2::edits_are_only_validated_in_strict_mode` |
 | 2 | `--redact` keeps message text out of check output and errors | `v2::redact_keeps_message_text_out_of_check_output_and_errors` |
-| 3 | the same seed gives the same output; the default seed is fixed | `generate::the_cli_generates_the_same_messages_for_the_same_seed` |
-| 3 | generated messages take the types in turn and read back | `generate::the_cli_generates_test_messages_that_read_back` |
-| 3 | generate's usage errors and output file | `generate::the_cli_generate_rejects_bad_usage_and_writes_files` |
-| 3 | a failed write, inside the loop or at the final flush, exits 1 | `generate::the_cli_generate_reports_a_failed_write_while_generating_or_at_the_end` |
+| 3 | the same seed gives the same output; the default seed is fixed | `fake::the_cli_fakes_the_same_messages_for_the_same_seed` |
+| 3 | generated messages take the types in turn and read back | `fake::the_cli_fakes_test_messages_that_read_back` |
+| 3 | fake's usage errors and output file | `fake::the_cli_fake_rejects_bad_usage_and_writes_files` |
+| 3 | a failed write, inside the loop or at the final flush, exits 1 | `fake::the_cli_fake_reports_a_failed_write_while_generating_or_at_the_end` |
 | 4.1 | er7-to-json options, files, and errors | `er7_to_json::cli_contract_covers_success_and_argument_errors`, `er7_to_json::cli_reads_and_writes_named_files`, `er7_to_json::the_cli_takes_a_file_name_without_a_separator`, `er7_to_json::converts_against_a_supplied_dictionary_and_cli_flag` |
 | 4.1 | `--require-order` fails only when order would be lost | `er7_to_json::require_order_fails_the_cli_only_when_order_would_be_lost`, `er7_to_json::grouped_adt_roles_across_a_visit_lose_order` |
 | 4.2 | er7-to-xml options, files, and errors | `er7_to_xml::cli_contract_covers_success_and_argument_errors`, `er7_to_xml::cli_uses_a_dictionary_and_output_file`, `er7_to_xml::the_cli_takes_a_file_name_without_a_separator` |

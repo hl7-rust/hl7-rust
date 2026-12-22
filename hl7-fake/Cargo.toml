@@ -1,5 +1,5 @@
 [package]
-name = "hl7-random"
+name = "hl7-fake"
 version = "0.1.0"
 authors = ["Joel Parker Henderson <joel@joelparkerhenderson.com>"]
 edition = "2024"

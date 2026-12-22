@@ -1,10 +1,10 @@
-//! `hl7 generate` (spec §3).
+//! `hl7 fake` (spec §3).
 
 use crate::v2::cli;
 
 /// Run `hl7` with these arguments and no input, returning
 /// (exit status, stdout, stderr).
-fn generate(arguments: &[&str]) -> (i32, String, String) {
+fn fake(arguments: &[&str]) -> (i32, String, String) {
     let output = crate::hl7(&[])
         .args(arguments)
         .stdin(std::process::Stdio::null())
@@ -18,30 +18,23 @@ fn generate(arguments: &[&str]) -> (i32, String, String) {
 }
 
 #[test]
-fn the_cli_generates_the_same_messages_for_the_same_seed() {
-    let arguments = [
-        "generate", "--count", "20", "--seed", "42", "--type", "ORU^R01",
-    ];
-    let (status, first, _) = generate(&arguments);
+fn the_cli_fakes_the_same_messages_for_the_same_seed() {
+    let arguments = ["fake", "--count", "20", "--seed", "42", "--type", "ORU^R01"];
+    let (status, first, _) = fake(&arguments);
     assert_eq!(status, 0);
-    let (_, second, _) = generate(&arguments);
+    let (_, second, _) = fake(&arguments);
     assert_eq!(first, second);
-    let (_, other, _) = generate(&[
-        "generate", "--count", "20", "--seed", "43", "--type", "ORU^R01",
-    ]);
+    let (_, other, _) = fake(&["fake", "--count", "20", "--seed", "43", "--type", "ORU^R01"]);
     assert_ne!(first, other);
     // The defaults are a fixed seed too, never the clock.
-    assert_eq!(
-        generate(&["generate"]).1,
-        generate(&["generate", "--seed", "0"]).1
-    );
+    assert_eq!(fake(&["fake"]).1, fake(&["fake", "--seed", "0"]).1);
 }
 
 #[test]
-fn the_cli_generates_test_messages_that_read_back() {
-    let (status, out, _) = generate(&[
-        "generate", "--count", "6", "--seed", "9", "--type", "ADT^A01", "--type", "ORM_O01",
-        "--type", "ORU^R01",
+fn the_cli_fakes_test_messages_that_read_back() {
+    let (status, out, _) = fake(&[
+        "fake", "--count", "6", "--seed", "9", "--type", "ADT^A01", "--type", "ORM_O01", "--type",
+        "ORU^R01",
     ]);
     assert_eq!(status, 0);
     let messages = hl7_2::split_messages(&out);
@@ -63,11 +56,11 @@ fn the_cli_generates_test_messages_that_read_back() {
             Some(control.as_str())
         );
     }
-    // What generate writes, the reader takes straight back.
+    // What fake writes, the reader takes straight back.
     let (status, checked) = cli(&["--check"], &out);
     assert_eq!((status, checked.as_str()), (0, "ok\nok\nok\nok\nok\nok\n"));
 
-    let (status, out, _) = generate(&["generate", "-v", "2.3", "--type", "ADT^A08"]);
+    let (status, out, _) = fake(&["fake", "-v", "2.3", "--type", "ADT^A08"]);
     assert_eq!(status, 0);
     assert_eq!(
         hl7_2::parse(&out)
@@ -80,42 +73,39 @@ fn the_cli_generates_test_messages_that_read_back() {
 }
 
 #[test]
-fn the_cli_generate_rejects_bad_usage_and_writes_files() {
+fn the_cli_fake_rejects_bad_usage_and_writes_files() {
     for arguments in [
-        &["generate", "--count", "0"][..],
-        &["generate", "--count", "many"][..],
-        &["generate", "--type", "ADT^A99"][..],
-        &["generate", "--seed", "-1"][..],
-        &["generate", "--hl7-version", "9.9"][..],
-        &["generate", "input.hl7"][..],
-        &["generate", "--er7"][..],
+        &["fake", "--count", "0"][..],
+        &["fake", "--count", "many"][..],
+        &["fake", "--type", "ADT^A99"][..],
+        &["fake", "--seed", "-1"][..],
+        &["fake", "--hl7-version", "9.9"][..],
+        &["fake", "input.hl7"][..],
+        &["fake", "--er7"][..],
     ] {
-        let (status, out, err) = generate(arguments);
+        let (status, out, err) = fake(arguments);
         assert_eq!(status, 2, "{arguments:?}");
         assert!(out.is_empty(), "{arguments:?}");
         assert!(err.contains("error:"), "{arguments:?}: {err}");
     }
-    let directory = std::env::temp_dir().join(format!("hl7-v2-generate-{}", std::process::id()));
+    let directory = std::env::temp_dir().join(format!("hl7-fake-{}", std::process::id()));
     std::fs::create_dir_all(&directory).unwrap();
     let path = directory.join("generated.hl7");
-    let (status, out, _) = generate(&["generate", "--count", "3", "-o", path.to_str().unwrap()]);
+    let (status, out, _) = fake(&["fake", "--count", "3", "-o", path.to_str().unwrap()]);
     assert_eq!((status, out.as_str()), (0, ""));
     let written = std::fs::read_to_string(&path).unwrap();
-    assert_eq!(written, generate(&["generate", "--count", "3"]).1);
+    assert_eq!(written, fake(&["fake", "--count", "3"]).1);
     let unwritable = directory.join("missing").join("generated.hl7");
-    assert_eq!(
-        generate(&["generate", "-o", unwritable.to_str().unwrap()]).0,
-        1
-    );
+    assert_eq!(fake(&["fake", "-o", unwritable.to_str().unwrap()]).0, 1);
     std::fs::remove_dir_all(directory).unwrap();
 }
 
-/// Runs `hl7 generate` writing into a pipe whose reading end is already
+/// Runs `hl7 fake` writing into a pipe whose reading end is already
 /// closed, so every write fails, and returns its status and standard error.
-fn generate_into_a_closed_pipe(count: &str) -> (i32, String) {
+fn fake_into_a_closed_pipe(count: &str) -> (i32, String) {
     let (reader, writer) = std::io::pipe().unwrap();
     drop(reader);
-    let output = crate::hl7(&["generate", "--count", count])
+    let output = crate::hl7(&["fake", "--count", count])
         .stdout(writer)
         .output()
         .unwrap();
@@ -126,13 +116,13 @@ fn generate_into_a_closed_pipe(count: &str) -> (i32, String) {
 }
 
 #[test]
-fn the_cli_generate_reports_a_failed_write_while_generating_or_at_the_end() {
+fn the_cli_fake_reports_a_failed_write_while_generating_or_at_the_end() {
     // Many messages: the buffer fills, and a write inside the loop fails.
-    let (status, error) = generate_into_a_closed_pipe("10000");
+    let (status, error) = fake_into_a_closed_pipe("10000");
     assert_eq!(status, 1, "{error}");
     assert!(error.contains("hl7: error: cannot write output"), "{error}");
     // One message fits in the buffer, so the final flush is what fails.
-    let (status, error) = generate_into_a_closed_pipe("1");
+    let (status, error) = fake_into_a_closed_pipe("1");
     assert_eq!(status, 1, "{error}");
     assert!(error.contains("hl7: error: cannot write output"), "{error}");
 }

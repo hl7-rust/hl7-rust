@@ -36,8 +36,8 @@ hl7-2-mllp, hl7-2-soap, hl7-3-soap     transports
 hl7-2-from-er7-into-json, -into-xml,   the four ER7 conversions, forward and
 hl7-2-from-json-into-er7, -xml-into-er7  reverse (libraries only)
 hl7-2-from-xsd-into-json-dictionary    dictionary tooling (library only)
-hl7-random                             synthetic test messages (library)
-hl7-cli                                the one binary, `hl7`: v2, generate, convert
+hl7-fake                             synthetic test messages (library)
+hl7-cli                                the one binary, `hl7`: v2, fake, convert
 hl7-2-xml-lite-helper                  the XML reader hl7-3, both SOAP crates,
                                        and the XML-reading conversions share
 serde-hl7, serde-hl7-v2, serde-hl7-v3  the Serde bridge: umbrella + one per standard

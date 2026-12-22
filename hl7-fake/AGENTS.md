@@ -16,9 +16,9 @@ without patient data. It builds them with `hl7-2`'s `Builder` and returns
 ```
 hl7-2
   |
-hl7-random     this crate: Generator, Kind
+hl7-fake     this crate: Generator, Kind
   |
-hl7-cli        `hl7 generate`, the command line built on it
+hl7-cli        `hl7 fake`, the command line built on it
 ```
 
 It has no command line of its own and must not grow one: argument parsing
@@ -69,8 +69,8 @@ structure `hl7-2` bundles; add the structure there first.
   `#![warn(missing_docs)]`.
 - Before finishing a change, run:
   ```sh
-  cargo test -p hl7-random -p hl7-cli
-  cargo clippy -p hl7-random --all-targets -- -D warnings
+  cargo test -p hl7-fake -p hl7-cli
+  cargo clippy -p hl7-fake --all-targets -- -D warnings
   cargo fmt --check
   ```
 
@@ -80,7 +80,7 @@ structure `hl7-2` bundles; add the structure there first.
 2. Implement it in `src/lib.rs`.
 3. Add or update the tests in `tests/main.rs`, and the §6 table.
 4. Update `README.md` if the user-facing summary changes, and
-   `hl7-cli/spec/index.md` §3 if `hl7 generate` is affected.
+   `hl7-cli/spec/index.md` §3 if `hl7 fake` is affected.
 
 ---
 

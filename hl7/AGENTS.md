@@ -9,27 +9,20 @@
 
 ## What this is
 
-A thin umbrella crate: `src/lib.rs` and nothing else, about sixty
-lines, whose entire content is `pub use hl7_2 as v2;` and
-`pub use hl7_3 as v3;` plus its own doc comment. It exists so a caller can
-`cargo add hl7` and get `hl7::v2` and `hl7::v3` instead of depending on
-`hl7-2` or `hl7-3` by name — one module per HL7® standard, so a
-"message", a "segment", or a "code" in one standard is never confused with
-the same word in another.
+A thin wrapper crate: `src/lib.rs` holds only re-exports and their docs. It
+exists so a caller can `cargo add hl7` and pick everything else by feature,
+with one module per HL7® standard or layer. `v2` and `v3` are on by
+default; `full` turns on every feature.
 
 Today that's `hl7::v2` and `hl7::v3`. Room is left for `hl7::fhir` as that
 standard gets implemented, its own crate, re-exported here the same way.
-The sibling `serde-hl7` umbrella is the same shape for Serde support —
-`serde_hl7::v2` is `serde-hl7-v2`, `serde_hl7::v3` is `serde-hl7-v3` — so
-Serde never enters this crate or the crates it re-exports.
+The `serde` feature re-exports the sibling `serde-hl7` umbrella.
 
 ## Layout
 
 ```
-src/lib.rs   The whole crate: `pub use hl7_2 as v2;`, `pub use hl7_3 as
-             v3;`, the `derive` feature forwarding to hl7-2/derive, and the
-             crate-level doc comment (which is also the one doctest this
-             crate has).
+src/lib.rs      The whole crate: feature-gated `pub use` lines and docs.
+tests/main.rs   Compile checks that each feature re-exports its crate.
 ```
 
 There is no `spec/index.md` here — this crate is too thin to need one.
@@ -43,12 +36,10 @@ crate only re-exports them.
   per-standard crates). If a change here does anything beyond adding or
   wiring up a `pub use`, it almost certainly belongs in the crate being
   re-exported instead.
-- The `derive` feature does nothing but forward to `hl7-2`'s own `derive`
-  feature (which in turn pulls in `hl7-2-derive`). Don't grow it into
-  anything else.
-- No tests of its own beyond the doctest in the crate-level doc comment —
-  that's intentional, not a gap. Behavior gets tested where it lives, in
-  `hl7-2`.
+- Each feature only turns on a dependency (or its feature). Every new
+  library crate in the workspace gets a feature here and joins `full`.
+  `hl7-cli` is a binary, so it has none.
+- Behavior gets tested where it lives; `tests/main.rs` only checks wiring.
 - Adding a new standard (`hl7::fhir`, ...) means adding a new sibling
   crate with its own dictionary, tests, and spec, then one `pub use` line
   here. It does not mean growing this crate's own logic.
@@ -67,9 +58,7 @@ crate only re-exports them.
   (and future standard-specific crates' job), never this one's.
 - Flattening the `v2` module away, or otherwise hiding which standard a
   type belongs to. The per-standard namespace is the point.
-- Adding a `serde` feature or dependency. Serde support is the opt-in
-  `serde-hl7` umbrella (`serde-hl7-v2` for `hl7-2`'s types, `serde-hl7-v3`
-  for `hl7-3`'s), kept out of this dependency tree on purpose.
+- Turning `serde`, or anything beyond `v2` and `v3`, on by default.
 
 ---
 

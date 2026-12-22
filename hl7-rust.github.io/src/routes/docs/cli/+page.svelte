@@ -5,7 +5,7 @@
 
   const contents = [
     { id: 'binaries', label: 'One binary, three subcommands' },
-    { id: 'generate', label: 'hl7 generate — synthetic test messages' },
+    { id: 'fake', label: 'hl7 fake — synthetic test messages' },
     { id: 'hl7-v2', label: 'hl7 v2 — the HL7 v2 tool' },
     { id: 'converters', label: 'The four converters' },
     { id: 'dictionary-builder', label: 'The dictionary builder' },
@@ -15,14 +15,14 @@
 
   const usage = `hl7 v2 [OPTIONS] [FILE]`;
 
-  const generate = `# 1000 admissions, the same 1000 for seed 42 every time
-hl7 generate --count 1000 --seed 42 > adt.hl7
+  const fake = `# 1000 admissions, the same 1000 for seed 42 every time
+hl7 fake --count 1000 --seed 42 > adt.hl7
 
 # Orders and results, taken in turn, for release 2.3
-hl7 generate --type ORM^O01 --type ORU^R01 -v 2.3 --count 100 -o feed.hl7
+hl7 fake --type ORM^O01 --type ORU^R01 -v 2.3 --count 100 -o feed.hl7
 
-# Generate, then validate
-hl7 generate --count 100 | hl7 v2 --check`;
+# Fake, then validate
+hl7 fake --count 100 | hl7 v2 --check`;
 
   const examples = `# Look at a message you have never seen
 hl7 v2 samples/oru_r01.hl7
@@ -133,8 +133,8 @@ hl7 convert er7-to-xml in.hl7 | hl7 convert xml-to-er7 | diff - in.hl7`;
           <td>Tree, query, check, edit, and re-emit an HL7 v2 message</td>
         </tr>
         <tr>
-          <td><code>hl7 generate</code></td>
-          <td><a href="/crates/hl7-random/"><code>hl7-random</code></a></td>
+          <td><code>hl7 fake</code></td>
+          <td><a href="/crates/hl7-fake/"><code>hl7-fake</code></a></td>
           <td>Synthetic, seeded test messages, marked as test traffic</td>
         </tr>
         <tr>
@@ -173,13 +173,13 @@ hl7 convert er7-to-xml in.hl7 | hl7 convert xml-to-er7 | diff - in.hl7`;
     subcommand); the options are unchanged.
   </p>
 
-  <h2 id="generate">hl7 generate — synthetic test messages</h2>
-  <CodeSample language="sh" code={generate} />
+  <h2 id="fake">hl7 fake — synthetic test messages</h2>
+  <CodeSample language="sh" code={fake} />
   <p>
     The same seed and the same <code>--type</code> list give the same messages, so a failure found
     with generated data can be reproduced from the command line that made it. Every message has
     MSH-11 <code>T</code>, facilities named <code>SYNTHETIC</code>, and made-up names and numbers;
-    see <a href="/crates/hl7-random/"><code>hl7-random</code></a>.
+    see <a href="/crates/hl7-fake/"><code>hl7-fake</code></a>.
   </p>
 
   <h2 id="hl7-v2">hl7 v2 — the HL7 v2 tool</h2>

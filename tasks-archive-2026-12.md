@@ -395,3 +395,19 @@ Not covered by the audit: live TCP (its sandbox refused the bind).
 HL7®, and FHIR® are the registered trademarks of Health Level Seven
 International and their use of these trademarks does not constitute an
 endorsement by HL7.
+
+## Work in progress, handoff 2026-12-15
+
+- [x] The 2026-12-08 changes landed in `7defb14` and `80194c7` on 2026-12-10.
+- [x] Reviewed the JSON converter's shared dictionary path. It retains the
+      cached dictionary and resolves variable types on demand. Verified
+      `--dictionary` with `--require-order` and error output in
+      `converts_against_a_supplied_dictionary_and_cli_flag`. All-feature
+      and default workspace tests, the JSON round trip on `oru_r01.hl7`,
+      and `./bin/test-coverage` passed (13,022/13,022 lines).
+- [x] Shipped the seventeenth release (`3ac1a6e`, 2026-12-15): `hl7-2-from-er7-into-xml`
+      dictionary reuse & on-demand variable type lookup, `hl7-2-mllp` `RCA-INT-4`
+      and limit docs, detached `disk-samples.sh` + `mutation.yml` `1.100.1`/cache fix,
+      `spec/architecture-decisions/` (ADR-001–009), `spec/benchmark/record.json`,
+      and full `bin/check-trademarks` + `bin/check-docs` Rules 4–7 (`13,018/13,018`
+      lines, 100.00%).

@@ -1,9 +1,9 @@
 //! Write a file of synthetic messages for an interface to read: a mixed
 //! feed of admissions, orders, and results, one message per line, as
-//! `hl7 generate` writes them.
+//! `hl7 fake` writes them.
 //!
 //! ```sh
-//! cargo run -p hl7-random --example write_a_test_file -- test.hl7 1000 42
+//! cargo run -p hl7-fake --example write_a_test_file -- test.hl7 1000 42
 //! #                                                      FILE     COUNT SEED
 //! ```
 //!
@@ -13,7 +13,7 @@
 //! International and their use of these trademarks does not constitute an
 //! endorsement by HL7.
 
-use hl7_random::{Generator, Kind};
+use hl7_fake::{Generator, Kind};
 use std::io::{BufWriter, Write};
 
 /// A day's traffic, roughly: mostly admissions and updates, some orders,

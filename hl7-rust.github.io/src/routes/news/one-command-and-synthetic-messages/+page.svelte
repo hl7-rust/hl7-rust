@@ -32,13 +32,19 @@ for message in generator.messages(&[Kind::AdtA01, Kind::OruR01]).take(1000) {
 </script>
 
 <DocPage eyebrow={formatDate(post.date)} lede={post.summary} {contents}>
+  <p>
+    <strong>Since this release:</strong> <code>hl7-random</code> has been renamed
+    <a href="/crates/hl7-fake/"><code>hl7-fake</code></a>, and <code>hl7 generate</code> is now
+    <code>hl7 fake</code>. This post keeps the names as released.
+  </p>
+
   <h2 id="what">What was released</h2>
   <ul>
     <li>
       <a href="/crates/hl7-cli/"><code>hl7-cli</code></a> 0.1.0 — the <code>hl7</code> command.
     </li>
     <li>
-      <a href="/crates/hl7-random/"><code>hl7-random</code></a> 0.1.0 — synthetic
+      <code>hl7-random</code> 0.1.0 — synthetic
       <code>ADT^A01</code>, <code>ADT^A04</code>, <code>ADT^A08</code>, <code>ORM^O01</code>, and
       <code>ORU^R01</code> messages.
     </li>

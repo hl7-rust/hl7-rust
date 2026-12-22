@@ -20,7 +20,7 @@
   const tour = `hl7 v2 message.hl7                       # the message as a tree
 hl7 v2 -q PID-5.1 message.hl7            # one value
 hl7 v2 --check --redact message.hl7      # validation, no message text printed
-hl7 generate --type ORU^R01 --count 1000 --seed 42 > test.hl7
+hl7 fake --type ORU^R01 --count 1000 --seed 42 > test.hl7
 hl7 convert er7-to-json message.hl7`;
 </script>
 
@@ -39,7 +39,7 @@ hl7 convert er7-to-json message.hl7`;
   <h2 id="subcommands">Subcommands</h2>
   <ul>
     <li><code>hl7 v2</code> — tree, query, check, and edit, through <a href="/crates/hl7-2/"><code>hl7-2</code></a>.</li>
-    <li><code>hl7 generate</code> — synthetic test messages, through <a href="/crates/hl7-random/"><code>hl7-random</code></a>.</li>
+    <li><code>hl7 fake</code> — synthetic test messages, through <a href="/crates/hl7-fake/"><code>hl7-fake</code></a>.</li>
     <li>
       <code>hl7 convert er7-to-json</code>, <code>er7-to-xml</code>, <code>json-to-er7</code>,
       <code>xml-to-er7</code>, and <code>xsd-to-dictionary</code> — the five conversion crates.

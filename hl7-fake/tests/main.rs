@@ -13,7 +13,7 @@
 )]
 
 use hl7_2::{Severity, Version};
-use hl7_random::{Generator, Kind};
+use hl7_fake::{Generator, Kind};
 
 /// The ER7 of `count` messages from a generator seeded with `seed`.
 fn run(seed: u64, version: Version, count: usize) -> Vec<String> {
@@ -61,7 +61,7 @@ fn messages_are_marked_as_test_traffic_and_made_up() {
         let message = generator.message(*kind).unwrap();
         let get = |path: &str| message.get(path).unwrap().unwrap_or_default();
         assert_eq!(get("MSH-11"), "T");
-        assert_eq!(get("MSH-3"), "HL7-V2-GENERATE");
+        assert_eq!(get("MSH-3"), "HL7-FAKE");
         assert_eq!(get("MSH-4"), "SYNTHETIC");
         assert_eq!(get("MSH-5"), "RECEIVER");
         assert_eq!(get("MSH-6"), "SYNTHETIC");
@@ -143,4 +143,47 @@ fn a_generator_reports_its_seed_and_release_and_iterates_kinds_in_turn() {
     }
     // No kinds, no messages.
     assert_eq!(generator.messages(&[]).count(), 0);
+}
+
+#[test]
+fn results_are_observed_no_later_than_they_are_sent() {
+    for seed in 0..100 {
+        let mut generator = Generator::new(seed, Version::V2_5);
+        let message = generator.message(Kind::OruR01).unwrap();
+        let sent = message.get("MSH-7").unwrap().unwrap();
+        for path in ["OBR-7", "OBX-14"] {
+            let observed = message.get(path).unwrap().unwrap();
+            assert_eq!(observed.len(), 14, "seed {seed}: {path} {observed:?}");
+            assert!(observed <= sent, "seed {seed}: {path} {observed} > {sent}");
+        }
+    }
+}
+
+#[test]
+fn abnormal_flags_agree_with_the_value_and_reference_range() {
+    // Enough seeds that values land on both ends of the reference ranges.
+    let (mut on_low, mut on_high) = (false, false);
+    for seed in 0..2000 {
+        let mut generator = Generator::new(seed, Version::V2_5);
+        let message = generator.message(Kind::OruR01).unwrap();
+        let values = message.get_all("OBX-5").unwrap();
+        let ranges = message.get_all("OBX-7").unwrap();
+        let flags = message.get_all("OBX-8").unwrap();
+        for ((value, range), flag) in values.iter().zip(&ranges).zip(&flags) {
+            let value: f64 = value.parse().unwrap();
+            let (low, high) = range.split_once('-').unwrap();
+            let (low, high): (f64, f64) = (low.parse().unwrap(), high.parse().unwrap());
+            let expected = if value < low {
+                "L"
+            } else if value > high {
+                "H"
+            } else {
+                "N"
+            };
+            assert_eq!(flag, expected, "seed {seed}: {value} in {range}");
+            on_low |= value.total_cmp(&low).is_eq();
+            on_high |= value.total_cmp(&high).is_eq();
+        }
+    }
+    assert!(on_low && on_high, "no value landed on a range boundary");
 }

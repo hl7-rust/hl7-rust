@@ -4,7 +4,7 @@ version = "0.1.0"
 authors = ["Joel Parker Henderson <joel@joelparkerhenderson.com>"]
 edition = "2024"
 rust-version.workspace = true
-description = "HL7® command line: the `hl7` command, which reads, queries, checks, modifies, converts, and generates Health Level Seven (HL7) version 2 messages — `hl7 v2`, `hl7 convert`, and `hl7 generate` — over the hl7-rust crates. HL7®, and FHIR® are the registered trademarks of Health Level Seven International and their use of these trademarks does not constitute an endorsement by HL7. This project is an independent work."
+description = "HL7® command line: the `hl7` command, which reads, queries, checks, modifies, converts, and fakes Health Level Seven (HL7) version 2 messages — `hl7 v2`, `hl7 convert`, and `hl7 fake` — over the hl7-rust crates. HL7®, and FHIR® are the registered trademarks of Health Level Seven International and their use of these trademarks does not constitute an endorsement by HL7. This project is an independent work."
 license = "MIT OR Apache-2.0 OR BSD-3-Clause OR GPL-2.0-only OR GPL-3.0-only OR OGL-UK-3.0 OR CC-BY-SA-4.0"
 repository = "https://github.com/hl7-rust/hl7-rust"
 keywords = ["hl7", "healthcare", "cli", "er7", "v2"]
@@ -23,7 +23,7 @@ clap = { version = "4.6", default-features = false, features = ["std", "help", "
 er7 = "0.5.3"
 # The libraries the subcommands run.
 hl7-2 = { version = "0.7.2", path = "../hl7-2" }
-hl7-random = { version = "0.1.0", path = "../hl7-random" }
+hl7-fake = { version = "0.1.0", path = "../hl7-fake" }
 hl7-2-from-er7-into-json = { version = "0.9.3", path = "../hl7-2-from-er7-into-json" }
 hl7-2-from-er7-into-xml = { version = "0.11.2", path = "../hl7-2-from-er7-into-xml" }
 hl7-2-from-json-into-er7 = { version = "0.8.2", path = "../hl7-2-from-json-into-er7" }

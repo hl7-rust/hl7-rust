@@ -16,11 +16,11 @@ changing the workspace's own code — for that, see the sibling
 ## Install and quick start
 
 Nineteen crates; one binary, `hl7` (from `hl7-cli`), with `hl7 v2`,
-`hl7 generate`, and `hl7 convert` subcommands. Full install notes: [`INSTALL.md`](../INSTALL.md).
+`hl7 fake`, and `hl7 convert` subcommands. Full install notes: [`INSTALL.md`](../INSTALL.md).
 
 ```sh
 cargo install hl7-cli                    # installs `hl7`
-hl7 generate --count 10 --seed 1         # synthetic test messages, to practice on
+hl7 fake --count 10 --seed 1         # synthetic test messages, to practice on
 ```
 
 ```toml

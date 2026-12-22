@@ -1,9 +1,9 @@
-# hl7-random
+# hl7-fake
 
-[![crates.io](https://img.shields.io/crates/v/hl7-random.svg)](https://crates.io/crates/hl7-random)
-[![docs.rs](https://img.shields.io/docsrs/hl7-random)](https://docs.rs/hl7-random)
+[![crates.io](https://img.shields.io/crates/v/hl7-fake.svg)](https://crates.io/crates/hl7-fake)
+[![docs.rs](https://img.shields.io/docsrs/hl7-fake)](https://docs.rs/hl7-fake)
 [![CI](https://github.com/hl7-rust/hl7-rust/actions/workflows/ci.yml/badge.svg)](https://github.com/hl7-rust/hl7-rust/actions/workflows/ci.yml)
-[![license](https://img.shields.io/crates/l/hl7-random.svg)](https://github.com/hl7-rust/hl7-rust/blob/main/LICENSE.md)
+[![license](https://img.shields.io/crates/l/hl7-fake.svg)](https://github.com/hl7-rust/hl7-rust/blob/main/LICENSE.md)
 
 > HL7®, and FHIR® are the registered trademarks of Health Level Seven International and their use of these trademarks does not constitute an endorsement by HL7.
 >
@@ -16,7 +16,7 @@ traffic, and with every name and identifier made up — for testing an
 interface without patient data.
 
 ```rust
-use hl7_random::{Generator, Kind};
+use hl7_fake::{Generator, Kind};
 
 let mut generator = Generator::new(42, hl7_2::Version::V2_5);
 let message = generator.message(Kind::OruR01)?;
@@ -26,12 +26,12 @@ println!("{}", message.to_er7());
 # Ok::<(), hl7_2::Error>(())
 ```
 
-From the command line, the same messages come from `hl7 generate` in
+From the command line, the same messages come from `hl7 fake` in
 [`hl7-cli`](../hl7-cli):
 
 ```sh
-hl7 generate --type ADT^A01 --type ORU^R01 --count 1000 --seed 42 > test.hl7
-hl7 generate --count 100 | hl7 v2 --check
+hl7 fake --type ADT^A01 --type ORU^R01 --count 1000 --seed 42 > test.hl7
+hl7 fake --count 100 | hl7 v2 --check
 ```
 
 ## Many messages, and reproducing a failure
@@ -40,7 +40,7 @@ hl7 generate --count 100 | hl7 v2 --check
 take from it; `seed()` and `count()` say how to make a message again.
 
 ```rust
-use hl7_random::{Generator, Kind};
+use hl7_fake::{Generator, Kind};
 
 let mut generator = Generator::new(7, hl7_2::Version::V2_5);
 for message in generator.messages(&[Kind::AdtA01, Kind::OruR01]).take(1000) {
@@ -58,13 +58,13 @@ Runnable programs in [`examples/`](examples):
 | example | what it shows |
 |---|---|
 | `one_of_each` | one message of every kind, a segment per line, to read what is made |
-| `write_a_test_file` | a mixed feed of a given size to a file, streamed, as `hl7 generate` writes it |
+| `write_a_test_file` | a mixed feed of a given size to a file, streamed, as `hl7 fake` writes it |
 | `test_an_interface` | many seeds, every release, every kind through the code under test, reporting the seed that fails |
 
 ```sh
-cargo run -p hl7-random --example one_of_each -- 42
-cargo run -p hl7-random --example write_a_test_file -- test.hl7 1000 42
-cargo run -p hl7-random --example test_an_interface -- 1000
+cargo run -p hl7-fake --example one_of_each -- 42
+cargo run -p hl7-fake --example write_a_test_file -- test.hl7 1000 42
+cargo run -p hl7-fake --example test_an_interface -- 1000
 ```
 
 ## What you get

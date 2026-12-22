@@ -9,7 +9,7 @@
 //! # Quick start
 //!
 //! ```
-//! use hl7_random::{Generator, Kind};
+//! use hl7_fake::{Generator, Kind};
 //!
 //! let mut generator = Generator::new(42, hl7_2::Version::V2_5);
 //! let message = generator.message(Kind::OruR01)?;
@@ -21,7 +21,7 @@
 //!
 //! // ER7, ready for a file, an MLLP connection, or a parser under test.
 //! let er7 = message.to_er7();
-//! assert!(er7.starts_with("MSH|^~\\&|HL7-V2-GENERATE|SYNTHETIC|"));
+//! assert!(er7.starts_with("MSH|^~\\&|HL7-FAKE|SYNTHETIC|"));
 //! # Ok::<(), hl7_2::Error>(())
 //! ```
 //!
@@ -31,7 +31,7 @@
 //! take from it, so a mixed feed is one expression:
 //!
 //! ```
-//! use hl7_random::{Generator, Kind};
+//! use hl7_fake::{Generator, Kind};
 //!
 //! let mut generator = Generator::new(7, hl7_2::Version::V2_5);
 //! let feed: Vec<hl7_2::Message> = generator
@@ -54,7 +54,7 @@
 //! environment, or the operating system's random source.
 //!
 //! ```
-//! use hl7_random::{Generator, Kind};
+//! use hl7_fake::{Generator, Kind};
 //!
 //! fn interface_accepts(message: &hl7_2::Message) -> bool {
 //!     // Stand-in for the interface under test.
@@ -91,7 +91,7 @@
 //!
 //! ```
 //! use hl7_2::{Severity, Version};
-//! use hl7_random::{Generator, Kind};
+//! use hl7_fake::{Generator, Kind};
 //!
 //! let mut generator = Generator::new(0, Version::V2_3);
 //! let message = generator.message(Kind::OrmO01)?;
@@ -103,16 +103,16 @@
 //! # What is made up
 //!
 //! Every message is marked as test traffic (MSH-11 `T`), sent from
-//! `HL7-V2-GENERATE` at `SYNTHETIC` to `RECEIVER` at `SYNTHETIC`, with control
+//! `HL7-FAKE` at `SYNTHETIC` to `RECEIVER` at `SYNTHETIC`, with control
 //! IDs `SYN00000001`, `SYN00000002`, and so on. Names and addresses come from
 //! `fake`'s English word lists, combined at random; medical record numbers
 //! belong to an assigning authority called `SYNTHETIC`; telephone numbers are
 //! in 555-0100 to 555-0199, the North American range reserved for fiction.
 //! No value comes from a record. The crate's `spec/index.md` is normative.
 //!
-//! This crate has no command line; `hl7 generate`, in the `hl7-cli` crate,
+//! This crate has no command line; `hl7 fake`, in the `hl7-cli` crate,
 //! is the one built on it. The examples directory has runnable programs:
-//! `cargo run -p hl7-random --example write_a_test_file`.
+//! `cargo run -p hl7-fake --example write_a_test_file`.
 //!
 //! HL7®, and FHIR® are the registered trademarks of Health Level Seven
 //! International and their use of these trademarks does not constitute an
@@ -135,13 +135,13 @@ use rand::{RngExt, SeedableRng};
 /// into its structure rather than reading flat.
 ///
 /// ```
-/// use hl7_random::Kind;
+/// use hl7_fake::Kind;
 ///
 /// let kind: Kind = "ORU^R01".parse()?;
 /// assert_eq!(kind, Kind::OruR01);
 /// assert_eq!(kind.code_and_trigger(), ("ORU", "R01"));
 /// assert_eq!(kind.to_string(), "ORU^R01");
-/// # Ok::<(), hl7_random::UnknownKind>(())
+/// # Ok::<(), hl7_fake::UnknownKind>(())
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Kind {
@@ -165,7 +165,7 @@ impl Kind {
     /// Every kind, in the order the documentation lists them.
     ///
     /// ```
-    /// use hl7_random::{Generator, Kind};
+    /// use hl7_fake::{Generator, Kind};
     ///
     /// // One of each.
     /// let mut generator = Generator::new(0, hl7_2::Version::V2_5);
@@ -186,7 +186,7 @@ impl Kind {
     /// MSH-9's message code and trigger event, e.g. `("ADT", "A01")`.
     ///
     /// ```
-    /// assert_eq!(hl7_random::Kind::AdtA04.code_and_trigger(), ("ADT", "A04"));
+    /// assert_eq!(hl7_fake::Kind::AdtA04.code_and_trigger(), ("ADT", "A04"));
     /// ```
     #[must_use]
     pub fn code_and_trigger(self) -> (&'static str, &'static str) {
@@ -204,7 +204,7 @@ impl Kind {
     /// [`FromStr`](std::str::FromStr) reads.
     ///
     /// ```
-    /// assert_eq!(hl7_random::Kind::OrmO01.name(), "ORM^O01");
+    /// assert_eq!(hl7_fake::Kind::OrmO01.name(), "ORM^O01");
     /// ```
     #[must_use]
     pub fn name(self) -> &'static str {
@@ -228,7 +228,7 @@ impl std::fmt::Display for Kind {
 /// The error for text that names no [`Kind`]; it carries the text as given.
 ///
 /// ```
-/// let error = "ADT^A99".parse::<hl7_random::Kind>().unwrap_err();
+/// let error = "ADT^A99".parse::<hl7_fake::Kind>().unwrap_err();
 /// assert_eq!(error.0, "ADT^A99");
 /// assert!(error.to_string().contains("expected one of ADT^A01"));
 /// ```
@@ -254,12 +254,12 @@ impl std::str::FromStr for Kind {
     /// where `^` is special; case is ignored.
     ///
     /// ```
-    /// use hl7_random::Kind;
+    /// use hl7_fake::Kind;
     ///
     /// assert_eq!("ADT^A08".parse::<Kind>()?, Kind::AdtA08);
     /// assert_eq!("adt_a08".parse::<Kind>()?, Kind::AdtA08);
     /// assert!("ADT".parse::<Kind>().is_err());
-    /// # Ok::<(), hl7_random::UnknownKind>(())
+    /// # Ok::<(), hl7_fake::UnknownKind>(())
     /// ```
     fn from_str(text: &str) -> Result<Kind, UnknownKind> {
         // One canonical spelling to compare against: upper case, caret.
@@ -280,7 +280,7 @@ impl std::str::FromStr for Kind {
 /// number is in the control ID (`SYN00000001`, MSH-10).
 ///
 /// ```
-/// use hl7_random::{Generator, Kind};
+/// use hl7_fake::{Generator, Kind};
 ///
 /// let mut generator = Generator::new(42, hl7_2::Version::V2_5);
 /// let admit = generator.message(Kind::AdtA01)?;
@@ -309,7 +309,7 @@ impl Generator {
     /// Any `u64` is a good seed; nearby seeds give unrelated messages.
     ///
     /// ```
-    /// let generator = hl7_random::Generator::new(0, hl7_2::Version::V2_5_1);
+    /// let generator = hl7_fake::Generator::new(0, hl7_2::Version::V2_5_1);
     /// assert_eq!(generator.count(), 0);
     /// ```
     #[must_use]
@@ -326,7 +326,7 @@ impl Generator {
     /// fails, so the run can be repeated.
     ///
     /// ```
-    /// assert_eq!(hl7_random::Generator::new(99, hl7_2::Version::V2_5).seed(), 99);
+    /// assert_eq!(hl7_fake::Generator::new(99, hl7_2::Version::V2_5).seed(), 99);
     /// ```
     #[must_use]
     pub fn seed(&self) -> u64 {
@@ -337,7 +337,7 @@ impl Generator {
     ///
     /// ```
     /// use hl7_2::Version;
-    /// assert_eq!(hl7_random::Generator::new(0, Version::V2_4).version(), Version::V2_4);
+    /// assert_eq!(hl7_fake::Generator::new(0, Version::V2_4).version(), Version::V2_4);
     /// ```
     #[must_use]
     pub fn version(&self) -> Version {
@@ -348,7 +348,7 @@ impl Generator {
     /// in the last one's control ID.
     ///
     /// ```
-    /// use hl7_random::{Generator, Kind};
+    /// use hl7_fake::{Generator, Kind};
     ///
     /// let mut generator = Generator::new(0, hl7_2::Version::V2_5);
     /// generator.message(Kind::AdtA01)?;
@@ -363,7 +363,7 @@ impl Generator {
     /// The next message, of type `kind`.
     ///
     /// ```
-    /// use hl7_random::{Generator, Kind};
+    /// use hl7_fake::{Generator, Kind};
     ///
     /// let mut generator = Generator::new(5, hl7_2::Version::V2_5);
     /// let order = generator.message(Kind::OrmO01)?;
@@ -378,7 +378,10 @@ impl Generator {
     /// happens for a bundled release, which this crate's tests check for
     /// every kind; it is reported rather than a panic all the same.
     pub fn message(&mut self, kind: Kind) -> Result<Message, hl7_2::Error> {
-        self.number = self.number.saturating_add(1);
+        // Spec §3: numbering stops at u64::MAX.
+        if let Some(next) = self.number.checked_add(1) {
+            self.number = next;
+        }
         message(kind, self.version, self.number, &mut self.rng)
     }
 
@@ -388,7 +391,7 @@ impl Generator {
     /// nothing.
     ///
     /// ```
-    /// use hl7_random::{Generator, Kind};
+    /// use hl7_fake::{Generator, Kind};
     ///
     /// let mut generator = Generator::new(3, hl7_2::Version::V2_5);
     /// let mut structures = Vec::new();
@@ -578,12 +581,20 @@ fn message(
     rng: &mut ChaCha8Rng,
 ) -> Result<Message, hl7_2::Error> {
     let (code, trigger) = kind.code_and_trigger();
-    let sent = timestamp(rng);
+    // Results are observed no later than the message reporting them is
+    // sent (spec §5). The times are fixed width, so text order is time order.
+    let mut sent = timestamp(rng);
+    let mut observed = String::new();
+    if kind == Kind::OruR01 {
+        let mut times = [sent, timestamp(rng)];
+        times.sort();
+        [observed, sent] = times;
+    }
     let builder = Builder::new(version)?
         .message_type(code, trigger)
         .control_id(&format!("SYN{number:08}"))
         .timestamp(&sent)
-        .sending("HL7-V2-GENERATE", "SYNTHETIC")
+        .sending("HL7-FAKE", "SYNTHETIC")
         .receiving("RECEIVER", "SYNTHETIC")
         .processing_id("T");
     let builder = match kind {
@@ -611,7 +622,6 @@ fn message(
         }
         Kind::OruR01 => {
             let panel = PANELS.choose(rng).unwrap_or(&LIPID_FALLBACK);
-            let observed = timestamp(rng);
             let mut builder = visit(patient(builder, rng), rng)
                 .segment("OBR")
                 .set("OBR-1", "1")
@@ -741,6 +751,18 @@ fn decimal(value: u32, tenths: bool) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn numbering_stops_at_the_largest_number() {
+        let mut generator = Generator::new(0, Version::V2_5);
+        generator.number = u64::MAX;
+        let message = generator.message(Kind::AdtA01).unwrap();
+        assert_eq!(generator.count(), u64::MAX);
+        assert_eq!(
+            message.get("MSH-10").unwrap().unwrap(),
+            "SYN18446744073709551615"
+        );
+    }
 
     #[test]
     fn decimals_read_tenths() {

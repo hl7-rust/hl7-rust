@@ -18,6 +18,27 @@ The full release runbook — the inter-crate version-requirement check, the
 tag-and-sign step, and who may decide a release is warranted — is
 [`spec/release-process/index.md`](spec/release-process/index.md).
 
+## Unreleased
+
+- `hl7` can now include every library crate through features: `fake`,
+  `mllp`, `soap-v2`, `soap-v3`, `convert`, `dictionary`, `serde`, and
+  `full`. `v2` and `v3` are new features, on by default; with
+  `default-features = false` they are now off. `hl7` needs a minor bump,
+  after `hl7-fake` is published.
+
+### Changed
+
+- **`hl7-random` is renamed `hl7-fake`** (use `hl7_fake` in Rust). The API is
+  unchanged. MSH-3 of a made-up message is now `HL7-FAKE`, was
+  `HL7-V2-GENERATE`. `hl7-random` 0.1.0 stays on crates.io.
+- **`hl7 generate` is now `hl7 fake`**, with the same options. `generate` is
+  gone, with no alias, so `hl7-cli` needs a minor bump.
+
+### Fixed
+
+- A faked `ORU^R01` no longer reports results observed later than the
+  message's own time.
+
 ## 2026-12-21, nineteenth release
 
 Two new crates, and patch releases for the six crates whose binaries moved
