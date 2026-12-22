@@ -9,7 +9,7 @@
 
 ## What this is
 
-Serde support for `hl7-3`: a same-named wrapper type per public `hl7-3`
+Serde support for `hl7-core`: a same-named wrapper type per public `hl7-core`
 value — the envelope (`Message`, `ControlAct`), the six RIM classes, the
 six data types, and the XML `Element` tree — each with `Serialize` and
 `Deserialize`. It is the HL7® v3 half of the `serde-hl7` umbrella
@@ -20,14 +20,14 @@ dependencies, no derive, `Deref` everywhere, `Strict<T>` for fixtures.
 ```
 hl7-2-xml-lite-helper    the XML reader
   |
-hl7-3                 RIM, data types, the envelope
+hl7-core                 RIM, data types, the envelope
   |
-  +-- serde-hl7-v3      this crate: Serde for hl7-3's own types
+  +-- serde-hl7-v3      this crate: Serde for hl7-core's own types
 ```
 
-**The layer boundary is the point.** This crate serializes `hl7-3`'s
-values; it does not write XML (neither does `hl7-3`), does not validate
-codes against a vocabulary (neither does `hl7-3`), and does not pick a
+**The layer boundary is the point.** This crate serializes `hl7-core`'s
+values; it does not write XML (neither does `hl7-core`), does not validate
+codes against a vocabulary (neither does `hl7-core`), and does not pick a
 format (that is the caller's).
 
 See `README.md` for the user-facing tour and `spec/index.md` for the
@@ -37,7 +37,7 @@ for behavior.**
 ## Layout
 
 ```
-src/lib.rs          Crate docs, module list, re-exports, `pub use hl7_3`.
+src/lib.rs          Crate docs, module list, re-exports, `pub use hl7_core::v3`.
 src/object.rs       The `object_wrapper!` macro every struct wrapper is
                     written with, the field-mode helper, and the three seed
                     types that carry strictness into nested values.
@@ -58,10 +58,10 @@ spec/               Normative specification, one directory per section,
 ## Working conventions
 
 - **Rust edition 2024. Exactly two runtime dependencies**, `serde` and
-  `hl7-3` with `default-features = false` (spec S1). `serde_json` is a
+  `hl7-core` with `default-features = false` (spec S1). `serde_json` is a
   dev-dependency only (S2). A test asserts both from the manifest text.
 - **One macro, fourteen types.** Every struct wrapper is an
-  `object_wrapper!` invocation (S15); a test counts them. A new `hl7-3`
+  `object_wrapper!` invocation (S15); a test counts them. A new `hl7-core`
   type means a new invocation with a field list, not a hand-written impl.
   The field modes (`req`, `opt`, `dflt`, `reqw`, `optw`, `vecw`) are
   documented at the top of `src/object.rs`.
@@ -103,7 +103,7 @@ spec/               Normative specification, one directory per section,
 - **An XML writer**, or XML as a Serde format.
 - **Strict-checking `Element::attributes`.** Attribute names are the
   document's data (spec §9.2).
-- **Rejecting an unknown `NullFlavor` code.** `hl7-3` carries it; so do
+- **Rejecting an unknown `NullFlavor` code.** `hl7-core` carries it; so do
   we (S6).
 - **Serde for struct-mode (`FromElement`) types.**
 - **Pulling in `serde_derive`**, or a third runtime dependency of any kind.

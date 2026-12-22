@@ -3,15 +3,15 @@
 //!
 //! A [`Generator`] is seeded with a number and an HL7 release, and makes one
 //! message at a time, of any [`Kind`]: `ADT^A01`, `ADT^A04`, `ADT^A08`,
-//! `ORM^O01`, or `ORU^R01`. Each message is an ordinary [`hl7_2::Message`],
-//! so everything `hl7-2` does — paths, validation, rendering — works on it.
+//! `ORM^O01`, or `ORU^R01`. Each message is an ordinary [`hl7_core::v2::Message`],
+//! so everything `hl7-core` does — paths, validation, rendering — works on it.
 //!
 //! # Quick start
 //!
 //! ```
 //! use hl7_fake::{Generator, Kind};
 //!
-//! let mut generator = Generator::new(42, hl7_2::Version::V2_5);
+//! let mut generator = Generator::new(42, hl7_core::v2::Version::V2_5);
 //! let message = generator.message(Kind::OruR01)?;
 //!
 //! // Marked as test traffic, from a made-up facility.
@@ -22,7 +22,7 @@
 //! // ER7, ready for a file, an MLLP connection, or a parser under test.
 //! let er7 = message.to_er7();
 //! assert!(er7.starts_with("MSH|^~\\&|HL7-FAKE|SYNTHETIC|"));
-//! # Ok::<(), hl7_2::Error>(())
+//! # Ok::<(), hl7_core::v2::Error>(())
 //! ```
 //!
 //! # Many messages
@@ -33,8 +33,8 @@
 //! ```
 //! use hl7_fake::{Generator, Kind};
 //!
-//! let mut generator = Generator::new(7, hl7_2::Version::V2_5);
-//! let feed: Vec<hl7_2::Message> = generator
+//! let mut generator = Generator::new(7, hl7_core::v2::Version::V2_5);
+//! let feed: Vec<hl7_core::v2::Message> = generator
 //!     .messages(&[Kind::AdtA01, Kind::OruR01])
 //!     .take(10)
 //!     .collect::<Result<_, _>>()?;
@@ -44,7 +44,7 @@
 //! assert_eq!(feed[1].structure_id(), "ORU_R01");
 //! // Control IDs count up across the whole feed.
 //! assert_eq!(feed[9].get("MSH-10")?.as_deref(), Some("SYN00000010"));
-//! # Ok::<(), hl7_2::Error>(())
+//! # Ok::<(), hl7_core::v2::Error>(())
 //! ```
 //!
 //! # Reproducing a failure
@@ -56,13 +56,13 @@
 //! ```
 //! use hl7_fake::{Generator, Kind};
 //!
-//! fn interface_accepts(message: &hl7_2::Message) -> bool {
+//! fn interface_accepts(message: &hl7_core::v2::Message) -> bool {
 //!     // Stand-in for the interface under test.
 //!     message.get("PID-3.1").ok().flatten().is_some()
 //! }
 //!
 //! for seed in 0..50 {
-//!     let mut generator = Generator::new(seed, hl7_2::Version::V2_5);
+//!     let mut generator = Generator::new(seed, hl7_core::v2::Version::V2_5);
 //!     for kind in Kind::ALL {
 //!         let message = generator.message(kind)?;
 //!         assert!(
@@ -75,13 +75,13 @@
 //! }
 //!
 //! // Two generators with one seed agree, message for message.
-//! let mut first = Generator::new(1234, hl7_2::Version::V2_5);
-//! let mut again = Generator::new(1234, hl7_2::Version::V2_5);
+//! let mut first = Generator::new(1234, hl7_core::v2::Version::V2_5);
+//! let mut again = Generator::new(1234, hl7_core::v2::Version::V2_5);
 //! assert_eq!(
 //!     first.message(Kind::AdtA08)?.to_er7(),
 //!     again.message(Kind::AdtA08)?.to_er7()
 //! );
-//! # Ok::<(), hl7_2::Error>(())
+//! # Ok::<(), hl7_core::v2::Error>(())
 //! ```
 //!
 //! # Every release
@@ -90,14 +90,14 @@
 //! kind validates with no error under every release from 2.1 to 2.9:
 //!
 //! ```
-//! use hl7_2::{Severity, Version};
+//! use hl7_core::v2::{Severity, Version};
 //! use hl7_fake::{Generator, Kind};
 //!
 //! let mut generator = Generator::new(0, Version::V2_3);
 //! let message = generator.message(Kind::OrmO01)?;
 //! assert_eq!(message.version(), Version::V2_3);
 //! assert!(message.validate().iter().all(|d| d.severity != Severity::Error));
-//! # Ok::<(), hl7_2::Error>(())
+//! # Ok::<(), hl7_core::v2::Error>(())
 //! ```
 //!
 //! # What is made up
@@ -125,13 +125,13 @@
 use fake::Fake;
 use fake::faker::address::en::{BuildingNumber, CityName, StateAbbr, StreetName, ZipCode};
 use fake::faker::name::en::{FirstName, LastName};
-use hl7_2::{Builder, Message, Version};
+use hl7_core::v2::{Builder, Message, Version};
 use rand::rngs::ChaCha8Rng;
 use rand::seq::IndexedRandom;
 use rand::{RngExt, SeedableRng};
 
 /// The message types a [`Generator`] makes: the trigger events whose
-/// message structures `hl7-2` bundles, so every generated message groups
+/// message structures `hl7-core` bundles, so every generated message groups
 /// into its structure rather than reading flat.
 ///
 /// ```
@@ -168,12 +168,12 @@ impl Kind {
     /// use hl7_fake::{Generator, Kind};
     ///
     /// // One of each.
-    /// let mut generator = Generator::new(0, hl7_2::Version::V2_5);
+    /// let mut generator = Generator::new(0, hl7_core::v2::Version::V2_5);
     /// for kind in Kind::ALL {
     ///     assert_eq!(generator.message(kind)?.get("MSH-9.1")?.as_deref(),
     ///                Some(kind.code_and_trigger().0));
     /// }
-    /// # Ok::<(), hl7_2::Error>(())
+    /// # Ok::<(), hl7_core::v2::Error>(())
     /// ```
     pub const ALL: [Kind; 5] = [
         Kind::AdtA01,
@@ -282,14 +282,14 @@ impl std::str::FromStr for Kind {
 /// ```
 /// use hl7_fake::{Generator, Kind};
 ///
-/// let mut generator = Generator::new(42, hl7_2::Version::V2_5);
+/// let mut generator = Generator::new(42, hl7_core::v2::Version::V2_5);
 /// let admit = generator.message(Kind::AdtA01)?;
 /// let result = generator.message(Kind::OruR01)?;
 ///
 /// assert_eq!(admit.get("MSH-10")?.as_deref(), Some("SYN00000001"));
 /// assert_eq!(result.get("MSH-10")?.as_deref(), Some("SYN00000002"));
 /// assert_eq!(generator.count(), 2);
-/// # Ok::<(), hl7_2::Error>(())
+/// # Ok::<(), hl7_core::v2::Error>(())
 /// ```
 #[derive(Debug)]
 pub struct Generator {
@@ -309,7 +309,7 @@ impl Generator {
     /// Any `u64` is a good seed; nearby seeds give unrelated messages.
     ///
     /// ```
-    /// let generator = hl7_fake::Generator::new(0, hl7_2::Version::V2_5_1);
+    /// let generator = hl7_fake::Generator::new(0, hl7_core::v2::Version::V2_5_1);
     /// assert_eq!(generator.count(), 0);
     /// ```
     #[must_use]
@@ -326,7 +326,7 @@ impl Generator {
     /// fails, so the run can be repeated.
     ///
     /// ```
-    /// assert_eq!(hl7_fake::Generator::new(99, hl7_2::Version::V2_5).seed(), 99);
+    /// assert_eq!(hl7_fake::Generator::new(99, hl7_core::v2::Version::V2_5).seed(), 99);
     /// ```
     #[must_use]
     pub fn seed(&self) -> u64 {
@@ -336,7 +336,7 @@ impl Generator {
     /// The release this generator writes messages for.
     ///
     /// ```
-    /// use hl7_2::Version;
+    /// use hl7_core::v2::Version;
     /// assert_eq!(hl7_fake::Generator::new(0, Version::V2_4).version(), Version::V2_4);
     /// ```
     #[must_use]
@@ -350,10 +350,10 @@ impl Generator {
     /// ```
     /// use hl7_fake::{Generator, Kind};
     ///
-    /// let mut generator = Generator::new(0, hl7_2::Version::V2_5);
+    /// let mut generator = Generator::new(0, hl7_core::v2::Version::V2_5);
     /// generator.message(Kind::AdtA01)?;
     /// assert_eq!(generator.count(), 1);
-    /// # Ok::<(), hl7_2::Error>(())
+    /// # Ok::<(), hl7_core::v2::Error>(())
     /// ```
     #[must_use]
     pub fn count(&self) -> u64 {
@@ -365,11 +365,11 @@ impl Generator {
     /// ```
     /// use hl7_fake::{Generator, Kind};
     ///
-    /// let mut generator = Generator::new(5, hl7_2::Version::V2_5);
+    /// let mut generator = Generator::new(5, hl7_core::v2::Version::V2_5);
     /// let order = generator.message(Kind::OrmO01)?;
     /// assert_eq!(order.get("ORC-1")?.as_deref(), Some("NW"));       // a new order
     /// assert_eq!(order.get("OBR-4.3")?.as_deref(), Some("LN"));      // coded in LOINC
-    /// # Ok::<(), hl7_2::Error>(())
+    /// # Ok::<(), hl7_core::v2::Error>(())
     /// ```
     ///
     /// # Errors
@@ -377,7 +377,7 @@ impl Generator {
     /// The error [`Builder::new`] or [`Builder::build`] reports. Neither
     /// happens for a bundled release, which this crate's tests check for
     /// every kind; it is reported rather than a panic all the same.
-    pub fn message(&mut self, kind: Kind) -> Result<Message, hl7_2::Error> {
+    pub fn message(&mut self, kind: Kind) -> Result<Message, hl7_core::v2::Error> {
         // Spec §3: numbering stops at u64::MAX.
         if let Some(next) = self.number.checked_add(1) {
             self.number = next;
@@ -393,19 +393,19 @@ impl Generator {
     /// ```
     /// use hl7_fake::{Generator, Kind};
     ///
-    /// let mut generator = Generator::new(3, hl7_2::Version::V2_5);
+    /// let mut generator = Generator::new(3, hl7_core::v2::Version::V2_5);
     /// let mut structures = Vec::new();
     /// for message in generator.messages(&[Kind::OrmO01, Kind::OruR01]).take(4) {
     ///     structures.push(message?.structure_id().to_string());
     /// }
     /// assert_eq!(structures, ["ORM_O01", "ORU_R01", "ORM_O01", "ORU_R01"]);
     /// assert_eq!(generator.count(), 4);
-    /// # Ok::<(), hl7_2::Error>(())
+    /// # Ok::<(), hl7_core::v2::Error>(())
     /// ```
     pub fn messages<'a>(
         &'a mut self,
         kinds: &'a [Kind],
-    ) -> impl Iterator<Item = Result<Message, hl7_2::Error>> + 'a {
+    ) -> impl Iterator<Item = Result<Message, hl7_core::v2::Error>> + 'a {
         kinds.iter().cycle().map(move |&kind| self.message(kind))
     }
 }
@@ -579,7 +579,7 @@ fn message(
     version: Version,
     number: u64,
     rng: &mut ChaCha8Rng,
-) -> Result<Message, hl7_2::Error> {
+) -> Result<Message, hl7_core::v2::Error> {
     let (code, trigger) = kind.code_and_trigger();
     // Results are observed no later than the message reporting them is
     // sent (spec §5). The times are fixed width, so text order is time order.

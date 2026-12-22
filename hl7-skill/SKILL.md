@@ -15,7 +15,7 @@ changing the workspace's own code — for that, see the sibling
 
 ## Install and quick start
 
-Nineteen crates; one binary, `hl7` (from `hl7-cli`), with `hl7 v2`,
+Eighteen crates; one binary, `hl7` (from `hl7-cli`), with `hl7 v2`,
 `hl7 fake`, and `hl7 convert` subcommands. Full install notes: [`INSTALL.md`](../INSTALL.md).
 
 ```sh
@@ -25,7 +25,7 @@ hl7 fake --count 10 --seed 1         # synthetic test messages, to practice on
 
 ```toml
 [dependencies]
-hl7 = "0.6"          # umbrella: hl7::v2 + hl7::v3 (hl7-2 is 0.7.x, hl7-3 0.4.x, versioned per crate)
+hl7 = "0.7"          # umbrella: hl7::v2 + hl7::v3 (both live in hl7-core 0.1.x)
 # hl7-2-mllp, hl7-2-soap, serde-hl7 are separate opt-in crates
 ```
 
@@ -241,7 +241,7 @@ Validation findings ride along as `Diagnostic`, which also round-trips:
 ```rust
 use serde_hl7_v2::{Diagnostic, Node};
 
-let message = hl7_2::parse(text)?;
+let message = hl7_core::v2::parse(text)?;
 let tree = Node(message.tree());
 let json = serde_json::to_value(&tree)?;
 let back: Node = serde_json::from_value(json)?;
@@ -253,7 +253,7 @@ For **v3**, every wrapped value — the `Message` envelope, `ControlAct`,
 the six RIM classes, the data types, the XML element tree beneath them —
 is an object whose keys are the HL7 v3 XML names in lowerCamelCase
 (`classCode`, `codeSystem`, `interactionId`, `controlAct`); the value
-round-trips, though the XML does not, since `hl7-3` reads XML without
+round-trips, though the XML does not, since `hl7-core` reads XML without
 writing it:
 
 ```rust
@@ -266,7 +266,7 @@ assert_eq!(back, message);
 
 // The domain payload is an element tree until you say what it is:
 let domain = message.control_act.as_ref().and_then(|act| act.domain.as_ref()).unwrap();
-let patient = Role(hl7_3::rim::Role::from_element(domain));
+let patient = Role(hl7_core::v3::rim::Role::from_element(domain));
 ```
 
 Both crates ignore unknown keys by default, so a hand-written fixture

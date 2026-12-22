@@ -7,8 +7,8 @@
 //! writing a program.
 
 use clap::ArgMatches;
-use hl7_2::generic::Node;
-use hl7_2::{Dictionary, Message, Options, Severity, Version};
+use hl7_core::v2::generic::Node;
+use hl7_core::v2::{Dictionary, Message, Options, Severity, Version};
 use std::io::{Read, Write};
 use std::process::ExitCode;
 use std::sync::Arc;
@@ -174,12 +174,12 @@ pub(crate) fn run(arguments: Args, matches: &ArgMatches) -> Result<ExitCode, Str
 
     let mut text = String::new();
     let mut found_problems = false;
-    let messages = hl7_2::split_messages(&input);
+    let messages = hl7_core::v2::split_messages(&input);
     if messages.is_empty() {
         return Err("input contains no HL7 messages".to_string());
     }
     for (number, one) in (1_usize..).zip(&messages) {
-        let mut message = hl7_2::parse_with_options(one, &options).map_err(|error| {
+        let mut message = hl7_core::v2::parse_with_options(one, &options).map_err(|error| {
             if redact {
                 redacted_error(number, &error)
             } else {
@@ -196,13 +196,14 @@ pub(crate) fn run(arguments: Args, matches: &ArgMatches) -> Result<ExitCode, Str
         // Parsing checked the input; strict mode also has to check what the
         // edits made of it (including MSH-12 release changes) before printing.
         if options.strict && !edits.is_empty() {
-            message = hl7_2::parse_with_options(&message.to_er7(), &options).map_err(|error| {
-                if redact {
-                    redacted_error(number, &error)
-                } else {
-                    format!("message {number}: {error}")
-                }
-            })?;
+            message =
+                hl7_core::v2::parse_with_options(&message.to_er7(), &options).map_err(|error| {
+                    if redact {
+                        redacted_error(number, &error)
+                    } else {
+                        format!("message {number}: {error}")
+                    }
+                })?;
         }
         // A blank line keeps successive trees apart; the line-per-value
         // and ER7 outputs are already self-delimiting, and a caller piping
@@ -243,13 +244,13 @@ pub(crate) fn run(arguments: Args, matches: &ArgMatches) -> Result<ExitCode, Str
 /// A parse error that carries no text from the message: a strict-mode
 /// failure lists its diagnostics in redacted form, and any other error says
 /// only that parsing failed.
-fn redacted_error(number: usize, error: &hl7_2::Error) -> String {
+fn redacted_error(number: usize, error: &hl7_core::v2::Error) -> String {
     match error {
-        hl7_2::Error::Invalid(diagnostics) => {
+        hl7_core::v2::Error::Invalid(diagnostics) => {
             let lines: Vec<String> = diagnostics
                 .iter()
                 .filter(|diagnostic| diagnostic.severity == Severity::Error)
-                .map(hl7_2::Diagnostic::redacted)
+                .map(hl7_core::v2::Diagnostic::redacted)
                 .collect();
             format!(
                 "message {number}: message failed validation:\n  {}",

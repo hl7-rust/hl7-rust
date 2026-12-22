@@ -3,7 +3,7 @@
 > HL7®, and FHIR® are the registered trademarks of Health Level Seven International and their use of these trademarks does not constitute an endorsement by HL7.
 
 A cookbook for the `hl7` command. The files named here are the samples in
-this workspace (`hl7-2/samples/` and the converters' `samples/`), or ones
+this workspace (`hl7-core/samples/` and the converters' `samples/`), or ones
 `hl7 fake` makes; none holds patient data. Every option is in
 `hl7 <subcommand> --help`; the contract is [`spec/index.md`](spec/index.md).
 

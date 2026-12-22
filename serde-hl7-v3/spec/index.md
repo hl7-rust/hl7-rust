@@ -6,15 +6,15 @@ disagrees with this one, this one is right; where this document and a test
 disagree, that is a bug in whichever one is wrong, and the fix updates both
 together.
 
-This crate is a companion to [`hl7-3`](../../hl7-3/spec/index.md) and its
-own spec (hereafter "the `hl7-3` spec"), and a sibling of
+This crate is a companion to [`hl7-core`](../../hl7-core/spec/v3/index.md) and its
+own spec (hereafter "the `hl7-core` spec"), and a sibling of
 [`serde-hl7-v2`](../../serde-hl7-v2/spec/index.md) and of
 [`serde-er7`](https://github.com/er7-rust/er7-rust/tree/main/serde-er7),
 whose specifications it follows section for section. This document does
-not restate anything the `hl7-3` spec already settles — the RIM, the data
+not restate anything the `hl7-core` spec already settles — the RIM, the data
 types, the three-level envelope, what a missing wrapper means — it only
 specifies the one thing this crate adds: Serde support for the public types
-`hl7-3` already defines.
+`hl7-core` already defines.
 
 ## Sections
 
@@ -41,9 +41,9 @@ is the same one (S1, S2, S8–S13).
 
 | ID | One-line statement | Section |
 |----|---------------------|---------|
-| S1 | Exactly two runtime dependencies: `serde` and `hl7-3` | [§3](03-dependencies-and-format-agnosticism/index.md) |
+| S1 | Exactly two runtime dependencies: `serde` and `hl7-core` | [§3](03-dependencies-and-format-agnosticism/index.md) |
 | S2 | No format-specific crate is a runtime dependency | [§3](03-dependencies-and-format-agnosticism/index.md) |
-| S3 | Every struct wrapper serializes as an object whose keys are the `hl7-3` field names in lowerCamelCase, every key always present, in declaration order | [§2](02-wire-shapes/index.md) |
+| S3 | Every struct wrapper serializes as an object whose keys are the `hl7-core` field names in lowerCamelCase, every key always present, in declaration order | [§2](02-wire-shapes/index.md) |
 | S4 | An `Option` field serializes as its value or `null` and reads `None` when absent; a `Vec` field serializes as an array and reads empty when absent; `Element`'s `attributes` and `text` read empty when absent | [§2](02-wire-shapes/index.md) |
 | S5 | A non-`Option`, non-`Vec` field (`root`, `code`, `classCode`, `moodCode`, `typeCode`, `name`) is required on deserialize | [§2](02-wire-shapes/index.md), [§5](05-error-handling/index.md) |
 | S6 | `NullFlavor` serializes as its code, a bare string, and deserializes any string — an unknown code is `Unrecognized`, never an error | [§2](02-wire-shapes/index.md) |
@@ -61,8 +61,8 @@ is the same one (S1, S2, S8–S13).
 
 In order:
 
-1. **Correctness against the `hl7-3` spec.** If a wire shape would make a
-   round trip lose something `hl7-3` itself keeps — an attribute on a raw
+1. **Correctness against the `hl7-core` spec.** If a wire shape would make a
+   round trip lose something `hl7-core` itself keeps — an attribute on a raw
    element, the difference between an absent `Option` and an empty
    string, an unrecognized `nullFlavor` code — that shape is wrong.
 2. **Format-agnosticism.** A choice that only reads well in one format is

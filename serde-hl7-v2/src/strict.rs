@@ -121,9 +121,9 @@ mod tests {
         let back: Message = strict.into();
         assert_eq!(back.to_er7(), message.to_er7());
 
-        let diagnostic = Diagnostic(hl7_2::Diagnostic {
-            severity: hl7_2::Severity::Warning,
-            kind: hl7_2::validate::Kind::SegmentUnknown,
+        let diagnostic = Diagnostic(hl7_core::v2::Diagnostic {
+            severity: hl7_core::v2::Severity::Warning,
+            kind: hl7_core::v2::validate::Kind::SegmentUnknown,
             path: "ZZZ".into(),
             detail: "unknown".into(),
         });

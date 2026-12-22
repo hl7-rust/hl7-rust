@@ -9,11 +9,11 @@ open lives here.
 
 ## 9.1 Deliberately deferred
 
-- **Following `hl7-3`'s growth.** `hl7-3` describes itself as a
+- **Following `hl7-core`'s growth.** `hl7-core` describes itself as a
   foundation, not a full implementation; as it models more of the data
   type hierarchy or more of the envelope, each new public type gets a
   wrapper here, written with `object_wrapper!` (S15), in the same release
-  that depends on the new `hl7-3`.
+  that depends on the new `hl7-core`.
 - **Borrowing (zero-clone) wrapper types** — see
   [§6.4](../06-ergonomics/index.md). Deferred until a real workload shows
   the clone cost mattering.
@@ -29,14 +29,14 @@ open lives here.
   the attribute map alone. Recorded here because the distinction surprises
   people (`examples/v3_catch_a_typo_with_strict.rs` shows it).
 - **Should `Message` carry the root element's tag** — the interaction's
-  wire name? `hl7-3` does not currently expose it as a field (its
-  `message.rs` says so), so there is nothing to serialize. If `hl7-3` adds
+  wire name? `hl7-core` does not currently expose it as a field (its
+  `message.rs` says so), so there is nothing to serialize. If `hl7-core` adds
   it, it is one more `opt String` line here.
 
 ## 9.3 Process
 
 A change here follows the same order `serde-er7`, `serde-hl7-v2`, and
-`hl7-3` use: update the matching section of this `spec/` first, then the
+`hl7-core` use: update the matching section of this `spec/` first, then the
 code, then the tests and the [§7.1](../07-testing-strategy/index.md)
 table, then `README.md` if the change is user-facing.
 

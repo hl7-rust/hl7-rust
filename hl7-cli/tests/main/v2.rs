@@ -1,4 +1,4 @@
-//! `hl7 v2`: moved from hl7-2 (`tests/main/integration.rs`) with the command line.
+//! `hl7 v2`: moved from hl7-core (`tests/main/integration.rs`) with the command line.
 
 /// A lab result message: two results, a specimen, and a note.
 const ORU: &str = "MSH|^~\\&|LAB|ACME|EHR|CLINIC|20260814080000||ORU^R01|MSG00042|P|2.5\r\
@@ -95,7 +95,7 @@ fn the_cli_queries_sets_and_checks() {
 
 #[test]
 fn the_cli_reads_a_batch_and_a_dictionary() {
-    let batch = std::fs::read_to_string("../hl7-2/samples/batch.hl7").unwrap();
+    let batch = std::fs::read_to_string("../hl7-core/samples/batch.hl7").unwrap();
     let (status, out) = cli(&["-q", "MSH-10"], &batch);
     assert_eq!((status, out.as_str()), (0, "MSG00001\nMSG00002\n"));
     let (status, trees) = cli(&[], &batch);
@@ -105,7 +105,7 @@ fn the_cli_reads_a_batch_and_a_dictionary() {
     let (status, out) = cli(
         &[
             "-d",
-            "../hl7-2/samples/acme.json",
+            "../hl7-core/samples/acme.json",
             "--flat",
             "-q",
             "ZAC-2.2",
@@ -323,7 +323,10 @@ fn strict_mode_also_checks_what_the_edits_wrote() {
 
 #[test]
 fn the_cli_takes_a_file_name_without_a_separator() {
-    let (status, output) = cli(&["--query", "MSH-10", "../hl7-2/samples/oru_r01.hl7"], "");
+    let (status, output) = cli(
+        &["--query", "MSH-10", "../hl7-core/samples/oru_r01.hl7"],
+        "",
+    );
     assert_eq!((status, output.as_str()), (0, "MSG00042\n"));
 }
 

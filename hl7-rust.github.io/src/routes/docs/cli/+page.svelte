@@ -129,7 +129,7 @@ hl7 convert er7-to-xml in.hl7 | hl7 convert xml-to-er7 | diff - in.hl7`;
       <tbody>
         <tr>
           <td><code>hl7 v2</code></td>
-          <td><a href="/crates/hl7-2/"><code>hl7-2</code></a></td>
+          <td><a href="/crates/hl7-core/"><code>hl7-core</code></a></td>
           <td>Tree, query, check, edit, and re-emit an HL7 v2 message</td>
         </tr>
         <tr>
@@ -160,7 +160,7 @@ hl7 convert er7-to-xml in.hl7 | hl7 convert xml-to-er7 | diff - in.hl7`;
         <tr>
           <td><code>hl7 convert xsd-to-dictionary</code></td>
           <td><a href="/crates/hl7-2-from-xsd-into-json-dictionary/"><code>hl7-2-from-xsd-into-json-dictionary</code></a></td>
-          <td>A directory of v2.xml XSDs → the JSON dictionary <code>hl7-2</code> reads</td>
+          <td>A directory of v2.xml XSDs → the JSON dictionary <code>hl7-core</code> reads</td>
         </tr>
       </tbody>
     </table>
@@ -168,7 +168,7 @@ hl7 convert er7-to-xml in.hl7 | hl7 convert xml-to-er7 | diff - in.hl7`;
   <p>
     Install it with <code>cargo install hl7-cli</code> — see
     <a href="/docs/install/#cli">Install</a>. The libraries have no command line of their own. Before
-    <code>hl7-cli</code>, <code>hl7-2</code> shipped <code>hl7-v2</code> (now <code>hl7 v2</code>) and
+    <code>hl7-cli</code>, <code>hl7-core</code> shipped <code>hl7-v2</code> (now <code>hl7 v2</code>) and
     each converter shipped a binary under its crate's name (now an <code>hl7 convert</code>
     subcommand); the options are unchanged.
   </p>

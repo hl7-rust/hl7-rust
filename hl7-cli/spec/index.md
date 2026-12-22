@@ -7,7 +7,7 @@ here is exercised by a test in `tests/main.rs` (§6).
 ## 0. Relationship to the rest of the family
 
 `hl7-cli` is the only crate in the workspace that ships a binary. The
-libraries — `hl7-2`, `hl7-fake`, and the five conversion crates — have no
+libraries — `hl7-core`, `hl7-fake`, and the five conversion crates — have no
 command line and no argument parser, so a program that depends on one of
 them never compiles `clap`. This crate holds no HL7® knowledge of its own:
 every subcommand parses its arguments, calls one library, and writes what
@@ -17,7 +17,7 @@ normative and this one only says how the command reaches it.
 
 ```
 hl7-cli (the `hl7` binary, clap)
-  |-- hl7 v2         -> hl7-2
+  |-- hl7 v2         -> hl7-core
   |-- hl7 fake   -> hl7-fake
   +-- hl7 convert    -> hl7-2-from-er7-into-json, hl7-2-from-er7-into-xml,
                         hl7-2-from-json-into-er7, hl7-2-from-xml-into-er7,
@@ -60,30 +60,30 @@ output, which a usage error leaves empty.
 
 ## 2. `hl7 v2` (`src/v2.rs`)
 
-Read, query, check, and modify HL7 v2 messages through `hl7-2` (its
+Read, query, check, and modify HL7 v2 messages through `hl7-core` (its
 specification is normative for the tree, paths, validation, and edits).
 Input may hold one message, several, or a batch; each is handled
-separately (`hl7-2` §9).
+separately (`hl7-core` §9).
 
 Output — the first one given wins, and the default is `--tree`; giving the
 same option twice keeps its last value:
 
 | option | prints |
 |---|---|
-| `-t, --tree` | the message as an indented tree (`hl7-2` §4) |
+| `-t, --tree` | the message as an indented tree (`hl7-core` §4) |
 | `-q, --query PATH` | every value at PATH, one per line |
-| `-c, --check` | validation diagnostics (`hl7-2` §8), or `ok` |
+| `-c, --check` | validation diagnostics (`hl7-core` §8), or `ok` |
 | `-e, --er7` | the message back as ER7 |
 
 Options: `-s, --set PATH=VALUE` and `-n, --null PATH` (both repeatable) edit
 before printing, in the order given on the command line; `--set` without
 `=` is a usage error. `-v, --hl7-version VER` forces a release (2.1 ...
 2.9; anything else is a usage error); `-d, --dictionary FILE` reads through
-a schema (`hl7-2` §5), and a dictionary that cannot be read or loaded is a
+a schema (`hl7-core` §5), and a dictionary that cannot be read or loaded is a
 failure (1); `-f, --flat` suppresses grouping; `-p, --paths` shows each
 node's path; `-S, --strict` fails on a validation error; `-R, --redact`
 keeps message text out of what is printed: `--check` prints
-`Diagnostic::redacted()` lines (`hl7-2` §8.0), a `--strict` failure lists
+`Diagnostic::redacted()` lines (`hl7-core` §8.0), a `--strict` failure lists
 its errors the same way, and any other parse error says only that parsing
 failed (`message N: cannot parse (details withheld by --redact)`).
 `--strict` validates the input and, when there are edits, re-parses and
@@ -141,7 +141,7 @@ output as a whole is not one JSON value when there is more than one message.
 
 - `--flat` forces flat rendering for every message.
 - `--dictionary FILE` reads the file as UTF-8 and passes the text and path
-  to `hl7_2::Dictionary::from_json`. It applies to every message, including
+  to `hl7_core::v2::Dictionary::from_json`. It applies to every message, including
   with `--require-order`. A read or dictionary error names the path and
   fails (1) before writing output.
 - `--require-order` fails the run (1, naming the message) when a message's

@@ -64,7 +64,7 @@
     {
       href: '/crates/',
       label: 'Crate reference',
-      blurb: 'Nineteen workspace members, each with its features, dependencies, and API tour.'
+      blurb: 'Eighteen workspace members, each with its features, dependencies, and API tour.'
     }
   ];
 
@@ -111,7 +111,7 @@ assert_eq!(message.structure_id(), "ORU_R01");`;
                                        escapes, paths, byte-for-byte
                                        rendering, batch splitting
   |
-hl7-2                                  the HL7 v2 dictionary: releases
+hl7-core                                  the HL7 v2 dictionary: releases
   |                                    2.1-2.9, data types, message
   |                                    structures; three parsing modes;
   |                                    mutation; validation
@@ -125,11 +125,11 @@ hl7-2                                  the HL7 v2 dictionary: releases
   +-- hl7-fake                      synthetic test messages: seeded,
   |                                    marked as test traffic, made up
   +-- hl7-2-from-xsd-into-json-dictionary   writes the dictionaries
-  |                                          hl7-2 reads, from HL7
+  |                                          hl7-core reads, from HL7
   |                                          v2.xml XSDs
   +-- hl7-2-xml-lite-helper            shared minimal XML reader, also
         |                              used directly by:
-        +-- hl7-3                      HL7 v3: RIM backbone classes,
+        +-- hl7-core                      HL7 v3: RIM backbone classes,
               |                        coded values, the three-level
               |                        message envelope
               +-- hl7-3-derive         #[derive(FromElement)]
@@ -140,14 +140,14 @@ hl7                                    the umbrella crate — hl7::v2 and
 
 serde-hl7                              Serde support, one module per
   |                                    standard, mirroring hl7
-  +-- serde-hl7-v2                     Serde for hl7-2's message, tree,
+  +-- serde-hl7-v2                     Serde for hl7-core's message, tree,
   |                                    findings, and release
-  +-- serde-hl7-v3                     Serde for hl7-3's envelope, RIM
+  +-- serde-hl7-v3                     Serde for hl7-core's envelope, RIM
                                        classes, data types, and elements
 
 hl7-cli                                the one binary, hl7: hl7 v2,
                                        hl7 fake, hl7 convert — over
-                                       hl7-2, hl7-fake, the conversions`;
+                                       hl7-core, hl7-fake, the conversions`;
 
   const order: CrateCategory[] = ['core', 'transport', 'conversion', 'serde', 'tooling'];
 </script>

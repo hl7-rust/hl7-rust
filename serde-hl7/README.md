@@ -28,17 +28,17 @@ assert_eq!(back.to_er7(), text);
 ```
 
 The [`hl7`](../hl7) crate organizes HL7 by standard — `hl7::v2` is
-`hl7-2`, `hl7::v3` is `hl7-3` — because a "message" or a "code" in one
+`hl7-core`, `hl7::v3` is `hl7-core` — because a "message" or a "code" in one
 standard is a different thing in another. This crate is the same shape one
 layer up:
 
 ```
 serde-hl7                         this crate: re-exports one module per standard
   |
-  +-- serde_hl7::v2 = serde-hl7-v2    Serde for hl7-2: the message, its
+  +-- serde_hl7::v2 = serde-hl7-v2    Serde for hl7-core: the message, its
   |                                    dictionary-named tree, validation
   |                                    findings, and the release
-  +-- serde_hl7::v3 = serde-hl7-v3    Serde for hl7-3: the envelope, the RIM
+  +-- serde_hl7::v3 = serde-hl7-v3    Serde for hl7-core: the envelope, the RIM
                                        backbone classes, the data types, and
                                        the XML element tree beneath them
 ```
@@ -47,8 +47,8 @@ Each module is behind a Cargo feature of the same name, both on by default:
 
 ```toml
 [dependencies]
-serde-hl7 = "0.5"                                                          # v2 and v3
-serde-hl7 = { version = "0.5", default-features = false, features = ["v2"] }  # v2 only
+serde-hl7 = "0.6"                                                          # v2 and v3
+serde-hl7 = { version = "0.6", default-features = false, features = ["v2"] }  # v2 only
 ```
 
 Or depend on [`serde-hl7-v2`](../serde-hl7-v2) or

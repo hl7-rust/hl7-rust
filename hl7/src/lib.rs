@@ -43,20 +43,20 @@
 //! # fn main() {}
 //! ```
 //!
-//! Each module is its own crate underneath — `hl7::v2` is the `hl7-2`
-//! crate, `hl7::v3` is `hl7-3`, both re-exported here — so a caller who
+//! Each module is its own crate underneath — `hl7::v2` is the `hl7-core`
+//! crate, `hl7::v3` is `hl7-core`, both re-exported here — so a caller who
 //! wants only one standard can depend on that crate directly instead of
 //! this umbrella:
 //!
 //! ```toml
 //! [dependencies]
-//! hl7-2 = "0.7"
+//! hl7-core = "0.7"
 //! ```
 //!
 //! When using `#[derive(FromHl7)]` / `#[derive(ToHl7)]` through this umbrella
 //! crate (`hl7 = { version = "0.6", features = ["derive"] }`), annotate the
 //! struct with `#[hl7(crate = hl7::v2)]` so generated paths resolve through
-//! `hl7::v2` rather than a direct `::hl7_2` dependency.
+//! `hl7::v2` rather than a direct `::hl7_core::v2` dependency.
 //!
 //! Nothing lives at the root but the modules. A name that means one thing
 //! in v2 means another in FHIR — a "message", a "segment", a "code" — and
@@ -65,7 +65,7 @@
 //! Serde support is opt-in: without the `serde` feature, neither this crate
 //! nor the crates behind `v2` and `v3` depend on `serde`.
 //!
-//! See `hl7::v2` for everything HL7 v2, and `hl7-2`'s `spec/index.md` for the
+//! See `hl7::v2` for everything HL7 v2, and `hl7-core`'s `spec/index.md` for the
 //! normative specification of it.
 //!
 //! # Trademarks
@@ -82,9 +82,9 @@
 #![warn(missing_docs, clippy::pedantic)]
 
 #[cfg(feature = "v2")]
-pub use hl7_2 as v2;
+pub use hl7_core::v2;
 #[cfg(feature = "v3")]
-pub use hl7_3 as v3;
+pub use hl7_core::v3;
 
 #[cfg(feature = "mllp")]
 pub use hl7_2_mllp as mllp;

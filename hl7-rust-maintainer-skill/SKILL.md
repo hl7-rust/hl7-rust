@@ -25,12 +25,12 @@ Cargo.toml          Members, MSRV, workspace lints, and build profiles
                      when it was a separate repo
 ```
 
-Nineteen members, grouped by role (the root `README.md` has the full
+Eighteen members, grouped by role (the root `README.md` has the full
 table and the dependency graph):
 
 ```
 hl7                                    umbrella: hl7::v2 + hl7::v3
-hl7-2, hl7-3                           the two parsers
+hl7-core                               the parsers: v2 and v3, by feature
 hl7-2-derive, hl7-3-derive             proc-macro companions (behind a feature)
 hl7-2-mllp, hl7-2-soap, hl7-3-soap     transports
 hl7-2-from-er7-into-json, -into-xml,   the four ER7 conversions, forward and
@@ -38,7 +38,7 @@ hl7-2-from-json-into-er7, -xml-into-er7  reverse (libraries only)
 hl7-2-from-xsd-into-json-dictionary    dictionary tooling (library only)
 hl7-fake                             synthetic test messages (library)
 hl7-cli                                the one binary, `hl7`: v2, fake, convert
-hl7-2-xml-lite-helper                  the XML reader hl7-3, both SOAP crates,
+hl7-2-xml-lite-helper                  the XML reader hl7-core, both SOAP crates,
                                        and the XML-reading conversions share
 serde-hl7, serde-hl7-v2, serde-hl7-v3  the Serde bridge: umbrella + one per standard
 ```
@@ -46,7 +46,7 @@ serde-hl7, serde-hl7-v2, serde-hl7-v3  the Serde bridge: umbrella + one per stan
 - **One `Cargo.lock`, at the workspace root.** Never add one inside a
   member.
 - **Members depend on each other by relative path**
-  (`hl7-2-mllp/Cargo.toml`'s `hl7-2 = { path = "../hl7-2" }`), exactly as
+  (`hl7-2-mllp/Cargo.toml`'s `hl7-core = { path = "../hl7-core" }`), exactly as
   they did as sibling repos — that's *why* the layout stays flat.
 - **No shared `[workspace.dependencies]`**, and no `[workspace.package]`
   inheritance beyond `rust-version`, without discussion first — either
@@ -68,7 +68,7 @@ serde-hl7, serde-hl7-v2, serde-hl7-v3  the Serde bridge: umbrella + one per stan
 
 Each crate with normative behavior has a `spec/index.md` — the single
 source of truth for what that crate does, numbered section by section.
-Fifteen of the nineteen have one (`ls */spec/index.md`); the two
+Fourteen of the eighteen have one (`ls */spec/index.md`); the two
 `*-derive` crates and the two umbrellas, `hl7` and `serde-hl7`, don't,
 and each one's own `AGENTS.md` says why. **A code change that contradicts
 the spec is either a bug fix (fix the code) or an unstated spec change
@@ -151,7 +151,7 @@ CI rather than as a per-PR local step.
   (run weekly by `security.yml`) is the audit trail, so read its comments
   before adding one anywhere. The three Serde bridge crates are the
   strictest case: `serde-hl7-v2` and `serde-hl7-v3` each have **exactly
-  two runtime dependencies** — `serde` and the `hl7-2`/`hl7-3` crate it
+  two runtime dependencies** — `serde` and the `hl7-core` half it
   wraps, with `default-features = false` — and a manifest-reading test
   (`the_crate_has_exactly_two_runtime_dependencies`) fails on a third.
   `serde_json` is a **dev-dependency only**, for tests, doctests, and
@@ -162,7 +162,7 @@ CI rather than as a per-PR local step.
   ([`spec/phi/index.md`](../spec/phi/index.md), "No serialization
   framework") — keep it that way.
 - **Two umbrellas, same shape.** `serde-hl7` is to `serde-hl7-v2`/`-v3`
-  what `hl7` is to `hl7-2`/`hl7-3`: re-exports only (`serde_hl7::v2`,
+  what `hl7` is to the library crates: re-exports only (`serde_hl7::v2`,
   `serde_hl7::v3`, each behind a same-named feature, both on by default),
   no code of its own, no `spec/` directory. A behavior fix never lands in
   an umbrella; a new public item in a wrapped crate is visible through
@@ -185,7 +185,7 @@ CI rather than as a per-PR local step.
 ## Recipes
 
 **Adding dictionary coverage** — the cheapest, most useful contribution:
-edit one JSON file under `hl7-2/schemas/` and add a test. Add coverage
+edit one JSON file under `hl7-core/schemas/` and add a test. Add coverage
 because a real message motivates it, not speculatively — a table filled
 in from the standard with no message behind it is a table nobody can
 check. Confirm it's actually a gap first:
@@ -198,8 +198,8 @@ a rejected message.
 benchmarks, per [`spec/benchmark/index.md`](../spec/benchmark/index.md):
 
 ```sh
-git stash && cargo bench -p hl7-2 -- --save-baseline before
-git stash pop && cargo bench -p hl7-2 -- --baseline before
+git stash && cargo bench -p hl7-core -- --save-baseline before
+git stash pop && cargo bench -p hl7-core -- --baseline before
 ```
 
 Correctness wins over speed every time — a faster parser that loses a

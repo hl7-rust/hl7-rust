@@ -4,7 +4,7 @@
 
 Terms specific to this document; for HL7® v3 terms themselves (RIM, act,
 entity, role, participation, II, CD, nullFlavor, the three-level envelope),
-see the `hl7-3` spec.
+see the `hl7-core` spec.
 
 **Wire shape**
 : The JSON-shaped (or any-Serde-format-shaped) representation a type's
@@ -23,7 +23,7 @@ see the `hl7-3` spec.
   promise.
 
 **Wrapper (or wrapper type)**
-: A newtype such as `pub struct Act(pub hl7_3::rim::Act)`, local to this
+: A newtype such as `pub struct Act(pub hl7_core::v3::rim::Act)`, local to this
   crate, that exists so that a foreign trait (`Serialize`) can be
   implemented on a foreign type without violating Rust's orphan rule. See
   [§6.3](../06-ergonomics/index.md).

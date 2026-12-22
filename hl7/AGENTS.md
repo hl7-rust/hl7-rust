@@ -26,13 +26,13 @@ tests/main.rs   Compile checks that each feature re-exports its crate.
 ```
 
 There is no `spec/index.md` here — this crate is too thin to need one.
-`hl7-2`'s spec covers `hl7::v2`, and `hl7-3`'s covers `hl7::v3`; this
+`hl7-core`'s spec covers `hl7::v2`, and `hl7-core`'s covers `hl7::v3`; this
 crate only re-exports them.
 
 ## Working conventions
 
 - **This crate carries no logic of its own.** Parsing, validation,
-  dictionaries, all of it lives in `hl7-2` (and, in time, the other
+  dictionaries, all of it lives in `hl7-core` (and, in time, the other
   per-standard crates). If a change here does anything beyond adding or
   wiring up a `pub use`, it almost certainly belongs in the crate being
   re-exported instead.
@@ -54,7 +54,7 @@ crate only re-exports them.
 
 ## Non-goals (don't "fix" these without discussion)
 
-- Implementing HL7 behavior directly in this crate. That's `hl7-2`'s job
+- Implementing HL7 behavior directly in this crate. That's `hl7-core`'s job
   (and future standard-specific crates' job), never this one's.
 - Flattening the `v2` module away, or otherwise hiding which standard a
   type belongs to. The per-standard namespace is the point.

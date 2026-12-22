@@ -14,14 +14,14 @@
     { id: 'shell', label: 'Checking from a shell' }
   ];
 
-  const validate = `let message = hl7_2::parse(text)?;
+  const validate = `let message = hl7_core::v2::parse(text)?;
 
 for diagnostic in message.validate() {
     println!("{diagnostic}");
     // error: MSA[1]-4[1]: "many" is not a valid NM value
 }`;
 
-  const severity = `use hl7_2::Severity;
+  const severity = `use hl7_core::v2::Severity;
 
 let diagnostics = message.validate();
 
@@ -36,15 +36,15 @@ if !warnings.is_empty() {
     // Our problem, or nobody's. Log it; do not reject on it.
 }`;
 
-  const strict = `let options = hl7_2::Options::new().strict();
+  const strict = `let options = hl7_core::v2::Options::new().strict();
 
-match hl7_2::parse_with_options(text, &options) {
+match hl7_core::v2::parse_with_options(text, &options) {
     Ok(message) => { /* conformant */ }
-    Err(hl7_2::Error::Invalid(diagnostics)) => { /* every error-level finding */ }
+    Err(hl7_core::v2::Error::Invalid(diagnostics)) => { /* every error-level finding */ }
     Err(other) => { /* not a message at all */ }
 }`;
 
-  const nack = `let mut nack = hl7_2::builder::acknowledge(&message, "AE", "N1", "20260814080100")?
+  const nack = `let mut nack = hl7_core::v2::builder::acknowledge(&message, "AE", "N1", "20260814080100")?
     .build_valid()?;
 nack.set("MSA-3", &reason)?;`;
 
@@ -63,7 +63,7 @@ $ echo $?
 >
   <h2 id="separate-question">Parsing is lenient; checking is a separate question</h2>
   <p>
-    <code>hl7_2::parse</code> accepts unknown segments, unknown data types, and structures that do
+    <code>hl7_core::v2::parse</code> accepts unknown segments, unknown data types, and structures that do
     not match what the header claimed. None of those is an error, because a parser that rejected
     them would reject most real traffic — nearly every production interface carries something the
     standard does not describe.
@@ -203,7 +203,7 @@ $ echo $?
   <p>
     The conversion crates check nothing at all — none of the four is a validator, and each says so
     in its own <code>spec/index.md</code>. If you need conformance before conversion, run
-    <code>hl7-2</code> first.
+    <code>hl7-core</code> first.
   </p>
 
   <h2 id="shell">Checking from a shell</h2>

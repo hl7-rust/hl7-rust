@@ -9,8 +9,8 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::{DiagnosticKind, Severity, Strict};
 
-/// A Serde-enabled [`hl7_2::Diagnostic`]: one finding from
-/// [`hl7_2::Message::validate`].
+/// A Serde-enabled [`hl7_core::v2::Diagnostic`]: one finding from
+/// [`hl7_core::v2::Message::validate`].
 ///
 /// Serializes as an object with four fields, all required on the way back
 /// in: `"severity"` ([`Severity`]), `"kind"` ([`DiagnosticKind`]),
@@ -23,7 +23,7 @@ use crate::{DiagnosticKind, Severity, Strict};
 /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
 /// use serde_hl7_v2::Diagnostic;
 ///
-/// let message = hl7_2::parse("MSH|^~\\&|LAB||EPIC||20240101||ORU^R01|1|P|2.5\r\
+/// let message = hl7_core::v2::parse("MSH|^~\\&|LAB||EPIC||20240101||ORU^R01|1|P|2.5\r\
 ///                             PID|1\rOBR|1\rOBX|1|NM|X||7\rZZZ|1")?;
 /// let findings: Vec<Diagnostic> = message.validate().into_iter().map(Diagnostic).collect();
 ///
@@ -39,30 +39,30 @@ use crate::{DiagnosticKind, Severity, Strict};
 /// # }
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Diagnostic(pub hl7_2::Diagnostic);
+pub struct Diagnostic(pub hl7_core::v2::Diagnostic);
 
-impl From<hl7_2::Diagnostic> for Diagnostic {
-    fn from(inner: hl7_2::Diagnostic) -> Diagnostic {
+impl From<hl7_core::v2::Diagnostic> for Diagnostic {
+    fn from(inner: hl7_core::v2::Diagnostic) -> Diagnostic {
         Diagnostic(inner)
     }
 }
 
-impl From<Diagnostic> for hl7_2::Diagnostic {
-    fn from(outer: Diagnostic) -> hl7_2::Diagnostic {
+impl From<Diagnostic> for hl7_core::v2::Diagnostic {
+    fn from(outer: Diagnostic) -> hl7_core::v2::Diagnostic {
         outer.0
     }
 }
 
 impl Deref for Diagnostic {
-    type Target = hl7_2::Diagnostic;
+    type Target = hl7_core::v2::Diagnostic;
 
-    fn deref(&self) -> &hl7_2::Diagnostic {
+    fn deref(&self) -> &hl7_core::v2::Diagnostic {
         &self.0
     }
 }
 
 impl DerefMut for Diagnostic {
-    fn deref_mut(&mut self) -> &mut hl7_2::Diagnostic {
+    fn deref_mut(&mut self) -> &mut hl7_core::v2::Diagnostic {
         &mut self.0
     }
 }
@@ -87,13 +87,13 @@ impl Serialize for Diagnostic {
     }
 }
 
-/// A log-safe view of a [`hl7_2::Diagnostic`], for serializing into a log
+/// A log-safe view of a [`hl7_core::v2::Diagnostic`], for serializing into a log
 /// collector or a metrics pipeline.
 ///
 /// Serializes as an object with three fields, `"severity"`, `"kind"` and
 /// `"path"`, and **no `"detail"`**: for a `Header`, `ValueFormat`,
 /// `StructureUnknown` or `SegmentUnknown` finding the detail can quote the
-/// message. The path is [`hl7_2::Diagnostic::redacted_path`], so a sender's
+/// message. The path is [`hl7_core::v2::Diagnostic::redacted_path`], so a sender's
 /// segment name in an unknown-segment finding becomes `?`. Serialize-only:
 /// it is a view, and a finding cannot be rebuilt from it.
 ///
@@ -101,7 +101,7 @@ impl Serialize for Diagnostic {
 /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
 /// use serde_hl7_v2::RedactedDiagnostic;
 ///
-/// let message = hl7_2::parse("MSH|^~\\&|A||||20240101||ACK^A01|1|P|2.5\rMSA|AA|1\rQQMARK|x")?;
+/// let message = hl7_core::v2::parse("MSH|^~\\&|A||||20240101||ACK^A01|1|P|2.5\rMSA|AA|1\rQQMARK|x")?;
 /// let findings: Vec<RedactedDiagnostic> = message
 ///     .validate()
 ///     .into_iter()
@@ -119,7 +119,7 @@ impl Serialize for Diagnostic {
 /// wrapped finding is still reachable through `.0` and `Deref`; reaching
 /// for it there is a deliberate choice, not an accident of formatting.
 #[derive(Clone, PartialEq, Eq)]
-pub struct RedactedDiagnostic(pub hl7_2::Diagnostic);
+pub struct RedactedDiagnostic(pub hl7_core::v2::Diagnostic);
 
 impl std::fmt::Debug for RedactedDiagnostic {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -137,28 +137,28 @@ impl std::fmt::Display for RedactedDiagnostic {
     }
 }
 
-impl From<hl7_2::Diagnostic> for RedactedDiagnostic {
-    fn from(inner: hl7_2::Diagnostic) -> RedactedDiagnostic {
+impl From<hl7_core::v2::Diagnostic> for RedactedDiagnostic {
+    fn from(inner: hl7_core::v2::Diagnostic) -> RedactedDiagnostic {
         RedactedDiagnostic(inner)
     }
 }
 
-impl From<RedactedDiagnostic> for hl7_2::Diagnostic {
-    fn from(outer: RedactedDiagnostic) -> hl7_2::Diagnostic {
+impl From<RedactedDiagnostic> for hl7_core::v2::Diagnostic {
+    fn from(outer: RedactedDiagnostic) -> hl7_core::v2::Diagnostic {
         outer.0
     }
 }
 
 impl Deref for RedactedDiagnostic {
-    type Target = hl7_2::Diagnostic;
+    type Target = hl7_core::v2::Diagnostic;
 
-    fn deref(&self) -> &hl7_2::Diagnostic {
+    fn deref(&self) -> &hl7_core::v2::Diagnostic {
         &self.0
     }
 }
 
 impl DerefMut for RedactedDiagnostic {
-    fn deref_mut(&mut self) -> &mut hl7_2::Diagnostic {
+    fn deref_mut(&mut self) -> &mut hl7_core::v2::Diagnostic {
         &mut self.0
     }
 }
@@ -234,7 +234,7 @@ impl<'de> Visitor<'de> for DiagnosticVisitor {
             }
         }
 
-        Ok(Diagnostic(hl7_2::Diagnostic {
+        Ok(Diagnostic(hl7_core::v2::Diagnostic {
             severity: severity
                 .ok_or_else(|| de::Error::missing_field("severity"))?
                 .0,
@@ -254,7 +254,7 @@ impl<'de> Visitor<'de> for DiagnosticVisitor {
         let kind: DiagnosticKind = next_field(&mut sequence, 1, &self)?;
         let path: String = next_field(&mut sequence, 2, &self)?;
         let detail: String = next_field(&mut sequence, 3, &self)?;
-        Ok(Diagnostic(hl7_2::Diagnostic {
+        Ok(Diagnostic(hl7_core::v2::Diagnostic {
             severity: severity.0,
             kind: kind.0,
             path,
@@ -335,9 +335,9 @@ mod tests {
     use super::*;
 
     fn sample() -> Diagnostic {
-        Diagnostic(hl7_2::Diagnostic {
-            severity: hl7_2::Severity::Error,
-            kind: hl7_2::validate::Kind::ValueFormat,
+        Diagnostic(hl7_core::v2::Diagnostic {
+            severity: hl7_core::v2::Severity::Error,
+            kind: hl7_core::v2::validate::Kind::ValueFormat,
             path: "OBX[1]-5[1]".to_string(),
             detail: "NM holds letters".to_string(),
         })
@@ -345,9 +345,9 @@ mod tests {
 
     #[test]
     fn redacted_diagnostics_omit_the_detail_and_the_segment_name() {
-        let quoted = RedactedDiagnostic(hl7_2::Diagnostic {
-            severity: hl7_2::Severity::Error,
-            kind: hl7_2::validate::Kind::ValueFormat,
+        let quoted = RedactedDiagnostic(hl7_core::v2::Diagnostic {
+            severity: hl7_core::v2::Severity::Error,
+            kind: hl7_core::v2::validate::Kind::ValueFormat,
             path: "OBX[1]-5[1]".to_string(),
             detail: "\"MARKVALUE\" is not a valid NM value".to_string(),
         });
@@ -357,22 +357,22 @@ mod tests {
         );
         assert_eq!(quoted.path, "OBX[1]-5[1]"); // Deref reaches the finding
         let mut unknown = RedactedDiagnostic::from(quoted.0.clone());
-        unknown.kind = hl7_2::validate::Kind::SegmentUnknown;
+        unknown.kind = hl7_core::v2::validate::Kind::SegmentUnknown;
         unknown.path = "QQMARK[2]".to_string();
         let json = serde_json::to_string(&unknown).unwrap();
         assert!(
             json.contains(r#""path":"?[2]""#) && !json.contains("MARK"),
             "{json}"
         );
-        let back: hl7_2::Diagnostic = unknown.into();
+        let back: hl7_core::v2::Diagnostic = unknown.into();
         assert_eq!(back.path, "QQMARK[2]");
     }
 
     #[test]
     fn redacted_diagnostics_format_without_message_text() {
-        let finding = RedactedDiagnostic(hl7_2::Diagnostic {
-            severity: hl7_2::Severity::Warning,
-            kind: hl7_2::validate::Kind::SegmentUnknown,
+        let finding = RedactedDiagnostic(hl7_core::v2::Diagnostic {
+            severity: hl7_core::v2::Severity::Warning,
+            kind: hl7_core::v2::validate::Kind::SegmentUnknown,
             path: "QQMARK[2]".to_string(),
             detail: "MARKVALUE".to_string(),
         });
@@ -400,9 +400,10 @@ mod tests {
 
     #[test]
     fn round_trips_real_findings() {
-        let message =
-            hl7_2::parse("MSH|^~\\&|LAB||EPIC||20240101||ORU^R01|1|P|2.5\rZZZ|1\rOBX|1|NM|X||abc")
-                .unwrap();
+        let message = hl7_core::v2::parse(
+            "MSH|^~\\&|LAB||EPIC||20240101||ORU^R01|1|P|2.5\rZZZ|1\rOBX|1|NM|X||abc",
+        )
+        .unwrap();
         let findings: Vec<Diagnostic> = message.validate().into_iter().map(Diagnostic).collect();
         assert_ne!(findings.len(), 0);
         let json = serde_json::to_string(&findings).unwrap();
@@ -443,7 +444,7 @@ mod tests {
         let json =
             r#"{"severity":"Warning","kind":"SegmentUnknown","path":"ZZZ","detail":"x","extra":1}"#;
         let back: Diagnostic = serde_json::from_str(json).unwrap();
-        assert_eq!(back.kind, hl7_2::validate::Kind::SegmentUnknown);
+        assert_eq!(back.kind, hl7_core::v2::validate::Kind::SegmentUnknown);
     }
 
     #[test]

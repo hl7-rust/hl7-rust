@@ -21,12 +21,12 @@
         name: 'Which crate should I depend on?',
         acceptedAnswer: {
           '@type': 'Answer',
-          text: 'Depend on hl7 and use hl7::v2 (a thin re-export of hl7-2), or depend on hl7-2 directly if you want one standard with no umbrella indirection.'
+          text: 'Depend on hl7 and use hl7::v2 (a thin re-export of hl7-core), or depend on hl7-core directly if you want one standard with no umbrella indirection.'
         }
       },
       {
         '@type': 'Question',
-        name: 'Do I have to take all nineteen crates?',
+        name: 'Do I have to take all eighteen crates?',
         acceptedAnswer: {
           '@type': 'Answer',
           text: 'No. Each crate is a layer you can stop at. Most integrations use one or two crates, or a single conversion binary.'
@@ -120,8 +120,8 @@
 // read the node from the tree instead of the value from the path.
 let node = message.tree().find("PID.2");`;
 
-  const forceVersion = `let options = hl7_2::Options::new().with_version(hl7_2::Version::V2_5);
-let message = hl7_2::parse_with_options(text, &options)?;`;
+  const forceVersion = `let options = hl7_core::v2::Options::new().with_version(hl7_core::v2::Version::V2_5);
+let message = hl7_core::v2::parse_with_options(text, &options)?;`;
 </script>
 
 <svelte:head>
@@ -137,12 +137,12 @@ let message = hl7_2::parse_with_options(text, &options)?;`;
   <h3>Which crate should I depend on?</h3>
   <p>
     <code>hl7</code>, and use <code>hl7::v2</code>. It is a thin re-export of
-    <a href="/crates/hl7-2/"><code>hl7-2</code></a>, where essentially all the v2 capability lives.
-    Depend on <code>hl7-2</code> directly if you want one standard with no umbrella indirection —
+    <a href="/crates/hl7-core/"><code>hl7-core</code></a>, where essentially all the v2 capability lives.
+    Depend on <code>hl7-core</code> directly if you want one standard with no umbrella indirection —
     there is no functional difference.
   </p>
 
-  <h3>Do I have to take all nineteen crates?</h3>
+  <h3>Do I have to take all eighteen crates?</h3>
   <p>
     No. Each is a layer you can stop at. Most integrations use one or two:
     <code>hl7</code> plus a transport, or just one conversion binary and no Rust at all. See
@@ -208,7 +208,7 @@ let message = hl7_2::parse_with_options(text, &options)?;`;
 
   <h3>Is it a validator?</h3>
   <p>
-    <code>hl7-2</code> checks a message against its dictionary and reports diagnostics, split into
+    <code>hl7-core</code> checks a message against its dictionary and reports diagnostics, split into
     errors (the message contradicts the dictionary) and warnings (the dictionary does not cover the
     message). It does not check HL7 table membership, field lengths, or clinical sense.
     Successful format conversion alone does not establish that a message passes validation.
@@ -258,7 +258,7 @@ let message = hl7_2::parse_with_options(text, &options)?;`;
     Probably not. That crate defines a fixed, typed JSON document — one key per field, named by
     data type — for consumers that are not Rust, and it comes with a reverse crate.
     <a href="/crates/serde-hl7-v2/"><code>serde-hl7-v2</code></a> is for Rust code that already
-    holds an <code>hl7_2::Message</code> and needs it to pass through Serde: the message travels as
+    holds an <code>hl7_core::v2::Message</code> and needs it to pass through Serde: the message travels as
     its ER7 text plus the release it was read as, and the tree, when you ask for one, is one object
     per node with <code>name</code>, <code>path</code>, <code>kind</code>, <code>text</code>,
     <code>null</code>, and <code>children</code>. Same message, two different shapes for two
@@ -281,13 +281,13 @@ let message = hl7_2::parse_with_options(text, &options)?;`;
   <p>
     It is a foundation: the RIM backbone classes, the data types, and the three-level envelope. No
     specific interaction, no vocabulary validation, no CDA® document model, and no writing. Read
-    <a href="/crates/hl7-3/"><code>hl7-3</code></a>'s <code>spec/index.md</code> §1 before depending
+    <a href="/crates/hl7-core/"><code>hl7-core</code></a>'s <code>spec/index.md</code> §1 before depending
     on it.
   </p>
 
   <h3>Can I write HL7 v3 XML?</h3>
   <p>
-    Not yet. <code>hl7-3</code> reads; there is no XML-writing capability, which is also why there
+    Not yet. <code>hl7-core</code> reads; there is no XML-writing capability, which is also why there
     is no <code>#[derive(ToElement)]</code>. A decoded value does have a way out in other formats:
     <a href="/crates/serde-hl7-v3/"><code>serde-hl7-v3</code></a> serializes the envelope, the RIM
     classes, and the element tree through any Serde format, and promises a value round trip — not
@@ -296,8 +296,8 @@ let message = hl7_2::parse_with_options(text, &options)?;`;
 
   <h3>Does <code>hl7</code>'s <code>derive</code> feature give me the v3 macro?</h3>
   <p>
-    No — it forwards to <code>hl7-2</code>'s only. Enable <code>derive</code> on
-    <code>hl7-3</code> for <code>#[derive(FromElement)]</code>.
+    No — it forwards to <code>hl7-core</code>'s only. Enable <code>derive</code> on
+    <code>hl7-core</code> for <code>#[derive(FromElement)]</code>.
   </p>
 
   <h3>Is the HL7® FHIR® standard supported?</h3>
@@ -350,7 +350,7 @@ let message = hl7_2::parse_with_options(text, &options)?;`;
   <h3>Why are the dependency counts so small?</h3>
   <p>
     Healthcare software gets audited, and a dependency tree is part of what gets audited. The JSON
-    reader in <code>hl7-2</code>, the JSON writer in the dictionary builder, and the shared XML reader
+    reader in <code>hl7-core</code>, the JSON writer in the dictionary builder, and the shared XML reader
     are all hand-written for that reason. It is also why Serde support lives in three separate
     crates rather than behind a feature: <code>serde</code> reaches only the callers who add
     <a href="/crates/serde-hl7/"><code>serde-hl7</code></a>.

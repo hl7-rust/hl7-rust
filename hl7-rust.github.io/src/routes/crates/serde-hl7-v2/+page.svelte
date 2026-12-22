@@ -53,7 +53,7 @@ assert_eq!(back, findings);`;
   const seed = `use serde::de::DeserializeSeed;
 use serde_hl7_v2::Message;
 
-let options = hl7_2::Options::new().with_dictionary(Arc::new(vendor_dictionary));
+let options = hl7_core::v2::Options::new().with_dictionary(Arc::new(vendor_dictionary));
 let mut deserializer = serde_json::Deserializer::from_str(json);
 let message = Message::seed(&options).deserialize(&mut deserializer)?;
 // read through the vendor's dictionary, as parse_with_options would`;
@@ -76,7 +76,7 @@ assert!(strict.is_err());                               // "unknown field \`veri
   <p>{crate.summary}</p>
   <CodeSample language="sh" code={install} />
   <p>
-    <code>hl7-2</code> has one dependency and no Serde support, on purpose. This crate is the bridge:
+    <code>hl7-core</code> has one dependency and no Serde support, on purpose. This crate is the bridge:
     add it when a message, its tree, or its findings needs to reach something that only speaks
     Serde — a document store, a web framework's response type, a structured logger, a snapshot
     test — and leave it out otherwise. Most callers reach it as <code>serde_hl7::v2</code> through
@@ -97,9 +97,9 @@ assert!(strict.is_err());                               // "unknown field \`veri
     <p>
       The segment/field/component tree already has a Serde crate:
       <a href="https://crates.io/crates/serde-er7"><code>serde-er7</code></a>, over the
-      <code>er7</code> types <code>hl7-2</code> exposes as <code>Message::raw()</code>. Repeating it
+      <code>er7</code> types <code>hl7-core</code> exposes as <code>Message::raw()</code>. Repeating it
       here would be two crates specifying one wire shape for one set of bytes. What only this
-      crate can add — because only <code>hl7-2</code> has the dictionary — is the tree below.
+      crate can add — because only <code>hl7-core</code> has the dictionary — is the tree below.
     </p>
   </Callout>
 
@@ -110,7 +110,7 @@ assert!(strict.is_err());                               // "unknown field \`veri
     <code>XPN.1</code>), <code>path</code> (the <code>er7</code> path that reads it back),
     <code>kind</code>, <code>text</code>, <code>null</code> (the explicit HL7 null, kept distinct
     from absent), and <code>children</code>. <code>Node</code> is <code>Serialize</code> only: a tree
-    is a view of a message, <code>hl7-2</code> builds one only from a parsed message, and the message
+    is a view of a message, <code>hl7-core</code> builds one only from a parsed message, and the message
     is what round-trips.
   </p>
 
@@ -124,7 +124,7 @@ assert!(strict.is_err());                               // "unknown field \`veri
   <h2 id="schema-mode">Schema mode through Serde</h2>
   <CodeSample language="rust" code={seed} />
   <p>
-    A stateless <code>Deserialize</code> has no way to be handed <code>hl7_2::Options</code>, so
+    A stateless <code>Deserialize</code> has no way to be handed <code>hl7_core::v2::Options</code>, so
     the plain impl reads every message through the bundled dictionary for its release.
     <code>Message::seed</code> is a <code>DeserializeSeed</code> that carries the caller's options
     — a vendor dictionary, a forced release, strict validation — into the re-parse.
@@ -133,7 +133,7 @@ assert!(strict.is_err());                               // "unknown field \`veri
   <h2 id="strict">Strict deserialization</h2>
   <CodeSample language="rust" code={strict} />
   <p>
-    Unknown keys are ignored by default, matching <code>hl7-2</code>'s own fallback-first reading.
+    Unknown keys are ignored by default, matching <code>hl7-core</code>'s own fallback-first reading.
     <code>Strict&lt;T&gt;</code> is the opt-in for the one case that hides — a typo on the optional
     <code>version</code> key silently falls back to MSH-12 — and it is a separate type, requested
     at the one call site that wants it, never a global flag.

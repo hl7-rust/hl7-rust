@@ -14,7 +14,7 @@ export type CrateCategory = 'core' | 'transport' | 'conversion' | 'serde' | 'too
 export interface Crate {
   /** Cargo package name, which is also the directory name in the workspace. */
   name: string;
-  /** Rust module path (`hl7_2`), for prose that names the `use` line. */
+  /** Rust module path (`hl7_core::v2`), for prose that names the `use` line. */
   ident: string;
   /** URL slug under /crates/. Same as `name`. */
   slug: string;
@@ -39,7 +39,7 @@ export interface Crate {
 export const CATEGORIES: Record<CrateCategory, { label: string; blurb: string }> = {
   core: {
     label: 'Core',
-    blurb: 'The standards themselves, and the umbrella crate that re-exports them.'
+    blurb: 'The crate you add, and the one that holds the logic.'
   },
   transport: {
     label: 'Transports',
@@ -64,53 +64,47 @@ export const CRATES: Crate[] = [
     name: 'hl7',
     ident: 'hl7',
     slug: 'hl7',
-    tagline: 'The umbrella crate: one module per HL7 standard',
+    tagline: 'The one crate to add: everything else is a feature',
     summary:
-      'A thin re-export and nothing else: `hl7::v2` is the `hl7-2` crate and `hl7::v3` is `hl7-3`, with room left for `hl7::fhir`. Nothing lives at the root, because a "message", a "segment", and a "code" mean different things in each standard and one flat namespace would only invite mixing them up.',
+      'A thin wrapper and nothing else. `hl7::v2` and `hl7::v3` are on by default; fake messages, MLLP, SOAP, conversions, dictionaries, and Serde are opt-in features, and `full` takes them all. The `hl7` command is the separate `hl7-cli` crate.',
     category: 'core',
-    version: '0.6.0',
+    version: '0.7.0',
     spec: false,
     features: [
-      { name: 'derive', default: false, effect: 'Forwards to `hl7-2`’s `derive` feature.' }
+      { name: 'v2', default: true, effect: '`hl7::v2`, from `hl7-core`.' },
+      { name: 'v3', default: true, effect: '`hl7::v3`, from `hl7-core`.' },
+      { name: 'derive', default: false, effect: 'The v2 derive macros.' },
+      { name: 'fake', default: false, effect: '`hl7::fake`: synthetic test messages.' },
+      { name: 'mllp', default: false, effect: '`hl7::mllp`; also `mllp-clock` and `mllp-noncompliance`.' },
+      { name: 'soap-v2', default: false, effect: '`hl7::soap_v2`.' },
+      { name: 'soap-v3', default: false, effect: '`hl7::soap_v3`.' },
+      { name: 'convert', default: false, effect: '`hl7::convert`: ER7 to and from JSON and XML.' },
+      { name: 'dictionary', default: false, effect: '`hl7::dictionary`: XSD to JSON dictionary.' },
+      { name: 'serde', default: false, effect: '`hl7::serde`, for the standards turned on.' },
+      { name: 'full', default: false, effect: 'All of the above.' }
     ],
-    dependencies: ['hl7-2', 'hl7-3'],
-    related: ['hl7-2', 'hl7-3', 'serde-hl7']
+    dependencies: ['hl7-core'],
+    related: ['hl7-core', 'hl7-cli', 'hl7-fake', 'serde-hl7']
   },
   {
-    name: 'hl7-2',
-    ident: 'hl7_2',
-    slug: 'hl7-2',
-    tagline: 'HL7 v2 itself: parse, navigate, validate, modify, render',
+    name: 'hl7-core',
+    ident: 'hl7_core',
+    slug: 'hl7-core',
+    tagline: 'The logic: HL7 v2 and v3',
     summary:
-      'Releases 2.1 through 2.9, in three modes that share one set of internals — generic for the vendor you have never seen, schema-based for the vendor whose format is not frozen, struct-based for the feed that does not change. Also a command-line tool. This is what everything else in the workspace builds on.',
+      'The code behind `hl7`. `v2` covers releases 2.1 through 2.9 in three modes — generic, schema-based, and struct-based — with validation and editing. `v3` is a foundation: the Reference Information Model classes, their data types, and the three-level message envelope. It replaces the earlier `hl7-2` and `hl7-3` crates.',
     category: 'core',
-    version: '0.7.3',
+    version: '0.1.0',
     spec: true,
     features: [
-      {
-        name: 'derive',
-        default: false,
-        effect: 'Adds `#[derive(FromHl7)]` and `#[derive(ToHl7)]`; pulls in `hl7-2-derive`.'
-      }
+      { name: 'v2', default: true, effect: '`hl7_core::v2`; pulls in `er7`.' },
+      { name: 'v3', default: true, effect: '`hl7_core::v3`; pulls in `hl7-2-xml-lite-helper`.' },
+      { name: 'derive', default: false, effect: 'Both of `derive-v2` and `derive-v3`.' },
+      { name: 'derive-v2', default: false, effect: '`#[derive(FromHl7)]` and `#[derive(ToHl7)]`.' },
+      { name: 'derive-v3', default: false, effect: '`#[derive(FromElement)]`.' }
     ],
-    dependencies: ['er7'],
-    related: ['hl7', 'hl7-2-derive', 'hl7-2-mllp', 'hl7-2-from-er7-into-xml', 'serde-hl7-v2']
-  },
-  {
-    name: 'hl7-3',
-    ident: 'hl7_3',
-    slug: 'hl7-3',
-    tagline: 'HL7 v3: the RIM backbone, the data types, the message envelope',
-    summary:
-      'The Reference Information Model backbone classes, the data types they are built from, and the three-level message envelope — a foundation, not a complete implementation. It is the part of v3 that is the same in every domain, which is what CDA® and national registries such as NHS England’s Personal Demographics Service are built on.',
-    category: 'core',
-    version: '0.4.1',
-    spec: true,
-    features: [
-      { name: 'derive', default: false, effect: 'Adds `#[derive(FromElement)]`; pulls in `hl7-3-derive`.' }
-    ],
-    dependencies: ['hl7-2-xml-lite-helper'],
-    related: ['hl7', 'hl7-3-derive', 'hl7-3-soap', 'hl7-2-xml-lite-helper', 'serde-hl7-v3']
+    dependencies: ['er7', 'hl7-2-xml-lite-helper'],
+    related: ['hl7', 'hl7-2-derive', 'hl7-3-derive', 'hl7-2-mllp', 'serde-hl7-v2', 'serde-hl7-v3']
   },
   {
     name: 'hl7-2-mllp',
@@ -120,15 +114,15 @@ export const CRATES: Crate[] = [
     summary:
       'The Minimal Lower Layer Protocol is three bytes of framing and nothing more. This crate is what people actually need on top of it: whole messages out of a chopped-up stream, an acknowledgement that names the message it answers, and a bound on what a broken peer can allocate.',
     category: 'transport',
-    version: '0.6.2',
+    version: '0.7.0',
     spec: true,
     features: [
-      { name: 'ack', default: true, effect: 'Acknowledgement generation; pulls in `hl7-2`.' },
+      { name: 'ack', default: true, effect: 'Acknowledgement generation; pulls in `hl7-core`.' },
       { name: 'clock', default: false, effect: '`acknowledge_now`; pulls in `jiff`. Implies `ack`.' },
       { name: 'noncompliance', default: false, effect: 'The default framing tolerance becomes lenient.' }
     ],
-    dependencies: ['hl7-2 (feature `ack`)', 'jiff (feature `clock`)'],
-    related: ['hl7-2', 'hl7-2-soap']
+    dependencies: ['hl7-core (feature `ack`)', 'jiff (feature `clock`)'],
+    related: ['hl7-core', 'hl7-2-soap']
   },
   {
     name: 'hl7-2-soap',
@@ -141,7 +135,7 @@ export const CRATES: Crate[] = [
     version: '0.3.2',
     spec: true,
     dependencies: ['hl7-2-xml-lite-helper'],
-    related: ['hl7-2', 'hl7-2-mllp', 'hl7-3-soap']
+    related: ['hl7-core', 'hl7-2-mllp', 'hl7-3-soap']
   },
   {
     name: 'hl7-3-soap',
@@ -154,7 +148,7 @@ export const CRATES: Crate[] = [
     version: '0.4.2',
     spec: true,
     dependencies: ['hl7-2-xml-lite-helper'],
-    related: ['hl7-3', 'hl7-2-soap']
+    related: ['hl7-core', 'hl7-2-soap']
   },
   {
     name: 'hl7-2-from-er7-into-xml',
@@ -162,11 +156,11 @@ export const CRATES: Crate[] = [
     slug: 'hl7-2-from-er7-into-xml',
     tagline: 'ER7 → the official v2.xml XML representation',
     summary:
-      'Pipe-delimited ER7 into `urn:hl7-org:v2xml`, with components named after their HL7 v2.5 data types. Since 0.5.0 the tables and grammars come from the `hl7-2` dictionary, which is what lets `--dictionary` convert against a vendor’s own XML Schema instead of the bundled v2.5 release.',
+      'Pipe-delimited ER7 into `urn:hl7-org:v2xml`, with components named after their HL7 v2.5 data types. Since 0.5.0 the tables and grammars come from the `hl7-core` dictionary, which is what lets `--dictionary` convert against a vendor’s own XML Schema instead of the bundled v2.5 release.',
     category: 'conversion',
-    version: '0.11.3',
+    version: '0.12.0',
     spec: true,
-    dependencies: ['er7', 'hl7-2'],
+    dependencies: ['er7', 'hl7-core'],
     related: ['hl7-2-from-xml-into-er7', 'hl7-2-from-er7-into-json', 'hl7-2-from-xsd-into-json-dictionary']
   },
   {
@@ -190,9 +184,9 @@ export const CRATES: Crate[] = [
     summary:
       'There is no official "v2.json" to target, so this crate defines its own mapping — designed to preserve everything v2.xml preserves while using idiomatic JSON (real arrays, real `null`) instead of XML’s constructs. Same ER7 parser, same data-type tables, and same grammars as the XML sibling.',
     category: 'conversion',
-    version: '0.9.4',
+    version: '0.10.0',
     spec: true,
-    dependencies: ['er7', 'hl7-2'],
+    dependencies: ['er7', 'hl7-core'],
     related: ['hl7-2-from-json-into-er7', 'hl7-2-from-er7-into-xml', 'hl7-2-from-xsd-into-json-dictionary', 'serde-hl7-v2']
   },
   {
@@ -214,12 +208,12 @@ export const CRATES: Crate[] = [
     slug: 'hl7-2-derive',
     tagline: '#[derive(FromHl7)] and #[derive(ToHl7)] for struct mode',
     summary:
-      'Map a struct’s fields to HL7 v2 message paths once, in the type definition, instead of writing the same accessor calls at every call site. You do not depend on this crate directly — it arrives through `hl7-2`’s `derive` feature, which is what keeps the default `hl7-2` build to exactly one dependency.',
+      'Map a struct’s fields to HL7 v2 message paths once, in the type definition, instead of writing the same accessor calls at every call site. You do not depend on this crate directly — it arrives through `hl7-core`’s `derive` feature, which keeps `syn` and `quote` out of the default build.',
     category: 'tooling',
-    version: '0.3.1',
+    version: '0.4.0',
     spec: false,
     dependencies: ['proc-macro2', 'quote', 'syn'],
-    related: ['hl7-2', 'hl7-3-derive']
+    related: ['hl7-core', 'hl7-3-derive']
   },
   {
     name: 'hl7-3-derive',
@@ -229,23 +223,23 @@ export const CRATES: Crate[] = [
     summary:
       'Maps struct fields to XML element attributes and children. Like its v2 cousin it arrives through a feature rather than a direct dependency; an absent attribute reads as that field’s `Default`, while a present but malformed value returns `Error::InvalidValue`.',
     category: 'tooling',
-    version: '0.3.1',
+    version: '0.4.0',
     spec: false,
     dependencies: ['proc-macro2', 'quote', 'syn'],
-    related: ['hl7-3', 'hl7-2-derive']
+    related: ['hl7-core', 'hl7-2-derive']
   },
   {
     name: 'hl7-2-from-xsd-into-json-dictionary',
     ident: 'hl7_2_from_xsd_into_json_dictionary',
     slug: 'hl7-2-from-xsd-into-json-dictionary',
-    tagline: 'HL7 v2.xml XSDs → the JSON dictionary hl7-2 reads',
+    tagline: 'HL7 v2.xml XSDs → the JSON dictionary hl7-core reads',
     summary:
-      'HL7 publishes v2.xml as schemas; `hl7-2` reads a dictionary, because one dictionary format serves every release and every local dialect from one build. This crate is the bridge, and the dictionary it writes carries cardinality as well as data types — which is what lets schema mode emit a document that validates against the schemas it came from.',
+      'HL7 publishes v2.xml as schemas; `hl7-core` reads a dictionary, because one dictionary format serves every release and every local dialect from one build. This crate is the bridge, and the dictionary it writes carries cardinality as well as data types — which is what lets schema mode emit a document that validates against the schemas it came from.',
     category: 'tooling',
     version: '0.2.6',
     spec: true,
     dependencies: ['hl7-2-xml-lite-helper'],
-    related: ['hl7-2', 'hl7-2-from-er7-into-xml', 'hl7-2-xml-lite-helper']
+    related: ['hl7-core', 'hl7-2-from-er7-into-xml', 'hl7-2-xml-lite-helper']
   },
   {
     name: 'hl7-2-xml-lite-helper',
@@ -268,7 +262,7 @@ export const CRATES: Crate[] = [
     summary:
       'The shape of the `hl7` umbrella, one layer up: `serde_hl7::v2` is the `serde-hl7-v2` crate and `serde_hl7::v3` is `serde-hl7-v3`, each behind a Cargo feature of the same name, both on by default. Nothing lives at the root, for the same reason nothing lives at the root of `hl7`.',
     category: 'serde',
-    version: '0.5.0',
+    version: '0.6.0',
     spec: false,
     features: [
       { name: 'v2', default: true, effect: 'Exposes `serde_hl7::v2`; pulls in `serde-hl7-v2`.' },
@@ -281,27 +275,27 @@ export const CRATES: Crate[] = [
     name: 'serde-hl7-v2',
     ident: 'serde_hl7_v2',
     slug: 'serde-hl7-v2',
-    tagline: 'Serde for hl7-2: the message, its tree, and its findings',
+    tagline: 'Serde for hl7-core: the message, its tree, and its findings',
     summary:
-      'A hand-written Serde wrapper per `hl7-2` type. The message travels as its ER7 text plus the release it was read as, and is parsed again on the way back so the dictionary is resolved, never shipped; the dictionary-named tree serializes as one object per node; validation findings round-trip. Two dependencies, `serde` and `hl7-2`, and an opt-in `Strict<T>` that turns a typo in a fixture into an error.',
+      'A hand-written Serde wrapper per `hl7-core` type. The message travels as its ER7 text plus the release it was read as, and is parsed again on the way back so the dictionary is resolved, never shipped; the dictionary-named tree serializes as one object per node; validation findings round-trip. Two dependencies, `serde` and `hl7-core`, and an opt-in `Strict<T>` that turns a typo in a fixture into an error.',
     category: 'serde',
-    version: '0.5.1',
+    version: '0.6.0',
     spec: true,
-    dependencies: ['serde', 'hl7-2'],
-    related: ['serde-hl7', 'hl7-2', 'hl7-2-from-er7-into-json']
+    dependencies: ['serde', 'hl7-core'],
+    related: ['serde-hl7', 'hl7-core', 'hl7-2-from-er7-into-json']
   },
   {
     name: 'serde-hl7-v3',
     ident: 'serde_hl7_v3',
     slug: 'serde-hl7-v3',
-    tagline: 'Serde for hl7-3: the envelope, the RIM, the data types, the elements',
+    tagline: 'Serde for hl7-core: the envelope, the RIM, the data types, the elements',
     summary:
-      'A Serde wrapper for every public `hl7-3` type — the three-level envelope, the six RIM backbone classes, the data types, and the raw XML element tree beneath them — with keys that are HL7 v3\'s own attribute and element names. Every value round-trips to an equal value; `Strict<T>` catches an unknown key at any depth. Two dependencies, `serde` and `hl7-3`.',
+      'A Serde wrapper for every public `hl7-core` type — the three-level envelope, the six RIM backbone classes, the data types, and the raw XML element tree beneath them — with keys that are HL7 v3\'s own attribute and element names. Every value round-trips to an equal value; `Strict<T>` catches an unknown key at any depth. Two dependencies, `serde` and `hl7-core`.',
     category: 'serde',
-    version: '0.3.1',
+    version: '0.4.0',
     spec: true,
-    dependencies: ['serde', 'hl7-3'],
-    related: ['serde-hl7', 'hl7-3', 'hl7-2-xml-lite-helper']
+    dependencies: ['serde', 'hl7-core'],
+    related: ['serde-hl7', 'hl7-core', 'hl7-2-xml-lite-helper']
   },
   {
     name: 'hl7-cli',
@@ -311,13 +305,13 @@ export const CRATES: Crate[] = [
     summary:
       'The one binary in the workspace. `hl7 v2` reads, queries, checks, and edits messages; `hl7 convert` runs the five conversions; `hl7 fake` writes synthetic test messages. The libraries have no command line, so depending on one never compiles an argument parser.',
     category: 'tooling',
-    version: '0.1.0',
+    version: '0.2.0',
     spec: true,
     binary: 'hl7',
     dependencies: [
       'clap',
       'er7',
-      'hl7-2',
+      'hl7-core',
       'hl7-fake',
       'hl7-2-from-er7-into-json',
       'hl7-2-from-er7-into-xml',
@@ -325,7 +319,7 @@ export const CRATES: Crate[] = [
       'hl7-2-from-xml-into-er7',
       'hl7-2-from-xsd-into-json-dictionary'
     ],
-    related: ['hl7-2', 'hl7-fake', 'hl7-2-from-er7-into-json', 'hl7-2-from-er7-into-xml']
+    related: ['hl7-core', 'hl7-fake', 'hl7-2-from-er7-into-json', 'hl7-2-from-er7-into-xml']
   },
   {
     name: 'hl7-fake',
@@ -337,8 +331,8 @@ export const CRATES: Crate[] = [
     category: 'tooling',
     version: '0.1.0',
     spec: true,
-    dependencies: ['hl7-2', 'fake', 'rand'],
-    related: ['hl7-2', 'hl7-cli']
+    dependencies: ['hl7-core', 'fake', 'rand'],
+    related: ['hl7-core', 'hl7-cli']
   }
 ];
 

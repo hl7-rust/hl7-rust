@@ -56,7 +56,7 @@ not do with the data you hand them, is [`spec/phi/index.md`](spec/phi/index.md).
 
 ## What a good report contains
 
-1. **The crate and its version** — `cargo tree -p hl7-2` if you are not
+1. **The crate and its version** — `cargo tree -p hl7-core` if you are not
    sure what resolved.
 2. **A minimal redacted message that reproduces it.** One segment is often
    enough.
@@ -102,17 +102,17 @@ Windows use the Microsoft C++ extension and write a matching `cppvsdbg`
 launch entry). The shared `.vscode/` folder gives you tasks for Clippy, the
 workspace tests, and the website check, and one launch entry.
 
-- **A first test.** Open `hl7-2/tests/main/integration.rs` and click *Run
+- **A first test.** Open `hl7-core/tests/main/integration.rs` and click *Run
   Test* above `a_release_difference_changes_how_a_field_reads`. The
   terminal equivalent, which also tells an editor discovery problem from a
   failing assertion, is
-  `cargo test --locked --all-features -p hl7-2 --test main integration::a_release_difference_changes_how_a_field_reads -- --exact`.
+  `cargo test --locked --all-features -p hl7-core --test main integration::a_release_difference_changes_how_a_field_reads -- --exact`.
 - **A first breakpoint.** Set one on
-  `let messages = hl7_2::split_messages(&input);` in `hl7-cli/src/v2.rs`
+  `let messages = hl7_core::v2::split_messages(&input);` in `hl7-cli/src/v2.rs`
   and press F5 on *Debug the synthetic vendor query*. The launch entry
   builds with `CARGO_PROFILE_DEV_DEBUG=2`, because the dev profile's
   `line-tables-only` would otherwise hide local variables. It runs the
-  synthetic sample `hl7-2/samples/vendor.hl7`; never debug against real
+  synthetic sample `hl7-core/samples/vendor.hl7`; never debug against real
   patient data.
 
 ### Security review for a new feature
@@ -151,7 +151,7 @@ And the conventions that a reviewer will otherwise ask about:
   inheritance beyond `rust-version`**, without discussion — either would
   touch every member's manifest at once. `rust-version` is the one
   deliberate exception: it's pinned once and inherited by every member as
-  `rust-version.workspace = true`, because nineteen crates that must
+  `rust-version.workspace = true`, because eighteen crates that must
   always agree on one MSRV is the case that inheritance exists for.
 - **The license boilerplate is byte-for-byte identical** in every crate.
   Don't invent different text for a new one.
@@ -166,7 +166,7 @@ And the conventions that a reviewer will otherwise ask about:
 ## Adding dictionary coverage
 
 The most useful code contribution, and the cheapest: filling a gap means
-editing one JSON file under `hl7-2/schemas/` and adding a test.
+editing one JSON file under `hl7-core/schemas/` and adding a test.
 
 Add coverage when a real message motivates it, rather than speculatively —
 a table filled in from the standard with no message behind it is a table
@@ -187,8 +187,8 @@ in the same crate, produced the way
 [`spec/benchmark/index.md`](spec/benchmark/index.md) describes:
 
 ```sh
-git stash && cargo bench -p hl7-2 -- --save-baseline before
-git stash pop && cargo bench -p hl7-2 -- --baseline before
+git stash && cargo bench -p hl7-core -- --save-baseline before
+git stash pop && cargo bench -p hl7-core -- --baseline before
 ```
 
 Correctness wins over speed here every time. A faster parser that loses a

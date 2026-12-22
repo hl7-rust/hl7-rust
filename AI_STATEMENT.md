@@ -100,7 +100,7 @@ bumps, out of scope for this document and disclosed instead where
 
 The tooling is agentic AI coding assistance — Claude Code, by Anthropic,
 in sessions the maintainer directs and reviews. The repository carries
-`AGENTS.md` at the workspace root and in every one of the nineteen crates,
+`AGENTS.md` at the workspace root and in every one of the eighteen crates,
 each with a `CLAUDE.md` beside it pointing at it: those files are the
 standing instructions given to the tools, they are committed, and they are
 readable by anyone evaluating this claim.
@@ -174,7 +174,7 @@ cargo +1.98 check --locked --workspace --all-targets --all-features
   implementation produces, and the round trip is the assertion that now
   catches it.
 - **Fuzz targets**, in the nine crates whose surfaces take untrusted input
-  ([`spec/rust-fuzz/index.md`](spec/rust-fuzz/index.md)). Nine of nineteen
+  ([`spec/rust-fuzz/index.md`](spec/rust-fuzz/index.md)). Nine of eighteen
   is not full coverage, no CI job runs them, and short runs are no proof.
 - **Benchmarks with a published method**
   ([`spec/benchmark/index.md`](spec/benchmark/index.md)), so a performance
@@ -364,7 +364,7 @@ model for this one.
 |---|---|---|
 | 1.0.0 | 2026-08-26 | First issue. |
 | 1.1.0 | 2026-08-26 | CI stood up (`.github/workflows/ci.yml`); §7 and §12 updated: the quality gates are now machine-enforced on every push and pull request. |
-| 1.2.0 | 2026-09-01 | §7's fuzz-targets row updated: a fourth crate, `hl7-2` itself (its JSON dictionary reader), gained a fuzz target, closing the gap `SECURITY.md` and this file both named. The header table's "Review" row corrected from "§12" to "§13" — the trigger list it points at has always lived in §13, not §12. |
+| 1.2.0 | 2026-09-01 | §7's fuzz-targets row updated: a fourth crate, `hl7-core` itself (its JSON dictionary reader), gained a fuzz target, closing the gap `SECURITY.md` and this file both named. The header table's "Review" row corrected from "§12" to "§13" — the trigger list it points at has always lived in §13, not §12. |
 | 2.0.0 | 2026-09-02 | Major, not minor: §5's table gained an `autonomous` row for the first time since 1.0.0 — the maintainer authorized an agentic tool to decide, on its own judgment, that a specific already-landed change warrants a crates.io release and to execute `cargo publish` for it, strictly bounded by the new [`spec/release-process/index.md`](spec/release-process/index.md). §5, §6, and §12 updated to state the exception precisely rather than let "no commit or release is automated" stand as a claim this version makes false. §4's accountability model is explicitly unchanged. |
 | 2.1.0 | 2026-09-02 | §4 and §10 made precise about the `Co-Authored-By:` trailer rather than left to imply a stricter rule than this project actually practices: the trailer does literally name the tool as a co-author, using git's own convention, deliberately; what stays exclusively the maintainer's is the `Author:`/`Committer:` fields and any signature. §10 also gained the `Claude-Session:` trailer (added to practice 2026-08-30, undocumented here until now) and named that the disclosed model varies by session. `CONTRIBUTING.md` gained a "Using AI tools" section stating the same thing — missing entirely before this, the family's `fhir-rust` had one and this repository did not. |
 | 2.1.1 | 2026-12-04 | §7's fuzz-targets row updated: nine crates now have targets. |

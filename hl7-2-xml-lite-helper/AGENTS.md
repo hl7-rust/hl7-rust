@@ -10,7 +10,7 @@
 ## What this is
 
 A small, dependency-free XML reader shared by five crates across the
-`hl7-2` and `hl7-3` families, so each does not carry its own copy:
+HL7® v2 and v3 families, so each does not carry its own copy:
 
 ```
 hl7-2-xml-lite-helper
@@ -18,7 +18,7 @@ hl7-2-xml-lite-helper
     +-- hl7-2-soap                          reads SOAP envelopes
     +-- hl7-2-from-xml-into-er7             reads HL7 v2.xml messages
     +-- hl7-2-from-xsd-into-json-dictionary reads HL7 v2.xml XSD schemas
-    +-- hl7-3                               reads HL7 v3 messages
+    +-- hl7-core                               reads HL7 v3 messages
     +-- hl7-3-soap                          reads SOAP envelopes
 ```
 
@@ -86,7 +86,7 @@ at zero.
 - After any change, confirm all five callers still build against it:
   ```sh
   cargo build -p hl7-2-soap -p hl7-2-from-xml-into-er7 \
-    -p hl7-2-from-xsd-into-json-dictionary -p hl7-3 -p hl7-3-soap
+    -p hl7-2-from-xsd-into-json-dictionary -p hl7-core -p hl7-3-soap
   ```
 
 ## Making a spec-affecting change

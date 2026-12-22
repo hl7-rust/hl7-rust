@@ -5,12 +5,12 @@
 //! group names, same keys the sibling `hl7-2-from-er7-into-xml` crate
 //! uses as XML element names). Which groups exist, and which segments go in
 //! them, is dictionary knowledge; the matching is done by
-//! [`hl7_2::structure::group`]. This module turns the [`Layout`] that
+//! [`hl7_core::v2::structure::group`]. This module turns the [`Layout`] that
 //! matcher reports into the JSON [`Node`] tree this crate emits.
 
 use crate::json::Node;
-use hl7_2::dictionary::Item;
-use hl7_2::structure::{Layout, group};
+use hl7_core::v2::dictionary::Item;
+use hl7_core::v2::structure::{Layout, group};
 
 /// Arrange segment nodes into the structure's groups.
 ///
@@ -47,7 +47,7 @@ fn to_nodes(root: &str, layouts: &[Layout], segs: &[(String, Node)]) -> Vec<Node
 #[cfg(test)]
 mod tests {
     use super::*;
-    use hl7_2::Version;
+    use hl7_core::v2::Version;
 
     fn segs(names: &[&str]) -> Vec<(String, Node)> {
         names

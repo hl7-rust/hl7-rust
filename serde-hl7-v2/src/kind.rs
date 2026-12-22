@@ -1,4 +1,4 @@
-//! The three C-like enums `hl7-2` exposes, each serialized as its variant
+//! The three C-like enums `hl7-core` exposes, each serialized as its variant
 //! name: [`NodeKind`], [`Severity`], and [`DiagnosticKind`].
 //!
 //! All three follow the same rule (S7 in the spec): the wire value is the
@@ -116,7 +116,7 @@ macro_rules! variant_string {
 }
 
 variant_string! {
-    /// A Serde-enabled [`hl7_2::generic::Kind`]: which level of the tree a
+    /// A Serde-enabled [`hl7_core::v2::generic::Kind`]: which level of the tree a
     /// [`crate::Node`] sits at.
     ///
     /// Serializes as one of `"Group"`, `"Segment"`, `"Field"`,
@@ -128,14 +128,14 @@ variant_string! {
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// use serde_hl7_v2::NodeKind;
     ///
-    /// let json = serde_json::to_string(&NodeKind(hl7_2::generic::Kind::Field))?;
+    /// let json = serde_json::to_string(&NodeKind(hl7_core::v2::generic::Kind::Field))?;
     /// assert_eq!(json, r#""Field""#);
     /// let back: NodeKind = serde_json::from_str(&json)?;
-    /// assert_eq!(back.0, hl7_2::generic::Kind::Field);
+    /// assert_eq!(back.0, hl7_core::v2::generic::Kind::Field);
     /// # Ok(())
     /// # }
     /// ```
-    NodeKind wraps hl7_2::generic::Kind,
+    NodeKind wraps hl7_core::v2::generic::Kind,
     expecting "one of \"Group\", \"Segment\", \"Field\", \"Component\", \"Subcomponent\"",
     variants {
         Group => "Group",
@@ -147,7 +147,7 @@ variant_string! {
 }
 
 variant_string! {
-    /// A Serde-enabled [`hl7_2::Severity`]: how much a [`crate::Diagnostic`]
+    /// A Serde-enabled [`hl7_core::v2::Severity`]: how much a [`crate::Diagnostic`]
     /// matters.
     ///
     /// Serializes as `"Error"` or `"Warning"`.
@@ -158,12 +158,12 @@ variant_string! {
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// use serde_hl7_v2::Severity;
     ///
-    /// let json = serde_json::to_string(&Severity(hl7_2::Severity::Warning))?;
+    /// let json = serde_json::to_string(&Severity(hl7_core::v2::Severity::Warning))?;
     /// assert_eq!(json, r#""Warning""#);
     /// # Ok(())
     /// # }
     /// ```
-    Severity wraps hl7_2::Severity,
+    Severity wraps hl7_core::v2::Severity,
     expecting "\"Error\" or \"Warning\"",
     variants {
         Error => "Error",
@@ -172,7 +172,7 @@ variant_string! {
 }
 
 variant_string! {
-    /// A Serde-enabled [`hl7_2::validate::Kind`]: what kind of problem a
+    /// A Serde-enabled [`hl7_core::v2::validate::Kind`]: what kind of problem a
     /// [`crate::Diagnostic`] reports.
     ///
     /// Serializes as the variant name — `"Header"`, `"StructureUnknown"`,
@@ -186,11 +186,11 @@ variant_string! {
     /// use serde_hl7_v2::DiagnosticKind;
     ///
     /// let kind: DiagnosticKind = serde_json::from_str(r#""SegmentMissing""#)?;
-    /// assert_eq!(kind.0, hl7_2::validate::Kind::SegmentMissing);
+    /// assert_eq!(kind.0, hl7_core::v2::validate::Kind::SegmentMissing);
     /// # Ok(())
     /// # }
     /// ```
-    DiagnosticKind wraps hl7_2::validate::Kind,
+    DiagnosticKind wraps hl7_core::v2::validate::Kind,
     expecting "a diagnostic kind such as \"SegmentMissing\" or \"ValueFormat\"",
     variants {
         Header => "Header",
@@ -254,7 +254,7 @@ mod tests {
     #[test]
     fn a_variant_is_written_as_a_string_not_an_index() {
         // S7: `serialize_str`, so the value is legible in every format.
-        let value = serde_json::to_value(NodeKind(hl7_2::generic::Kind::Group)).unwrap();
+        let value = serde_json::to_value(NodeKind(hl7_core::v2::generic::Kind::Group)).unwrap();
         assert!(value.is_string());
     }
 }

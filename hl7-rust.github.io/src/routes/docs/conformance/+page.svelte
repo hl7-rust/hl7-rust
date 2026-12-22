@@ -56,7 +56,7 @@ hl7 v2 --check redacted-sample.hl7`;
 
   <h2 id="answer">The one-paragraph answer</h2>
   <p>
-    <a href="/crates/hl7-2/"><code>hl7-2</code></a> reads and writes <strong>any</strong>
+    <a href="/crates/hl7-core/"><code>hl7-core</code></a> reads and writes <strong>any</strong>
     syntactically well-formed ER7 message from <strong>any</strong> release, losing nothing and
     rejecting nothing. What varies by release, and what the dictionary bounds, is how much of the
     message it can <em>name</em>: which fields it knows the data type of, which segments it can

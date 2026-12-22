@@ -140,11 +140,11 @@ fn converting_only_some_structures() {
     assert!(error.to_string().contains("ADT_A01"), "{error}");
 }
 
-/// The whole point: what this crate writes, `hl7-2` reads.
+/// The whole point: what this crate writes, `hl7-core` reads.
 #[test]
 fn the_dictionary_loads_in_the_crate_that_consumes_it() {
     let json = document().to_json();
-    let dictionary = hl7_2::Dictionary::from_json(&json, "example")
+    let dictionary = hl7_core::v2::Dictionary::from_json(&json, "example")
         .unwrap_or_else(|error| panic!("generated dictionary did not load: {error}"));
 
     assert_eq!(dictionary.version(), Some("2.5"));
@@ -159,7 +159,7 @@ fn the_dictionary_loads_in_the_crate_that_consumes_it() {
     assert!(cardinality.required && cardinality.repeats);
     assert_eq!(
         dictionary.field_cardinality("PID", 1),
-        hl7_2::dictionary::Cardinality::default()
+        hl7_core::v2::dictionary::Cardinality::default()
     );
 
     // And so does the structure, groups included.
@@ -167,9 +167,9 @@ fn the_dictionary_loads_in_the_crate_that_consumes_it() {
     assert_eq!(items[2].name(), "PATIENT");
     assert!(items[2].can_start("PID"));
 
-    let message = hl7_2::parse_with_options(
+    let message = hl7_core::v2::parse_with_options(
         "MSH|^~\\&|||||20260101||ADT^A39|1|P|2.5\rPID|||123^^^LAB&42&ISO",
-        &hl7_2::Options::new().with_dictionary(std::sync::Arc::new(dictionary)),
+        &hl7_core::v2::Options::new().with_dictionary(std::sync::Arc::new(dictionary)),
     )
     .unwrap();
     let tree = message.tree();

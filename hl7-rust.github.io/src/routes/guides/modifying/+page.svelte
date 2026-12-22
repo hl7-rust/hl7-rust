@@ -14,7 +14,7 @@
     { id: 'cli', label: 'The same, from the shell' }
   ];
 
-  const set = `let mut message = hl7_2::parse(text)?;
+  const set = `let mut message = hl7_core::v2::parse(text)?;
 
 message.set("PID-5.2", "EVELYN")?;
 message.set("PID-3[2].1", "999888777")?;
@@ -42,16 +42,16 @@ message.set("NTE[2]-3", "Amended after review.")?;`;
   const render = `let er7 = message.to_er7();
 
 // An unmodified message writes back byte for byte. That guarantee is er7's,
-// and hl7-2 does not weaken it — so a read-modify-write touches only what
+// and hl7-core does not weaken it — so a read-modify-write touches only what
 // you actually changed.`;
 
-  const builder = `let ack = hl7_2::builder::acknowledge(&message, "AA", "ACK00001", "20260814080100")?
+  const builder = `let ack = hl7_core::v2::builder::acknowledge(&message, "AA", "ACK00001", "20260814080100")?
     .build_valid()?;
 
 assert_eq!(ack.get("MSA-1")?.as_deref(), Some("AA"));
 assert_eq!(ack.get("MSA-2")?.as_deref(), Some("MSG00042"));`;
 
-  const nack = `let mut nack = hl7_2::builder::acknowledge(&message, "AE", "N1", "20260814080100")?
+  const nack = `let mut nack = hl7_core::v2::builder::acknowledge(&message, "AE", "N1", "20260814080100")?
     .build_valid()?;
 nack.set("MSA-3", "OBR-4 is required")?;`;
 
@@ -121,7 +121,7 @@ hl7 v2 --null 'PID-11' --er7 in.hl7`;
 
   <h2 id="builder">Building a message from nothing</h2>
   <p>
-    <code>hl7_2::Builder</code> constructs a message rather than editing one. Its
+    <code>hl7_core::v2::Builder</code> constructs a message rather than editing one. Its
     <code>encode</code> method takes a value implementing <code>ToHl7</code>, so a struct with
     <a href="/guides/struct-mode/">derive</a> can be written out directly. <code>build_valid</code>
     runs validation and refuses to hand you something the dictionary says is malformed.

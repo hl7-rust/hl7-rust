@@ -18,26 +18,36 @@ The full release runbook — the inter-crate version-requirement check, the
 tag-and-sign step, and who may decide a release is warranted — is
 [`spec/release-process/index.md`](spec/release-process/index.md).
 
-## Unreleased
+## 2026-12-22 — `hl7-core`, `hl7` by feature, and `hl7 fake`
 
-- `hl7` can now include every library crate through features: `fake`,
-  `mllp`, `soap-v2`, `soap-v3`, `convert`, `dictionary`, `serde`, and
-  `full`. `v2` and `v3` are new features, on by default; with
-  `default-features = false` they are now off. `hl7` needs a minor bump,
-  after `hl7-fake` is published.
+### Added
+
+- `hl7-core` 0.1.0: the code of `hl7-2` and `hl7-3`, as the `v2` and `v3`
+  modules and features, both on by default.
+- `hl7` 0.7.0 can include every library crate through features: `derive`,
+  `fake`, `mllp`, `soap-v2`, `soap-v3`, `convert`, `dictionary`, `serde`,
+  and `full`.
+- `hl7-fake` 0.1.0: seeded synthetic messages.
 
 ### Changed
 
-- **`hl7-random` is renamed `hl7-fake`** (use `hl7_fake` in Rust). The API is
-  unchanged. MSH-3 of a made-up message is now `HL7-FAKE`, was
-  `HL7-V2-GENERATE`. `hl7-random` 0.1.0 stays on crates.io.
-- **`hl7 generate` is now `hl7 fake`**, with the same options. `generate` is
-  gone, with no alias, so `hl7-cli` needs a minor bump.
+- **Breaking:** `hl7-2` and `hl7-3` are replaced by `hl7-core`. Change
+  `hl7_2::` to `hl7_core::v2::` and `hl7_3::` to `hl7_core::v3::`. The old
+  crates stay on crates.io and receive no further releases. Code using
+  `hl7::v2` or `hl7::v3` needs no change.
+- **Breaking:** `hl7`'s `v2` and `v3` are now features, on by default; with
+  `default-features = false` they are off.
+- **Breaking:** `hl7-cli` 0.2.0 replaces `hl7 generate` with `hl7 fake`,
+  with no alias. Messages now name `HL7-FAKE` as the sending application.
+- **Breaking** (their public types now come from `hl7-core`):
+  `hl7-2-derive` 0.4.0, `hl7-3-derive` 0.4.0, `hl7-2-mllp` 0.7.0,
+  `hl7-2-from-er7-into-json` 0.10.0, `hl7-2-from-er7-into-xml` 0.12.0,
+  `serde-hl7-v2` 0.6.0, `serde-hl7-v3` 0.4.0, `serde-hl7` 0.6.0.
+- `hl7-random` is renamed `hl7-fake`; `hl7-random` 0.1.0 stays on crates.io.
 
 ### Fixed
 
-- A faked `ORU^R01` no longer reports results observed later than the
-  message's own time.
+- A fake `ORU^R01` no longer dates a result after the message reporting it.
 
 ## 2026-12-21, nineteenth release
 

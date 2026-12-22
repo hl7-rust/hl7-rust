@@ -4,7 +4,7 @@
 
 ## 4.1 The guarantee, for `Message`
 
-For any ER7 text `t` that `hl7_2::parse` accepts, any `Options` `o`, and
+For any ER7 text `t` that `hl7_core::v2::parse` accepts, any `Options` `o`, and
 any Serde data format `F` capable of representing arbitrary UTF-8 strings:
 
 ```text
@@ -12,12 +12,12 @@ Message::parse_with_options(t, &o)?  --serialize with F-->  bytes
 bytes  --deserialize with F-->  Message m'
 ```
 
-then `m'.to_er7()` equals whatever `hl7_2::parse_with_options(t, &o)?.to_er7()`
+then `m'.to_er7()` equals whatever `hl7_core::v2::parse_with_options(t, &o)?.to_er7()`
 would already produce — canonical input round-trips byte for byte, and
 non-canonical terminators are normalized once, at the first parse, exactly
-as in plain `hl7-2` — and `m'.version()` equals the original's
+as in plain `hl7-core` — and `m'.version()` equals the original's
 `version()`. This is `er7`'s own round-trip guarantee (its spec rule R16),
-carried through `hl7-2` and then through a Serde format, with the release
+carried through `hl7-core` and then through a Serde format, with the release
 added.
 
 When `o` names a caller's own dictionary, the equality of `version()` and
@@ -30,12 +30,12 @@ a dictionary (S3). Deserializing through `Message::seed(&o)` instead makes
 ## 4.2 What makes it possible
 
 Rule S3: the message travels as ER7 text, which `er7` writes and re-reads
-losslessly, plus the one piece of state `hl7-2` adds at parse time that
+losslessly, plus the one piece of state `hl7-core` adds at parse time that
 the text alone cannot reconstruct — the release it was read as, which
 `Options::version` may have forced away from MSH-12 and which
-`Version::nearest` may have resolved from a release `hl7-2` does not
-know. Everything else `hl7_2::Message` holds is derived from those two by
-`hl7_2::parse_with_options`, so re-running it is the round trip.
+`Version::nearest` may have resolved from a release `hl7-core` does not
+know. Everything else `hl7_core::v2::Message` holds is derived from those two by
+`hl7_core::v2::parse_with_options`, so re-running it is the round trip.
 
 ## 4.3 What does not round-trip, and why that is out of scope
 
@@ -52,7 +52,7 @@ to stay three different answers, because collapsing them is a
 patient-safety bug. Because the message travels as its ER7 text, that
 distinction survives trivially on the `Message` path. On the `Node` path
 it is carried explicitly: an absent field has no node, an empty one is not
-emitted either (`hl7-2`'s tree skips empty fields, its spec §4), and the
+emitted either (`hl7-core`'s tree skips empty fields, its spec §4), and the
 explicit null is a node with `"null": true` (S4). The integration test
 `the_explicit_null_is_visible_in_the_tree` pins this down.
 

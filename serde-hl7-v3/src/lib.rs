@@ -1,17 +1,17 @@
 //! # serde-hl7-v3
 //!
-//! Serde support for [`hl7_3`], the HL7® v3 foundation crate: wrap a parsed
-//! [`hl7_3::Message`] in [`Message`], a RIM class in [`Act`] or [`Entity`],
+//! Serde support for [`hl7_core::v3`], the HL7® v3 foundation crate: wrap a parsed
+//! [`hl7_core::v3::Message`] in [`Message`], a RIM class in [`Act`] or [`Entity`],
 //! a data type in [`Ii`] or [`Cd`], or a raw XML element in [`Element`],
 //! and it can flow through `serde_json`, `serde_yaml`, `bincode`, or any
 //! other Serde data format — for storing a decoded interaction in a
 //! document database, logging it as structured JSON, returning it from a
 //! web API, or testing against a literal.
 //!
-//! [`hl7_3`] has one runtime dependency, the XML reader it parses through,
+//! [`hl7_core::v3`] has one runtime dependency, the XML reader it parses through,
 //! and no Serde support of its own, deliberately: adding `serde` there
-//! would cost every user of `hl7-3` a dependency they may not want. This
-//! crate is the bridge instead — two dependencies, `serde` and `hl7-3`, and
+//! would cost every user of `hl7-core` a dependency they may not want. This
+//! crate is the bridge instead — two dependencies, `serde` and `hl7-core`, and
 //! nothing else. Every impl is written by hand against the low-level
 //! `Serializer`/`Deserializer`/`Visitor` traits, following the pattern
 //! [serde's own documentation](https://docs.rs/serde/latest/serde/) walks
@@ -21,7 +21,7 @@
 //!
 //! Most callers get this crate through the `serde-hl7` umbrella, which
 //! re-exports it as `serde_hl7::v3`, the same way `hl7` re-exports
-//! `hl7-3` as `hl7::v3`.
+//! `hl7-core` as `hl7::v3`.
 //!
 //! # Trademarks
 //!
@@ -60,30 +60,30 @@
 //!
 //! # The shape each type serializes as
 //!
-//! Every type is an object whose keys are the `hl7-3` field names in
+//! Every type is an object whose keys are the `hl7-core` field names in
 //! lowerCamelCase — which, for every field that corresponds to an HL7 v3
 //! XML attribute or element, is that attribute's or element's own name:
 //! `classCode`, `moodCode`, `codeSystem`, `effectiveTime`, `interactionId`.
 //! An `Option` field serializes as `null` when absent; a `Vec` field as an
 //! array, `[]` when empty.
 //!
-//! | `hl7-3` type | Wrapper | Keys |
+//! | `hl7-core` type | Wrapper | Keys |
 //! |---|---|---|
-//! | [`hl7_3::Message`] | [`Message`] | `id`, `creationTime`, `interactionId`, `sender`, `receiver`, `controlAct` |
-//! | [`hl7_3::ControlAct`] | [`ControlAct`] | `classCode`, `moodCode`, `code`, `domain` |
-//! | [`hl7_3::xml::Element`] | [`Element`] | `name`, `attributes` (an object), `text`, `children` |
-//! | [`hl7_3::Ii`] | [`Ii`] | `root`, `extension` |
-//! | [`hl7_3::Cd`] | [`Cd`] | `code`, `codeSystem`, `displayName` |
-//! | [`hl7_3::Ivl`] | [`Ivl`] | `value`, `low`, `high` |
-//! | [`hl7_3::Pq`] | [`Pq`] | `value`, `unit` |
-//! | [`hl7_3::Ed`] | [`Ed`] | `mediaType`, `representation`, `text` |
-//! | [`hl7_3::NullFlavor`] | [`NullFlavor`] | a bare string: the code, `"NI"`, `"UNK"`, … |
-//! | [`hl7_3::rim::Act`] | [`Act`] | `classCode`, `moodCode`, `id`, `code`, `statusCode`, `effectiveTime`, `text` |
-//! | [`hl7_3::rim::Entity`] | [`Entity`] | `classCode`, `determinerCode`, `id`, `code`, `name` |
-//! | [`hl7_3::rim::Role`] | [`Role`] | `classCode`, `id`, `code`, `statusCode`, `effectiveTime` |
-//! | [`hl7_3::rim::Participation`] | [`Participation`] | `typeCode`, `time`, `functionCode` |
-//! | [`hl7_3::rim::ActRelationship`] | [`ActRelationship`] | `typeCode`, `inversionInd` |
-//! | [`hl7_3::rim::RoleLink`] | [`RoleLink`] | `typeCode` |
+//! | [`hl7_core::v3::Message`] | [`Message`] | `id`, `creationTime`, `interactionId`, `sender`, `receiver`, `controlAct` |
+//! | [`hl7_core::v3::ControlAct`] | [`ControlAct`] | `classCode`, `moodCode`, `code`, `domain` |
+//! | [`hl7_core::v3::xml::Element`] | [`Element`] | `name`, `attributes` (an object), `text`, `children` |
+//! | [`hl7_core::v3::Ii`] | [`Ii`] | `root`, `extension` |
+//! | [`hl7_core::v3::Cd`] | [`Cd`] | `code`, `codeSystem`, `displayName` |
+//! | [`hl7_core::v3::Ivl`] | [`Ivl`] | `value`, `low`, `high` |
+//! | [`hl7_core::v3::Pq`] | [`Pq`] | `value`, `unit` |
+//! | [`hl7_core::v3::Ed`] | [`Ed`] | `mediaType`, `representation`, `text` |
+//! | [`hl7_core::v3::NullFlavor`] | [`NullFlavor`] | a bare string: the code, `"NI"`, `"UNK"`, … |
+//! | [`hl7_core::v3::rim::Act`] | [`Act`] | `classCode`, `moodCode`, `id`, `code`, `statusCode`, `effectiveTime`, `text` |
+//! | [`hl7_core::v3::rim::Entity`] | [`Entity`] | `classCode`, `determinerCode`, `id`, `code`, `name` |
+//! | [`hl7_core::v3::rim::Role`] | [`Role`] | `classCode`, `id`, `code`, `statusCode`, `effectiveTime` |
+//! | [`hl7_core::v3::rim::Participation`] | [`Participation`] | `typeCode`, `time`, `functionCode` |
+//! | [`hl7_core::v3::rim::ActRelationship`] | [`ActRelationship`] | `typeCode`, `inversionInd` |
+//! | [`hl7_core::v3::rim::RoleLink`] | [`RoleLink`] | `typeCode` |
 //!
 //! Deserializing any object ignores a key it does not recognize, by
 //! default. A caller who wants a typo in a hand-written JSON fixture
@@ -95,7 +95,7 @@
 //!
 //! A value through any Serde format and back is equal to the value that
 //! went in — every field of every type here is public, so nothing is lost
-//! in either direction. What this crate does not promise is XML: `hl7-3`
+//! in either direction. What this crate does not promise is XML: `hl7-core`
 //! reads a message into its three-level envelope and keeps the payload as
 //! a raw [`Element`], and it has no XML writer, so there is no
 //! "back to the original document" here to guarantee. The `Element` tree
@@ -103,10 +103,10 @@
 //!
 //! # What is deliberately not here
 //!
-//! This crate adds exactly one thing to [`hl7_3`]: Serde support for its
+//! This crate adds exactly one thing to [`hl7_core::v3`]: Serde support for its
 //! existing public types. It does not add a wire format (`serde_json` is a
 //! dev-dependency only), an XML writer, or Serde support for the
-//! struct-mode trait [`hl7_3::FromElement`] — a caller's own struct is
+//! struct-mode trait [`hl7_core::v3::FromElement`] — a caller's own struct is
 //! theirs to derive Serde for.
 //!
 //! # Documentation
@@ -139,7 +139,7 @@ pub use rim::{Act, ActRelationship, Entity, Participation, Role, RoleLink};
 pub use strict::Strict;
 pub use vocabulary::{Cd, Ed, Ii, Ivl, Pq};
 
-// Re-exported so a caller can name `hl7_3::Error`, `hl7_3::xml::Element`,
+// Re-exported so a caller can name `hl7_core::v3::Error`, `hl7_core::v3::xml::Element`,
 // and the rest without adding their own dependency, the same convenience
-// `hl7-3` itself extends for its XML reader.
-pub use hl7_3;
+// `hl7-core` itself extends for its XML reader.
+pub use hl7_core::v3;

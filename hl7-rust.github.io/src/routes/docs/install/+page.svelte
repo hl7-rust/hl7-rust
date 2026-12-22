@@ -21,12 +21,12 @@ cargo add hl7
 cargo add hl7 --features derive`;
 
   const direct = `# HL7 v2 only, no umbrella indirection
-cargo add hl7-2
-cargo add hl7-2 --features derive
+cargo add hl7-core
+cargo add hl7-core --features derive
 
 # HL7 v3 only
-cargo add hl7-3
-cargo add hl7-3 --features derive`;
+cargo add hl7-core
+cargo add hl7-core --features derive`;
 
   const serde = `# Serde support for both standards: serde_hl7::v2 and serde_hl7::v3
 cargo add serde-hl7
@@ -36,10 +36,10 @@ cargo add serde-hl7 --no-default-features --features v2
 cargo add serde-hl7-v2`;
 
   const manifest = `[dependencies]
-hl7 = { version = "0.6", features = ["derive"] }
+hl7 = { version = "0.7", features = ["derive"] }
 
 # Or, taking v2 directly:
-hl7-2 = { version = "0.7", features = ["derive"] }`;
+hl7-core = { version = "0.1", features = ["derive"] }`;
 
   const mllp = `# Everything: framing, streaming, transport, acknowledgement
 cargo add hl7-2-mllp
@@ -62,7 +62,7 @@ cd hl7-rust
 
 cargo build            # every workspace member
 cargo test             # every workspace member's tests
-cargo build -p hl7-2   # just one
+cargo build -p hl7-core   # just one
 
 # Check against the minimum supported Rust version
 cargo +1.98 check --workspace --all-targets`;
@@ -105,8 +105,8 @@ fn main() -> Result<(), v2::Error> {
   <h2 id="library">As a library</h2>
   <p>
     Most users want the umbrella crate. It is a thin re-export — <code>hl7::v2</code> is the
-    <a href="/crates/hl7-2/"><code>hl7-2</code></a> crate and <code>hl7::v3</code> is
-    <a href="/crates/hl7-3/"><code>hl7-3</code></a> — with room left for
+    <a href="/crates/hl7-core/"><code>hl7-core</code></a> crate and <code>hl7::v3</code> is
+    <a href="/crates/hl7-core/"><code>hl7-core</code></a> — with room left for
     <code>hl7::fhir</code>. Nothing lives at its root, because a “message”, a “segment”, and a
     “code” mean different things in each standard.
   </p>
@@ -150,7 +150,7 @@ fn main() -> Result<(), v2::Error> {
   </div>
   <p>
     The derive macros live in their own crates precisely so that the default build of
-    <code>hl7-2</code> keeps exactly one dependency: <code>proc-macro2</code>, <code>quote</code>,
+    <code>hl7-core</code> keeps exactly one dependency: <code>proc-macro2</code>, <code>quote</code>,
     and <code>syn</code> are compiled only for callers who ask for the macros.
   </p>
   <CodeSample language="sh" caption="MLLP, whose feature set is the most interesting" code={mllp} />
@@ -173,7 +173,7 @@ fn main() -> Result<(), v2::Error> {
   <CodeSample language="sh" code={cli} />
   <p>
     The libraries have no command line of their own, so adding one to a project never compiles an
-    argument parser. Before <code>hl7-cli</code>, <code>cargo install hl7-2</code> installed
+    argument parser. Before <code>hl7-cli</code>, <code>cargo install hl7-core</code> installed
     <code>hl7-v2</code>, which is now <code>hl7 v2</code>; each converter's binary is now an
     <code>hl7 convert</code> subcommand. Full flag reference: <a href="/docs/cli/">Command line</a>.
   </p>
@@ -203,7 +203,7 @@ fn main() -> Result<(), v2::Error> {
   <p>
     One crate in the dependency map is not in this workspace:
     <a href="https://crates.io/crates/er7"><code>er7</code></a>, the ER7 encoding layer, which is
-    its own repository and its own crate. You rarely add it directly — <code>hl7-2</code> and the
+    its own repository and its own crate. You rarely add it directly — <code>hl7-core</code> and the
     conversion crates re-export what you need.
   </p>
 

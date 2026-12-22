@@ -6,20 +6,20 @@
 
 Every wrapper type in this crate implements:
 
-- `Deref<Target = hl7_3::X>` and `DerefMut`, so `hl7_3::X`'s own fields
+- `Deref<Target = hl7_core::v3::X>` and `DerefMut`, so `hl7_core::v3::X`'s own fields
   and methods are reachable directly — `message.interaction_id`,
   `element.attribute("root")`, `act.id.push(...)` — without unwrapping
   `.0` first. `NullFlavor` is `Deref` only: it is an enum with nothing to
   mutate in place.
-- `From<hl7_3::X> for X` and `From<X> for hl7_3::X`, so converting either
+- `From<hl7_core::v3::X> for X` and `From<X> for hl7_core::v3::X`, so converting either
   direction is `.into()` at the call site.
-- `Default`, for every struct wrapper, because every wrapped `hl7-3` struct
+- `Default`, for every struct wrapper, because every wrapped `hl7-core` struct
   has it — so a test fixture or a hand-built value starts from
   `Act::default()`.
 - `Display` for `NullFlavor`, as its code.
 
 `Message` additionally offers `parse`, a thin wrapper over
-`hl7_3::message::parse`, so the crate's flagship path needs only this
+`hl7_core::v3::message::parse`, so the crate's flagship path needs only this
 crate's own type.
 
 ## 6.2 Why these are not part of the wire contract
@@ -32,9 +32,9 @@ separately from S10.
 
 ## 6.3 Why the orphan rule forces the wrapper pattern
 
-`hl7_3::Message` is defined in `hl7-3`; `serde::Serialize` in `serde`.
+`hl7_core::v3::Message` is defined in `hl7-core`; `serde::Serialize` in `serde`.
 Neither is local to this crate, so Rust's orphan rule forbids
-`impl Serialize for hl7_3::Message` here. The newtype is what makes the
+`impl Serialize for hl7_core::v3::Message` here. The newtype is what makes the
 `impl` legal.
 
 ## 6.4 Nested values are cloned into wrappers on serialize

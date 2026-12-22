@@ -68,7 +68,7 @@ once for all workspace libraries.
 ## 7.5 Golden-fixture style
 
 Where a test needs a literal document, prefer the shortest XML that
-exercises the behaviour under test. `hl7-3` ships no sample files;
+exercises the behaviour under test. `hl7-core` ships no sample files;
 `tests/main.rs` carries one realistic interaction of its own. Never
 a real patient record: the workspace's `spec/phi/index.md` applies to test
 fixtures too.

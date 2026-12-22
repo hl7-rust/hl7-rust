@@ -31,7 +31,7 @@ Every struct wrapper is an object. Keys are listed in serialization order;
 
 ## 2.2 Rules
 
-- **S3**: keys are the `hl7-3` field names converted to lowerCamelCase:
+- **S3**: keys are the `hl7-core` field names converted to lowerCamelCase:
   `class_code` → `classCode`, `interaction_id` → `interactionId`,
   `control_act` → `controlAct`. For every field that corresponds to an
   HL7® v3 XML attribute or element, this is that attribute's or element's
@@ -44,25 +44,25 @@ Every struct wrapper is an object. Keys are listed in serialization order;
 - **S4**: on deserialize, an `Option` key may be absent or `null` and
   reads `None`; a `Vec` key may be absent and reads empty; `Element`'s
   `attributes` and `text` may be absent and read empty. This mirrors
-  `hl7-3`'s own reading rule (its spec §5.2, "nothing here fails on a
+  `hl7-core`'s own reading rule (its spec §5.2, "nothing here fails on a
   missing wrapper"): a hand-written fixture states what it has, and the
   rest is absent.
 
-- **S5**: the fields `hl7-3` types as plain `String` — the codes that say
+- **S5**: the fields `hl7-core` types as plain `String` — the codes that say
   *what kind of thing this is* (`classCode`, `moodCode`, `typeCode`), the
   identifier's `root`, the coded value's `code`, and an element's `name`
   — are required. An act with no class code or an identifier with no root
-  is not a value `hl7-3` would produce, so it is not one this crate reads.
+  is not a value `hl7-core` would produce, so it is not one this crate reads.
 
-- **S6**: `NullFlavor` serializes through `hl7_3::NullFlavor::as_code` and
-  deserializes through `hl7_3::NullFlavor::parse`, which maps the seven
+- **S6**: `NullFlavor` serializes through `hl7_core::v3::NullFlavor::as_code` and
+  deserializes through `hl7_core::v3::NullFlavor::parse`, which maps the seven
   named codes to their variants and anything else to
   `Unrecognized(code)`. Deserialization therefore never fails on a
-  string: an unknown code is data, as it is when `hl7-3` reads it off an
+  string: an unknown code is data, as it is when `hl7-core` reads it off an
   attribute (its spec §3.6).
 
 - **S7**: `Element` serializes its four public fields. `attributes` is an
-  object because `hl7-3` holds it as a `BTreeMap`, so it is already in
+  object because `hl7-core` holds it as a `BTreeMap`, so it is already in
   name order and already the shape JSON readers expect for a map;
   `children` recurses. An element's `text` and `children` are both
   present because some documents use both (`hl7-2-xml-lite-helper`'s

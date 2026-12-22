@@ -10,22 +10,22 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::{Strict, Version};
 
-/// A Serde-enabled [`hl7_2::Message`] — the crate's main entry point.
+/// A Serde-enabled [`hl7_core::v2::Message`] — the crate's main entry point.
 ///
 /// Serializes as an object with two fields: `"version"`, the release the
-/// message was read as ([`hl7_2::Message::version`], through
+/// message was read as ([`hl7_core::v2::Message::version`], through
 /// [`Version`]), and `"er7"`, the message as ER7 text
-/// ([`hl7_2::Message::to_er7`]). Deserializing parses that text again,
-/// through [`hl7_2::parse_with_options`] with the version pinned, so the
+/// ([`hl7_core::v2::Message::to_er7`]). Deserializing parses that text again,
+/// through [`hl7_core::v2::parse_with_options`] with the version pinned, so the
 /// value that comes back carries a resolved dictionary exactly as a freshly
 /// parsed message would — the dictionary itself is never on the wire.
 ///
 /// # Why text, not a tree
 ///
-/// `hl7-2` is the dictionary layer over the `er7` encoding layer, and the
+/// `hl7-core` is the dictionary layer over the `er7` encoding layer, and the
 /// encoding layer's tree already has a Serde crate of its own: `serde-er7`,
-/// which wraps the [`hl7_2::er7`] types reachable from
-/// [`hl7_2::Message::raw`]. Repeating that tree here would be a second
+/// which wraps the [`hl7_core::v2::er7`] types reachable from
+/// [`hl7_core::v2::Message::raw`]. Repeating that tree here would be a second
 /// wire shape for the same bytes. The ER7 text is the one form every HL7
 /// v2 system already agrees on, it round-trips exactly, and the
 /// dictionary-aware view this crate adds lives in [`crate::Node`] instead.
@@ -33,11 +33,11 @@ use crate::{Strict, Version};
 /// # What round-trips
 ///
 /// `Message::parse(text)?` through any Serde format and back reproduces
-/// the same ER7 `hl7_2::parse(text)?.to_er7()` would, and the same
-/// [`hl7_2::Message::version`]. A message read through a caller's own
-/// dictionary (`hl7-2`'s schema mode) comes back through the bundled
+/// the same ER7 `hl7_core::v2::parse(text)?.to_er7()` would, and the same
+/// [`hl7_core::v2::Message::version`]. A message read through a caller's own
+/// dictionary (`hl7-core`'s schema mode) comes back through the bundled
 /// dictionary for its release unless it is deserialized with
-/// [`Message::seed`], which carries the [`hl7_2::Options`] to use.
+/// [`Message::seed`], which carries the [`hl7_core::v2::Options`] to use.
 ///
 /// Example:
 ///
@@ -60,33 +60,33 @@ use crate::{Strict, Version};
 /// # }
 /// ```
 #[derive(Debug, Clone)]
-pub struct Message(pub hl7_2::Message);
+pub struct Message(pub hl7_core::v2::Message);
 
 impl Message {
     /// Parse ER7 text directly into a Serde-enabled [`Message`], reading the
-    /// release from MSH-12 — a thin wrapper over [`hl7_2::parse`].
+    /// release from MSH-12 — a thin wrapper over [`hl7_core::v2::parse`].
     ///
     /// # Errors
     ///
-    /// Returns [`hl7_2::Error`] exactly as [`hl7_2::parse`] does: the input
+    /// Returns [`hl7_core::v2::Error`] exactly as [`hl7_core::v2::parse`] does: the input
     /// has no usable MSH header. Nothing is added here.
-    pub fn parse(text: &str) -> Result<Message, hl7_2::Error> {
-        hl7_2::parse(text).map(Message)
+    pub fn parse(text: &str) -> Result<Message, hl7_core::v2::Error> {
+        hl7_core::v2::parse(text).map(Message)
     }
 
     /// Parse ER7 text under `options` — a thin wrapper over
-    /// [`hl7_2::parse_with_options`], for a forced release, a caller's own
+    /// [`hl7_core::v2::parse_with_options`], for a forced release, a caller's own
     /// dictionary, or strict validation.
     ///
     /// # Errors
     ///
-    /// Returns [`hl7_2::Error`] exactly as [`hl7_2::parse_with_options`]
+    /// Returns [`hl7_core::v2::Error`] exactly as [`hl7_core::v2::parse_with_options`]
     /// does.
     pub fn parse_with_options(
         text: &str,
-        options: &hl7_2::Options,
-    ) -> Result<Message, hl7_2::Error> {
-        hl7_2::parse_with_options(text, options).map(Message)
+        options: &hl7_core::v2::Options,
+    ) -> Result<Message, hl7_core::v2::Error> {
+        hl7_core::v2::parse_with_options(text, options).map(Message)
     }
 
     /// A [`DeserializeSeed`] that reads a [`Message`] under `options`,
@@ -96,9 +96,9 @@ impl Message {
     /// The plain `Deserialize` impl has no way to be handed options, so it
     /// reads every message through the bundled dictionary for the release
     /// on the wire. This seed is the way to say otherwise. An
-    /// [`hl7_2::Options::version`] set here wins over the `"version"` key
+    /// [`hl7_core::v2::Options::version`] set here wins over the `"version"` key
     /// on the wire, matching what that option means for
-    /// [`hl7_2::parse_with_options`]; left `None`, the wire's version is
+    /// [`hl7_core::v2::parse_with_options`]; left `None`, the wire's version is
     /// used.
     ///
     /// Example:
@@ -109,11 +109,11 @@ impl Message {
     /// use serde::de::DeserializeSeed;
     /// use serde_hl7_v2::Message;
     ///
-    /// let dictionary = hl7_2::Dictionary::from_json(
+    /// let dictionary = hl7_core::v2::Dictionary::from_json(
     ///     r#"{"inherits": "2.5", "segments": {"ZPD": ["ST", "XPN"]}}"#,
     ///     "acme",
     /// )?;
-    /// let options = hl7_2::Options::new().with_dictionary(Arc::new(dictionary));
+    /// let options = hl7_core::v2::Options::new().with_dictionary(Arc::new(dictionary));
     ///
     /// let json = r#"{"version":"2.5","er7":"MSH|^~\\&|ACME||||1||ADT^A01|1|P|2.5\rZPD|7|SMITH^JOHN"}"#;
     /// let mut deserializer = serde_json::Deserializer::from_str(json);
@@ -125,7 +125,7 @@ impl Message {
     /// # }
     /// ```
     #[must_use]
-    pub fn seed(options: &hl7_2::Options) -> MessageSeed<'_> {
+    pub fn seed(options: &hl7_core::v2::Options) -> MessageSeed<'_> {
         MessageSeed {
             options,
             strict: false,
@@ -133,34 +133,34 @@ impl Message {
     }
 }
 
-impl From<hl7_2::Message> for Message {
-    fn from(inner: hl7_2::Message) -> Message {
+impl From<hl7_core::v2::Message> for Message {
+    fn from(inner: hl7_core::v2::Message) -> Message {
         Message(inner)
     }
 }
 
-impl From<Message> for hl7_2::Message {
-    fn from(outer: Message) -> hl7_2::Message {
+impl From<Message> for hl7_core::v2::Message {
+    fn from(outer: Message) -> hl7_core::v2::Message {
         outer.0
     }
 }
 
 impl Deref for Message {
-    type Target = hl7_2::Message;
+    type Target = hl7_core::v2::Message;
 
-    fn deref(&self) -> &hl7_2::Message {
+    fn deref(&self) -> &hl7_core::v2::Message {
         &self.0
     }
 }
 
 impl DerefMut for Message {
-    fn deref_mut(&mut self) -> &mut hl7_2::Message {
+    fn deref_mut(&mut self) -> &mut hl7_core::v2::Message {
         &mut self.0
     }
 }
 
 impl fmt::Display for Message {
-    /// The message as ER7; see [`hl7_2::Message::to_er7`].
+    /// The message as ER7; see [`hl7_core::v2::Message::to_er7`].
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.0.to_er7())
     }
@@ -180,12 +180,12 @@ impl Serialize for Message {
 
 const FIELDS: &[&str] = &["version", "er7"];
 
-/// Deserializes a [`Message`] under a caller's [`hl7_2::Options`]; see
+/// Deserializes a [`Message`] under a caller's [`hl7_core::v2::Options`]; see
 /// [`Message::seed`]. Implements [`DeserializeSeed`], so it is used through
 /// `seed.deserialize(deserializer)` rather than a format's `from_str`.
 #[derive(Debug, Clone, Copy)]
 pub struct MessageSeed<'a> {
-    options: &'a hl7_2::Options,
+    options: &'a hl7_core::v2::Options,
     strict: bool,
 }
 
@@ -225,7 +225,7 @@ impl<'de> DeserializeSeed<'de> for MessageSeed<'_> {
 /// under; absent, the re-parse runs under default options with the wire's
 /// version pinned.
 struct MessageVisitor<'a> {
-    options: Option<&'a hl7_2::Options>,
+    options: Option<&'a hl7_core::v2::Options>,
     strict: bool,
 }
 
@@ -288,7 +288,7 @@ impl MessageVisitor<'_> {
         if options.version.is_none() {
             options.version = version.map(|v| v.0);
         }
-        hl7_2::parse_with_options(er7, &options)
+        hl7_core::v2::parse_with_options(er7, &options)
             .map(Message)
             .map_err(|error| de::Error::custom(without_message_text(&error)))
     }
@@ -296,18 +296,18 @@ impl MessageVisitor<'_> {
 
 /// A parse error as text that quotes nothing from the message. Serde's error
 /// is a string, so a caller could not redact it afterwards.
-fn without_message_text(error: &hl7_2::Error) -> String {
+fn without_message_text(error: &hl7_core::v2::Error) -> String {
     match error {
-        hl7_2::Error::Empty | hl7_2::Error::MissingMsh | hl7_2::Error::MissingVersion => {
-            error.to_string()
-        }
-        hl7_2::Error::BadVersion(_) => {
+        hl7_core::v2::Error::Empty
+        | hl7_core::v2::Error::MissingMsh
+        | hl7_core::v2::Error::MissingVersion => error.to_string(),
+        hl7_core::v2::Error::BadVersion(_) => {
             "MSH-12 (version ID) is not a readable HL7 v2 release (value withheld)".to_string()
         }
-        hl7_2::Error::Invalid(diagnostics) => {
+        hl7_core::v2::Error::Invalid(diagnostics) => {
             let lines: Vec<String> = diagnostics
                 .iter()
-                .map(hl7_2::Diagnostic::redacted)
+                .map(hl7_core::v2::Diagnostic::redacted)
                 .collect();
             format!("message failed validation:\n  {}", lines.join("\n  "))
         }
@@ -385,20 +385,20 @@ mod tests {
     fn a_forced_version_survives_the_round_trip() {
         // The wire carries the release the message was *read as*, not what
         // MSH-12 says, so a forced read comes back the same way.
-        let options = hl7_2::Options::new().with_version(hl7_2::Version::V2_3_1);
+        let options = hl7_core::v2::Options::new().with_version(hl7_core::v2::Version::V2_3_1);
         let message = Message::parse_with_options(ADT, &options).unwrap();
-        assert_eq!(message.version(), hl7_2::Version::V2_3_1);
+        assert_eq!(message.version(), hl7_core::v2::Version::V2_3_1);
         let json = serde_json::to_string(&message).unwrap();
         assert!(json.contains(r#""version":"2.3.1""#));
         let back: Message = serde_json::from_str(&json).unwrap();
-        assert_eq!(back.version(), hl7_2::Version::V2_3_1);
+        assert_eq!(back.version(), hl7_core::v2::Version::V2_3_1);
     }
 
     #[test]
     fn version_is_optional_and_falls_back_to_msh_12() {
         let json = format!(r#"{{"er7":{}}}"#, serde_json::to_string(ADT).unwrap());
         let back: Message = serde_json::from_str(&json).unwrap();
-        assert_eq!(back.version(), hl7_2::Version::V2_5);
+        assert_eq!(back.version(), hl7_core::v2::Version::V2_5);
     }
 
     #[test]
@@ -410,7 +410,7 @@ mod tests {
     #[test]
     fn rejects_er7_without_a_header_as_a_deserialize_error() {
         let err = serde_json::from_str::<Message>(r#"{"er7":"PID|1"}"#).unwrap_err();
-        // hl7_2's own error text, surfaced through the format's error type.
+        // hl7_core::v2's own error text, surfaced through the format's error type.
         assert_ne!(err.to_string(), "");
     }
 
@@ -463,12 +463,12 @@ mod tests {
     #[test]
     fn seed_reads_through_the_callers_dictionary() {
         use std::sync::Arc;
-        let dictionary = hl7_2::Dictionary::from_json(
+        let dictionary = hl7_core::v2::Dictionary::from_json(
             r#"{"inherits": "2.5", "segments": {"ZPD": ["ST", "XPN"]}}"#,
             "acme",
         )
         .unwrap();
-        let options = hl7_2::Options::new().with_dictionary(Arc::new(dictionary));
+        let options = hl7_core::v2::Options::new().with_dictionary(Arc::new(dictionary));
         let json =
             r#"{"version":"2.5","er7":"MSH|^~\\&|ACME||||1||ADT^A01|1|P|2.5\rZPD|7|SMITH^JOHN"}"#;
 
@@ -487,18 +487,18 @@ mod tests {
 
     #[test]
     fn seed_version_option_wins_over_the_wire() {
-        let options = hl7_2::Options::new().with_version(hl7_2::Version::V2_3);
+        let options = hl7_core::v2::Options::new().with_version(hl7_core::v2::Version::V2_3);
         let json = r#"{"version":"2.5","er7":"MSH|^~\\&|LAB|||||||||2.5"}"#;
         let mut deserializer = serde_json::Deserializer::from_str(json);
         let message = Message::seed(&options)
             .deserialize(&mut deserializer)
             .unwrap();
-        assert_eq!(message.version(), hl7_2::Version::V2_3);
+        assert_eq!(message.version(), hl7_core::v2::Version::V2_3);
     }
 
     #[test]
     fn seed_can_be_strict() {
-        let options = hl7_2::Options::new();
+        let options = hl7_core::v2::Options::new();
         let json = r#"{"er7":"MSH|^~\\&|LAB|||||||||2.5","extra":1}"#;
         let mut deserializer = serde_json::Deserializer::from_str(json);
         let err = Message::seed(&options)
@@ -517,10 +517,10 @@ mod tests {
 
     #[test]
     fn conversions_mutation_and_shape_expectation_are_public() {
-        let inner = hl7_2::parse(ADT).unwrap();
+        let inner = hl7_core::v2::parse(ADT).unwrap();
         let mut outer = Message::from(inner);
         outer.set("PID-5.2", "JANE").unwrap();
-        let inner: hl7_2::Message = outer.into();
+        let inner: hl7_core::v2::Message = outer.into();
         assert_eq!(inner.get("PID-5.2").unwrap().as_deref(), Some("JANE"));
 
         let error = serde_json::from_str::<Message>("[]").unwrap_err();
@@ -549,11 +549,11 @@ mod error_text_tests {
     use super::*;
 
     fn failure(er7: &str, strict: bool) -> String {
-        let options = hl7_2::Options {
+        let options = hl7_core::v2::Options {
             strict,
             ..Default::default()
         };
-        let error = hl7_2::parse_with_options(er7, &options).unwrap_err();
+        let error = hl7_core::v2::parse_with_options(er7, &options).unwrap_err();
         without_message_text(&error)
     }
 

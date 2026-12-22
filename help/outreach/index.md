@@ -82,7 +82,7 @@ announcement in their space.
 
 Assets that exist today:
 
-- Nineteen published crates on crates.io, plus `er7` outside the workspace.
+- Eighteen published crates on crates.io, plus `er7` outside the workspace.
 - A CLI (`hl7`, with `hl7 v2`, `hl7 fake`, and `hl7 convert`), which is the single easiest thing for a non-Rust
   integration engineer to try — no toolchain, no dependencies, pipe a
   message in.
@@ -99,7 +99,7 @@ Six assets this document originally listed as missing were built on
 |---|---|---|
 | A news route | `/news/`, with a first post | Everyone — somewhere to publish that is not someone else's platform |
 | A comparison page | `/docs/comparison/` | Integration engineers, evaluators |
-| Benchmarks with a method | `spec/benchmark/index.md`, `hl7-2/benches/parse.rs`, `/docs/benchmarks/` | Rust readers, and anyone skeptical of a performance claim |
+| Benchmarks with a method | `spec/benchmark/index.md`, `hl7-core/benches/parse.rs`, `/docs/benchmarks/` | Rust readers, and anyone skeptical of a performance claim |
 | A PHI position | `spec/phi/index.md`, `/docs/patient-data/` | Anyone in a regulated environment |
 | `CONTRIBUTING.md` | Workspace root | Would-be contributors, work group co-chairs |
 | A conformance statement | `spec/conformance/index.md`, `/docs/conformance/` | HL7 people, who ask this immediately and are unimpressed by hand-waving |
@@ -165,7 +165,7 @@ repository.
 **r/rust.** Tolerant of project posts that read as engineering write-ups
 and hostile to posts that read as advertising. The post that works is
 "what I learned implementing the HL7 v2 dictionary from the official XSDs"
-with the crate as the footnote — not "announcing hl7-2".
+with the crate as the footnote — not "announcing hl7-core".
 
 **users.rust-lang.org**, in the *Show and tell* category. Low traffic, high
 signal, permanent.
@@ -408,8 +408,8 @@ explicit written permission. The
 is similarly explicit that product names and domain URLs go past fair use
 and need a product-use license.
 
-This project is `hl7-rust`, publishing crates named `hl7`, `hl7-2`, and
-`hl7-3`, from `hl7-rust.github.io`. That is the mark in the organization
+This project is `hl7-rust`, publishing crates named `hl7`, `hl7-core`, and
+`hl7-core`, from `hl7-rust.github.io`. That is the mark in the organization
 name, in the package names, and in the domain. Whether that is permitted as
 descriptive use, needs a license, or needs a rename is a question for HL7
 rather than one to guess at — and the plain reading of the published
@@ -521,8 +521,8 @@ crates.io figures for 2026-08-25, so later movement is attributable:
 |---|---|---|---|---|
 | `hl7` | 0.1.1 | 2019-05-09 | 3,799 | 51 |
 | `er7` | 0.1.2 | 2026-08-15 | 160 | 160 |
-| `hl7-2` | 0.2.3 | 2026-08-19 | 99 | 99 |
-| `hl7-3` | 0.1.3 | 2026-08-19 | 72 | 72 |
+| `hl7-core` | 0.2.3 | 2026-08-19 | 99 | 99 |
+| `hl7-core` | 0.1.3 | 2026-08-19 | 72 | 72 |
 
 Worth tracking, in rough order of how much they mean:
 

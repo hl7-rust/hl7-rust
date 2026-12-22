@@ -45,12 +45,12 @@ ok`;
   const loading = `use std::sync::Arc;
 
 let text = std::fs::read_to_string("acme.json")?;
-let dictionary = hl7_2::Dictionary::from_json(&text, "acme")?;
-let options = hl7_2::Options::new().with_dictionary(Arc::new(dictionary));
+let dictionary = hl7_core::v2::Dictionary::from_json(&text, "acme")?;
+let options = hl7_core::v2::Options::new().with_dictionary(Arc::new(dictionary));
 
-let message = hl7_2::parse_with_options(&message_text, &options)?;`;
+let message = hl7_core::v2::parse_with_options(&message_text, &options)?;`;
 
-  const structs = `use hl7_2::{FromHl7, Raw};
+  const structs = `use hl7_core::v2::{FromHl7, Raw};
 
 #[derive(FromHl7)]
 struct AcmeAdmission {
@@ -60,7 +60,7 @@ struct AcmeAdmission {
     #[hl7(raw)]        raw: Raw,
 }
 
-let admission: AcmeAdmission = hl7_2::parse(text)?.decode()?;`;
+let admission: AcmeAdmission = hl7_core::v2::parse(text)?.decode()?;`;
 
   const escape = `// A field nobody warned you about arrived. You are back at stage 1,
 // on the same object, with no re-parse and no rewrite.

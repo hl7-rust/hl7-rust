@@ -668,8 +668,10 @@ Per `spec/post-quantum-cryptography/`.
       their message, a `saturating_add`, both crates missing from mutation
       testing (now 0 missed), and `bin/test-ci-local` under a Cargo wrapper.
       Coverage 12,992/12,992.
-- [ ] **Release** (maintainer): `hl7-fake` 0.1.0 is a new crate, and
-      `hl7-cli` needs 0.2.0 and depends on it.
+- [x] **`hl7-2`/`hl7-3` moved into `hl7-core`; `hl7` includes every library
+      by feature** (maintainer's direction, 2026-12-22).
+- [ ] **Twentieth release** (maintainer directed, 2026-12-22): publish to
+      crates.io and the website.
 - Next evidence needed for the audit follow-ups above includes instrumented
   CI runs, licensed v2.5 schemas from the maintainer, and an idle benchmark
   host. The [mutation record](spec/mutation-testing/index.md) distinguishes

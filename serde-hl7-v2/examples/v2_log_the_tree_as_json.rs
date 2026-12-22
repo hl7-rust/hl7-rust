@@ -14,7 +14,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 OBR|1||LAB0042|2093-3^Cholesterol^LN\r\
                 OBX|1|NM|2093-3^Cholesterol^LN||one eight seven|mg/dL|<200|N|||F";
 
-    let message = hl7_2::parse(text)?;
+    let message = hl7_core::v2::parse(text)?;
 
     // The tree: every node an object with name, path, kind, text, null,
     // and children. `Node` deserializes back to a detached tree snapshot,

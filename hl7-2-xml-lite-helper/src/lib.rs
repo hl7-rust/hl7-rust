@@ -1,9 +1,9 @@
-//! The small, dependency-free XML reader the `hl7-2` crates share.
+//! The small, dependency-free XML reader the `hl7-core` crates share.
 //!
 //! The name says what it is for. Nothing here is HL7®-specific, but the
 //! crate is scoped to serve its five callers in this family —
 //! `hl7-2-soap`, `hl7-2-from-xml-into-er7`,
-//! `hl7-2-from-xsd-into-json-dictionary`, `hl7-3`, and `hl7-3-soap` — and
+//! `hl7-2-from-xsd-into-json-dictionary`, `hl7-core`, and `hl7-3-soap` — and
 //! every trade-off below is chosen for the documents those read.
 //!
 //! It is not a general-purpose parser and does not try to be. It reads the

@@ -1,8 +1,8 @@
 //! Compare v2.5 field types with an independent schema directory (spec §7.1).
 #![forbid(unsafe_code)]
 
-use hl7_2::{Dictionary, Version};
 use hl7_2_from_xsd_into_json_dictionary::{Options, convert_directory};
+use hl7_core::v2::{Dictionary, Version};
 use std::collections::BTreeSet;
 use std::error::Error;
 use std::path::Path;

@@ -158,7 +158,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
   <p>
     <code>hl7</code> is the umbrella crate; <code>hl7::v2</code> is where everything in this
     tutorial lives. See <a href="/docs/install/">Install</a> if you would rather depend on
-    <code>hl7-2</code> directly.
+    <code>hl7-core</code> directly.
   </p>
 
   <h2 id="step-2">2. Parse it</h2>

@@ -38,7 +38,7 @@ hl7 convert er7-to-json message.hl7`;
 
   <h2 id="subcommands">Subcommands</h2>
   <ul>
-    <li><code>hl7 v2</code> — tree, query, check, and edit, through <a href="/crates/hl7-2/"><code>hl7-2</code></a>.</li>
+    <li><code>hl7 v2</code> — tree, query, check, and edit, through <a href="/crates/hl7-core/"><code>hl7-core</code></a>.</li>
     <li><code>hl7 fake</code> — synthetic test messages, through <a href="/crates/hl7-fake/"><code>hl7-fake</code></a>.</li>
     <li>
       <code>hl7 convert er7-to-json</code>, <code>er7-to-xml</code>, <code>json-to-er7</code>,

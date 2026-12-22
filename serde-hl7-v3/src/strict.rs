@@ -95,7 +95,7 @@ mod tests {
     use crate::Ii;
 
     fn ii() -> Ii {
-        Ii(hl7_3::Ii {
+        Ii(hl7_core::v3::Ii {
             root: "1".into(),
             extension: None,
         })

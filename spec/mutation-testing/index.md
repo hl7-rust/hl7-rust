@@ -32,7 +32,7 @@ pins down.
    ([`spec/test-coverage/index.md`](../test-coverage/index.md)).
 3. **A weekly check, not a pull-request gate.** A full run takes about half
    an hour, so `.github/workflows/mutation.yml` runs it weekly and on demand
-   across two shards (`hl7-2` and the other 16 crates) and aggregates all 17
+   across two shards (`hl7-core` and the other 15 crates) and aggregates all 17
    reports once, failing if more mutants survive than are accepted below
    (`ACCEPTED_MISSED`, now 10) or more than 20 time out
    (`ACCEPTED_TIMEOUTS`). The score is recorded here, with
@@ -80,13 +80,13 @@ with 1,322 caught, **99.4%**.
 
 **2026-12-05** (all features, `rustc 1.100.1`, uncommitted audit fixes on
 `ee0d789`), updated **2026-12-07** after rerunning the four crates changed by
-the 2026-12-07 audit fixes and `hl7_2::Dictionary` consolidation
-(`hl7-2`, `hl7-2-from-er7-into-json`, `hl7-3`, `hl7-3-soap`; `hl7-2` dropped
-from 8 missed to 7 after eliminating the redundant CLI guard in `hl7-2/src/main.rs`).
+the 2026-12-07 audit fixes and `hl7_core::v2::Dictionary` consolidation
+(`hl7-core`, `hl7-2-from-er7-into-json`, `hl7-core`, `hl7-3-soap`; `hl7-core` dropped
+from 8 missed to 7 after eliminating the redundant CLI guard in `hl7-core/src/v2/main.rs`).
 
 | Crate | Caught | Missed | Timeout | Unviable | Score |
 |---|---:|---:|---:|---:|---:|
-| `hl7-2` | 496 | 7 | 6 | 79 | 98.6% |
+| `hl7-core` | 496 | 7 | 6 | 79 | 98.6% |
 | `hl7-2-from-er7-into-json` | 92 | 0 | 0 | 17 | 100.0% |
 | `hl7-2-from-xsd-into-json-dictionary` | 133 | 0 | 0 | 3 | 100.0% |
 | `hl7-2-from-json-into-er7` | 120 | 0 | 1 | 15 | 100.0% |
@@ -96,7 +96,7 @@ from 8 missed to 7 after eliminating the redundant CLI guard in `hl7-2/src/main.
 | `hl7-2-soap` | 86 | 0 | 0 | 11 | 100.0% |
 | `hl7-3-soap` | 97 | 0 | 0 | 12 | 100.0% |
 | `hl7-2-from-xml-into-er7` | 60 | 0 | 0 | 8 | 100.0% |
-| `hl7-3` | 55 | 0 | 0 | 6 | 100.0% |
+| `hl7-core` | 55 | 0 | 0 | 6 | 100.0% |
 | `serde-hl7-v2` | 41 | 0 | 0 | 61 | 100.0% |
 | `serde-hl7-v3` | 11 | 0 | 0 | 26 | 100.0% |
 | `hl7-2-derive` | 6 | 0 | 0 | 21 | 100.0% |
@@ -128,7 +128,7 @@ three differed, in order of caught / missed / timed out / unviable.
 
 | Crate | Serial | Sharded |
 |---|---|---|
-| `hl7-2` | 496 / 8 / 6 / 77 | 496 / 7 / 6 / 79 |
+| `hl7-core` | 496 / 8 / 6 / 77 | 496 / 7 / 6 / 79 |
 | `hl7-2-from-er7-into-json` | 212 / 0 / 1 / 18 | 92 / 0 / 0 / 17 |
 | `hl7-3-soap` | 90 / 0 / 0 / 11 | 97 / 0 / 0 / 12 |
 
@@ -141,21 +141,21 @@ These survive because no input can tell them from the original, or because
 only the other feature configuration can. Each is accepted by name here
 rather than silenced in the code (rule 4).
 
-- `hl7-2/src/validate.rs:404`, `:414` and `:448` — `||` for `&&` in the
+- `hl7-core/src/v2/validate.rs:404`, `:414` and `:448` — `||` for `&&` in the
   guards that skip an empty or explicitly null repetition, component or
   subcomponent. Checking a null value as text yields the empty string, which
   every data type accepts, so the guard only saves work.
-- `hl7-2/src/validate.rs:293` — `<` for `<=` in `structure`. When a message has
+- `hl7-core/src/v2/validate.rs:293` — `<` for `<=` in `structure`. When a message has
   no local Z-segments its standard segments *are* all its segments, so a
   structure that did not fit the whole message cannot fit them either, and
   both readings report the same error.
-- `hl7-2/src/validate.rs:627` — `!time.is_empty()` replaced by `true` in
+- `hl7-core/src/v2/validate.rs:627` — `!time.is_empty()` replaced by `true` in
   `split_offset`: a value that is only an offset (`-0500`) is rejected by
   either path, one for its length and the other for its sign.
-- `hl7-2/src/validate.rs:329` — the `is_z_segment` guard in
+- `hl7-core/src/v2/validate.rs:329` — the `is_z_segment` guard in
   `collect_z_segments` replaced by `true`: the names collected are only
   consulted for Z-segments, since other segments are kept regardless.
-- `hl7-2/src/typed.rs:132` — the default `check_hl7_text` replaced by
+- `hl7-core/src/v2/typed.rs:132` — the default `check_hl7_text` replaced by
   `Ok(())`, which is what its body does.
 - `hl7-2-from-er7-into-xml/src/xml.rs:201` — `>` for `>=` on a field's
   repetition count: with exactly one repetition the joined text is the

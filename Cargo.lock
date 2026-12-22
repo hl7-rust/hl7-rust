@@ -283,9 +283,8 @@ checksum = "2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea"
 
 [[package]]
 name = "hl7"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
- "hl7-2",
  "hl7-2-from-er7-into-json",
  "hl7-2-from-er7-into-xml",
  "hl7-2-from-json-into-er7",
@@ -293,27 +292,17 @@ dependencies = [
  "hl7-2-from-xsd-into-json-dictionary",
  "hl7-2-mllp",
  "hl7-2-soap",
- "hl7-3",
  "hl7-3-soap",
+ "hl7-core",
  "hl7-fake",
  "serde-hl7",
 ]
 
 [[package]]
-name = "hl7-2"
-version = "0.7.3"
-dependencies = [
- "criterion",
- "er7",
- "hl7-2-derive",
- "proptest",
-]
-
-[[package]]
 name = "hl7-2-derive"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
- "hl7-2",
+ "hl7-core",
  "proc-macro2",
  "quote",
  "syn 3.0.10",
@@ -321,20 +310,20 @@ dependencies = [
 
 [[package]]
 name = "hl7-2-from-er7-into-json"
-version = "0.9.4"
+version = "0.10.0"
 dependencies = [
  "criterion",
  "er7",
- "hl7-2",
+ "hl7-core",
 ]
 
 [[package]]
 name = "hl7-2-from-er7-into-xml"
-version = "0.11.3"
+version = "0.12.0"
 dependencies = [
  "criterion",
  "er7",
- "hl7-2",
+ "hl7-core",
 ]
 
 [[package]]
@@ -358,15 +347,15 @@ dependencies = [
 name = "hl7-2-from-xsd-into-json-dictionary"
 version = "0.2.6"
 dependencies = [
- "hl7-2",
  "hl7-2-xml-lite-helper",
+ "hl7-core",
 ]
 
 [[package]]
 name = "hl7-2-mllp"
-version = "0.6.2"
+version = "0.7.0"
 dependencies = [
- "hl7-2",
+ "hl7-core",
  "jiff",
 ]
 
@@ -385,18 +374,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "hl7-3"
-version = "0.4.1"
-dependencies = [
- "hl7-2-xml-lite-helper",
- "hl7-3-derive",
-]
-
-[[package]]
 name = "hl7-3-derive"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
- "hl7-3",
+ "hl7-core",
  "proc-macro2",
  "quote",
  "syn 3.0.10",
@@ -411,17 +392,29 @@ dependencies = [
 
 [[package]]
 name = "hl7-cli"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "clap",
  "er7",
- "hl7-2",
  "hl7-2-from-er7-into-json",
  "hl7-2-from-er7-into-xml",
  "hl7-2-from-json-into-er7",
  "hl7-2-from-xml-into-er7",
  "hl7-2-from-xsd-into-json-dictionary",
+ "hl7-core",
  "hl7-fake",
+]
+
+[[package]]
+name = "hl7-core"
+version = "0.1.0"
+dependencies = [
+ "criterion",
+ "er7",
+ "hl7-2-derive",
+ "hl7-2-xml-lite-helper",
+ "hl7-3-derive",
+ "proptest",
 ]
 
 [[package]]
@@ -429,7 +422,7 @@ name = "hl7-fake"
 version = "0.1.0"
 dependencies = [
  "fake",
- "hl7-2",
+ "hl7-core",
  "rand",
 ]
 
@@ -670,7 +663,7 @@ dependencies = [
 
 [[package]]
 name = "serde-hl7"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "serde-hl7-v2",
  "serde-hl7-v3",
@@ -679,9 +672,9 @@ dependencies = [
 
 [[package]]
 name = "serde-hl7-v2"
-version = "0.5.1"
+version = "0.6.0"
 dependencies = [
- "hl7-2",
+ "hl7-core",
  "postcard",
  "serde",
  "serde_json",
@@ -689,9 +682,9 @@ dependencies = [
 
 [[package]]
 name = "serde-hl7-v3"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
- "hl7-3",
+ "hl7-core",
  "postcard",
  "serde",
  "serde_json",

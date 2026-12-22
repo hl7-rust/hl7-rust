@@ -12,7 +12,7 @@
     reason = "RCA-EXC-5: test code may use plain operators, unwrap and expect"
 )]
 
-use hl7_2::{Severity, Version};
+use hl7_core::v2::{Severity, Version};
 use hl7_fake::{Generator, Kind};
 
 /// The ER7 of `count` messages from a generator seeded with `seed`.
@@ -40,9 +40,9 @@ fn the_same_seed_gives_the_same_messages() {
 
 #[test]
 fn every_kind_validates_under_every_release() {
-    for &version in hl7_2::version::ALL {
+    for &version in hl7_core::v2::version::ALL {
         for text in run(7, version, 50) {
-            let message = hl7_2::parse(&text).unwrap();
+            let message = hl7_core::v2::parse(&text).unwrap();
             let errors: Vec<_> = message
                 .validate()
                 .into_iter()

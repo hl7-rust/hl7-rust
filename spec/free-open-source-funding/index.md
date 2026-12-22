@@ -23,7 +23,7 @@ nothing else.
   choosing a fiscal host is an identity and financial step nobody should
   take but the owner, and it is not happening right now by choice. The
   deferral is informed rather than an excuse — no collective exists yet at
-  any plausible slug (`hl7-rust`, `hl7rust`, `hl7-for-rust`, `hl7-2`,
+  any plausible slug (`hl7-rust`, `hl7rust`, `hl7-for-rust`, `hl7-core`,
   `er7-rust`, `joel-parker-henderson`, `joelparkerhenderson` all resolve to
   Open Collective's generic search shell, not a real collective).
   `.github/FUNDING.yml`, `CONTRIBUTING.md`, and `NEWS.md` say so plainly

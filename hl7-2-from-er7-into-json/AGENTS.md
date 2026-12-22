@@ -42,7 +42,7 @@ er7 (dependency)  ER7 parsing, delimiters, escape sequences, batch
                    splitting. Not in this crate — see spec/index.md §2.
 src/lib.rs        Conversion and order checks with bundled or supplied
                    dictionaries, Options, Hl7Error, and split_messages().
-src/structure.rs   Calls hl7_2::structure::group with the dictionary's grammar
+src/structure.rs   Calls hl7_core::v2::structure::group with the dictionary's grammar
                    and builds json::Node values from the matched layout.
 src/json.rs        The Node tree (segment/field/component -> keyed tree,
                    same naming rules as the XML sibling's Node), the Value
@@ -65,19 +65,19 @@ splitting, the CLI contract) is covered in `tests/main.rs` instead.
 
 - **Rust edition 2024**, two runtime dependencies:
   [`er7`](https://crates.io/crates/er7) for the ER7 encoding layer (which has
-  no dependencies) and `hl7-2` (`default-features = false`) for `Dictionary`
+  no dependencies) and `hl7-core` (`default-features = false`) for `Dictionary`
   and message structures. Neither pulls in `serde` or `serde_json`. Keep
   the dependency surface minimal unless the user asks for more; a small tree
   is part of this crate's value proposition in a domain where dependencies get
   audited.
 - **The layer boundary is the point.** This crate owns JSON mapping and rendering.
-  `hl7-2` owns the shared dictionary, grammars, and matcher.
+  `hl7-core` owns the shared dictionary, grammars, and matcher.
   `er7` owns the encoding. Anything about *how ER7 is written* belongs in
   `er7`, not here; see `spec/index.md` §2 for the inherited guarantees.
 - Hand-rolling the JSON writer
   (`src/json.rs`) instead of pulling in `serde_json` is a deliberate part
   of this crate's value proposition, matching the family's no-`serde`
-  stance. Serde for `hl7-2`'s own types is the opt-in sibling crate
+  stance. Serde for `hl7-core`'s own types is the opt-in sibling crate
   `serde-hl7-v2`; its `Node` shape (a generic
   `name`/`path`/`kind`/`text`/`null`/`children` object) is not this
   crate's keyed-by-HL7-name JSON, and neither is meant to replace the
@@ -140,7 +140,7 @@ splitting, the CLI contract) is covered in `tests/main.rs` instead.
 - Adding message-structure grammars beyond ACK/ADT_A01/ORM_O01/ORU_R01
   speculatively; add one when a real need (a failing test case, a user
   request) motivates it, and give it the same grammar-table treatment as
-  the existing four in `hl7-2/schemas/v2.5.json`.
+  the existing four in `hl7-core/schemas/v2.5.json`.
 - Pulling in `serde`/`serde_json` — see the dependency note above; the
   hand-rolled writer is deliberate, and Serde support for the family lives
   in `serde-hl7-v2`, not here.

@@ -4,7 +4,7 @@
 use crate::{Cd, Element, Ii};
 
 object_wrapper! {
-    /// A Serde-enabled [`hl7_3::Message`] — the crate's main entry point:
+    /// A Serde-enabled [`hl7_core::v3::Message`] — the crate's main entry point:
     /// the transport wrapper, with the control act wrapper and the domain
     /// payload nested inside it.
     ///
@@ -12,7 +12,7 @@ object_wrapper! {
     /// `"creationTime"` (string or `null`), `"interactionId"` ([`Ii`] or
     /// `null`), `"sender"` and `"receiver"` ([`Element`] or `null`), and
     /// `"controlAct"` ([`ControlAct`] or `null`). Every key is optional on
-    /// the way back in, matching `hl7-3`'s own rule that a missing wrapper
+    /// the way back in, matching `hl7-core`'s own rule that a missing wrapper
     /// reads as `None` rather than failing.
     ///
     /// Example:
@@ -39,7 +39,7 @@ object_wrapper! {
     /// # Ok(())
     /// # }
     /// ```
-    Message wraps hl7_3::Message,
+    Message wraps hl7_core::v3::Message,
     expecting "a Message object with \"id\", \"creationTime\", \"interactionId\", \"sender\", \"receiver\", and \"controlAct\"",
     derive [Default],
     fields {
@@ -54,19 +54,19 @@ object_wrapper! {
 
 impl Message {
     /// Parse HL7 v3 XML directly into a Serde-enabled [`Message`] — a thin
-    /// wrapper over [`hl7_3::message::parse`].
+    /// wrapper over [`hl7_core::v3::message::parse`].
     ///
     /// # Errors
     ///
-    /// Returns [`hl7_3::Error`] exactly as [`hl7_3::message::parse`] does:
+    /// Returns [`hl7_core::v3::Error`] exactly as [`hl7_core::v3::message::parse`] does:
     /// the input is not well-formed XML. Nothing is added here.
-    pub fn parse(xml: &str) -> Result<Message, hl7_3::Error> {
-        hl7_3::message::parse(xml).map(Message)
+    pub fn parse(xml: &str) -> Result<Message, hl7_core::v3::Error> {
+        hl7_core::v3::message::parse(xml).map(Message)
     }
 }
 
 object_wrapper! {
-    /// A Serde-enabled [`hl7_3::ControlAct`]: the control act wrapper, and
+    /// A Serde-enabled [`hl7_core::v3::ControlAct`]: the control act wrapper, and
     /// the domain payload it carries.
     ///
     /// Serializes as an object with four keys: `"classCode"` and
@@ -87,7 +87,7 @@ object_wrapper! {
     /// # Ok(())
     /// # }
     /// ```
-    ControlAct wraps hl7_3::ControlAct,
+    ControlAct wraps hl7_core::v3::ControlAct,
     expecting "a ControlAct object with \"classCode\", \"moodCode\", \"code\", and \"domain\"",
     derive [Default],
     fields {
@@ -224,7 +224,7 @@ mod tests {
     fn deref_and_from_work_both_ways() {
         let message = Message::parse(SAMPLE).unwrap();
         assert_eq!(message.creation_time.as_deref(), Some("20260101120000"));
-        let inner: hl7_3::Message = message.clone().into();
+        let inner: hl7_core::v3::Message = message.clone().into();
         let outer: Message = inner.into();
         assert_eq!(outer, message);
     }

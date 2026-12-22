@@ -1,6 +1,6 @@
 [package]
 name = "hl7-cli"
-version = "0.1.0"
+version = "0.2.0"
 authors = ["Joel Parker Henderson <joel@joelparkerhenderson.com>"]
 edition = "2024"
 rust-version.workspace = true
@@ -22,10 +22,10 @@ clap = { version = "4.6", default-features = false, features = ["std", "help", "
 # The ER7 encoding layer, for the conversions' terminator options.
 er7 = "0.5.3"
 # The libraries the subcommands run.
-hl7-2 = { version = "0.7.2", path = "../hl7-2" }
+hl7-core = { version = "0.1.0", path = "../hl7-core", default-features = false, features = ["v2"] }
 hl7-fake = { version = "0.1.0", path = "../hl7-fake" }
-hl7-2-from-er7-into-json = { version = "0.9.3", path = "../hl7-2-from-er7-into-json" }
-hl7-2-from-er7-into-xml = { version = "0.11.2", path = "../hl7-2-from-er7-into-xml" }
+hl7-2-from-er7-into-json = { version = "0.10.0", path = "../hl7-2-from-er7-into-json" }
+hl7-2-from-er7-into-xml = { version = "0.12.0", path = "../hl7-2-from-er7-into-xml" }
 hl7-2-from-json-into-er7 = { version = "0.8.2", path = "../hl7-2-from-json-into-er7" }
 hl7-2-from-xml-into-er7 = { version = "0.10.2", path = "../hl7-2-from-xml-into-er7" }
 hl7-2-from-xsd-into-json-dictionary = { version = "0.2.5", path = "../hl7-2-from-xsd-into-json-dictionary" }

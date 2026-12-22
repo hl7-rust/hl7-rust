@@ -18,10 +18,10 @@ This is organized by standard: one module per release family, so a "message", a 
 ```
 hl7                      this crate: re-exports one module per standard
   |
-  +-- hl7::v2 = hl7-2    HL7 v2, releases 2.1-2.9 — parse, navigate,
+  +-- hl7::v2 = hl7-core    HL7 v2, releases 2.1-2.9 — parse, navigate,
   |                       validate, modify, and render, in three modes:
   |                       generic, schema-based, and struct-based
-  +-- hl7::v3 = hl7-3    HL7 v3 — RIM backbone classes, coded values, the
+  +-- hl7::v3 = hl7-core    HL7 v3 — RIM backbone classes, coded values, the
                           three-level message envelope: a foundation, not
                           a full implementation
 ```
@@ -30,16 +30,16 @@ hl7                      this crate: re-exports one module per standard
 as that standard gets implemented, its own crate underneath, re-exported
 here the same way. Serde support is the same umbrella shape one layer up:
 [`serde-hl7`](https://github.com/hl7-rust/hl7-rust/tree/main/serde-hl7)
-re-exports `serde_hl7::v2` (the `serde-hl7-v2` crate, for `hl7-2`'s
-types) and `serde_hl7::v3` (`serde-hl7-v3`, for `hl7-3`'s), so neither
-`hl7-2` nor `hl7-3` depends on `serde` itself. The `serde` feature brings it
+re-exports `serde_hl7::v2` (the `serde-hl7-v2` crate, for the v2
+types) and `serde_hl7::v3` (`serde-hl7-v3`, for the v3 types), so
+`hl7-core` does not depend on `serde` itself. The `serde` feature brings it
 into `hl7`.
 
 ## Install
 
 ```sh
 cargo add hl7
-cargo add hl7 --features derive   # pulls in hl7-2's derive macros
+cargo add hl7 --features derive   # pulls in hl7-core's derive macros
 cargo add hl7 --features fake,mllp,convert
 cargo add hl7 --features full     # everything
 ```
@@ -50,11 +50,11 @@ cargo add hl7 --features full     # everything
 separate [`hl7-cli`](https://github.com/hl7-rust/hl7-rust/tree/main/hl7-cli)
 crate.
 
-Depend on [`hl7-2`](https://github.com/hl7-rust/hl7-rust/tree/main/hl7-2) (or
-[`hl7-3`](https://github.com/hl7-rust/hl7-rust/tree/main/hl7-3)) directly
+Depend on [`hl7-core`](https://github.com/hl7-rust/hl7-rust/tree/main/hl7-core) (or
+[`hl7-core`](https://github.com/hl7-rust/hl7-rust/tree/main/hl7-core)) directly
 instead if you specifically want one standard with no umbrella indirection —
-this crate is nothing but thin re-exports (`pub use hl7_2 as v2;`,
-`pub use hl7_3 as v3;`) plus room for future standards.
+this crate is nothing but thin re-exports (`pub use hl7_core::v2 as v2;`,
+`pub use hl7_core::v3 as v3;`) plus room for future standards.
 
 ## Use
 
@@ -66,16 +66,16 @@ let message = v2::parse("MSH|^~\\&|LAB||EPIC||20240101||ORU^R01|1|P|2.5\r\
 assert_eq!(message.get("PID-5.1")?.as_deref(), Some("SMITH"));
 ```
 
-See [`hl7-2`'s README](https://github.com/hl7-rust/hl7-rust/blob/main/hl7-2/README.md) for the
+See [`hl7-core`'s README](https://github.com/hl7-rust/hl7-rust/blob/main/hl7-core/README.md) for the
 full tour of what `hl7::v2` can do, and its
-[`spec/index.md`](https://github.com/hl7-rust/hl7-rust/blob/main/hl7-2/spec/index.md)
+[`spec/index.md`](https://github.com/hl7-rust/hl7-rust/blob/main/hl7-core/spec/v2/index.md)
 for the normative specification.
 
 ## See also
 
-- [`hl7-2`](https://github.com/hl7-rust/hl7-rust/tree/main/hl7-2) — the HL7 v2 implementation
+- [`hl7-core`](https://github.com/hl7-rust/hl7-rust/tree/main/hl7-core) — the HL7 v2 implementation
   this crate re-exports
-- [`hl7-3`](https://github.com/hl7-rust/hl7-rust/tree/main/hl7-3) — the HL7 v3 foundation
+- [`hl7-core`](https://github.com/hl7-rust/hl7-rust/tree/main/hl7-core) — the HL7 v3 foundation
   this crate re-exports as `hl7::v3`
 - [`hl7-2-derive`](https://github.com/hl7-rust/hl7-rust/tree/main/hl7-2-derive) — the derive
   macros behind the `derive` feature

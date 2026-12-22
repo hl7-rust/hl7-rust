@@ -17,9 +17,9 @@
     { id: 'related', label: 'Related crates' }
   ];
 
-  const cargo = `hl7-2 = { version = "0.7", features = ["derive"] }`;
+  const cargo = `hl7-core = { version = "0.7", features = ["derive"] }`;
 
-  const usage = `use hl7_2::{FromHl7, ToHl7, Raw};
+  const usage = `use hl7_core::v2::{FromHl7, ToHl7, Raw};
 
 #[derive(FromHl7, ToHl7)]
 struct Admission {
@@ -31,7 +31,7 @@ struct Admission {
     #[hl7(raw)]          raw: Raw,       // the whole message, kept alongside
 }
 
-let admission: Admission = hl7_2::parse(text)?.decode()?;
+let admission: Admission = hl7_core::v2::parse(text)?.decode()?;
 assert_eq!(admission.family_name, "EVERYWOMAN");
 
 // The one vendor field no struct models — same object, no second parse.
@@ -45,14 +45,14 @@ assert_eq!(admission.raw.get("ZPD-1")?.as_deref(), Some("local"));`;
   <p>{crate.summary}</p>
   <Callout heading="You do not depend on this crate directly">
     <p>
-      <a href="/crates/hl7-2/"><code>hl7-2</code></a> re-exports both macros behind its
+      <a href="/crates/hl7-core/"><code>hl7-core</code></a> re-exports both macros behind its
       <code>derive</code> feature.
     </p>
   </Callout>
   <CodeSample language="toml" code={cargo} />
   <p>
     Keeping the macros in a crate of their own is what lets the default build of
-    <code>hl7-2</code> keep exactly one dependency: <code>proc-macro2</code>, <code>quote</code>,
+    <code>hl7-core</code> keep exactly one dependency: <code>proc-macro2</code>, <code>quote</code>,
     and <code>syn</code> are compiled only for callers who ask for the macros.
   </p>
 
@@ -85,26 +85,26 @@ assert_eq!(admission.raw.get("ZPD-1")?.as_deref(), Some("local"));`;
 
   <h2 id="types">Field types</h2>
   <p>
-    Field types convert through <code>hl7_2::FromHl7Value</code> and
+    Field types convert through <code>hl7_core::v2::FromHl7Value</code> and
     <code>ToHl7Value</code>: <code>String</code>, <code>bool</code>, the integer and floating-point
     types, and <code>Option&lt;T&gt;</code> and <code>Vec&lt;T&gt;</code> of those —
     <code>Option</code> for a value that may be absent, <code>Vec</code> for one that repeats.
   </p>
   <p>
     A plain type is required, and a path that names nothing is <code>Error::MissingField</code>.
-    Implement <code>hl7_2::FromHl7Text</code> for a domain type of your own and
+    Implement <code>hl7_core::v2::FromHl7Text</code> for a domain type of your own and
     <code>Option</code> and <code>Vec</code> of it follow.
   </p>
 
   <h2 id="writing">Writing</h2>
   <p>
     Writing needs the segments to exist already. Build the message with
-    <code>hl7_2::Builder</code> — whose <code>encode</code> method takes a <code>ToHl7</code> — or add
+    <code>hl7_core::v2::Builder</code> — whose <code>encode</code> method takes a <code>ToHl7</code> — or add
     them with <code>Message::append_segment</code>.
   </p>
   <p>
     This crate has no <code>spec/index.md</code> of its own: the normative description of struct mode
-    is <a href="/spec/"><code>hl7-2</code>'s <code>spec/index.md</code> §6</a>. A fuller walkthrough
+    is <a href="/spec/"><code>hl7-core</code>'s <code>spec/index.md</code> §6</a>. A fuller walkthrough
     is in <a href="/guides/struct-mode/">Struct mode and derive</a>.
   </p>
 

@@ -3,10 +3,10 @@
 use std::collections::BTreeMap;
 
 object_wrapper! {
-    /// A Serde-enabled [`hl7_3::xml::Element`]: the raw XML tree `hl7-3`
+    /// A Serde-enabled [`hl7_core::v3::xml::Element`]: the raw XML tree `hl7-core`
     /// reads through, and keeps for the parts of a message it does not
-    /// model — [`hl7_3::Message::sender`], [`hl7_3::Message::receiver`],
-    /// and the domain payload under [`hl7_3::ControlAct::domain`].
+    /// model — [`hl7_core::v3::Message::sender`], [`hl7_core::v3::Message::receiver`],
+    /// and the domain payload under [`hl7_core::v3::ControlAct::domain`].
     ///
     /// Serializes as an object with four keys: `"name"` (the tag as
     /// written, prefix included), `"attributes"` (an object, keyed by
@@ -22,7 +22,7 @@ object_wrapper! {
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// use serde_hl7_v3::Element;
     ///
-    /// let element = Element(hl7_3::xml::parse(r#"<id root="1.2.3" extension="7"/>"#)?);
+    /// let element = Element(hl7_core::v3::xml::parse(r#"<id root="1.2.3" extension="7"/>"#)?);
     /// let json = serde_json::to_value(&element)?;
     /// assert_eq!(json["name"], "id");
     /// assert_eq!(json["attributes"]["root"], "1.2.3");
@@ -34,7 +34,7 @@ object_wrapper! {
     /// # Ok(())
     /// # }
     /// ```
-    Element wraps hl7_3::xml::Element,
+    Element wraps hl7_core::v3::xml::Element,
     expecting "an Element object with \"name\" and, optionally, \"attributes\", \"text\", and \"children\"",
     derive [Eq, Default],
     fields {
@@ -53,7 +53,7 @@ mod tests {
     const SAMPLE: &str = r#"<a x="1" y="2">hello<b/><c z="3">world</c></a>"#;
 
     fn sample() -> Element {
-        Element(hl7_3::xml::parse(SAMPLE).unwrap())
+        Element(hl7_core::v3::xml::parse(SAMPLE).unwrap())
     }
 
     #[test]

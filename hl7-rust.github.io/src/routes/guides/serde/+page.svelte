@@ -38,10 +38,10 @@ assert_eq!(back.get("PID-5.1")?.as_deref(), Some("EVERYWOMAN"));`;
   "er7": "MSH|^~\\\\&|LAB|ACME|EHR|CLINIC|20260815081500||ORU^R01^ORU_R01|MSG00042|P|2.5\\rPID|1||444333222^^^ACME^MR||EVERYWOMAN^EVE^E||19620320|F"
 }`;
 
-  const wrap = `// Already holding an hl7_2::Message? Wrap it; Deref reaches the whole hl7-2 API.
-let message = Message(hl7_2::parse(text)?);
-let message: Message = hl7_2::parse(text)?.into();
-let inner: hl7_2::Message = message.into();`;
+  const wrap = `// Already holding an hl7_core::v2::Message? Wrap it; Deref reaches the whole hl7-core API.
+let message = Message(hl7_core::v2::parse(text)?);
+let message: Message = hl7_core::v2::parse(text)?.into();
+let inner: hl7_core::v2::Message = message.into();`;
 
   const tree = `use serde_hl7::v2::Node;
 
@@ -81,11 +81,11 @@ assert_eq!(back, findings);`;
 use serde::de::DeserializeSeed;
 use serde_hl7::v2::Message;
 
-let dictionary = hl7_2::Dictionary::from_json(
+let dictionary = hl7_core::v2::Dictionary::from_json(
     r#"{"inherits": "2.5", "segments": {"ZPD": ["ST", "XPN"]}}"#,
     "acme",
 )?;
-let options = hl7_2::Options::new().with_dictionary(Arc::new(dictionary));
+let options = hl7_core::v2::Options::new().with_dictionary(Arc::new(dictionary));
 
 let json = r#"{"version":"2.5","er7":"MSH|^~\\\\&|ACME||||1||ADT^A01|1|P|2.5\\rZPD|7|SMITH^JOHN"}"#;
 let mut deserializer = serde_json::Deserializer::from_str(json);
@@ -129,9 +129,9 @@ let domain = message
     .and_then(|act| act.domain.as_ref())
     .expect("the sample carries a payload");
 
-// The payload's shape is the interaction's business: hl7-3 reads it into
+// The payload's shape is the interaction's business: hl7-core reads it into
 // whichever RIM class you say it is, and the wrapper serializes the typed value.
-let patient = Role(hl7_3::rim::Role::from_element(domain));
+let patient = Role(hl7_core::v3::rim::Role::from_element(domain));
 let json = serde_json::to_string_pretty(&patient)?;
 // {
 //   "classCode": "PAT",
@@ -181,8 +181,8 @@ let bytes = serde_json::to_vec(&message)?;           // or bytes for a store`;
 >
   <h2 id="three-crates">Three crates, and why they are separate</h2>
   <p>
-    <a href="/crates/hl7-2/"><code>hl7-2</code></a> has one dependency and
-    <a href="/crates/hl7-3/"><code>hl7-3</code></a> has one, and neither is <code>serde</code> — on
+    <a href="/crates/hl7-core/"><code>hl7-core</code></a> has one dependency and
+    <a href="/crates/hl7-core/"><code>hl7-core</code></a> has one, and neither is <code>serde</code> — on
     purpose, because healthcare dependency trees get audited and a parser should not cost every
     caller a framework they may not want. The Serde support is a bridge you add beside them:
   </p>
@@ -194,15 +194,15 @@ let bytes = serde_json::to_vec(&message)?;           // or bytes for a store`;
       <tbody>
         <tr>
           <td><a href="/crates/serde-hl7-v2/"><code>serde-hl7-v2</code></a></td>
-          <td><code>hl7-2</code>: the message, the tree, the findings, the release</td>
+          <td><code>hl7-core</code>: the message, the tree, the findings, the release</td>
           <td><code>serde_hl7::v2</code></td>
-          <td><code>serde</code>, <code>hl7-2</code></td>
+          <td><code>serde</code>, <code>hl7-core</code></td>
         </tr>
         <tr>
           <td><a href="/crates/serde-hl7-v3/"><code>serde-hl7-v3</code></a></td>
-          <td><code>hl7-3</code>: the envelope, the six RIM classes, the data types, the element tree</td>
+          <td><code>hl7-core</code>: the envelope, the six RIM classes, the data types, the element tree</td>
           <td><code>serde_hl7::v3</code></td>
-          <td><code>serde</code>, <code>hl7-3</code></td>
+          <td><code>serde</code>, <code>hl7-core</code></td>
         </tr>
         <tr>
           <td><a href="/crates/serde-hl7/"><code>serde-hl7</code></a></td>
@@ -216,7 +216,7 @@ let bytes = serde_json::to_vec(&message)?;           // or bytes for a store`;
   <CodeSample language="sh" code={install} />
   <p>
     Every type is a same-named wrapper — <code>serde_hl7::v2::Message</code> around
-    <code>hl7_2::Message</code> — that <code>Deref</code>s to what it wraps and converts both ways
+    <code>hl7_core::v2::Message</code> — that <code>Deref</code>s to what it wraps and converts both ways
     with <code>From</code>, so the wrapped crate's whole API is reachable on the wrapper and nothing
     has to be re-learned. Every <code>Serialize</code> and <code>Deserialize</code> impl is written
     by hand against Serde's low-level traits: no derive, no proc-macro crate, and shapes that were
@@ -228,7 +228,7 @@ let bytes = serde_json::to_vec(&message)?;           // or bytes for a store`;
   <p>Which, as JSON, is two keys:</p>
   <CodeSample language="json" code={messageJson} />
   <p>
-    <code>er7</code> is the message as ER7 text, which <code>hl7-2</code> already guarantees
+    <code>er7</code> is the message as ER7 text, which <code>hl7-core</code> already guarantees
     round-trips byte for byte. <code>version</code> is the release the message was <em>read
     as</em> — which a forced <code>Options::version</code>, or a <code>2.5.2</code> resolved to
     <code>2.5.1</code>, may have made different from what MSH-12 literally says — so that survives
@@ -241,9 +241,9 @@ let bytes = serde_json::to_vec(&message)?;           // or bytes for a store`;
     <p>
       The segment/field/component tree is the ER7 encoding layer's, and that layer already has a
       Serde crate — <a href="https://crates.io/crates/serde-er7"><code>serde-er7</code></a>, over
-      the <code>er7</code> types <code>hl7-2</code> exposes as <code>Message::raw()</code>. A second
+      the <code>er7</code> types <code>hl7-core</code> exposes as <code>Message::raw()</code>. A second
       copy here would be two crates specifying one wire shape for one set of bytes. What only this
-      crate can add, because only <code>hl7-2</code> has the dictionary, is the view below.
+      crate can add, because only <code>hl7-core</code> has the dictionary, is the view below.
     </p>
   </Callout>
 
@@ -283,7 +283,7 @@ let bytes = serde_json::to_vec(&message)?;           // or bytes for a store`;
   <h2 id="v2-schema-mode">Reading back through your own dictionary</h2>
   <p>
     A plain <code>Deserialize</code> impl is stateless: it has no way to be handed
-    <code>hl7_2::Options</code>, so it reads every message through the bundled dictionary for the
+    <code>hl7_core::v2::Options</code>, so it reads every message through the bundled dictionary for the
     release on the wire. A message that was parsed in <a href="/guides/dictionaries/">schema
     mode</a> comes back through <code>Message::seed</code>, a <code>DeserializeSeed</code> that
     carries the options — a vendor dictionary, a forced release, strict validation — into the
@@ -300,28 +300,28 @@ let bytes = serde_json::to_vec(&message)?;           // or bytes for a store`;
   <h2 id="v3">A v3 interaction</h2>
   <CodeSample language="rust" code={v3} />
   <p>
-    Keys are the <code>hl7-3</code> field names in lowerCamelCase — which, wherever a field
+    Keys are the <code>hl7-core</code> field names in lowerCamelCase — which, wherever a field
     corresponds to an HL7 v3 attribute or element, is that name, so the JSON and the XML
     cross-reference without a table. Every key is serialized every time: an <code>Option</code> is
     <code>null</code> when absent, a <code>Vec</code> is <code>[]</code> when empty. The
     <code>sender</code>, <code>receiver</code>, and domain payload are the raw element tree —
     <code>name</code>, <code>attributes</code> as an object in name order, <code>text</code>,
-    <code>children</code> — because <code>hl7-3</code> reads them that way.
+    <code>children</code> — because <code>hl7-core</code> reads them that way.
   </p>
   <CodeSample language="json" caption="A PRPA_IN201305UV02, abbreviated" code={v3Json} />
   <p>
     On the way back in, only the keys that name a thing are required —
     <code>classCode</code> and <code>moodCode</code> on an act, <code>typeCode</code> on a
     participation, <code>root</code> on an identifier, <code>code</code> on a code, and an
-    element's <code>name</code>; everything else defaults, matching <code>hl7-3</code>'s rule that
+    element's <code>name</code>; everything else defaults, matching <code>hl7-core</code>'s rule that
     a missing wrapper reads as absent rather than failing.
   </p>
   <CodeSample language="rust" caption="The payload as a RIM class rather than raw elements" code={rim} />
   <Callout heading="A value round trip, not an XML one">
     <p>
-      Every field of every <code>hl7-3</code> type is public plain data and every one is on the
+      Every field of every <code>hl7-core</code> type is public plain data and every one is on the
       wire, so a value through any format and back compares equal. What is not promised is the
-      original document: <code>hl7-3</code> has no XML writer and normalizes on the way in, so there
+      original document: <code>hl7-core</code> has no XML writer and normalizes on the way in, so there
       is no “back to the XML” here to guarantee.
     </p>
   </Callout>

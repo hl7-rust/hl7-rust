@@ -46,7 +46,7 @@ fn er7_survives_a_trip_through_xml() {
 
     // Canonicalize the original the same way the pipeline does, so the
     // comparison is about the conversion rather than about whitespace.
-    let canonical = hl7_2::parse(original).expect("parse").to_er7();
+    let canonical = hl7_core::v2::parse(original).expect("parse").to_er7();
     assert_eq!(back, canonical);
 }`;
 
@@ -60,7 +60,7 @@ fn every_sample_survives_both_round_trips() {
         let original = std::fs::read_to_string(&path).expect("read");
 
         for message in hl7_2_from_er7_into_xml::split_messages(&original) {
-            let canonical = hl7_2::parse(&message).expect("parse").to_er7();
+            let canonical = hl7_core::v2::parse(&message).expect("parse").to_er7();
 
             let xml = hl7_2_from_er7_into_xml::convert(&message).expect("into xml");
             assert_eq!(

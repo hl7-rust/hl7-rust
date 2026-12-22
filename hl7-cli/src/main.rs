@@ -1,7 +1,7 @@
 //! `hl7`: the command line for the HL7®-for-Rust crates.
 //!
 //! One binary, three subcommands — `hl7 v2` reads, queries, checks, and
-//! modifies messages through `hl7-2`; `hl7 fake` writes synthetic test
+//! modifies messages through `hl7-core`; `hl7 fake` writes synthetic test
 //! messages through `hl7-fake`; `hl7 convert` runs the five conversion
 //! crates. The libraries themselves have no command line and no argument
 //! parser, so depending on one of them never compiles `clap`. The contract

@@ -10,7 +10,7 @@ still open lives here.
 
 ## 9.1 Resolved
 
-- **`Deserialize` for `Node`**, resolved 2026-11-19. `hl7-2` now exposes
+- **`Deserialize` for `Node`**, resolved 2026-11-19. `hl7-core` now exposes
   `Node::new` for the explicitly detached snapshot specified in its §4.6;
   this crate restores the six-field shape recursively through it. The change
   is additive ([§8.1](../08-versioning-and-compatibility/index.md)), and the
@@ -34,7 +34,7 @@ still open lives here.
   200-observation ORU has thousands of leaves — the alternative is a
   second, compact shape behind a distinct wrapper, not a change to this
   one.
-- **Should `Message` carry the dictionary's *name*?** `hl7_2::Dictionary`
+- **Should `Message` carry the dictionary's *name*?** `hl7_core::v2::Dictionary`
   has a name (`"2.5"`, or a caller's `"acme"`). Carrying it would let a
   receiver notice that the sender read through a dictionary the receiver
   does not have, and fail loudly rather than silently reading through the
@@ -43,7 +43,7 @@ still open lives here.
 
 ## 9.4 Process
 
-A change here follows the same order `serde-er7` and `hl7-2` use: update
+A change here follows the same order `serde-er7` and `hl7-core` use: update
 the matching section of this `spec/` first, then the code, then the tests
 and the [§7.1](../07-testing-strategy/index.md) table, then `README.md`
 if the change is user-facing.

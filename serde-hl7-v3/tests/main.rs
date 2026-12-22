@@ -125,33 +125,33 @@ fn every_type_round_trips_through_pretty_json() {
     let element = Element(domain.clone());
     assert_eq!(round_trip(&element), element);
 
-    let role = Role(hl7_3::rim::Role::from_element(domain));
+    let role = Role(hl7_core::v3::rim::Role::from_element(domain));
     assert_eq!(role.class_code, "PAT");
     assert_eq!(round_trip(&role), role);
-    let act = Act(hl7_3::rim::Act::from_element(domain));
+    let act = Act(hl7_core::v3::rim::Act::from_element(domain));
     assert_eq!(round_trip(&act), act);
-    let person = Entity(hl7_3::rim::Entity::from_element(
+    let person = Entity(hl7_core::v3::rim::Entity::from_element(
         domain.child("patientPerson").unwrap(),
     ));
     assert_eq!(person.class_code, "PSN");
     assert_eq!(round_trip(&person), person);
 
-    let participation = Participation(hl7_3::rim::Participation {
+    let participation = Participation(hl7_core::v3::rim::Participation {
         type_code: "AUT".into(),
         time: Some("20260101".into()),
-        function_code: Some(hl7_3::Cd {
+        function_code: Some(hl7_core::v3::Cd {
             code: "PCP".into(),
             code_system: None,
             display_name: Some("primary care".into()),
         }),
     });
     assert_eq!(round_trip(&participation), participation);
-    let relationship = ActRelationship(hl7_3::rim::ActRelationship {
+    let relationship = ActRelationship(hl7_core::v3::rim::ActRelationship {
         type_code: "COMP".into(),
         inversion_ind: Some(true),
     });
     assert_eq!(round_trip(&relationship), relationship);
-    let link = RoleLink(hl7_3::rim::RoleLink {
+    let link = RoleLink(hl7_core::v3::rim::RoleLink {
         type_code: "DIRAUTH".into(),
     });
     assert_eq!(round_trip(&link), link);
@@ -162,53 +162,56 @@ fn every_type_round_trips_through_pretty_json() {
     assert_eq!(round_trip(&ii), ii);
     let cd = Cd(control_act.code.clone().unwrap());
     assert_eq!(round_trip(&cd), cd);
-    let ivl = Ivl(hl7_3::Ivl {
+    let ivl = Ivl(hl7_core::v3::Ivl {
         value: None,
         low: Some("20260101".into()),
         high: Some("20261231".into()),
     });
     assert_eq!(round_trip(&ivl), ivl);
-    let pq = Pq(hl7_3::Pq {
+    let pq = Pq(hl7_core::v3::Pq {
         value: Some("5".into()),
         unit: Some("mg".into()),
     });
     assert_eq!(round_trip(&pq), pq);
-    let ed = Ed(hl7_3::Ed {
+    let ed = Ed(hl7_core::v3::Ed {
         media_type: Some("text/plain".into()),
         representation: None,
         text: Some("note".into()),
     });
     assert_eq!(round_trip(&ed), ed);
-    let flavor = NullFlavor(hl7_3::NullFlavor::of(domain.find("name").unwrap()).unwrap());
-    assert_eq!(flavor.0, hl7_3::NullFlavor::Unrecognized("MSK".into()));
+    let flavor = NullFlavor(hl7_core::v3::NullFlavor::of(domain.find("name").unwrap()).unwrap());
+    assert_eq!(
+        flavor.0,
+        hl7_core::v3::NullFlavor::Unrecognized("MSK".into())
+    );
     assert_eq!(round_trip(&flavor), flavor);
 }
 
 #[test]
 fn public_wrapper_conversions_and_mutation_are_exercised() {
-    let mut act = Act::from(hl7_3::rim::Act {
+    let mut act = Act::from(hl7_core::v3::rim::Act {
         class_code: "ACT".into(),
         ..Default::default()
     });
     act.mood_code = "EVN".into();
-    let inner: hl7_3::rim::Act = act.into();
+    let inner: hl7_core::v3::rim::Act = act.into();
     assert_eq!(inner.mood_code, "EVN");
 
-    let wrapper = NullFlavor::from(hl7_3::NullFlavor::Unknown);
-    assert_eq!(*wrapper, hl7_3::NullFlavor::Unknown);
+    let wrapper = NullFlavor::from(hl7_core::v3::NullFlavor::Unknown);
+    assert_eq!(*wrapper, hl7_core::v3::NullFlavor::Unknown);
     assert_eq!(wrapper.to_string(), "UNK");
-    let inner: hl7_3::NullFlavor = wrapper.into();
-    assert_eq!(inner, hl7_3::NullFlavor::Unknown);
+    let inner: hl7_core::v3::NullFlavor = wrapper.into();
+    assert_eq!(inner, hl7_core::v3::NullFlavor::Unknown);
 }
 
 #[test]
 fn absent_and_empty_stay_distinct() {
     // §4.4: `None` is `null`, `Some("")` is `""`, never merged.
-    let none = Ii(hl7_3::Ii {
+    let none = Ii(hl7_core::v3::Ii {
         root: "1".into(),
         extension: None,
     });
-    let empty = Ii(hl7_3::Ii {
+    let empty = Ii(hl7_core::v3::Ii {
         root: "1".into(),
         extension: Some(String::new()),
     });
@@ -287,7 +290,7 @@ fn the_crate_has_exactly_two_runtime_dependencies() {
         manifest_dependencies("[dependencies]"),
         [
             r#"serde = "1""#,
-            r#"hl7-3 = { version = "0.4.0", path = "../hl7-3", default-features = false }"#
+            r#"hl7-core = { version = "0.1.0", path = "../hl7-core", default-features = false, features = ["v3"] }"#
         ]
     );
 }

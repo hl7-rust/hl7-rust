@@ -39,7 +39,7 @@ protocol and nothing else.
 
 No HTTP client and no HTTP server: it turns bytes into meaning and back,
 and leaves the socket to whatever you already use. No RIM decoding and no
-domain-payload interpretation either — `hl7-3` owns those.
+domain-payload interpretation either — `hl7-core` owns those.
 
 ## Receiving
 
@@ -57,7 +57,7 @@ fn accept(request_body: &str) -> Result<String, Fault> {
     let envelope = hl7_3_soap::parse(request_body)?;
     let payload = envelope.payload()?;
     message::check(payload, &["PRPA_IN201305UV02".to_string()], &[])?;
-    // ...decode the payload with hl7-3, and forward it, here...
+    // ...decode the payload with hl7-core, and forward it, here...
     Ok(message::control_id(payload).unwrap_or_default().to_string())
 }
 ```
@@ -109,7 +109,7 @@ outbound queues that also correlate `targetMessage/id`, use
 One: `hl7-2-xml-lite-helper`, re-exported here as `xml`, shared with
 `hl7-2-soap` and the other crates in the family that read XML. It has no
 dependencies of its own, so the audit surface stays small. This crate
-depends on neither `hl7-3` nor any RIM decoding — a SOAP envelope is XML,
+depends on neither `hl7-core` nor any RIM decoding — a SOAP envelope is XML,
 and reading one requires no HL7 knowledge beyond the names of a few
 elements.
 

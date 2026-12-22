@@ -6,15 +6,15 @@ use std::ops::Deref;
 use serde::de::{self, Visitor};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-/// A Serde-enabled [`hl7_2::Version`].
+/// A Serde-enabled [`hl7_core::v2::Version`].
 ///
 /// Serializes as the release string exactly as MSH-12.1 spells it —
-/// `"2.5"`, `"2.5.1"`, `"2.9"` — through [`hl7_2::Version::as_str`], and
-/// deserializes through [`hl7_2::Version::parse`], so only a release
-/// `hl7-2` knows is accepted, spelled exactly (surrounding whitespace is
+/// `"2.5"`, `"2.5.1"`, `"2.9"` — through [`hl7_core::v2::Version::as_str`], and
+/// deserializes through [`hl7_core::v2::Version::parse`], so only a release
+/// `hl7-core` knows is accepted, spelled exactly (surrounding whitespace is
 /// trimmed, nothing more). (A message whose MSH-12 names a release
-/// `hl7-2` does not know is still readable: [`crate::Message`] resolves
-/// that the way `hl7_2::parse` does, to the nearest older release, before
+/// `hl7-core` does not know is still readable: [`crate::Message`] resolves
+/// that the way `hl7_core::v2::parse` does, to the nearest older release, before
 /// this type is ever involved.)
 ///
 /// Example:
@@ -23,33 +23,33 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
 /// use serde_hl7_v2::Version;
 ///
-/// let json = serde_json::to_string(&Version(hl7_2::Version::V2_5_1))?;
+/// let json = serde_json::to_string(&Version(hl7_core::v2::Version::V2_5_1))?;
 /// assert_eq!(json, r#""2.5.1""#);
 ///
 /// let back: Version = serde_json::from_str(&json)?;
-/// assert_eq!(back.0, hl7_2::Version::V2_5_1);
+/// assert_eq!(back.0, hl7_core::v2::Version::V2_5_1);
 /// # Ok(())
 /// # }
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct Version(pub hl7_2::Version);
+pub struct Version(pub hl7_core::v2::Version);
 
-impl From<hl7_2::Version> for Version {
-    fn from(inner: hl7_2::Version) -> Version {
+impl From<hl7_core::v2::Version> for Version {
+    fn from(inner: hl7_core::v2::Version) -> Version {
         Version(inner)
     }
 }
 
-impl From<Version> for hl7_2::Version {
-    fn from(outer: Version) -> hl7_2::Version {
+impl From<Version> for hl7_core::v2::Version {
+    fn from(outer: Version) -> hl7_core::v2::Version {
         outer.0
     }
 }
 
 impl Deref for Version {
-    type Target = hl7_2::Version;
+    type Target = hl7_core::v2::Version;
 
-    fn deref(&self) -> &hl7_2::Version {
+    fn deref(&self) -> &hl7_core::v2::Version {
         &self.0
     }
 }
@@ -82,7 +82,7 @@ impl Visitor<'_> for VersionVisitor {
     where
         E: de::Error,
     {
-        hl7_2::Version::parse(value)
+        hl7_core::v2::Version::parse(value)
             .map(Version)
             .ok_or_else(|| de::Error::invalid_value(de::Unexpected::Str(value), &self))
     }
@@ -111,7 +111,7 @@ mod tests {
 
     #[test]
     fn round_trips_every_release() {
-        for &release in hl7_2::version::ALL {
+        for &release in hl7_core::v2::version::ALL {
             let json = serde_json::to_string(&Version(release)).unwrap();
             assert_eq!(json, format!("\"{}\"", release.as_str()));
             let back: Version = serde_json::from_str(&json).unwrap();
@@ -132,10 +132,10 @@ mod tests {
 
     #[test]
     fn deref_and_display_reach_the_inner_value() {
-        let version = Version::from(hl7_2::Version::V2_3_1);
+        let version = Version::from(hl7_core::v2::Version::V2_3_1);
         assert_eq!(version.as_str(), "2.3.1");
         assert_eq!(version.to_string(), "2.3.1");
-        let inner: hl7_2::Version = version.into();
-        assert_eq!(inner, hl7_2::Version::V2_3_1);
+        let inner: hl7_core::v2::Version = version.into();
+        assert_eq!(inner, hl7_core::v2::Version::V2_3_1);
     }
 }

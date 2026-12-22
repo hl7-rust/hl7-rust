@@ -117,7 +117,7 @@ successful one.
 
 ## 5. Is the HL7® v3 foundation worth keeping?
 
-**The question.** `hl7-3` implements six RIM backbone classes, six data
+**The question.** `hl7-core` implements six RIM backbone classes, six data
 types, and the three-level envelope, read generically. It says in its own
 first section that it is a foundation, not an implementation. No support
 for the Clinical Document Architecture.
@@ -250,7 +250,7 @@ or only if forced?
 ## 12. Is the dictionary data's provenance statement good enough?
 
 **The question.** The bundled release dictionaries,
-`hl7-2/schemas/v2.1.json` through `v2.9.json`, describe HL7® v2 segments,
+`hl7-core/schemas/v2.1.json` through `v2.9.json`, describe HL7® v2 segments,
 data types, and message structures.
 [`spec/schema-data-provenance/index.md`](spec/schema-data-provenance/index.md)
 now traces them as far back through git history as the trail goes — to a

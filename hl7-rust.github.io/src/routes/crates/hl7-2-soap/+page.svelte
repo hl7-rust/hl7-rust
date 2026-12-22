@@ -82,7 +82,7 @@ Server                  500   retry — the far side had a bad moment`;
   <p>
     No HTTP client and no HTTP server: it turns bytes into meaning and back, and leaves the socket to
     whatever you already use. No HL7 validation and no format conversion either —
-    <a href="/crates/hl7-2/"><code>hl7-2</code></a> and the
+    <a href="/crates/hl7-core/"><code>hl7-core</code></a> and the
     <a href="/guides/converting/"><code>hl7-2-from-*</code></a> crates own those.
   </p>
 

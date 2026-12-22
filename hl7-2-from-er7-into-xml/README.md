@@ -20,7 +20,7 @@ The ER7 encoding itself comes from the [`er7`](https://crates.io/crates/er7)
 crate. This crate is the layer above it: the HL7 v2.5 data-type tables that
 name XML elements, the message-structure grammars that group segments, and
 the XML renderer. Since 0.5.0 those tables and grammars come from the
-[`hl7-2`](https://crates.io/crates/hl7-2) dictionary rather than being
+[`hl7-core`](https://crates.io/crates/hl7-core) dictionary rather than being
 hand-written here, which is also what lets a caller pass `--dictionary` to
 convert against a vendor's own XML Schema instead of the bundled v2.5
 release (see `spec/index.md` §2 and §4a).
@@ -143,7 +143,7 @@ loaded dictionary.
   characters and `\Xhh..\` decodes hex bytes, before XML escaping.
   Unrecognized sequences (formatting commands such as `\.br\`) are kept
   literally.
-- **Typed element names**: the `hl7-2` dictionary's HL7 v2.5 tables map
+- **Typed element names**: the `hl7-core` dictionary's HL7 v2.5 tables map
   each field of the 37 known v2.5 segments (MSH, SFT, EVN, PID, PD1, NK1,
   PV1, PV2, ROL, DG1, PR1, ORC, OBR, OBX, NTE, AL1, IN1, MRG, MSA, ERR,
   DSC, BLG, CTI, SPM, ACC, CTD, DB1, DRG, FT1, GT1, IN2, IN3, PDA, TQ1,
@@ -160,7 +160,7 @@ loaded dictionary.
   share an encoding.
 - **Message-structure groups**: for known structures the segments are nested
   into their official groups, e.g. `<ORM_O01.PATIENT>` or
-  `<ORU_R01.ORDER_OBSERVATION>`. The `hl7-2` dictionary bundles grammars
+  `<ORU_R01.ORDER_OBSERVATION>`. The `hl7-core` dictionary bundles grammars
   for ACK, ADT_A01 (also used by ADT^A04/A08/A13), ORM_O01, and ORU_R01.
   The root element
   name comes from MSH-9.3 when present, otherwise from MSH-9.1/9.2.

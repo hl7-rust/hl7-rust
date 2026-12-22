@@ -44,7 +44,7 @@ ported from the `er7-rust` sibling, verifies three rules per page — T1, the
 ® after each mark's first use; T2, the disclaimer verbatim; T3, the
 "HL7® FHIR® standard" full form on pages that refer to that standard — and
 runs in CI (`.github/workflows/ci.yml`). Code spans, fenced blocks, link
-targets, and URLs are masked first, so `hl7-2` and `chat.fhir.org` are
+targets, and URLs are masked first, so `hl7-core` and `chat.fhir.org` are
 correctly not treated as uses of a mark.
 
 **Covered today (all surfaces, completed 2026-12-15):** [`bin/check-trademarks`](../../bin/check-trademarks) enforces T1, T2, and T3 across every markdown page in the workspace (plus `llms.txt`, `llms.json`, and their `hl7-rust.github.io/static/` copies), every `.rs` source file's doc comments (`src/lib.rs` crate roots require T1/T2/T3; non-root `.rs` files require T1/T3), the website's shared layout footer and per-route source (`hl7-rust.github.io/src/routes/**/+page.svelte` and `hl7-rust.github.io/src/lib/data/crates.ts`), every publishable crate's `Cargo.toml` `description` (three-part format: description with ®, verbatim disclaimer, and "This project is an independent work."), and the `hl7` binary's `--help` text (`hl7-cli/src/main.rs`'s `AFTER_HELP`, which the top level and every subcommand print; a binary's `USAGE` string where there is one). No fair-use surface from the 2026-08-26 full-scope audit remains uncovered.

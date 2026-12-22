@@ -1,7 +1,7 @@
 # Plan — `hl7` Rust workspace
 
 Goal: a production-grade, spec-driven Rust workspace for the HL7® v2 and v3
-standards — 19 crates covering messages, derives, MLLP, SOAP, Serde, and
+standards — 18 crates covering messages, derives, MLLP, SOAP, Serde, and
 the ER7/XML/JSON conversions — professionalized for its real audience:
 healthcare professionals and the engineers who serve them, worldwide, in
 settings where a wrong claim has clinical cost.
@@ -15,11 +15,12 @@ works — that is what the crates' specs and tests are for. Day-to-day execution
 items live in [`tasks.md`](tasks.md), where a `[x]` means verified, not
 intended.
 
-## Where the workspace stands (2026-12-21)
+## Where the workspace stands (2026-12-22)
 
-All 19 crates released so far are on crates.io. Since the nineteenth release,
-`hl7-random` has been renamed `hl7-fake` (not yet published) and `hl7
-generate` has become `hl7 fake`. The nineteenth release
+The twentieth release (2026-12-22) moved `hl7-2` and `hl7-3` into
+`hl7-core`, made `hl7` include every library crate by feature, renamed
+`hl7-random` to `hl7-fake`, and made `hl7 generate` `hl7 fake`. The
+nineteenth release
 (`CHANGELOG.md`, 2026-12-21, `486890a`) added `hl7-cli` 0.1.0 — the one
 binary, `hl7`, with `hl7 v2`, `hl7 fake`, and `hl7 convert` — and
 `hl7-fake` 0.1.0 (seeded synthetic test messages), and shipped patch
@@ -31,7 +32,7 @@ binaries. Before it, the eighteenth release
 `CLAUDE.md`, and website upgrades (Lily Design System 0.23, Schema.org
 JSON-LD, `security.txt` refreshed to `2027-12-20`, FAQ typo fix) after the
 seventeenth release (twelve patch releases, `3ac1a6e`, 2026-12-15).
-Fuzz targets exist in 9 of 19 crates (`spec/rust-fuzz/index.md`), and Criterion
+Fuzz targets exist in 9 of 18 crates (`spec/rust-fuzz/index.md`), and Criterion
 benches in 6. The root document set is nearly
 complete: GOVERNANCE, SECURITY, LICENSE, CONTRIBUTING, MAINTAINERS,
 AI_STATEMENT, RFC, CODEOWNERS, CITATION.cff, NEWS, COMPARISONS, BENCHMARKS,

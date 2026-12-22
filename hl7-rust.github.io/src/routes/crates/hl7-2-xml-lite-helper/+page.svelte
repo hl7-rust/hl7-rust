@@ -56,7 +56,7 @@ assert_eq!(root.find("HD.1").unwrap().text, "NHS");   // first descendant`;
     <a href="/crates/hl7-2-from-xml-into-er7/"><code>hl7-2-from-xml-into-er7</code></a>,
     <a href="/crates/hl7-2-from-xsd-into-json-dictionary/"
       ><code>hl7-2-from-xsd-into-json-dictionary</code></a
-    >, and <a href="/crates/hl7-3/"><code>hl7-3</code></a> — and its trade-offs are chosen for the
+    >, and <a href="/crates/hl7-core/"><code>hl7-core</code></a> — and its trade-offs are chosen for the
     documents those read.
   </p>
 

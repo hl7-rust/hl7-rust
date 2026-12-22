@@ -37,12 +37,12 @@ fn the_cli_fakes_test_messages_that_read_back() {
         "ORU^R01",
     ]);
     assert_eq!(status, 0);
-    let messages = hl7_2::split_messages(&out);
+    let messages = hl7_core::v2::split_messages(&out);
     assert_eq!(messages.len(), 6);
     assert_eq!(out.lines().count(), 6, "one message per line");
     let structures = ["ADT_A01", "ORM_O01", "ORU_R01"];
     for (index, text) in messages.iter().enumerate() {
-        let message = hl7_2::parse(text).unwrap();
+        let message = hl7_core::v2::parse(text).unwrap();
         assert_eq!(message.structure_id(), structures[index % 3], "{text}");
         assert_eq!(message.get("MSH-11").unwrap().as_deref(), Some("T"));
         assert_eq!(message.get("MSH-4").unwrap().as_deref(), Some("SYNTHETIC"));
@@ -63,7 +63,7 @@ fn the_cli_fakes_test_messages_that_read_back() {
     let (status, out, _) = fake(&["fake", "-v", "2.3", "--type", "ADT^A08"]);
     assert_eq!(status, 0);
     assert_eq!(
-        hl7_2::parse(&out)
+        hl7_core::v2::parse(&out)
             .unwrap()
             .get("MSH-12")
             .unwrap()

@@ -3,7 +3,7 @@
 # §10 Glossary
 
 Terms specific to this document; for HL7® v2 terms themselves (segment,
-field, dictionary, release, the explicit null), see the `hl7-2` spec, and
+field, dictionary, release, the explicit null), see the `hl7-core` spec, and
 for ER7 terms the `er7` spec's own glossary.
 
 **Wire shape**
@@ -22,7 +22,7 @@ for ER7 terms the `er7` spec's own glossary.
   in [§4](../04-round-trip-guarantee/index.md).
 
 **Wrapper (or wrapper type)**
-: A newtype such as `pub struct Message(pub hl7_2::Message)`, local to this
+: A newtype such as `pub struct Message(pub hl7_core::v2::Message)`, local to this
   crate, that exists so that a foreign trait (`Serialize`) can be
   implemented on a foreign type without violating Rust's orphan rule. See
   [§6.3](../06-ergonomics/index.md).
@@ -30,10 +30,10 @@ for ER7 terms the `er7` spec's own glossary.
 **Seed**
 : A `serde::de::DeserializeSeed` — a deserializer entry point that carries
   state the stateless `Deserialize` trait cannot. `Message::seed` carries
-  `hl7_2::Options`. See rule S15.
+  `hl7_core::v2::Options`. See rule S15.
 
 **Release, as read**
-: The `hl7_2::Version` a message was parsed under — MSH-12 resolved
+: The `hl7_core::v2::Version` a message was parsed under — MSH-12 resolved
   through `Version::nearest`, or whatever `Options::version` forced. This,
   not MSH-12's literal text, is what `"version"` carries (S3).
 

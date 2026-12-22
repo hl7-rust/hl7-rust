@@ -82,7 +82,7 @@ spec/                workspace-wide specs, including the MSRV policy
   <h2 id="report">What to include in a report</h2>
   <ol>
     <li>
-      <strong>The crate and its version.</strong> <code>cargo tree -p hl7-2</code> if you are not
+      <strong>The crate and its version.</strong> <code>cargo tree -p hl7-core</code> if you are not
       sure what resolved.
     </li>
     <li>
@@ -160,7 +160,7 @@ spec/                workspace-wide specs, including the MSRV policy
       <strong>No shared <code>[workspace.dependencies]</code></strong> without discussion — it would
       touch every member's manifest at once. The one deliberate exception is
       <code>rust-version</code>, below, inherited via <code>[workspace.package]</code> because all
-      nineteen members must always agree on that one value.
+      eighteen members must always agree on that one value.
     </li>
     <li>
       <strong>MSRV is current stable minus two.</strong> Raising the floor is routine and expected,
@@ -197,7 +197,7 @@ spec/                workspace-wide specs, including the MSRV policy
   <h2 id="coverage">Adding dictionary coverage</h2>
   <p>
     Dictionary gaps are the most useful contribution, and the cheapest: filling one means editing one
-    JSON file under <code>hl7-2/schemas/</code> and adding a test.
+    JSON file under <code>hl7-core/schemas/</code> and adding a test.
   </p>
   <p>
     Add coverage when a real message motivates it, rather than speculatively — the crate's own spec

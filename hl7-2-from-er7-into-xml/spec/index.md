@@ -90,7 +90,7 @@ Two consequences worth stating, because they shape §4:
 | `BadHeader(detail)` | `BadMshHeader(detail)` |
 | `BadPath(detail)` | `BadMshHeader(detail)` — unreachable; this crate never issues a path query |
 
-## 3. Message-structure grouping (`src/structure.rs`, `hl7_2::structure`)
+## 3. Message-structure grouping (`src/structure.rs`, `hl7_core::v2::structure`)
 
 ### 3.1 Root element name
 
@@ -147,7 +147,7 @@ counted in the XML.
 
 ### 4.2 Typed element names
 
-Two lookup tables, read from the `hl7-2` dictionary (`hl7_2::Dictionary`;
+Two lookup tables, read from the `hl7-core` dictionary (`hl7_core::v2::Dictionary`;
 until 0.5.0 these were hand-written here in `src/types.rs`), drive typed
 naming:
 
@@ -156,7 +156,7 @@ naming:
   PV1, PV2, ROL, DG1, PR1, ORC, OBR, OBX, NTE, AL1, IN1, MRG, MSA, ERR,
   DSC, BLG, CTI, SPM, ACC, CTD, DB1, DRG, FT1, GT1, IN2, IN3, PDA, TQ1,
   TQ2, UB1, UB2; see `spec/schema-data-provenance/index.md` and
-  `hl7-2/spec/traceability.md` for schema verification and test coverage).
+  `hl7-core/spec/v2/traceability.md` for schema verification and test coverage).
 - `dict.composite_components(dt)` — the ordered list of component data types for
   a known composite type (CX, XPN, XCN, XAD, CE, CWE, EI, HD, TS, MSG, PT,
   VID, SN, …). A type absent from this table is treated as primitive (ST,
@@ -164,7 +164,7 @@ naming:
 
 `convert_with_dictionary` uses the supplied dictionary for both grouping and
 element names. `convert` and `convert_with_options` load
-`hl7_2::Version::V2_5.dictionary()` and report a failure to load that
+`hl7_core::v2::Version::V2_5.dictionary()` and report a failure to load that
 bundled dictionary as `Hl7Error::Dictionary`. The CLI reads a custom file
 itself (§8).
 
@@ -343,20 +343,20 @@ These are intentional scope boundaries, not defects:
   `\Z...\`, etc.) are preserved as literal text, not mapped to `<escape/>`
   elements as some v2.xml producers do.
 - **Data-type tables are scoped to common v2.5 messages.** Segments and
-  composite types outside the bundled `hl7-2` dictionary's tables still
+  composite types outside the bundled `hl7-core` dictionary's tables still
   convert (via the generic fallback in §4.2), just without type-derived
   names. A caller with a fuller or different dictionary — for example one
   built by `hl7-2-from-xsd-into-json-dictionary` from a vendor's own XSDs
   — can pass it to `convert_with_dictionary` (or `--dictionary` on the
   CLI) instead of the bundled release.
 - **Two dependencies, by design.** This crate depends on [`er7`] for the
-  encoding layer and on `hl7-2` (`default-features = false`) for the HL7
+  encoding layer and on `hl7-core` (`default-features = false`) for the HL7
   v2.5 dictionary — data-type tables, message structures — that it used to
   carry as hand-written tables in `src/types.rs` before 0.5.0. Reading the
   dictionary rather than hard-coding it is what makes `--dictionary` and
   `--schema-shape` (§4a) possible. Anything about ER7 itself belongs in
   `er7`; anything about what a v2.5 field or structure means belongs in
-  `hl7-2`; not here (§2).
+  `hl7-core`; not here (§2).
 
 - **Development dependencies are separate.** `criterion` is compiled only
   for `cargo bench`. This crate has no `fuzz/` directory and no

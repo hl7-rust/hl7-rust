@@ -4,7 +4,7 @@
 //! The ER7 encoding itself — parsing, delimiters, escape sequences — comes
 //! from the [`er7`] crate; the HL7 v2.5 data-type tables that name XML
 //! elements and the message-structure grammars that group segments are
-//! read from the [`hl7_2`] dictionary (a vendor dialect can be supplied
+//! read from the [`hl7_core::v2`] dictionary (a vendor dialect can be supplied
 //! through [`convert_with_dictionary`]). This crate is the XML renderer on
 //! top of the two. See `spec/index.md` for the exact conversion rules
 //! (source of truth).
@@ -69,9 +69,9 @@ pub enum Hl7Error {
     /// The MSH header line is malformed.
     BadMshHeader(String),
     /// The bundled v2.5 dictionary [`convert`] and [`convert_with_options`]
-    /// use did not load (see `hl7_2::Version::dictionary`), which would
-    /// mean `hl7-2` shipped a malformed file.
-    Dictionary(hl7_2::Error),
+    /// use did not load (see `hl7_core::v2::Version::dictionary`), which would
+    /// mean `hl7-core` shipped a malformed file.
+    Dictionary(hl7_core::v2::Error),
 }
 
 impl fmt::Display for Hl7Error {
@@ -156,7 +156,7 @@ pub fn convert(er7_text: &str) -> Result<String, Hl7Error> {
 /// cannot be read. [`Hl7Error::Dictionary`] if the bundled v2.5
 /// dictionary cannot be loaded.
 pub fn convert_with_options(er7_text: &str, options: Options) -> Result<String, Hl7Error> {
-    let dictionary = hl7_2::Version::V2_5
+    let dictionary = hl7_core::v2::Version::V2_5
         .dictionary()
         .map_err(Hl7Error::Dictionary)?;
     convert_with_dictionary(er7_text, &dictionary, options)
@@ -172,7 +172,7 @@ pub fn convert_with_options(er7_text: &str, options: Options) -> Result<String, 
 /// against those same schemas.
 ///
 /// ```
-/// let dictionary = hl7_2::Version::V2_5.dictionary()?;
+/// let dictionary = hl7_core::v2::Version::V2_5.dictionary()?;
 /// let xml = hl7_2_from_er7_into_xml::convert_with_dictionary(
 ///     "MSH|^~\\&|APP||||1||ACK|1|P|2.5\rMSA|AA|1",
 ///     &dictionary,
@@ -189,7 +189,7 @@ pub fn convert_with_options(er7_text: &str, options: Options) -> Result<String, 
 /// failing.
 pub fn convert_with_dictionary(
     er7_text: &str,
-    dictionary: &hl7_2::Dictionary,
+    dictionary: &hl7_core::v2::Dictionary,
     options: Options,
 ) -> Result<String, Hl7Error> {
     let message = er7::parse(&normalize(er7_text))?;
@@ -257,7 +257,7 @@ pub fn split_messages(text: &str) -> Vec<String> {
 /// Which trigger events share a structure is dictionary knowledge — an A04
 /// admit and an A08 update are both carried by `ADT_A01` — so it comes from
 /// the `"aliases"` section rather than from a match arm here.
-fn root_name(message: &er7::Message, dictionary: &hl7_2::Dictionary) -> String {
+fn root_name(message: &er7::Message, dictionary: &hl7_core::v2::Dictionary) -> String {
     if let Some(structure_id) = message.message_structure() {
         return structure_id;
     }
@@ -292,7 +292,7 @@ mod tests {
             (Hl7Error::MissingMsh, "does not start"),
             (Hl7Error::BadMshHeader("bad".into()), "bad"),
             (
-                Hl7Error::Dictionary(hl7_2::Error::MissingMsh),
+                Hl7Error::Dictionary(hl7_core::v2::Error::MissingMsh),
                 "bundled dictionary",
             ),
         ] {

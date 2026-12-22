@@ -29,7 +29,7 @@ cargo install hl7-cli                                 # installs `hl7`
 `hl7 v2` reads, queries, checks, and edits; `hl7 fake` writes
 synthetic test messages; `hl7 convert` runs the five conversions
 (`er7-to-json`, `er7-to-xml`, `json-to-er7`, `xml-to-er7`,
-`xsd-to-dictionary`). Before `hl7-cli`, `hl7-2` shipped `hl7-v2` and each
+`xsd-to-dictionary`). Before `hl7-cli`, `hl7-core` shipped `hl7-v2` and each
 conversion crate shipped its own binary; those libraries no longer have a
 command line — see [`hl7-cli/README.md`](hl7-cli/README.md) for the
 old-to-new table.
@@ -62,7 +62,7 @@ For HL7® v2, one line is usually enough:
 cargo add hl7
 ```
 
-That is the umbrella crate: `hl7::v2` is `hl7-2` and `hl7::v3` is `hl7-3`.
+That is the umbrella crate: `hl7::v2` is `hl7-core` and `hl7::v3` is `hl7-core`.
 
 ```rust
 let message = hl7::v2::parse(text)?;
@@ -72,15 +72,15 @@ let family_name = message.get("PID-5.1")?;
 Or take the layer you want directly, and skip what you do not:
 
 ```sh
-cargo add hl7-2                                  # HL7 v2 alone
+cargo add hl7-core                                  # HL7 v2 alone
 cargo add hl7-2-mllp                             # MLLP framing over TCP
 cargo add hl7-2-soap                             # SOAP envelopes over HTTP
 cargo add hl7-2-from-er7-into-json               # one conversion direction
-cargo add hl7-3                                  # the HL7 v3 foundation
+cargo add hl7-core                                  # the HL7 v3 foundation
 cargo add serde-hl7                              # Serde for v2 and v3, opt-in
 ```
 
-Nothing forces you to take the whole workspace. `hl7-2` depends on `er7`,
+Nothing forces you to take the whole workspace. `hl7-core` depends on `er7`,
 which depends on nothing — that is the entire tree, which matters where
 dependency trees get audited. `serde` enters only through the three
 `serde-hl7` crates, and only for the caller who adds them.
@@ -98,9 +98,9 @@ One `Cargo.lock` at the workspace root covers every member; a crate does
 not carry its own. Use `-p <crate>` to scope a command to one member:
 
 ```sh
-cargo test -p hl7-2
+cargo test -p hl7-core
 cargo run -p hl7-cli --bin hl7 -- v2 --tree message.hl7
-cargo bench -p hl7-2
+cargo bench -p hl7-core
 ```
 
 Mirrors of the repository are on
@@ -138,17 +138,17 @@ ordinary use expects.
 
 | Crate | Feature | Default | Effect |
 |---|---|---|---|
-| `hl7` | `derive` | off | Forwards to `hl7-2`'s `derive` |
-| `hl7-2` | `derive` | off | `#[derive(FromHl7)]` and `#[derive(ToHl7)]`; pulls in `syn` and `quote` at compile time |
-| `hl7-3` | `derive` | off | `#[derive(FromElement)]` |
-| `hl7-2-mllp` | `ack` | **on** | Turn a received message into the acknowledgement HL7 expects; pulls in `hl7-2` |
+| `hl7` | `derive` | off | Forwards to `hl7-core`'s `derive` |
+| `hl7-core` | `derive` | off | `#[derive(FromHl7)]` and `#[derive(ToHl7)]`; pulls in `syn` and `quote` at compile time |
+| `hl7-core` | `derive` | off | `#[derive(FromElement)]` |
+| `hl7-2-mllp` | `ack` | **on** | Turn a received message into the acknowledgement HL7 expects; pulls in `hl7-core` |
 | `hl7-2-mllp` | `clock` | off | `acknowledge_now`: take the timestamp from the system clock. Implies `ack`; pulls in `jiff` |
 | `hl7-2-mllp` | `noncompliance` | off | Accept the two framing sins real senders commit: a missing carriage return after the end block, and bytes between frames |
 | `serde-hl7` | `v2` | **on** | `serde_hl7::v2`, the `serde-hl7-v2` crate |
 | `serde-hl7` | `v3` | **on** | `serde_hl7::v3`, the `serde-hl7-v3` crate. Turn either off with `default-features = false` and the other's dependency tree is skipped entirely |
 
 ```sh
-cargo add hl7-2 --features derive
+cargo add hl7-core --features derive
 cargo add hl7-2-mllp --no-default-features   # framing only, zero dependencies
 cargo add serde-hl7 --no-default-features --features v2   # Serde for v2 alone
 ```
@@ -166,7 +166,7 @@ The second prints a tree rooted at `ADT_A01` — the structure that
 ## Uninstalling
 
 ```sh
-cargo uninstall hl7-2       # and any other installed crate by name
+cargo uninstall hl7-core       # and any other installed crate by name
 ```
 
 Nothing is left behind: no config directory is created, no cache is

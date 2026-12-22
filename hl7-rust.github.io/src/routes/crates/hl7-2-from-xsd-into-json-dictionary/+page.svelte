@@ -37,7 +37,7 @@
     -o paris.json`;
 
   const reading = `let text = std::fs::read_to_string("paris.json")?;
-let dictionary = hl7_2::Dictionary::from_json(&text, "paris")?;
+let dictionary = hl7_core::v2::Dictionary::from_json(&text, "paris")?;
 
 assert_eq!(dictionary.field_type("PID", 3), Some("CX"));
 assert!(dictionary.field_cardinality("PID", 3).repeats);`;
@@ -57,7 +57,7 @@ std::fs::write("paris.json", document.to_json())?;`;
 
   <h2 id="what">What it is</h2>
   <p>
-    HL7 publishes v2.xml as schemas. <a href="/crates/hl7-2/"><code>hl7-2</code></a> reads a
+    HL7 publishes v2.xml as schemas. <a href="/crates/hl7-core/"><code>hl7-core</code></a> reads a
     dictionary, because one dictionary format can serve every release and every local dialect from a
     single build. This crate is the bridge: it turns the schemas a site already has into the
     dictionary the crates already read.
@@ -130,7 +130,7 @@ std::fs::write("paris.json", document.to_json())?;`;
   <p>
     Reading XSD needs an XML reader; writing a dictionary needs a JSON writer, which is small and
     specific enough to the one shape involved to live here rather than pull in a general-purpose one.
-    <code>hl7-2</code> itself is a dev-dependency only, used to check that a generated dictionary
+    <code>hl7-core</code> itself is a dev-dependency only, used to check that a generated dictionary
     loads — it is not needed to build this crate.
   </p>
 

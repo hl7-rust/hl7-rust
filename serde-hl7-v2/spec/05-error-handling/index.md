@@ -7,8 +7,8 @@
 This crate sits between two error domains that must not be conflated:
 
 - **HL7®-level failure** — the ER7 text has no usable MSH header, or (under
-  `Options::strict`) fails validation. This is `hl7_2::Error`, entirely
-  `hl7-2`'s own concern (its spec §10). `Message::parse` and
+  `Options::strict`) fails validation. This is `hl7_core::v2::Error`, entirely
+  `hl7-core`'s own concern (its spec §10). `Message::parse` and
   `Message::parse_with_options` forward it unchanged.
 - **Serde-level failure** — the *Serde* input does not match the shape in
   [§2](../02-wire-shapes/index.md): a required key is missing, a string
@@ -18,20 +18,20 @@ This crate sits between two error domains that must not be conflated:
   constructors.
 
 The one place the two meet is `Message::deserialize` (S3): the ER7 text on
-the wire is parsed, and if `hl7_2::parse_with_options` rejects it, that
-`hl7_2::Error` is surfaced as a Serde error through
+the wire is parsed, and if `hl7_core::v2::parse_with_options` rejects it, that
+`hl7_core::v2::Error` is surfaced as a Serde error through
 `serde::de::Error::custom`. A Serde error is only a string, so a caller could
 not redact it: the text quotes nothing from the message. Validation failures
 list `Diagnostic::redacted()` lines, and other errors that would quote the
 input say that details are withheld. A caller that needs them parses the
-`er7` text with `hl7-2` and gets the structured error.
+`er7` text with `hl7-core` and gets the structured error.
 
 ## 5.2 Rule S8: unknown fields are ignored, not rejected
 
 Every `visit_map` implementation in this crate matches known keys and
 routes everything else to `serde::de::IgnoredAny`, exactly the pattern
 serde's own manual-implementation guide shows. This is a direct extension
-of `hl7-2`'s own fallback-first principle (its `AGENTS.md`: reading never
+of `hl7-core`'s own fallback-first principle (its `AGENTS.md`: reading never
 fails below the MSH header) into the Serde layer — a producer that has
 added a field this crate does not yet know about should not break a
 consumer that only needs the fields it already understands.

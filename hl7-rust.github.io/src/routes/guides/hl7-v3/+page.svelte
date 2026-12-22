@@ -15,7 +15,7 @@
     { id: 'v2-differences', label: 'What is different from v2, in practice' }
   ];
 
-  const envelope = `use hl7_3::message;
+  const envelope = `use hl7_core::v3::message;
 
 let parsed = message::parse(xml)?;
 assert_eq!(
@@ -26,7 +26,7 @@ assert_eq!(
 // Level 3, the domain payload, is a raw element — decode it with the RIM
 // types yourself, matching what this interaction's schema says to expect.
 let observation = parsed.control_act.unwrap().domain.unwrap();
-let act = hl7_3::rim::Act::from_element(&observation);
+let act = hl7_core::v3::rim::Act::from_element(&observation);
 assert_eq!(act.class_code, "OBS");
 assert_eq!(act.code.unwrap().display_name.as_deref(), Some("Height"));`;
 
@@ -34,9 +34,9 @@ assert_eq!(act.code.unwrap().display_name.as_deref(), Some("Height"));`;
 └── ControlAct                 level 2 — the real-world trigger event
     └── domain: xml::Element    level 3 — the interaction's own payload`;
 
-  const rim = `use hl7_3::rim::Act;
+  const rim = `use hl7_core::v3::rim::Act;
 
-let element = hl7_3::xml::parse(
+let element = hl7_core::v3::xml::parse(
     r#"<observation classCode="OBS" moodCode="EVN">
          <id root="2.16.840.1.113883.19.5" extension="1"/>
        </observation>"#,
@@ -46,43 +46,43 @@ let act = Act::from_element(&element);
 assert_eq!(act.class_code, "OBS");
 assert_eq!(act.mood_code, "EVN");`;
 
-  const types = `use hl7_3::{Ed, Ivl, NullFlavor, Pq};
+  const types = `use hl7_core::v3::{Ed, Ivl, NullFlavor, Pq};
 
 // IVL: an interval.
-let range = hl7_3::xml::parse(
+let range = hl7_core::v3::xml::parse(
     r#"<effectiveTime><low value="20260101"/><high value="20261231"/></effectiveTime>"#,
 )?;
 assert_eq!(Ivl::from_element(&range).low.as_deref(), Some("20260101"));
 
 // PQ: a quantity with a unit.
-let dose = hl7_3::xml::parse(r#"<doseQuantity value="5" unit="mg"/>"#)?;
+let dose = hl7_core::v3::xml::parse(r#"<doseQuantity value="5" unit="mg"/>"#)?;
 assert_eq!(Pq::from_element(&dose).unit.as_deref(), Some("mg"));
 
 // ED: encapsulated content.
-let note = hl7_3::xml::parse(r#"<text mediaType="text/plain">Reports pain.</text>"#)?;
+let note = hl7_core::v3::xml::parse(r#"<text mediaType="text/plain">Reports pain.</text>"#)?;
 assert_eq!(Ed::from_element(&note).text.as_deref(), Some("Reports pain."));`;
 
   const nullFlavor = `// NullFlavor: why a value is explicitly absent, not just missing.
-let value = hl7_3::xml::parse(r#"<value nullFlavor="ASKU"/>"#)?;
+let value = hl7_core::v3::xml::parse(r#"<value nullFlavor="ASKU"/>"#)?;
 assert_eq!(NullFlavor::of(&value), Some(NullFlavor::AskedButUnknown));`;
 
-  const derive = `use hl7_3::FromElement;
+  const derive = `use hl7_core::v3::FromElement;
 
 #[derive(FromElement, Default)]
 struct Observation {
     #[element("classCode")]          class_code: String,
     #[element("moodCode")]           mood_code: String,
     #[element(child = "note")]       note: Option<String>,
-    #[element(raw)]                  raw: hl7_3::xml::Element,
+    #[element(raw)]                  raw: hl7_core::v3::xml::Element,
 }
 
-let observation = Observation::from_element(&hl7_3::xml::parse(xml)?);
+let observation = Observation::from_element(&hl7_core::v3::xml::parse(xml)?);
 assert_eq!(observation.class_code, "OBS");
 
 // The one attribute no struct field models — same object, no second parse.
 assert_eq!(observation.raw.attribute("negationInd"), Some("true"));`;
 
-  const cargo = `hl7-3 = { version = "0.4", features = ["derive"] }`;
+  const cargo = `hl7-core = { version = "0.4", features = ["derive"] }`;
 </script>
 
 <DocPage
@@ -90,7 +90,7 @@ assert_eq!(observation.raw.attribute("negationInd"), Some("true"));`;
   {contents}
 >
   <h2 id="scope">Read the scope first</h2>
-  <Callout type="warning" heading="hl7-3 is a foundation, not a complete implementation">
+  <Callout type="warning" heading="hl7-core is a foundation, not a complete implementation">
     <p>
       Its <code>spec/index.md</code> §1 is titled “Scope — read this before filing anything as a
       bug”, and that is not a joke. Full HL7 v3 fidelity means every vocabulary domain, every data
@@ -125,7 +125,7 @@ assert_eq!(observation.raw.attribute("negationInd"), Some("true"));`;
   <p>
     Nothing here fails when a wrapper is missing — an absent <code>id</code>, <code>sender</code>,
     or <code>controlActProcess</code> reads as <code>None</code>, the same lenient-by-default
-    reading <a href="/guides/parsing/#generic"><code>hl7-2</code>'s generic mode</a> uses for v2
+    reading <a href="/guides/parsing/#generic"><code>hl7-core</code>'s generic mode</a> uses for v2
     messages.
   </p>
   <p>
@@ -180,7 +180,7 @@ assert_eq!(observation.raw.attribute("negationInd"), Some("true"));`;
     <code>rim</code> types make, and it is the main way this macro differs from its v2 cousin.
     There is also no <code>Vec&lt;T&gt;</code> support yet — a repeating child needs
     <code>element.children_named(...)</code> by hand — and no
-    <code>#[derive(ToElement)]</code>, because <code>hl7-3</code> has no XML-writing capability for
+    <code>#[derive(ToElement)]</code>, because <code>hl7-core</code> has no XML-writing capability for
     one to generate against.
   </p>
   <p>Full attribute reference: <a href="/guides/struct-mode/#v3">Struct mode and derive</a>.</p>
@@ -189,7 +189,7 @@ assert_eq!(observation.raw.attribute("negationInd"), Some("true"));`;
   <p>
     <a href="/crates/hl7-3-soap/"><code>hl7-3-soap</code></a> carries v3 over HTTP, which is v3's own
     historically dominant transport rather than an alternative to something else. It does not depend
-    on <code>hl7-3</code>: a SOAP envelope is XML, and routing one requires no RIM knowledge. See
+    on <code>hl7-core</code>: a SOAP envelope is XML, and routing one requires no RIM knowledge. See
     <a href="/guides/soap/">SOAP over HTTP</a>.
   </p>
 
@@ -215,7 +215,7 @@ assert_eq!(observation.raw.attribute("negationInd"), Some("true"));`;
     </table>
   </div>
   <p>
-    The last row is the one to plan around. <code>hl7-3</code> reads; it does not yet write. If you
+    The last row is the one to plan around. <code>hl7-core</code> reads; it does not yet write. If you
     need to emit v3 XML today, you will be building the document yourself.
   </p>
 </DocPage>

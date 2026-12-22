@@ -63,7 +63,7 @@
     </dd>
     <dt>Is any of this a validator?</dt>
     <dd>
-      <a href="/crates/hl7-2/"><code>hl7-2</code></a> checks a message against its dictionary and
+      <a href="/crates/hl7-core/"><code>hl7-core</code></a> checks a message against its dictionary and
       reports diagnostics. The four conversion crates check nothing at all. See
       <a href="/guides/validating/">Validating</a>.
     </dd>

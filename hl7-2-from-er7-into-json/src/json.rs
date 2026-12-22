@@ -5,7 +5,7 @@
 //!
 //! 1. [`segment_to_node`] turns one [`Segment`] into a [`Node`] tree keyed
 //!    the same way the sibling crate names XML elements (`PID.5`, `XPN.1`,
-//!    ...), using the [`hl7_2::Dictionary`] data-type tables. A `Node` may have
+//!    ...), using the [`hl7_core::v2::Dictionary`] data-type tables. A `Node` may have
 //!    several children with the same name — one per field repetition, or
 //!    one per repeating segment/group.
 //! 2. [`node_to_value`] turns a `Node` (and, at the document level, a list
@@ -14,7 +14,7 @@
 //!    `spec/index.md` §4 for the exact rules.
 
 use er7::{Component, Repetition, Segment, Separators, Subcomponent};
-use hl7_2::dictionary::{Dictionary, VARIABLE};
+use hl7_core::v2::dictionary::{Dictionary, VARIABLE};
 use std::collections::HashMap;
 use std::fmt::Write as _;
 
@@ -465,7 +465,7 @@ mod tests {
 
     #[test]
     fn degradation_trees_keep_only_meaningful_positions() {
-        let dictionary = hl7_2::Version::V2_5.dictionary().unwrap();
+        let dictionary = hl7_core::v2::Version::V2_5.dictionary().unwrap();
         let separators = Separators::default();
         assert!(Node::leaf("EMPTY", "").text.is_none());
         assert!(Node::leaf("NULL", "\"\"").text.is_none());
@@ -499,7 +499,7 @@ mod tests {
 
     #[test]
     fn blank_field_repetitions_are_skipped() {
-        let dictionary = hl7_2::Version::V2_5.dictionary().unwrap();
+        let dictionary = hl7_core::v2::Version::V2_5.dictionary().unwrap();
         let message = er7::parse("MSH|^~\\&|APP\rZED|one~~two").unwrap();
         let node = segment_to_node(&message.segments[1], &message.separators, &dictionary);
         assert_eq!(node.kids.len(), 2);

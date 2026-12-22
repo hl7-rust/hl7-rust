@@ -17,7 +17,7 @@
 
   /** The section headings each spec is organized into, for orientation. */
   const outlines: Record<string, string[]> = {
-    'hl7-2': [
+    'hl7-core': [
       '§2 the ER7 layer',
       '§3 the dictionary',
       '§4 generic mode',
@@ -25,15 +25,13 @@
       '§6 struct mode',
       '§7 mutation and building',
       '§8 validation',
-      '§12 command line'
-    ],
-    'hl7-3': [
-      '§1 scope — read before filing a bug',
-      '§2 the XML layer',
-      '§3 data types',
-      '§4 the RIM backbone',
-      '§5 the three-level envelope',
-      '§6 vocabulary validation as future work'
+      '§12 command line',
+      'v3 §1 scope — read before filing a bug',
+      'v3 §2 the XML layer',
+      'v3 §3 data types',
+      'v3 §4 the RIM backbone',
+      'v3 §5 the three-level envelope',
+      'v3 §6 vocabulary validation as future work'
     ],
     'hl7-2-mllp': [
       '§2 the protocol',
@@ -122,7 +120,7 @@
 </script>
 
 <DocPage
-  lede="Fifteen of the nineteen crates carry a normative spec/index.md — the single source of truth for that crate's behavior. This site does not restate them; it points at them and says what each one covers."
+  lede="Fourteen of the eighteen crates carry a normative spec/index.md — the single source of truth for that crate's behavior. This site does not restate them; it points at them and says what each one covers."
   {contents}
 >
   <h2 id="what-a-spec-is">What a spec is here</h2>
@@ -170,12 +168,12 @@
       <li>
         <a href={`/crates/${crate.slug}/`}><code>{crate.name}</code></a> —
         {#if crate.name === 'hl7'}
-          a thin re-export (<code>pub use hl7_2 as v2;</code>) with nothing normative of its own to
-          state. Read <a href={specUrl(CRATES.find((c) => c.name === 'hl7-2')!)}>hl7-2's spec</a>
-          and <a href={specUrl(CRATES.find((c) => c.name === 'hl7-3')!)}>hl7-3's</a> instead.
+          a thin re-export (<code>pub use hl7_core::v2 as v2;</code>) with nothing normative of its own to
+          state. Read <a href={specUrl(CRATES.find((c) => c.name === 'hl7-core')!)}>hl7-core's spec</a>
+          and <a href={specUrl(CRATES.find((c) => c.name === 'hl7-core')!)}>hl7-core's</a> instead.
         {:else if crate.name === 'hl7-2-derive'}
           macro behavior is documented in the crate's own README and, normatively, in
-          <a href={specUrl(CRATES.find((c) => c.name === 'hl7-2')!)}>hl7-2's spec §6 (struct mode)</a>.
+          <a href={specUrl(CRATES.find((c) => c.name === 'hl7-core')!)}>hl7-core's spec §6 (struct mode)</a>.
         {:else if crate.name === 'serde-hl7'}
           a thin re-export, like <code>hl7</code>: <code>serde_hl7::v2</code> and
           <code>serde_hl7::v3</code> behind two features, with nothing normative of its own to
@@ -184,7 +182,7 @@
           and <a href={specUrl(CRATES.find((c) => c.name === 'serde-hl7-v3')!)}>serde-hl7-v3's</a>
           instead.
         {:else}
-          macro behavior is documented in the crate's own README and in <code>hl7-3</code>'s
+          macro behavior is documented in the crate's own README and in <code>hl7-core</code>'s
           <code>typed</code> module, rather than as a spec of its own.
         {/if}
       </li>
@@ -267,7 +265,7 @@
       >
     </dt>
     <dd>
-      Where the bundled dictionary data in <code>hl7-2/schemas/*.json</code> came from, traced as far
+      Where the bundled dictionary data in <code>hl7-core/schemas/*.json</code> came from, traced as far
       back through git history as the trail goes — no HL7® file is vendored anywhere in this
       workspace.
     </dd>

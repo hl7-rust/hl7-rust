@@ -9,7 +9,7 @@
 
 ## What this is
 
-Serde support for `hl7-2`: a same-named wrapper type per public `hl7-2`
+Serde support for `hl7-core`: a same-named wrapper type per public `hl7-core`
 value (`Message`, `Node`, `Diagnostic`, `Version`, and the three enums as
 `NodeKind`, `Severity`, `DiagnosticKind`), each with a hand-written
 `Serialize` and, where the type can be rebuilt, `Deserialize`. It is the
@@ -21,16 +21,16 @@ for fixtures.
 ```
 er7                    the ER7 encoding; serde-er7 is its Serde bridge
   |
-hl7-2               the dictionary layer
+hl7-core               the dictionary layer
   |
-  +-- serde-hl7-v2    this crate: Serde for hl7-2's own types
+  +-- serde-hl7-v2    this crate: Serde for hl7-core's own types
 ```
 
 **The layer boundary is the point.** This crate does not define a tree
 shape for ER7 (that is `serde-er7`'s), does not know what any field means
-(that is `hl7-2`'s), and does not pick a format (that is the caller's).
+(that is `hl7-core`'s), and does not pick a format (that is the caller's).
 If a change here needs to know what a segment means, it belongs in
-`hl7-2`; if it needs to know what JSON looks like, it belongs in a test.
+`hl7-core`; if it needs to know what JSON looks like, it belongs in a test.
 
 See `README.md` for the user-facing tour and `spec/index.md` for the
 exact, normative rules — **`spec/index.md` is the single source of truth
@@ -39,14 +39,14 @@ for behavior.**
 ## Layout
 
 ```
-src/lib.rs          Crate docs, module list, re-exports, `pub use hl7_2`.
+src/lib.rs          Crate docs, module list, re-exports, `pub use hl7_core::v2`.
 src/message.rs      Message: {"version", "er7"}; MessageSeed for Options.
 src/node.rs         Node: six-key object, recursive value round trip (S4).
 src/diagnostic.rs   Diagnostic: four-key object, round-trips.
 src/kind.rs         NodeKind, Severity, DiagnosticKind via variant_string!.
 src/version.rs      Version: the MSH-12 release string.
 src/strict.rs       Strict<T> for Message, Node, and Diagnostic.
-tests/main.rs  Black-box tests over hl7-2's samples/*.hl7, plus the
+tests/main.rs  Black-box tests over hl7-core's samples/*.hl7, plus the
                     manifest and spec self-checks.
 examples/           Runnable programs, one concept each (see its README).
 spec/               Normative specification, one directory per section,
@@ -61,7 +61,7 @@ anything crossing module boundaries or using a real sample goes in
 ## Working conventions
 
 - **Rust edition 2024. Exactly two runtime dependencies**, `serde` and
-  `hl7-2` with `default-features = false` (spec S1). `serde_json` is a
+  `hl7-core` with `default-features = false` (spec S1). `serde_json` is a
   dev-dependency only (S2). A test asserts both from the manifest text.
 - **No derive.** Every impl is hand-written against `Serializer`/
   `Deserializer`/`Visitor`. `macro_rules!` is fine (`variant_string!`),
@@ -71,8 +71,8 @@ anything crossing module boundaries or using a real sample goes in
 - **Tolerant by default, strict by request.** `T::deserialize` ignores
   unknown keys (S8); `Strict<T>` rejects them (S13). Never flip the
   default.
-- **Never invent message state.** `Message` carries what `hl7-2` parsed
-  and nothing more; deserializing re-parses through `hl7_2`, it does not
+- **Never invent message state.** `Message` carries what `hl7-core` parsed
+  and nothing more; deserializing re-parses through `hl7_core::v2`, it does not
   reconstruct a `Message` by hand.
 - Every public item must have a doc comment, and every public type an
   `Example:` block (`MessageSeed`'s is on `Message::seed`, which builds

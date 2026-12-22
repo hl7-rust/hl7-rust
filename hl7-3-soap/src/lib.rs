@@ -30,7 +30,7 @@
 //!
 //! No HTTP client and no HTTP server: this crate turns bytes into meaning
 //! and back, and leaves the socket to whatever the caller already uses.
-//! No RIM decoding and no domain-payload interpretation either — `hl7-3`
+//! No RIM decoding and no domain-payload interpretation either — `hl7-core`
 //! owns those; this crate reads only what it needs to route and
 //! acknowledge a message, the same restraint `hl7-2-soap` applies to v2.
 //!
@@ -50,7 +50,7 @@
 //!     let envelope = hl7_3_soap::parse(request_body)?;
 //!     let payload = envelope.payload()?;
 //!     message::check(payload, &["PRPA_IN201305UV02".to_string()], &[])?;
-//!     // ...decode the payload with hl7-3, and forward it, here...
+//!     // ...decode the payload with hl7-core, and forward it, here...
 //!     Ok(message::control_id(payload).unwrap_or_default().to_string())
 //! }
 //!

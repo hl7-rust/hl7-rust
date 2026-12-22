@@ -264,12 +264,12 @@ message.set("OBX-5", "90|100")?;`;
     <dt><code>cannot find derive macro FromHl7</code></dt>
     <dd>
       The <code>derive</code> feature is off. Add
-      <code>features = ["derive"]</code> to <code>hl7-2</code> or to <code>hl7</code>.
+      <code>features = ["derive"]</code> to <code>hl7-core</code> or to <code>hl7</code>.
     </dd>
     <dt><code>cannot find derive macro FromElement</code></dt>
     <dd>
-      Same, but on <code>hl7-3</code> specifically — the umbrella crate's
-      <code>derive</code> feature forwards to <code>hl7-2</code>'s only.
+      Same, but on <code>hl7-core</code> specifically — the umbrella crate's
+      <code>derive</code> feature forwards to <code>hl7-core</code>'s only.
     </dd>
     <dt><code>acknowledge_now</code> does not exist</dt>
     <dd>It is behind <code>hl7-2-mllp</code>'s <code>clock</code> feature, which is off by default.</dd>
@@ -284,9 +284,9 @@ message.set("OBX-5", "90|100")?;`;
       stable minus two releases. If you are at or above it and it still fails, that is a bug worth
       reporting.
     </dd>
-    <dt><code>cargo install hl7-2</code> fails with “there is nothing to install”</dt>
+    <dt><code>cargo install hl7-core</code> fails with “there is nothing to install”</dt>
     <dd>
-      <code>hl7-2</code> is a library. The command is in <code>hl7-cli</code>:
+      <code>hl7-core</code> is a library. The command is in <code>hl7-cli</code>:
       <code>cargo install hl7-cli</code>, then <code>hl7 v2</code>.
     </dd>
   </dl>

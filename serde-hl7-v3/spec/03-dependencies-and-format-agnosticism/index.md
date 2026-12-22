@@ -7,13 +7,13 @@
 ```toml
 [dependencies]
 serde = "1"
-hl7-3 = { version = "0.4.0", path = "../hl7-3", default-features = false }
+hl7-core = { version = "0.4.0", path = "../hl7-core", default-features = false }
 ```
 
 Both are the point of the crate: `serde` is the trait vocabulary being
-implemented against, and `hl7-3` is the value tree being wrapped.
-`default-features = false` keeps `hl7-3`'s opt-in `derive` feature off, so
-no proc-macro crate enters the tree through this one; `hl7-3`'s own single
+implemented against, and `hl7-core` is the value tree being wrapped.
+`default-features = false` keeps `hl7-core`'s opt-in `derive` feature off, so
+no proc-macro crate enters the tree through this one; `hl7-core`'s own single
 dependency, `hl7-2-xml-lite-helper`, is the whole transitive surface, and
 it has none of its own. No third runtime dependency should be added without
 updating this section and explaining what it buys that these two do not.
@@ -37,13 +37,13 @@ This crate ships no `to_json_string`. A caller writes
 `serde_json::to_string(&message)` themselves; it is one call, and it keeps
 the choice visible at the call site.
 
-## 3.4 The `hl7_3` re-export
+## 3.4 The `hl7_core::v3` re-export
 
-`serde-hl7-v3` re-exports the whole `hl7-3` crate as `serde_hl7_v3::hl7_3`,
-mirroring the convenience `hl7-3` itself extends for its XML reader
-(`hl7_3::xml`). A caller can depend on `serde-hl7-v3` alone and still
-name `hl7_3::Error`, `hl7_3::rim::Act::from_element`, and
-`hl7_3::xml::parse`. The re-export is exempt from S1/S2: it exposes a
+`serde-hl7-v3` re-exports the whole `hl7-core` crate as `serde_hl7_v3::hl7_core::v3`,
+mirroring the convenience `hl7-core` itself extends for its XML reader
+(`hl7_core::v3::xml`). A caller can depend on `serde-hl7-v3` alone and still
+name `hl7_core::v3::Error`, `hl7_core::v3::rim::Act::from_element`, and
+`hl7_core::v3::xml::parse`. The re-export is exempt from S1/S2: it exposes a
 dependency that already exists.
 
 ## 3.5 Lints

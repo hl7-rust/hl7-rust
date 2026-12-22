@@ -42,7 +42,7 @@ for the section directories and [`index.md`](../index.md).
    S12; `MessageSeed`'s is on `Message::seed`, which builds it) — one
    realistic, runnable use of that item.
 3. **Integration tests** (`tests/main.rs`) — black-box, through the
-   public API only, exercising real message shapes: `hl7-2`'s own
+   public API only, exercising real message shapes: `hl7-core`'s own
    `samples/*.hl7` files, read via `include_str!` from the sibling
    workspace member, plus the guarantees in
    [§4](../04-round-trip-guarantee/index.md) that only make sense end to
@@ -59,7 +59,7 @@ for the section directories and [`index.md`](../index.md).
 | Round trip loses the ER7 or the release (§4 violated) | integration test |
 | Error message does not name the field (§5 violated) | unit test (`rejects_a_missing_...`) |
 | A doc example no longer compiles or asserts stale output | doctest |
-| A real sample message from `hl7-2` fails silently | integration test against `samples/` |
+| A real sample message from `hl7-core` fails silently | integration test against `samples/` |
 | A rule with no test, or a test for no rule | `every_rule_has_a_coverage_row` |
 
 ## 7.4 Rule S12: doc coverage is enforced, not aspirational
@@ -73,7 +73,7 @@ once for all workspace libraries.
 ## 7.5 Golden-fixture style
 
 Where a test needs a literal message, prefer the shortest text that
-exercises the behaviour under test. Reach for `hl7-2`'s `samples/*.hl7`
+exercises the behaviour under test. Reach for `hl7-core`'s `samples/*.hl7`
 specifically when the point of the test is "a real message, not one
 written to order." Never a real patient record: the workspace's
 `spec/phi/index.md` applies to test fixtures too.

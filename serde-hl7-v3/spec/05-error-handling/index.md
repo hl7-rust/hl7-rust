@@ -5,7 +5,7 @@
 ## 5.1 Two different kinds of failure
 
 - **XML-level failure** — the input is not well-formed XML. This is
-  `hl7_3::Error`, entirely `hl7-3`'s own concern, and `Message::parse`
+  `hl7_core::v3::Error`, entirely `hl7-core`'s own concern, and `Message::parse`
   forwards it unchanged.
 - **Serde-level failure** — the *Serde* input does not match the shape in
   [§2](../02-wire-shapes/index.md): a required key is missing, an array
@@ -15,13 +15,13 @@
 
 Unlike `serde-hl7-v2`, whose `Message` re-parses ER7 on the way in, no
 `Deserialize` here re-parses anything: every value is rebuilt field by
-field from the wire, so an `hl7_3::Error` never surfaces from a
+field from the wire, so an `hl7_core::v3::Error` never surfaces from a
 `Deserialize` call.
 
 ## 5.2 Rule S8: unknown fields are ignored, not rejected
 
 Every generated `visit_map` matches known keys and routes everything else
-to `serde::de::IgnoredAny`. This extends `hl7-3`'s own tolerance (its spec
+to `serde::de::IgnoredAny`. This extends `hl7-core`'s own tolerance (its spec
 §5.2) into the Serde layer: a producer that has added a field this crate
 does not yet know about should not break a consumer that only needs the
 fields it already understands. `T::deserialize` always behaves as if
@@ -44,7 +44,7 @@ them.
 
 Rule S6: any string is a valid `NullFlavor`. Only a non-string is an
 error. This is the one place this crate is *more* tolerant than a
-derive-generated enum would be, deliberately, to match `hl7-3`.
+derive-generated enum would be, deliberately, to match `hl7-core`.
 
 ## 5.6 No panics
 

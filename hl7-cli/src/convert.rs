@@ -19,7 +19,7 @@ pub(crate) enum Command {
     /// Convert an HL7 v2.xml document back to HL7 v2.5 ER7
     #[command(after_help = crate::AFTER_HELP)]
     XmlToEr7(ToEr7),
-    /// Convert HL7 v2.xml XML Schema files into the JSON dictionary hl7-2 reads
+    /// Convert HL7 v2.xml XML Schema files into the JSON dictionary hl7-core reads
     #[command(after_help = crate::AFTER_HELP)]
     XsdToDictionary(XsdToDictionary),
 }
@@ -271,12 +271,14 @@ fn xsd_to_dictionary(arguments: XsdToDictionary) -> Result<ExitCode, String> {
 
 /// The dictionary to convert against: the file at `path`, or the bundled
 /// v2.5 one. Every failure is the message the CLI prints.
-fn load_dictionary(path: Option<&str>) -> Result<Arc<hl7_2::Dictionary>, String> {
+fn load_dictionary(path: Option<&str>) -> Result<Arc<hl7_core::v2::Dictionary>, String> {
     let Some(path) = path else {
-        return hl7_2::Version::V2_5.dictionary().map_err(|e| e.to_string());
+        return hl7_core::v2::Version::V2_5
+            .dictionary()
+            .map_err(|e| e.to_string());
     };
     let text = std::fs::read_to_string(path).map_err(|e| format!("reading {path}: {e}"))?;
-    hl7_2::Dictionary::from_json(&text, path)
+    hl7_core::v2::Dictionary::from_json(&text, path)
         .map(Arc::new)
         .map_err(|e| format!("{path}: {e}"))
 }

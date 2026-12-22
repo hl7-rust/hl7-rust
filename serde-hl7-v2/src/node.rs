@@ -1,4 +1,4 @@
-//! [`Node`]: one node of `hl7-2`'s generic-mode tree, serialized as an
+//! [`Node`]: one node of `hl7-core`'s generic-mode tree, serialized as an
 //! object that round-trips as a detached tree snapshot.
 
 use std::fmt;
@@ -11,22 +11,22 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use crate::diagnostic::next_field;
 use crate::{NodeKind, Strict};
 
-/// A Serde-enabled [`hl7_2::Node`]: the dictionary-named tree
-/// [`hl7_2::Message::tree`] builds, as an object per node.
+/// A Serde-enabled [`hl7_core::v2::Node`]: the dictionary-named tree
+/// [`hl7_core::v2::Message::tree`] builds, as an object per node.
 ///
 /// Serializes as an object with six fields, always all present:
 ///
 /// | key | value | from |
 /// |---|---|---|
-/// | `"name"` | `"PID.5"`, `"XPN.1"`, `"ORU_R01"` | [`hl7_2::Node::name`] |
-/// | `"path"` | the `er7` path, `"PID[1]-5[1].1"`; empty at the root | [`hl7_2::Node::path`] |
-/// | `"kind"` | `"Group"`, `"Segment"`, `"Field"`, `"Component"`, `"Subcomponent"` | [`hl7_2::Node::kind`] via [`NodeKind`] |
-/// | `"text"` | the decoded text of this node and everything beneath | [`hl7_2::Node::text`] |
-/// | `"null"` | `true` when the sender wrote the explicit null `""` here | [`hl7_2::Node::is_null`] |
-/// | `"children"` | an array of nodes, `[]` at a leaf | [`hl7_2::Node::children`] |
+/// | `"name"` | `"PID.5"`, `"XPN.1"`, `"ORU_R01"` | [`hl7_core::v2::Node::name`] |
+/// | `"path"` | the `er7` path, `"PID[1]-5[1].1"`; empty at the root | [`hl7_core::v2::Node::path`] |
+/// | `"kind"` | `"Group"`, `"Segment"`, `"Field"`, `"Component"`, `"Subcomponent"` | [`hl7_core::v2::Node::kind`] via [`NodeKind`] |
+/// | `"text"` | the decoded text of this node and everything beneath | [`hl7_core::v2::Node::text`] |
+/// | `"null"` | `true` when the sender wrote the explicit null `""` here | [`hl7_core::v2::Node::is_null`] |
+/// | `"children"` | an array of nodes, `[]` at a leaf | [`hl7_core::v2::Node::children`] |
 ///
 /// Deserializing restores all six fields recursively as detached
-/// [`hl7_2::Node`] snapshots. A restored node is not attached to a
+/// [`hl7_core::v2::Node`] snapshots. A restored node is not attached to a
 /// [`crate::Message`], just as a node returned by `Message::tree` is a value
 /// rather than a mutable handle into that message.
 ///
@@ -52,30 +52,30 @@ use crate::{NodeKind, Strict};
 /// # }
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Node(pub hl7_2::Node);
+pub struct Node(pub hl7_core::v2::Node);
 
-impl From<hl7_2::Node> for Node {
-    fn from(inner: hl7_2::Node) -> Node {
+impl From<hl7_core::v2::Node> for Node {
+    fn from(inner: hl7_core::v2::Node) -> Node {
         Node(inner)
     }
 }
 
-impl From<Node> for hl7_2::Node {
-    fn from(outer: Node) -> hl7_2::Node {
+impl From<Node> for hl7_core::v2::Node {
+    fn from(outer: Node) -> hl7_core::v2::Node {
         outer.0
     }
 }
 
 impl Deref for Node {
-    type Target = hl7_2::Node;
+    type Target = hl7_core::v2::Node;
 
-    fn deref(&self) -> &hl7_2::Node {
+    fn deref(&self) -> &hl7_core::v2::Node {
         &self.0
     }
 }
 
 impl fmt::Display for Node {
-    /// The node's text; see [`hl7_2::Node::text`].
+    /// The node's text; see [`hl7_core::v2::Node::text`].
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.0.text())
     }
@@ -211,7 +211,7 @@ impl NodeVisitor {
         null: bool,
         children: Vec<Node>,
     ) -> Node {
-        Node(hl7_2::Node::new(
+        Node(hl7_core::v2::Node::new(
             name,
             path,
             kind.0,
@@ -316,9 +316,9 @@ impl<'de> Deserialize<'de> for Strict<Node> {
 
 /// A borrowed node, so serializing a tree walks it once rather than cloning
 /// every subtree into an owning [`Node`] at each level.
-struct NodeRef<'a>(&'a hl7_2::Node);
+struct NodeRef<'a>(&'a hl7_core::v2::Node);
 
-struct ChildrenRef<'a>(&'a [hl7_2::Node]);
+struct ChildrenRef<'a>(&'a [hl7_core::v2::Node]);
 
 impl Serialize for ChildrenRef<'_> {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
@@ -352,7 +352,7 @@ mod tests {
     const HEADER: &str = "MSH|^~\\&|hphis||EPIC||20131011093851||ORU^R01|14AAACVDD|P|2.5";
 
     fn tree(text: &str) -> serde_json::Value {
-        let message = hl7_2::parse(text).unwrap();
+        let message = hl7_core::v2::parse(text).unwrap();
         serde_json::to_value(Node(message.tree())).unwrap()
     }
 
@@ -417,11 +417,11 @@ mod tests {
 
     #[test]
     fn deref_and_display_reach_the_inner_node() {
-        let message = hl7_2::parse(&format!("{HEADER}\rPID|1||241900")).unwrap();
+        let message = hl7_core::v2::parse(&format!("{HEADER}\rPID|1||241900")).unwrap();
         let node = Node::from(message.tree());
         assert!(node.find("PID").is_some());
         assert!(node.to_string().starts_with("MSH|"));
-        let inner: hl7_2::Node = node.into();
+        let inner: hl7_core::v2::Node = node.into();
         assert!(inner.find("PID").is_some());
     }
 
@@ -502,9 +502,23 @@ mod tests {
 
     #[test]
     fn deeply_nested_nodes_are_rejected_without_stack_overflow() {
-        let mut node = hl7_2::Node::new("L", "", hl7_2::generic::Kind::Group, "", false, vec![]);
+        let mut node = hl7_core::v2::Node::new(
+            "L",
+            "",
+            hl7_core::v2::generic::Kind::Group,
+            "",
+            false,
+            vec![],
+        );
         for _ in 0..=MAX_DEPTH {
-            node = hl7_2::Node::new("G", "", hl7_2::generic::Kind::Group, "", false, vec![node]);
+            node = hl7_core::v2::Node::new(
+                "G",
+                "",
+                hl7_core::v2::generic::Kind::Group,
+                "",
+                false,
+                vec![node],
+            );
         }
         let bytes = postcard::to_allocvec(&Node(node)).unwrap();
         let error = postcard::from_bytes::<Node>(&bytes).unwrap_err();
@@ -513,10 +527,10 @@ mod tests {
 
     #[test]
     fn covers_node_serialization_and_deserialization_error_paths() {
-        let node = Node(hl7_2::Node::new(
+        let node = Node(hl7_core::v2::Node::new(
             "PID.5",
             "PID[1]-5[1]",
-            hl7_2::generic::Kind::Field,
+            hl7_core::v2::generic::Kind::Field,
             "SMITH",
             false,
             vec![],

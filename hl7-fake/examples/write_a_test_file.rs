@@ -50,10 +50,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
     let mut sink = BufWriter::new(sink);
 
-    let mut generator = Generator::new(seed, hl7_2::Version::V2_5);
+    let mut generator = Generator::new(seed, hl7_core::v2::Version::V2_5);
     for message in generator.messages(&MIX).take(count) {
         // One message per line: ER7 inside, a newline between messages, which
-        // is what `hl7_2::split_messages` and `hl7 v2` read back.
+        // is what `hl7_core::v2::split_messages` and `hl7 v2` read back.
         sink.write_all(message?.to_er7().as_bytes())?;
         sink.write_all(b"\n")?;
     }

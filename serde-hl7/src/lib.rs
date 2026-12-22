@@ -1,16 +1,16 @@
 //! Serde support for Health Level Seven (HL7®) messages in Rust.
 //!
 //! The `hl7` crate organizes HL7 by standard, one module each — `hl7::v2`
-//! is the `hl7-2` crate, `hl7::v3` is `hl7-3` — because a "message" or a
+//! is the `hl7-core` crate, `hl7::v3` is `hl7-core` — because a "message" or a
 //! "code" in one standard is a different thing in another. This crate is
 //! the same shape one layer up: Serde support for each standard's types,
 //! one module each, so a parsed message can flow through `serde_json`,
 //! `serde_yaml`, `bincode`, or any other Serde data format.
 //!
 //! - [`v2`] — the `serde-hl7-v2` crate: `Serialize`/`Deserialize` wrappers
-//!   for `hl7-2`'s message, generic-mode tree, validation diagnostics, and
+//!   for `hl7-core`'s message, generic-mode tree, validation diagnostics, and
 //!   release. Behind the `v2` feature, on by default.
-//! - [`v3`] — the `serde-hl7-v3` crate: wrappers for `hl7-3`'s message
+//! - [`v3`] — the `serde-hl7-v3` crate: wrappers for `hl7-core`'s message
 //!   envelope, RIM backbone classes, data types, and the XML element tree
 //!   beneath them. Behind the `v3` feature, on by default.
 //!

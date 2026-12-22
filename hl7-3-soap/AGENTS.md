@@ -15,18 +15,18 @@ control ID, assigning authority), the real HL7 v3 acknowledgement, and the
 WSDL that describes the endpoint. Sibling of `hl7-2-soap`, adapted to
 HL7 v3's shape instead of v2's.
 
-It sits beside `hl7-3`, not above it:
+It sits beside `hl7-core`, not above it:
 
 ```
 hl7-2-xml-lite-helper    the XML reader this crate reads through
   |
-hl7-3                    RIM backbone classes, data types, message
+hl7-core                    RIM backbone classes, data types, message
   |                      envelope
   |
   +-- hl7-3-soap         transport: HL7 v3 over HTTP   (this crate)
 ```
 
-Unlike `hl7-2`, there is no MLLP-equivalent sibling here to sit beside —
+Unlike `hl7-core`, there is no MLLP-equivalent sibling here to sit beside —
 SOAP is HL7 v3's own historically dominant transport, not the alternative
 one. This crate does the protocol and nothing else: no HTTP client, no
 HTTP server, no RIM decoding, no domain-payload interpretation.
@@ -65,7 +65,7 @@ anything crossing module boundaries goes in `tests/main.rs`.
 - **Rust edition 2024.** One dependency: `hl7-2-xml-lite-helper`,
   re-exported as `crate::xml` (see `spec/index.md` §2). It has no
   dependencies of its own, so the audit surface stays small. This crate
-  depends on neither `hl7-3` nor any RIM decoding — a SOAP envelope is
+  depends on neither `hl7-core` nor any RIM decoding — a SOAP envelope is
   XML, and reading one requires no HL7 v3 knowledge beyond the names of a
   few elements.
 - **Namespace prefixes are not resolved.** Elements are matched on their
@@ -112,7 +112,7 @@ anything crossing module boundaries goes in `tests/main.rs`.
 - **HTTP itself.** No client, no server, no TLS, no retries. This crate
   turns bytes into meaning and back; the socket is the caller's.
 - **RIM decoding and domain-payload interpretation.** Those belong to
-  `hl7-3`.
+  `hl7-core`.
 - **SOAP 1.2, WS-Security, WS-Addressing, MTOM, and attachments.** None of
   them appear in the HL7 v3 interfaces this crate was built from, and
   guessing at them would be worse than not having them.
@@ -121,7 +121,7 @@ anything crossing module boundaries goes in `tests/main.rs`.
   other by relative path and break as soon as the WSDL is saved elsewhere.
   The structural check belongs on the server.
 - **Vocabulary domain validation** on `typeCode`, or any other coded
-  attribute this crate reads. `hl7-3` itself stays off HL7's full
+  attribute this crate reads. `hl7-core` itself stays off HL7's full
   vocabulary-domain tables for the same reason (hallucination risk on
   hand-typed code lists); this crate inherits that restraint.
 

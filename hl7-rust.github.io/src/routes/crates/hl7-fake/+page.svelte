@@ -16,7 +16,7 @@
 
   const basic = `use hl7_fake::{Generator, Kind};
 
-let mut generator = Generator::new(42, hl7_2::Version::V2_5);
+let mut generator = Generator::new(42, hl7_core::v2::Version::V2_5);
 let message = generator.message(Kind::OruR01)?;
 assert_eq!(message.get("MSH-11")?.as_deref(), Some("T"));      // test traffic
 println!("{}", message.to_er7());`;
@@ -32,7 +32,7 @@ hl7 fake --count 100 | hl7 v2 --check`;
   <p>
     A library that makes <code>ADT^A01</code>, <code>ADT^A04</code>, <code>ADT^A08</code>,
     <code>ORM^O01</code>, and <code>ORU^R01</code> messages for testing an interface without patient
-    data. It builds them with <a href="/crates/hl7-2/"><code>hl7-2</code></a>, and every one, for
+    data. It builds them with <a href="/crates/hl7-core/"><code>hl7-core</code></a>, and every one, for
     every release from 2.1 to 2.9, validates with no error.
   </p>
   <CodeSample language="rust" code={basic} />

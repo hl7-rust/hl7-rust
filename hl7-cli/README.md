@@ -36,7 +36,7 @@ hl7 convert xsd-to-dictionary --inherits 2.5 schemas/ -o site.json
 
 | subcommand | library | what it does |
 |---|---|---|
-| `hl7 v2` | `hl7-2` | tree, query, check, and edit; batches; vendor dictionaries; `--strict`; `--redact` |
+| `hl7 v2` | `hl7-core` | tree, query, check, and edit; batches; vendor dictionaries; `--strict`; `--redact` |
 | `hl7 fake` | `hl7-fake` | synthetic, seeded test messages, marked as test traffic |
 | `hl7 convert er7-to-json` | `hl7-2-from-er7-into-json` | ER7 to typed JSON |
 | `hl7 convert er7-to-xml` | `hl7-2-from-er7-into-xml` | ER7 to HL7 v2.xml |
@@ -54,7 +54,7 @@ usage error (clap's own status), or when `hl7 v2 --check` finds a problem.
 
 ## Where the old commands went
 
-Until this crate, `hl7-2` shipped `hl7-v2` and each conversion crate shipped
+Until this crate, `hl7-core` shipped `hl7-v2` and each conversion crate shipped
 a binary under its own name. Those libraries no longer have a command line,
 so depending on them never compiles an argument parser:
 

@@ -14,13 +14,13 @@
 //! International and their use of these trademarks does not constitute an
 //! endorsement by HL7.
 
-use hl7_2::Severity;
+use hl7_core::v2::Severity;
 use hl7_fake::{Generator, Kind};
 
 /// The code under test: what it does with one message's ER7, or why it
 /// refused it.
 fn interface(er7: &str) -> Result<(), String> {
-    let message = hl7_2::parse(er7).map_err(|error| format!("does not parse: {error}"))?;
+    let message = hl7_core::v2::parse(er7).map_err(|error| format!("does not parse: {error}"))?;
     if let Some(problem) = message
         .validate()
         .into_iter()
@@ -49,7 +49,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
     let mut tried: u64 = 0;
     // Every release the generator supports, every kind, many seeds.
-    for &version in hl7_2::version::ALL {
+    for &version in hl7_core::v2::version::ALL {
         for seed in 0..seeds {
             let mut generator = Generator::new(seed, version);
             for kind in Kind::ALL {
@@ -73,7 +73,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     println!(
         "{tried} messages accepted across {} releases",
-        hl7_2::version::ALL.len()
+        hl7_core::v2::version::ALL.len()
     );
     Ok(())
 }

@@ -23,6 +23,13 @@ export interface Post {
 
 export const POSTS: Post[] = [
   {
+    slug: 'one-crate-to-add',
+    title: 'Twentieth release: one crate to add, and hl7 fake',
+    date: '2026-12-22',
+    summary:
+      'hl7 now includes every library by feature. The code of hl7-2 and hl7-3 moves to hl7-core. The test-message generator is hl7-fake, and the command is hl7 fake.'
+  },
+  {
     slug: 'one-command-and-synthetic-messages',
     title: 'Nineteenth release: one hl7 command, and synthetic test messages',
     date: '2026-12-21',

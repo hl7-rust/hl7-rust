@@ -20,10 +20,10 @@
 let message = v2::parse(text)?;
 assert_eq!(message.structure_id(), "ORU_R01");`;
 
-  const forceVersion = `use hl7_2::Version;
+  const forceVersion = `use hl7_core::v2::Version;
 
-let options = hl7_2::Options::new().with_version(Version::V2_3);
-let message = hl7_2::parse_with_options(text, &options)?;`;
+let options = hl7_core::v2::Options::new().with_version(Version::V2_3);
+let message = hl7_core::v2::parse_with_options(text, &options)?;`;
 
   const getValue = `let family = message.get("PID-5.1")?;            // Option<String>
 let second = message.get("OBX[2]-5.2")?;        // the second OBX
@@ -39,14 +39,14 @@ let reps = message.repetitions("PID-3")?;       // every repetition of one field
   const typeOf = `// What does the dictionary say this field is?
 assert_eq!(message.type_of("PID-3")?.as_deref(), Some("CX"));`;
 
-  const batchRead = `for text in hl7_2::split_messages(batch) {
-    match hl7_2::parse(&text) {
+  const batchRead = `for text in hl7_core::v2::split_messages(batch) {
+    match hl7_core::v2::parse(&text) {
         Ok(message) => handle(&message),
         Err(error) => eprintln!("skipping: {error}"),
     }
 }`;
 
-  const setValue = `let mut message = hl7_2::parse(text)?;
+  const setValue = `let mut message = hl7_core::v2::parse(text)?;
 message.set("PID-5.2", "EVELYN")?;       // delimiters in the value are escaped
 message.set_null("PID-11")?;             // the explicit HL7 null
 message.clear("PID-12")?;                // remove the value entirely`;
@@ -56,7 +56,7 @@ message.set("NTE[2]-1", "2")?;
 message.set("NTE[2]-3", "Amended after review.")?;
 let er7 = message.to_er7();`;
 
-  const buildMessage = `let message = hl7_2::Builder::new(hl7_2::Version::V2_5)?
+  const buildMessage = `let message = hl7_core::v2::Builder::new(hl7_core::v2::Version::V2_5)?
     .message_type("ADT", "A01")
     .control_id("MSG00042")
     .timestamp("20260814080000")
@@ -67,7 +67,7 @@ let er7 = message.to_er7();`;
     .set("PID-5.1", "EVERYWOMAN")
     .build_valid()?;`;
 
-  const ackExample = `let ack = hl7_2::builder::acknowledge(&message, "AA", "ACK00001", "20260814080100")?
+  const ackExample = `let ack = hl7_core::v2::builder::acknowledge(&message, "AA", "ACK00001", "20260814080100")?
     .build_valid()?;
 assert_eq!(ack.get("MSA-2")?.as_deref(), Some("MSG00042"));`;
 
@@ -78,27 +78,27 @@ assert_eq!(ack.get("MSA-2")?.as_deref(), Some("MSG00042"));`;
 let clean = message
     .validate()
     .iter()
-    .all(|d| d.severity != hl7_2::Severity::Error);`;
+    .all(|d| d.severity != hl7_core::v2::Severity::Error);`;
 
-  const strict = `let options = hl7_2::Options::new().strict();
-match hl7_2::parse_with_options(text, &options) {
+  const strict = `let options = hl7_core::v2::Options::new().strict();
+match hl7_core::v2::parse_with_options(text, &options) {
     Ok(message) => { /* conformant */ }
-    Err(hl7_2::Error::Invalid(diagnostics)) => { /* every error-level finding */ }
+    Err(hl7_core::v2::Error::Invalid(diagnostics)) => { /* every error-level finding */ }
     Err(other) => { /* not a message at all */ }
 }`;
 
   const dictionaryInline = `use std::sync::Arc;
 
-let dictionary = hl7_2::Dictionary::from_json(r#"{
+let dictionary = hl7_core::v2::Dictionary::from_json(r#"{
   "inherits": "2.5",
   "segments": { "ZAC": ["SI", "XPN", "DT"] }
 }"#, "acme")?;
 
-let options = hl7_2::Options::new().with_dictionary(Arc::new(dictionary));
-let message = hl7_2::parse_with_options(text, &options)?;`;
+let options = hl7_core::v2::Options::new().with_dictionary(Arc::new(dictionary));
+let message = hl7_core::v2::parse_with_options(text, &options)?;`;
 
   const dictionaryFile = `let text = std::fs::read_to_string("acme.json")?;
-let dictionary = hl7_2::Dictionary::from_json(&text, "acme")?;
+let dictionary = hl7_core::v2::Dictionary::from_json(&text, "acme")?;
 
 assert_eq!(dictionary.field_type("PID", 3), Some("CX"));
 assert!(dictionary.field_cardinality("PID", 3).repeats);`;
@@ -108,7 +108,7 @@ assert!(dictionary.field_cardinality("PID", 3).repeats);`;
 let document = convert_directory("schemas/paris".as_ref(), &Options::default())?;
 std::fs::write("paris.json", document.to_json())?;`;
 
-  const structRead = `use hl7_2::{FromHl7, Raw};
+  const structRead = `use hl7_core::v2::{FromHl7, Raw};
 
 #[derive(FromHl7)]
 struct Admission {
@@ -118,10 +118,10 @@ struct Admission {
     #[hl7(raw)]        raw: Raw,
 }
 
-let admission: Admission = hl7_2::parse(text)?.decode()?;
+let admission: Admission = hl7_core::v2::parse(text)?.decode()?;
 assert_eq!(admission.raw.get("ZPD-1")?.as_deref(), Some("local"));`;
 
-  const structWrite = `use hl7_2::{FromHl7, ToHl7};
+  const structWrite = `use hl7_core::v2::{FromHl7, ToHl7};
 
 #[derive(FromHl7, ToHl7)]
 struct Patient {
@@ -129,7 +129,7 @@ struct Patient {
     #[hl7("PID-8")]   sex: Option<String>,
 }
 
-let message = hl7_2::Builder::new(hl7_2::Version::V2_5)?
+let message = hl7_core::v2::Builder::new(hl7_core::v2::Version::V2_5)?
     .message_type("ADT", "A01")
     .control_id("1")
     .segment("PID")
@@ -218,19 +218,19 @@ match response::evaluate(status, &reply) {
     Outcome::Rejected(reason) => eprintln!("not delivered: {reason}"),
 }`;
 
-  const v3Envelope = `use hl7_3::message;
+  const v3Envelope = `use hl7_core::v3::message;
 
 let parsed = message::parse(xml)?;
 let observation = parsed.control_act.unwrap().domain.unwrap();
-let act = hl7_3::rim::Act::from_element(&observation);
+let act = hl7_core::v3::rim::Act::from_element(&observation);
 assert_eq!(act.class_code, "OBS");`;
 
-  const v3Types = `use hl7_3::{Ivl, NullFlavor, Pq};
+  const v3Types = `use hl7_core::v3::{Ivl, NullFlavor, Pq};
 
-let dose = hl7_3::xml::parse(r#"<doseQuantity value="5" unit="mg"/>"#)?;
+let dose = hl7_core::v3::xml::parse(r#"<doseQuantity value="5" unit="mg"/>"#)?;
 assert_eq!(Pq::from_element(&dose).unit.as_deref(), Some("mg"));
 
-let value = hl7_3::xml::parse(r#"<value nullFlavor="ASKU"/>"#)?;
+let value = hl7_core::v3::xml::parse(r#"<value nullFlavor="ASKU"/>"#)?;
 assert_eq!(NullFlavor::of(&value), Some(NullFlavor::AskedButUnknown));`;
 
   const xmlHelper = `let xml = r#"<order id="7"><item qty="2">widget</item></order>"#;

@@ -23,7 +23,7 @@ This specification defines the tiered local verification workflow, dependency-aw
 [`bin/ci-changes`](../../../bin/ci-changes) inspects changed paths (uncommitted worktree edits, upstream divergence, `HEAD~1..HEAD`, an explicit `[BASE]` ref, or `CI_CHANGED_FILES`) and resolves the reverse transitive dependency closure across the 19 workspace members via `cargo metadata --no-deps --format-version=1`:
 
 - **Leaf crates** (such as `hl7-2-mllp`, `hl7-2-soap`, `hl7-3-soap`, `hl7-2-from-er7-into-json`, `hl7-2-from-er7-into-xml`, `hl7-2-from-json-into-er7`, `hl7-2-from-xml-into-er7`, `hl7-2-from-xsd-into-json-dictionary`, `hl7`, and `serde-hl7`) select only that crate (`-p <crate>`).
-- **Bridge and shared crates** fan out to their reverse dependents: `serde-hl7-v2` and `serde-hl7-v3` include `serde-hl7`; `hl7-2`, `hl7-2-derive`, `hl7-3`, `hl7-3-derive`, and `hl7-2-xml-lite-helper` expand to all direct and transitive workspace dependents.
+- **Bridge and shared crates** fan out to their reverse dependents: `serde-hl7-v2` and `serde-hl7-v3` include `serde-hl7`; `hl7-core`, `hl7-2-derive`, `hl7-core`, `hl7-3-derive`, and `hl7-2-xml-lite-helper` expand to all direct and transitive workspace dependents.
 - **Root manifests and test config** (`Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`, `.config/nextest.toml`, `.cargo/mutants.toml`) select the entire workspace (`--workspace`).
 - **Docs-only and website-only changes** (`README.md`, `spec/**`, `llms.txt`, `llms.json`, `hl7-rust.github.io/**`, and non-Rust crate docs) set `rust=false` so Cargo is not invoked.
 

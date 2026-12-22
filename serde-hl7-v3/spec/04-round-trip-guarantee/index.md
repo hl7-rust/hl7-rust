@@ -12,7 +12,7 @@ format `F` capable of representing arbitrary UTF-8 strings, booleans,
 v  --serialize with F-->  bytes  --deserialize with F-->  v'
 ```
 
-then `v' == v`. Every field of every `hl7-3` type this crate wraps is
+then `v' == v`. Every field of every `hl7-core` type this crate wraps is
 public plain data, and every one of them is on the wire (S3), so nothing
 is derived or dropped in either direction. The integration tests state
 this for a full message parsed from XML, for every RIM class and data
@@ -32,12 +32,12 @@ through `postcard` as well (`postcard` is a dev-dependency only, S2).
 
 HL7® v3's own serialization is XML, and a natural question is whether
 `Element` → JSON → `Element` → XML reproduces the original document. This
-crate does not promise that, for two reasons that are `hl7-3`'s, not this
+crate does not promise that, for two reasons that are `hl7-core`'s, not this
 crate's:
 
-- `hl7-3` has no XML writer (its spec §8.3), so there is no "back to XML"
+- `hl7-core` has no XML writer (its spec §8.3), so there is no "back to XML"
   step for this crate to be transparent to.
-- `hl7-3`'s reader normalizes on the way in — whitespace-only text beside
+- `hl7-core`'s reader normalizes on the way in — whitespace-only text beside
   children is dropped, namespace prefixes are kept but not resolved,
   entity references are decoded (`hl7-2-xml-lite-helper`'s spec §3) — so
   the document is already not byte-recoverable from the `Element` before
@@ -49,17 +49,17 @@ same children, recursively.
 
 ## 4.3 What is not promised: the envelope's XML shape
 
-`hl7-3` reads a message into six fields and keeps only the *first* element
+`hl7-core` reads a message into six fields and keeps only the *first* element
 under `<sender>`, `<receiver>`, and `<subject>` (its spec §5.1). A message
 value therefore does not contain everything the document did, and this
 crate serializes the value, not the document. A caller who needs the whole
-document keeps the `Element` from `hl7_3::xml::parse` and serializes that
+document keeps the `Element` from `hl7_core::v3::xml::parse` and serializes that
 instead — which round-trips per §4.1.
 
 ## 4.4 The distinction that must survive
 
 HL7 v3 draws its version of the absent/null distinction with
-`nullFlavor` (`hl7-3`'s spec §3.6). This crate does not collapse it: an
+`nullFlavor` (`hl7-core`'s spec §3.6). This crate does not collapse it: an
 `Option<String>` that is `None` is `null` on the wire, one that is
 `Some("")` is `""`, and a `NullFlavor` — read by the caller off an
 element — carries its code exactly, unknown codes included (S6).

@@ -3,7 +3,7 @@
 //! bare string and lives in its own module.)
 
 object_wrapper! {
-    /// A Serde-enabled [`hl7_3::Ii`]: an instance identifier.
+    /// A Serde-enabled [`hl7_core::v3::Ii`]: an instance identifier.
     ///
     /// Serializes as `{"root": "…", "extension": "…" | null}`. `"root"` is
     /// required on the way back in; `"extension"` defaults to `null`.
@@ -19,7 +19,7 @@ object_wrapper! {
     /// # Ok(())
     /// # }
     /// ```
-    Ii wraps hl7_3::Ii,
+    Ii wraps hl7_core::v3::Ii,
     expecting "an II object with \"root\" and \"extension\"",
     derive [Eq, Default],
     fields {
@@ -29,7 +29,7 @@ object_wrapper! {
 }
 
 object_wrapper! {
-    /// A Serde-enabled [`hl7_3::Cd`]: a coded value.
+    /// A Serde-enabled [`hl7_core::v3::Cd`]: a coded value.
     ///
     /// Serializes as `{"code": "…", "codeSystem": … | null, "displayName":
     /// … | null}`. `"code"` is required on the way back in.
@@ -40,12 +40,12 @@ object_wrapper! {
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// use serde_hl7_v3::Cd;
     ///
-    /// let cd = Cd(hl7_3::Cd { code: "OBS".into(), code_system: None, display_name: None });
+    /// let cd = Cd(hl7_core::v3::Cd { code: "OBS".into(), code_system: None, display_name: None });
     /// assert_eq!(serde_json::to_string(&cd)?, r#"{"code":"OBS","codeSystem":null,"displayName":null}"#);
     /// # Ok(())
     /// # }
     /// ```
-    Cd wraps hl7_3::Cd,
+    Cd wraps hl7_core::v3::Cd,
     expecting "a CD object with \"code\", \"codeSystem\", and \"displayName\"",
     derive [Eq, Default],
     fields {
@@ -56,7 +56,7 @@ object_wrapper! {
 }
 
 object_wrapper! {
-    /// A Serde-enabled [`hl7_3::Ivl`]: an interval, as raw bound text.
+    /// A Serde-enabled [`hl7_core::v3::Ivl`]: an interval, as raw bound text.
     ///
     /// Serializes as `{"value": …, "low": …, "high": …}`, each a string or
     /// `null`; every key is optional on the way back in.
@@ -73,7 +73,7 @@ object_wrapper! {
     /// # Ok(())
     /// # }
     /// ```
-    Ivl wraps hl7_3::Ivl,
+    Ivl wraps hl7_core::v3::Ivl,
     expecting "an IVL object with \"value\", \"low\", and \"high\"",
     derive [Eq, Default],
     fields {
@@ -84,7 +84,7 @@ object_wrapper! {
 }
 
 object_wrapper! {
-    /// A Serde-enabled [`hl7_3::Pq`]: a physical quantity, as raw text.
+    /// A Serde-enabled [`hl7_core::v3::Pq`]: a physical quantity, as raw text.
     ///
     /// Serializes as `{"value": …, "unit": …}`, each a string or `null`;
     /// both keys are optional on the way back in.
@@ -100,7 +100,7 @@ object_wrapper! {
     /// # Ok(())
     /// # }
     /// ```
-    Pq wraps hl7_3::Pq,
+    Pq wraps hl7_core::v3::Pq,
     expecting "a PQ object with \"value\" and \"unit\"",
     derive [Eq, Default],
     fields {
@@ -110,11 +110,11 @@ object_wrapper! {
 }
 
 object_wrapper! {
-    /// A Serde-enabled [`hl7_3::Ed`]: encapsulated data.
+    /// A Serde-enabled [`hl7_core::v3::Ed`]: encapsulated data.
     ///
     /// Serializes as `{"mediaType": …, "representation": …, "text": …}`,
     /// each a string or `null`; every key is optional on the way back in.
-    /// `"text"` is carried exactly as `hl7-3` holds it — base64 stays
+    /// `"text"` is carried exactly as `hl7-core` holds it — base64 stays
     /// base64.
     ///
     /// Example:
@@ -128,7 +128,7 @@ object_wrapper! {
     /// # Ok(())
     /// # }
     /// ```
-    Ed wraps hl7_3::Ed,
+    Ed wraps hl7_core::v3::Ed,
     expecting "an ED object with \"mediaType\", \"representation\", and \"text\"",
     derive [Eq, Default],
     fields {
@@ -145,7 +145,7 @@ mod tests {
 
     #[test]
     fn ii_round_trips_and_requires_root() {
-        let ii = Ii(hl7_3::Ii {
+        let ii = Ii(hl7_core::v3::Ii {
             root: "1.2.3".into(),
             extension: Some("7".into()),
         });
@@ -159,7 +159,7 @@ mod tests {
 
     #[test]
     fn cd_round_trips() {
-        let cd = Cd(hl7_3::Cd {
+        let cd = Cd(hl7_core::v3::Cd {
             code: "OBS".into(),
             code_system: Some("2.16.840.1.113883.5.6".into()),
             display_name: None,
@@ -175,7 +175,7 @@ mod tests {
         let pq: Pq = serde_json::from_str(r#"{"value":"5"}"#).unwrap();
         assert_eq!(pq.value.as_deref(), Some("5"));
         assert_eq!(pq.unit, None);
-        let ed = Ed(hl7_3::Ed {
+        let ed = Ed(hl7_core::v3::Ed {
             media_type: Some("application/pdf".into()),
             representation: Some("B64".into()),
             text: Some("AAAA".into()),

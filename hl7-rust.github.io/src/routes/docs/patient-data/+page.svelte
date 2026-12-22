@@ -32,7 +32,7 @@ PID|1||REDACTED^^^ACME&1.2.3.4&ISO^MR||REDACTED^REDACTED||REDACTED|F
 OBX|1|NM|2093-3^Cholesterol^LN||187|mg/dL|<200|N|||F`;
 
   const logging = `match message.decode::<Patient>() {
-    Err(hl7_2::Error::BadValue { path, expected, .. }) => {
+    Err(hl7_core::v2::Error::BadValue { path, expected, .. }) => {
         // Deliberately drops \`found\`, which is text from the message.
         eprintln!("{path}: expected {expected}");
     }
@@ -40,8 +40,8 @@ OBX|1|NM|2093-3^Cholesterol^LN||187|mg/dL|<200|N|||F`;
     Ok(patient) => { /* ... */ }
 }`;
 
-  const review = `cargo tree -p hl7-2                    # one dependency: er7, itself dependency-free
-grep -rn "std::net\\|std::fs\\|std::env" hl7-2/src/   # only main.rs, the CLI
+  const review = `cargo tree -p hl7-core                    # one dependency: er7, itself dependency-free
+grep -rn "std::net\\|std::fs\\|std::env" hl7-core/src/v2/   # only main.rs, the CLI
 grep -rn "^log = \\|^tracing" --include=Cargo.toml .  # nothing`;
 </script>
 
@@ -232,7 +232,7 @@ grep -rn "^log = \\|^tracing" --include=Cargo.toml .  # nothing`;
   <h2 id="review">If you are reviewing this for a deployment</h2>
   <CodeSample language="sh" caption="The three checks that answer most of the questionnaire" code={review} />
   <p>
-    Then read the <code>Error</code> enum in <code>hl7-2</code>'s <code>src/lib.rs</code> and
+    Then read the <code>Error</code> enum in <code>hl7-core</code>'s <code>src/lib.rs</code> and
     <code>Diagnostic</code> in <code>src/validate.rs</code> against
     <a href="#escape">Where a value can escape</a> above, and check the licensing: MIT, Apache-2.0,
     BSD-3-Clause, GPL-2.0-only, GPL-3.0-only, OGL-UK-3.0, or CC-BY-SA-4.0 at your option, the same seven in every crate, byte

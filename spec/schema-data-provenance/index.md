@@ -2,13 +2,13 @@
 
 # Where the bundled dictionary data came from
 
-`hl7-2/schemas/v2.1.json` through `v2.9.json` are tables: which composite
+`hl7-core/schemas/v2.1.json` through `v2.9.json` are tables: which composite
 data types HL7® v2 defines, what components each is built from, what data
 type each field of a bundled segment holds, and the grammar of four message
 structures. This traces where those tables came from, as far back as the
 history actually goes, and states plainly where the trail ends.
 
-This exists because `hl7-2/spec/index.md` §0 previously said only that
+This exists because `hl7-core/spec/v2/index.md` §0 previously said only that
 `schemas/v2.5.json` "was generated from" the conversion crates' own copies
 — true, but one hop short of an actual origin. A reviewer checking supply
 chain or licensing risk needs the whole chain, not the most recent link.
@@ -52,7 +52,7 @@ content at all — see [Terms](#terms).
 types of the 11 composites they need, were taken from
 <https://github.com/fernandojsg/hl7-dictionary> (commit `ccdca7e`, dated
 2015-09-05, MIT), read as data without running its code. Segment and composite
-names are listed in `hl7-2/THIRD-PARTY-NOTICES.md`, which carries its notice.
+names are listed in `hl7-core/THIRD-PARTY-NOTICES.md`, which carries its notice.
 No descriptions, lengths, tables, or structures were taken. Which segments each
 release before 2.5 removes follows the same source.
 
@@ -91,13 +91,13 @@ commits, not reconstructed from memory.
    data-type dictionary, only the position each element or key already
    encodes. They are not part of this chain.
 4. **`e32e462` — "Add hl7-v2: the HL7 v2 dictionary layer, in three
-   modes"**, the founding commit of what is now `hl7-2`, in its own
+   modes"**, the founding commit of what is now `hl7-core`, in its own
    standalone repository, dated 2026-08-17. This is where
-   `hl7-2/schemas/v2.5.json` first appears, as `schemas/v2.5.json`. That
+   `hl7-core/schemas/v2.5.json` first appears, as `schemas/v2.5.json`. That
    history was brought into this monorepo by the `cc0b51e` subtree merge,
-   and the later `3de94a0` (the workspace's `hl7-3` introduction commit)
-   only renames the directory (`hl7-v2` to `hl7-2`), with zero content
-   change to the file. §0 of `hl7-2`'s own spec states the
+   and the later `3de94a0` (the workspace's `hl7-core` introduction commit)
+   only renames the directory (`hl7-v2` to `hl7-core`), with zero content
+   change to the file. §0 of `hl7-core`'s own spec states the
    relationship precisely: this file was generated from the conversion
    crates' own copies (link 1 and 2 above) and is table-for-table
    identical to them. The other ten bundled release files (§3.4 of that

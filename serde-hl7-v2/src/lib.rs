@@ -1,17 +1,17 @@
 //! # serde-hl7-v2
 //!
-//! Serde support for [`hl7_2`], the HL7® v2 dictionary layer: wrap a parsed
-//! [`hl7_2::Message`] in [`Message`], its generic-mode tree in [`Node`], or a
+//! Serde support for [`hl7_core::v2`], the HL7® v2 dictionary layer: wrap a parsed
+//! [`hl7_core::v2::Message`] in [`Message`], its generic-mode tree in [`Node`], or a
 //! validation finding in [`Diagnostic`], and it can flow through
 //! `serde_json`, `serde_yaml`, `bincode`, or any other Serde data format —
 //! for storing a message in a document database, logging its
 //! dictionary-named tree as structured JSON, returning validation results
 //! from a web API, or testing against a literal.
 //!
-//! [`hl7_2`] has one runtime dependency, `er7`, and no Serde support of its
-//! own, deliberately: adding `serde` there would cost every user of `hl7-2`
+//! [`hl7_core::v2`] has one runtime dependency, `er7`, and no Serde support of its
+//! own, deliberately: adding `serde` there would cost every user of `hl7-core`
 //! a dependency they may not want. This crate is the bridge instead — two
-//! dependencies, `serde` and `hl7-2`, and nothing else. Every impl is
+//! dependencies, `serde` and `hl7-core`, and nothing else. Every impl is
 //! written by hand against the low-level `Serializer`/`Deserializer`/
 //! `Visitor` traits, following the pattern [serde's own
 //! documentation](https://docs.rs/serde/latest/serde/) walks through for a
@@ -21,7 +21,7 @@
 //!
 //! Most callers get this crate through the `serde-hl7` umbrella, which
 //! re-exports it as `serde_hl7::v2`, the same way `hl7` re-exports
-//! `hl7-2` as `hl7::v2`.
+//! `hl7-core` as `hl7::v2`.
 //!
 //! # Trademarks
 //!
@@ -54,22 +54,22 @@
 //!
 //! # The shape each type serializes as
 //!
-//! | `hl7-2` type | Wrapper | Serializes as | Deserializes |
+//! | `hl7-core` type | Wrapper | Serializes as | Deserializes |
 //! |---|---|---|---|
-//! | [`hl7_2::Message`] | [`Message`] | object: `{"version": "2.5", "er7": "MSH\|^~\\&\|…"}` | yes — re-parsed through `hl7_2`, so the dictionary is resolved, not shipped |
-//! | [`hl7_2::Node`] | [`Node`] | object: `{"name", "path", "kind", "text", "null", "children": [...]}` | yes — restored recursively as a detached snapshot |
-//! | [`hl7_2::generic::Kind`] | [`NodeKind`] | one of the strings `"Group"`, `"Segment"`, `"Field"`, `"Component"`, `"Subcomponent"` | yes |
-//! | [`hl7_2::Diagnostic`] | [`Diagnostic`] | object: `{"severity", "kind", "path", "detail"}` | yes |
-//! | [`hl7_2::Diagnostic`] | [`RedactedDiagnostic`] | object: `{"severity", "kind", "path"}`, no `"detail"`, segment names masked | no — serialize-only, safe to log |
-//! | [`hl7_2::Severity`] | [`Severity`] | `"Error"` or `"Warning"` | yes |
-//! | [`hl7_2::validate::Kind`] | [`DiagnosticKind`] | the variant name, e.g. `"SegmentMissing"` | yes |
-//! | [`hl7_2::Version`] | [`Version`] | the release as MSH-12 spells it: `"2.5.1"` | yes |
+//! | [`hl7_core::v2::Message`] | [`Message`] | object: `{"version": "2.5", "er7": "MSH\|^~\\&\|…"}` | yes — re-parsed through `hl7_core::v2`, so the dictionary is resolved, not shipped |
+//! | [`hl7_core::v2::Node`] | [`Node`] | object: `{"name", "path", "kind", "text", "null", "children": [...]}` | yes — restored recursively as a detached snapshot |
+//! | [`hl7_core::v2::generic::Kind`] | [`NodeKind`] | one of the strings `"Group"`, `"Segment"`, `"Field"`, `"Component"`, `"Subcomponent"` | yes |
+//! | [`hl7_core::v2::Diagnostic`] | [`Diagnostic`] | object: `{"severity", "kind", "path", "detail"}` | yes |
+//! | [`hl7_core::v2::Diagnostic`] | [`RedactedDiagnostic`] | object: `{"severity", "kind", "path"}`, no `"detail"`, segment names masked | no — serialize-only, safe to log |
+//! | [`hl7_core::v2::Severity`] | [`Severity`] | `"Error"` or `"Warning"` | yes |
+//! | [`hl7_core::v2::validate::Kind`] | [`DiagnosticKind`] | the variant name, e.g. `"SegmentMissing"` | yes |
+//! | [`hl7_core::v2::Version`] | [`Version`] | the release as MSH-12 spells it: `"2.5.1"` | yes |
 //!
 //! The message itself travels as its ER7 text plus the release it was read
-//! as, not as a tree: `hl7-2` is the dictionary layer, not the encoding
+//! as, not as a tree: `hl7-core` is the dictionary layer, not the encoding
 //! layer, and the encoding layer's tree already has a Serde crate of its
-//! own — `serde-er7`, over [`hl7_2::er7`]'s types, reachable from
-//! [`hl7_2::Message::raw`]. What this crate adds on top is the dictionary-aware
+//! own — `serde-er7`, over [`hl7_core::v2::er7`]'s types, reachable from
+//! [`hl7_core::v2::Message::raw`]. What this crate adds on top is the dictionary-aware
 //! view: [`Node`], with `PID.5` and `XPN.1` for names, and [`Diagnostic`],
 //! with what validation found.
 //!
@@ -79,17 +79,17 @@
 //! [`Strict<Node>`](Strict), or [`Strict<Diagnostic>`](Strict), which rejects
 //! an unknown key rather than ignoring it. Node strictness is recursive.
 //!
-//! A message read through a caller's own dictionary — `hl7-2`'s schema mode
+//! A message read through a caller's own dictionary — `hl7-core`'s schema mode
 //! — deserializes through [`Message::seed`], which carries the
-//! [`hl7_2::Options`] the plain `Deserialize` impl has no way to be given.
+//! [`hl7_core::v2::Options`] the plain `Deserialize` impl has no way to be given.
 //!
 //! # What is deliberately not here
 //!
-//! This crate adds exactly one thing to [`hl7_2`]: Serde support for its
+//! This crate adds exactly one thing to [`hl7_core::v2`]: Serde support for its
 //! existing public types. It does not add a wire format (`serde_json` is a
 //! dev-dependency only), a tree shape for the ER7 encoding (that is
-//! `serde-er7`'s), or Serde support for [`hl7_2::Dictionary`] — dictionaries
-//! are JSON already, in the shape `hl7_2::Dictionary::from_json` reads, and
+//! `serde-er7`'s), or Serde support for [`hl7_core::v2::Dictionary`] — dictionaries
+//! are JSON already, in the shape `hl7_core::v2::Dictionary::from_json` reads, and
 //! a second shape would be a second thing to keep in step.
 //!
 //! # Documentation
@@ -119,7 +119,7 @@ pub use node::Node;
 pub use strict::Strict;
 pub use version::Version;
 
-// Re-exported so a caller can name `hl7_2::Options`, `hl7_2::Error`, and
-// the rest — and `hl7_2::er7` beneath them — without adding their own
-// dependency, the same convenience `hl7-2` itself extends for `er7`.
-pub use hl7_2;
+// Re-exported so a caller can name `hl7_core::v2::Options`, `hl7_core::v2::Error`, and
+// the rest — and `hl7_core::v2::er7` beneath them — without adding their own
+// dependency, the same convenience `hl7-core` itself extends for `er7`.
+pub use hl7_core::v2;

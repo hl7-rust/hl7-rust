@@ -229,7 +229,7 @@ let name = fields[5];`;
   <p>Stated without adjectives, so you can check each one:</p>
   <ul>
     <li>
-      <strong>One dependency.</strong> <code>hl7-2</code> depends on <code>er7</code>, which depends
+      <strong>One dependency.</strong> <code>hl7-core</code> depends on <code>er7</code>, which depends
       on nothing. That is the whole tree, which matters where dependency trees get audited.
     </li>
     <li>

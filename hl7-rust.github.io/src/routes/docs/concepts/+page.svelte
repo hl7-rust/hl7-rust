@@ -90,7 +90,7 @@ JSON   null                key omitted`;
       Delimited text. Releases 2.1 through 2.9, first published in the late 1980s, and still the
       format most healthcare data actually moves in. Flexible to the point of being negotiable —
       which is why a “v2 parser” that does not know which release it is reading is not much of a
-      parser. Handled by <a href="/crates/hl7-2/"><code>hl7-2</code></a>.
+      parser. Handled by <a href="/crates/hl7-core/"><code>hl7-core</code></a>.
     </dd>
     <dt>HL7 v3</dt>
     <dd>
@@ -98,7 +98,7 @@ JSON   null                key omitted`;
       bought consistency at the cost of a steep learning curve. V3 messaging saw limited adoption;
       what did succeed, and still runs, is the Clinical Document Architecture and national
       registries built on the same model. Handled by
-      <a href="/crates/hl7-3/"><code>hl7-3</code></a>.
+      <a href="/crates/hl7-core/"><code>hl7-core</code></a>.
     </dd>
     <dt>The HL7® FHIR® standard</dt>
     <dd>
@@ -267,7 +267,7 @@ JSON   null                key omitted`;
   <p>Every v3 interaction shares a three-level envelope:</p>
   <CodeSample language="text" code={v3} label="The HL7 v3 message envelope" />
   <p>
-    <a href="/crates/hl7-3/"><code>hl7-3</code></a> implements the RIM backbone, the data types, and
+    <a href="/crates/hl7-core/"><code>hl7-core</code></a> implements the RIM backbone, the data types, and
     that envelope — the part that is the same in every domain. Decoding a specific interaction's
     payload is left to you, with the RIM types. See <a href="/guides/hl7-v3/">the v3 guide</a>.
   </p>

@@ -47,7 +47,7 @@ fn accept(request_body: &str) -> Result<String, Fault> {
     let envelope = hl7_3_soap::parse(request_body)?;
     let payload = envelope.payload()?;
     message::check(payload, &["PRPA_IN201305UV02".to_string()], &[])?;
-    // ...decode the payload with hl7-3, and forward it, here...
+    // ...decode the payload with hl7-core, and forward it, here...
     Ok(message::control_id(payload).unwrap_or_default().to_string())
 }`;
 
@@ -117,12 +117,12 @@ Server                  500   retry — the far side had a bad moment`;
     </li>
     <li>
       <strong>No HL7 validation and no format conversion.</strong>
-      <a href="/crates/hl7-2/"><code>hl7-2</code></a> and the
+      <a href="/crates/hl7-core/"><code>hl7-core</code></a> and the
       <a href="/guides/converting/"><code>hl7-2-from-*</code></a> crates own those.
     </li>
     <li>
       <strong>No RIM decoding</strong>, in the v3 crate's case — that is
-      <a href="/crates/hl7-3/"><code>hl7-3</code></a>, which <code>hl7-3-soap</code> deliberately
+      <a href="/crates/hl7-core/"><code>hl7-core</code></a>, which <code>hl7-3-soap</code> deliberately
       does not depend on.
     </li>
   </ul>
@@ -225,7 +225,7 @@ Server                  500   retry — the far side had a bad moment`;
       <code>acknowledgement/typeCode</code> — not an invented shape.
     </li>
     <li>
-      It has no dependency on <code>hl7-3</code>. A SOAP envelope is XML, and reading one requires
+      It has no dependency on <code>hl7-core</code>. A SOAP envelope is XML, and reading one requires
       no HL7 knowledge beyond the names of a few elements — so a router can move v3 traffic without
       decoding it.
     </li>

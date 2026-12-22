@@ -68,10 +68,10 @@ cargo add serde-hl7 --no-default-features --features v2      # v2 only`;
 
   <h2 id="modules">The modules</h2>
   <p>
-    <a href="/crates/serde-hl7-v2/"><code>serde_hl7::v2</code></a> wraps <code>hl7-2</code>: the
+    <a href="/crates/serde-hl7-v2/"><code>serde_hl7::v2</code></a> wraps <code>hl7-core</code>: the
     message (as its ER7 text plus the release it was read as), the dictionary-named tree,
     validation findings, and the release. <a href="/crates/serde-hl7-v3/"><code>serde_hl7::v3</code></a>
-    wraps <code>hl7-3</code>: the three-level envelope, the six RIM backbone classes, the data
+    wraps <code>hl7-core</code>: the three-level envelope, the six RIM backbone classes, the data
     types, and the raw XML element tree. Each is its own crate with its own normative spec.
   </p>
 

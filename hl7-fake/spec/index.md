@@ -5,8 +5,8 @@ here is exercised by a test (§6). `README.md` summarizes it.
 
 ## 0. Relationship to the rest of the family
 
-`hl7-fake` is a library: it builds messages with `hl7-2`'s `Builder` and
-returns them as `hl7_2::Message`, so everything `hl7-2` does — paths,
+`hl7-fake` is a library: it builds messages with `hl7-core`'s `Builder` and
+returns them as `hl7_core::v2::Message`, so everything `hl7-core` does — paths,
 validation, rendering — applies to them. It has no command line; `hl7
 generate`, in `hl7-cli` (that crate's §3), is the one built on it. It adds
 two dependencies of its own: `fake`, for names and addresses, and `rand`,
@@ -16,10 +16,10 @@ for the seeded generator. Neither reaches a crate that does not depend on
 ## 1. API (`src/lib.rs`)
 
 - `Generator::new(seed, version)` — a generator for messages of release
-  `version` (any `hl7_2::Version`, 2.1 ... 2.9), seeded with a `u64`.
+  `version` (any `hl7_core::v2::Version`, 2.1 ... 2.9), seeded with a `u64`.
 - `Generator::message(kind)` — the next message, of type `kind`. It
-  returns `Result<Message, hl7_2::Error>`: an error would be a defect in
-  `hl7-2`'s bundled dictionaries, and is reported rather than a panic.
+  returns `Result<Message, hl7_core::v2::Error>`: an error would be a defect in
+  `hl7-core`'s bundled dictionaries, and is reported rather than a panic.
 - `Generator::count()` — how many messages it has made, which is the number
   in the last control ID.
 - `Generator::seed()` and `Generator::version()` — what it was made with,
@@ -28,7 +28,7 @@ for the seeded generator. Neither reaches a crate that does not depend on
   `kinds` in turn (the first is `kinds[0]`), drawing from the same sequence
   as calling `message` by hand; an empty `kinds` yields nothing.
 - `Kind` — `AdtA01`, `AdtA04`, `AdtA08`, `OrmO01`, `OruR01`: the trigger
-  events whose message structures `hl7-2` bundles (`hl7-2` §11). `Kind::ALL`
+  events whose message structures `hl7-core` bundles (`hl7-core` §11). `Kind::ALL`
   lists them; `name()` and `Display` give `ADT^A01`; `FromStr` reads that,
   or `ADT_A01` for shells where `^` is special, in any case, and anything
   else is `UnknownKind`.
@@ -84,7 +84,7 @@ Values are drawn from a range wider than the reference range, so some are
 flagged. A result's observation time (OBR-7, OBX-14) is never later than
 the message's time (MSH-7). The ranges make test data look realistic; they are not clinical
 reference. Every message parses and validates with no `Severity::Error`
-diagnostic under its release (`hl7-2` §8).
+diagnostic under its release (`hl7-core` §8).
 
 ## 6. Traceability
 

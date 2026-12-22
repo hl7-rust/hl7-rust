@@ -2,7 +2,7 @@
 //!
 //! Unlike `hl7-2-soap`, there is only one shape here: HL7® v3 is XML
 //! natively, so the payload is always a complete v3 message — the same
-//! transport wrapper, control act wrapper, and domain payload `hl7-3`
+//! transport wrapper, control act wrapper, and domain payload `hl7-core`
 //! reads, root element named for the interaction
 //! (`PRPA_IN201305UV02` and so on). There is no second, ER7-in-a-wrapper
 //! carriage to read, the way `hl7-2-soap` reads both v2.xml and wrapped
@@ -10,16 +10,16 @@
 //! transport, so "the message" and "the SOAP payload" are the same thing.
 //!
 //! This module reads the pieces a receiver needs before it hands the
-//! payload to `hl7-3` for full decoding: which interaction this is, the
+//! payload to `hl7-core` for full decoding: which interaction this is, the
 //! message's own control ID, and which system it claims to be from. It
 //! deliberately reads these directly off the raw element rather than
-//! depending on `hl7-3` — see `spec/index.md` §1 for why.
+//! depending on `hl7-core` — see `spec/index.md` §1 for why.
 
 use crate::fault::Fault;
 use hl7_2_xml_lite_helper::Element;
 
 /// The interaction this payload is — its own root element name, the same
-/// way `hl7-3::message::parse` finds it. `PRPA_IN201305UV02` for
+/// way `hl7-core::message::parse` finds it. `PRPA_IN201305UV02` for
 /// `<PRPA_IN201305UV02>`.
 #[must_use]
 pub fn interaction_id(payload: &Element) -> &str {

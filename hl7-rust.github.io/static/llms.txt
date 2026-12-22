@@ -3,7 +3,7 @@
 > HL7®, and FHIR® are the registered trademarks of Health Level Seven International and their use of these trademarks does not constitute an endorsement by HL7.
 
 Parse, navigate, validate, modify, and render Health Level Seven (HL7)
-messages in Rust. A Cargo workspace of nineteen small, mostly
+messages in Rust. A Cargo workspace of eighteen small, mostly
 dependency-free crates: HL7 v2 (releases 2.1-2.9) with three parsing
 modes and a command-line tool, a foundation for HL7 v3, format
 conversion between ER7 (pipe-delimited), the official v2.xml, and JSON,
@@ -23,10 +23,10 @@ endorsed by Health Level Seven International.
 ## Crates
 
 - [hl7](https://hl7-rust.github.io/crates/hl7/): umbrella crate — `hl7::v2` and `hl7::v3` today, room for `hl7::fhir`
-- [hl7-2](https://hl7-rust.github.io/crates/hl7-2/): HL7 v2 itself — parse, navigate, validate, modify, render
-- [hl7-3](https://hl7-rust.github.io/crates/hl7-3/): HL7 v3 — RIM backbone classes, coded values, the three-level message envelope; a foundation, not a full implementation
-- [hl7-2-derive](https://hl7-rust.github.io/crates/hl7-2-derive/): `#[derive(FromHl7)]` / `#[derive(ToHl7)]`, behind `hl7-2`'s `derive` feature
-- [hl7-3-derive](https://hl7-rust.github.io/crates/hl7-3-derive/): `#[derive(FromElement)]`, behind `hl7-3`'s `derive` feature
+- [hl7-core](https://hl7-rust.github.io/crates/hl7-core/): HL7 v2 itself — parse, navigate, validate, modify, render
+- [hl7-core](https://hl7-rust.github.io/crates/hl7-core/): HL7 v3 — RIM backbone classes, coded values, the three-level message envelope; a foundation, not a full implementation
+- [hl7-2-derive](https://hl7-rust.github.io/crates/hl7-2-derive/): `#[derive(FromHl7)]` / `#[derive(ToHl7)]`, behind `hl7-core`'s `derive` feature
+- [hl7-3-derive](https://hl7-rust.github.io/crates/hl7-3-derive/): `#[derive(FromElement)]`, behind `hl7-core`'s `derive` feature
 - [hl7-2-mllp](https://hl7-rust.github.io/crates/hl7-2-mllp/): HL7 v2 framed on a TCP stream (MLLP)
 - [hl7-2-soap](https://hl7-rust.github.io/crates/hl7-2-soap/): HL7 v2 carried in a SOAP envelope over HTTP
 - [hl7-3-soap](https://hl7-rust.github.io/crates/hl7-3-soap/): HL7 v3 carried in a SOAP envelope over HTTP — v3's own historically dominant transport
@@ -34,13 +34,13 @@ endorsed by Health Level Seven International.
 - [hl7-2-from-json-into-er7](https://hl7-rust.github.io/crates/hl7-2-from-json-into-er7/): typed JSON -> ER7
 - [hl7-2-from-er7-into-xml](https://hl7-rust.github.io/crates/hl7-2-from-er7-into-xml/): ER7 -> official v2.xml XML
 - [hl7-2-from-xml-into-er7](https://hl7-rust.github.io/crates/hl7-2-from-xml-into-er7/): v2.xml XML -> ER7
-- [hl7-2-from-xsd-into-json-dictionary](https://hl7-rust.github.io/crates/hl7-2-from-xsd-into-json-dictionary/): HL7 v2.xml XSDs -> the JSON dictionary `hl7-2` reads
-- [hl7-2-xml-lite-helper](https://hl7-rust.github.io/crates/hl7-2-xml-lite-helper/): minimal XML reader shared by `hl7-2-soap`, `hl7-2-from-xml-into-er7`, `hl7-2-from-xsd-into-json-dictionary`, `hl7-3`, and `hl7-3-soap`
+- [hl7-2-from-xsd-into-json-dictionary](https://hl7-rust.github.io/crates/hl7-2-from-xsd-into-json-dictionary/): HL7 v2.xml XSDs -> the JSON dictionary `hl7-core` reads
+- [hl7-2-xml-lite-helper](https://hl7-rust.github.io/crates/hl7-2-xml-lite-helper/): minimal XML reader shared by `hl7-2-soap`, `hl7-2-from-xml-into-er7`, `hl7-2-from-xsd-into-json-dictionary`, `hl7-core`, and `hl7-3-soap`
 - [hl7-fake](https://hl7-rust.github.io/crates/hl7-fake/): seeded, synthetic HL7 v2 test messages, marked as test traffic, with every name and identifier made up
 - [hl7-cli](https://hl7-rust.github.io/crates/hl7-cli/): the `hl7` command — `hl7 v2` (tree, query, check, edit), `hl7 fake`, and `hl7 convert`
 - [serde-hl7](https://hl7-rust.github.io/crates/serde-hl7/): Serde umbrella — `serde_hl7::v2` and `serde_hl7::v3`, each behind a feature of the same name, both on by default
-- [serde-hl7-v2](https://hl7-rust.github.io/crates/serde-hl7-v2/): Serde for `hl7-2` — the message as ER7 text plus release, the dictionary-named tree, validation findings; `Strict<T>` for fixtures
-- [serde-hl7-v3](https://hl7-rust.github.io/crates/serde-hl7-v3/): Serde for `hl7-3` — the envelope, the six RIM classes, the data types, and the XML element tree; `Strict<T>` nests to any depth
+- [serde-hl7-v2](https://hl7-rust.github.io/crates/serde-hl7-v2/): Serde for `hl7-core` — the message as ER7 text plus release, the dictionary-named tree, validation findings; `Strict<T>` for fixtures
+- [serde-hl7-v3](https://hl7-rust.github.io/crates/serde-hl7-v3/): Serde for `hl7-core` — the envelope, the six RIM classes, the data types, and the XML element tree; `Strict<T>` nests to any depth
 
 ## Specifications (normative)
 

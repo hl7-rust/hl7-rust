@@ -19,55 +19,44 @@
                                        escapes, paths, byte-for-byte
                                        rendering, batch splitting
   |
-hl7-2                                  the HL7 v2 dictionary: releases
-  |                                    2.1-2.9, data types, message
-  |                                    structures; three parsing modes;
-  |                                    mutation; validation
+hl7-core                               the logic, one feature per standard
+  |  v2                                releases 2.1-2.9, three parsing
+  |                                    modes, mutation, validation
+  |  v3                                RIM backbone classes and the message
+  |                                    envelope; a foundation
   |
+  +-- hl7-2-derive, hl7-3-derive       struct mode (behind derive)
   +-- hl7-2-mllp                       transport: HL7 v2 over TCP (MLLP)
-  +-- hl7-2-soap                       transport: HL7 v2 over HTTP (SOAP)
   +-- hl7-2-from-er7-into-json         format conversions
   +-- hl7-2-from-er7-into-xml
-  +-- hl7-2-from-json-into-er7
-  +-- hl7-2-from-xml-into-er7
-  +-- hl7-fake                      synthetic test messages: seeded,
-  |                                    marked as test traffic, made up
-  +-- hl7-2-from-xsd-into-json-dictionary   writes the dictionaries
-  |                                          hl7-2 reads, from HL7
-  |                                          v2.xml XSDs
-  +-- hl7-2-xml-lite-helper            shared minimal XML reader, also
-        |                              used directly by:
-        +-- hl7-3                      HL7 v3: RIM backbone classes,
-              |                        coded values, the three-level
-              |                        message envelope — a foundation,
-              |                        not a full implementation
-              +-- hl7-3-derive         #[derive(FromElement)] for hl7-3's
-              |                        struct mode
-              +-- hl7-3-soap           transport: HL7 v3 over HTTP (SOAP)
+  +-- hl7-fake                         synthetic test messages
+  +-- serde-hl7-v2, serde-hl7-v3       Serde support
 
-hl7                                    the umbrella crate — hl7::v2 and
-                                       hl7::v3 today, room for hl7::fhir
+hl7-2-xml-lite-helper                  shared minimal XML reader, used by v3,
+                                       the SOAP transports (hl7-2-soap,
+                                       hl7-3-soap), the reverse XML
+                                       conversion, and the dictionary builder
+hl7-2-from-json-into-er7, -from-xml-into-er7    reverse conversions
+hl7-2-from-xsd-into-json-dictionary    v2.xml XSDs to a dictionary
 
-serde-hl7                              Serde support, one module per
-  |                                    standard, mirroring hl7
-  +-- serde-hl7-v2                     Serde for hl7-2's message, tree,
-  |                                    findings, and release
-  +-- serde-hl7-v3                     Serde for hl7-3's envelope, RIM
-                                       classes, data types, and elements
+hl7                                    the crate to add: all of the above
+                                       libraries, by feature
+serde-hl7                              serde-hl7-v2 and -v3 by feature
 
 hl7-cli                                the one binary, hl7: hl7 v2,
-                                       hl7 fake, hl7 convert — over
-                                       hl7-2, hl7-fake, the conversions`;
+                                       hl7 fake, hl7 convert`;
 
-  const umbrella = `// hl7/src/lib.rs, in full, minus the documentation
-pub use hl7_2 as v2;
-pub use hl7_3 as v3;`;
+  const umbrella = `// hl7/src/lib.rs, in part
+#[cfg(feature = "v2")]
+pub use hl7_core::v2;
+#[cfg(feature = "v3")]
+pub use hl7_core::v3;`;
 
   const order: CrateCategory[] = ['core', 'transport', 'conversion', 'serde', 'tooling'];
 </script>
 
 <DocPage
-  lede="Nineteen crates in one Cargo workspace, plus er7 outside it. This page is the reasoning: what each seam is for, and why you can stop at any of them."
+  lede="Eighteen crates in one Cargo workspace, plus er7 outside it. This page is the reasoning: what each seam is for, and why you can stop at any of them."
   {contents}
 >
   <h2 id="map">The map</h2>
@@ -81,7 +70,7 @@ pub use hl7_3 as v3;`;
   <h2 id="layers">One crate per layer</h2>
   <p>
     Read the map top to bottom and each line is a layer that can be taken on its own. That is the
-    organising principle, and it is worth spelling out because it is what makes nineteen crates
+    organising principle, and it is worth spelling out because it is what makes eighteen crates
     less alarming than it sounds.
   </p>
   <dl>
@@ -91,7 +80,7 @@ pub use hl7_3 as v3;`;
       any field means. It lives in its own repository, outside this workspace, because plenty of
       people want the encoding and not the dictionary.
     </dd>
-    <dt><a href="/crates/hl7-2/"><code>hl7-2</code></a> — meaning</dt>
+    <dt><a href="/crates/hl7-core/"><code>hl7-core</code></a> — meaning</dt>
     <dd>
       The per-release data-type tables, the message structures, and the three ways to apply them.
       This is where nearly all the v2 capability lives, and it is the only crate most callers need.
@@ -128,29 +117,30 @@ pub use hl7_3 as v3;`;
   </dl>
 
   <h2 id="standards">One module per standard</h2>
-  <p>The umbrella crate is, in its entirety:</p>
+  <p>Each feature of the umbrella crate adds one re-export:</p>
   <CodeSample language="rust" code={umbrella} />
   <p>
     Nothing lives at its root, and that is a decision rather than an omission. A “message”, a
     “segment”, and a “code” mean different things in v2, v3, and the HL7® FHIR® standard, and flattening them into one
     namespace would invite mixing them up — in a domain where mixing them up means a clinical
-    record. Depend on <code>hl7-2</code> or <code>hl7-3</code> directly if you want one standard
-    without the indirection; the umbrella exists for callers who want the room left for
+    record. Depend on <code>hl7-core</code> directly if you want only the parsers;
+    the umbrella exists so that everything else is one feature away, with room for
     <code>hl7::fhir</code>. <a href="/crates/serde-hl7/"><code>serde-hl7</code></a> is the same
     shape one layer up — <code>serde_hl7::v2</code> and <code>serde_hl7::v3</code>, each behind a
     Cargo feature of the same name, both on by default.
   </p>
   <Callout heading="One asymmetry to know about">
     <p>
-      <code>hl7</code>'s <code>derive</code> feature forwards to <code>hl7-2</code>'s only. If you
-      want <code>hl7-3</code>'s <code>#[derive(FromElement)]</code>, enable it on
-      <code>hl7-3</code> — or depend on that crate directly.
+      <code>hl7</code>'s <code>derive</code> feature is the v2 derives. For v3's
+      <code>#[derive(FromElement)]</code>, depend on <code>hl7-core</code> with its
+      <code>derive-v3</code> feature.
     </p>
   </Callout>
 
   <h2 id="dependencies">Why the dependency counts are so small</h2>
   <p>
-    <code>hl7-2</code> has one dependency. <code>hl7-3</code> has one.
+    <code>hl7-core</code> has one dependency for each half it builds: <code>er7</code> for v2, the XML reader
+    for v3.
     <code>hl7-2-soap</code> has one. <code>hl7-2-xml-lite-helper</code> has none, and intends to
     keep it that way. <code>hl7-2-mllp</code> with <code>--no-default-features</code> has none.
     Each Serde crate has exactly two, <code>serde</code> and the crate it wraps — every impl is
@@ -160,13 +150,13 @@ pub use hl7_3 as v3;`;
   <p>
     That is not minimalism for its own sake. Healthcare software gets audited, and a dependency
     tree is part of what gets audited. The JSON reader that loads dictionaries in
-    <code>hl7-2</code> is hand-written for exactly this reason — in a domain where trees get read
+    <code>hl7-core</code> is hand-written for exactly this reason — in a domain where trees get read
     line by line, a two-crate tree is worth a few hundred lines of code.
   </p>
   <p>
     The same logic is why the derive macros live in separate crates. <code>syn</code> and
     <code>quote</code> are large, and they are compiled only for callers who ask for the macros;
-    the default build of <code>hl7-2</code> never sees them.
+    the default build of <code>hl7-core</code> never sees them.
   </p>
 
   <h2 id="forward-reverse">Forward and reverse are not symmetric</h2>
@@ -194,7 +184,7 @@ pub use hl7_3 as v3;`;
     three crates in this family had each written their own minimal XML reader, and three copies of a
     parser is three places for a bug. It now serves five:
     <code>hl7-2-soap</code>, <code>hl7-3-soap</code>, <code>hl7-2-from-xml-into-er7</code>, and
-    <code>hl7-2-from-xsd-into-json-dictionary</code> — plus <code>hl7-3</code>, which reads v3's
+    <code>hl7-2-from-xsd-into-json-dictionary</code> — plus <code>hl7-core</code>, which reads v3's
     native XML through it. Its name says it is scoped to this family; it is not offered as a
     general-purpose parser.
   </p>
@@ -206,7 +196,7 @@ pub use hl7_3 as v3;`;
     states exactly where they are meant to diverge.
   </p>
   <p>
-    <code>hl7-3-soap</code> deliberately does not depend on <code>hl7-3</code>. A SOAP envelope is
+    <code>hl7-3-soap</code> deliberately does not depend on <code>hl7-core</code>. A SOAP envelope is
     XML, and reading one requires no HL7 knowledge beyond the names of a few elements — so the
     transport stays usable by anyone who wants to route v3 traffic without decoding it.
   </p>
@@ -225,7 +215,7 @@ pub use hl7_3 as v3;`;
     adding one would touch every member's manifest at once. The one deliberate exception is
     <code>[workspace.package] rust-version</code>, inherited by every member as
     <code>rust-version.workspace = true</code>, because that single value has to move in lockstep
-    across all nineteen crates — see
+    across all eighteen crates — see
     <a href="/docs/versions/#msrv">Versions and compatibility</a>.
   </p>
   <p>

@@ -2,8 +2,7 @@
 resolver = "3"
 members = [
   "hl7",
-  "hl7-2",
-  "hl7-3",
+  "hl7-core",
   "hl7-3-derive",
   "hl7-3-soap",
   "hl7-2-derive",
@@ -26,7 +25,7 @@ members = [
 # spec/rust-msrv-n-minus-2/index.md. Everything else (edition, features,
 # dependencies) stays per-crate, as AGENTS.md's working conventions still
 # say: this is a narrow, deliberate exception for the single value that
-# has to move in lockstep across all nineteen members, not a switch to
+# has to move in lockstep across all eighteen members, not a switch to
 # `[workspace.dependencies]` inheritance generally.
 [workspace.package]
 rust-version = "1.98"

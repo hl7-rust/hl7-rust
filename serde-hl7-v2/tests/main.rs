@@ -1,5 +1,5 @@
 //! Black-box tests through the public API only, exercising the sample
-//! messages the sibling `hl7-2` crate tests itself against — read straight
+//! messages the sibling `hl7-core` crate tests itself against — read straight
 //! from the sibling checkout, so a round trip through this crate is checked
 //! against real message shapes, not just literals written for this crate.
 
@@ -20,10 +20,10 @@ use serde_hl7_v2::{
     Diagnostic, DiagnosticKind, Message, Node, NodeKind, Severity, Strict, Version,
 };
 
-const ADT: &str = include_str!("../../hl7-2/samples/adt_a01.hl7");
-const ORU: &str = include_str!("../../hl7-2/samples/oru_r01.hl7");
-const ORM: &str = include_str!("../../hl7-2/samples/orm_o01.hl7");
-const VENDOR: &str = include_str!("../../hl7-2/samples/vendor.hl7");
+const ADT: &str = include_str!("../../hl7-core/samples/adt_a01.hl7");
+const ORU: &str = include_str!("../../hl7-core/samples/oru_r01.hl7");
+const ORM: &str = include_str!("../../hl7-core/samples/orm_o01.hl7");
+const VENDOR: &str = include_str!("../../hl7-core/samples/vendor.hl7");
 
 fn round_trips_through_json(text: &str) {
     let message = Message::parse(text).expect("sample parses");
@@ -162,20 +162,20 @@ fn public_wrapper_conversions_and_mutation_are_exercised() {
     let mut wrapper = Diagnostic::from(finding.clone());
     assert_eq!(wrapper.to_string(), finding.to_string());
     wrapper.detail.push('!');
-    let inner: hl7_2::Diagnostic = wrapper.into();
+    let inner: hl7_core::v2::Diagnostic = wrapper.into();
     assert!(inner.detail.ends_with('!'));
 
-    let node_kind = NodeKind::from(hl7_2::generic::Kind::Segment);
-    assert_eq!(*node_kind, hl7_2::generic::Kind::Segment);
-    let _: hl7_2::generic::Kind = node_kind.into();
+    let node_kind = NodeKind::from(hl7_core::v2::generic::Kind::Segment);
+    assert_eq!(*node_kind, hl7_core::v2::generic::Kind::Segment);
+    let _: hl7_core::v2::generic::Kind = node_kind.into();
 
-    let severity = Severity::from(hl7_2::Severity::Warning);
+    let severity = Severity::from(hl7_core::v2::Severity::Warning);
     assert_eq!(severity.to_string(), "Warning");
-    let _: hl7_2::Severity = severity.into();
+    let _: hl7_core::v2::Severity = severity.into();
 
-    let kind = DiagnosticKind::from(hl7_2::validate::Kind::SegmentUnknown);
+    let kind = DiagnosticKind::from(hl7_core::v2::validate::Kind::SegmentUnknown);
     assert_eq!(kind.to_string(), "SegmentUnknown");
-    let _: hl7_2::validate::Kind = kind.into();
+    let _: hl7_core::v2::validate::Kind = kind.into();
 }
 
 #[test]
@@ -215,14 +215,14 @@ fn manifest_dependencies(table: &str) -> Vec<String> {
 #[test]
 fn the_crate_has_exactly_two_runtime_dependencies() {
     // S1: `serde` is the trait vocabulary this crate implements against and
-    // `hl7-2` is the tree it wraps. Both are the point of the crate; a third
+    // `hl7-core` is the tree it wraps. Both are the point of the crate; a third
     // would be an audit surface for every downstream healthcare project
     // (spec §3.1).
     assert_eq!(
         manifest_dependencies("[dependencies]"),
         [
             r#"serde = "1""#,
-            r#"hl7-2 = { version = "0.7.0", path = "../hl7-2", default-features = false }"#
+            r#"hl7-core = { version = "0.1.0", path = "../hl7-core", default-features = false, features = ["v2"] }"#
         ]
     );
 }

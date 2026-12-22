@@ -12,7 +12,7 @@ categories = ["development-tools::testing"]
 
 [dependencies]
 # The messages are built, and checked, with the v2 dictionary layer.
-hl7-2 = { version = "0.7.2", path = "../hl7-2" }
+hl7-core = { version = "0.1.0", path = "../hl7-core", default-features = false, features = ["v2"] }
 # Made-up names and addresses, from fake's English word lists. Default
 # features off: no derive macros, no extra locales or integrations.
 fake = { version = "5.1", default-features = false }

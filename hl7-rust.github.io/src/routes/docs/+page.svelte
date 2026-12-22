@@ -37,7 +37,7 @@
     <dt>Read, edit, or validate a message</dt>
     <dd>
       Run <code>cargo add hl7</code> and use <code>hl7::v2</code>.
-      For v2 alone, depend directly on <a href="/crates/hl7-2/"><code>hl7-2</code></a>.
+      For v2 alone, depend directly on <a href="/crates/hl7-core/"><code>hl7-core</code></a>.
     </dd>
     <dt>Send or receive messages</dt>
     <dd>
@@ -64,7 +64,7 @@
     </dd>
     <dt>Read a v3 XML message</dt>
     <dd>
-      Check the model and envelope support in <a href="/crates/hl7-3/"><code>hl7-3</code></a>.
+      Check the model and envelope support in <a href="/crates/hl7-core/"><code>hl7-core</code></a>.
       For a SOAP envelope, see <a href="/crates/hl7-3-soap/"><code>hl7-3-soap</code></a>.
     </dd>
     <dt>Build a dictionary from v2 XML schemas</dt>

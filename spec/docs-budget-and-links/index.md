@@ -60,7 +60,7 @@ root document.
    [`BENCHMARKS.md`](../../BENCHMARKS.md), and
    [`hl7-rust.github.io/src/routes/docs/benchmarks/+page.svelte`](../../hl7-rust.github.io/src/routes/docs/benchmarks/+page.svelte)
    must agree with [`spec/benchmark/record.json`](../benchmark/record.json) on
-   the measured date, `hl7-2` and `er7` versions, input byte sizes, point
+   the measured date, `hl7-core` and `er7` versions, input byte sizes, point
    estimates, confidence intervals, and measured throughputs.
 6. **The workspace specification index stays complete and accurate.**
    Every `index.md` under `spec/` must be linked from the workspace specs

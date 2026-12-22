@@ -13,7 +13,7 @@ A Cargo workspace holding every crate in the HL7®-for-Rust project — see
 `README.md` for the crate table and how they depend on each other. Most
 crate directories are former standalone repositories, merged in with
 `git subtree` so their commit history survived the move (`hl7-2-soap`,
-`hl7-2-xml-lite-helper`, `hl7-2-from-xsd-into-json-dictionary`, `hl7-3`,
+`hl7-2-xml-lite-helper`, `hl7-2-from-xsd-into-json-dictionary`, `hl7-core`,
 `hl7-3-derive`, `hl7-3-soap`, `serde-hl7`, `serde-hl7-v2`, `serde-hl7-v3`,
 `hl7-fake`, and `hl7-cli` are the exceptions so far — born directly in this
 workspace, no prior repo). Each crate has its own `README.md`, `AGENTS.md`,
@@ -39,7 +39,7 @@ There is one `Cargo.lock` at the workspace root, not one per crate. Don't
 add one back inside a member directory.
 
 Member crates still depend on each other by relative path
-(`hl7-2-mllp/Cargo.toml`'s `hl7-2 = { path = "../hl7-2" }`, for
+(`hl7-2-mllp/Cargo.toml`'s `hl7-core = { path = "../hl7-core" }`, for
 example) exactly as they did as sibling repositories — the flat,
 one-directory-per-crate layout was kept specifically so those paths did
 not need to change.
@@ -81,7 +81,7 @@ workspace root, each self-contained in its own `SKILL.md`:
   root `Cargo.toml`'s `[workspace.package]` and inherited by every member
   as `rust-version.workspace = true` — see
   [`spec/rust-msrv-n-minus-2/index.md`](spec/rust-msrv-n-minus-2/index.md),
-  which also has the mechanical reason: nineteen crates that must always
+  which also has the mechanical reason: eighteen crates that must always
   agree on one value are the case `[workspace.package]` inheritance exists
   for. Check a change against it with
   `cargo +1.98 check --workspace --all-targets`; raising the floor is a
@@ -94,7 +94,7 @@ workspace root, each self-contained in its own `SKILL.md`:
   widens dictionary coverage, adds a way for message content to reach an
   error string, or moves a published benchmark figure updates the
   corresponding one in the same change.
-- Every crate, and the workspace root, has its own `LICENSE.md`. The 19
+- Every crate, and the workspace root, has its own `LICENSE.md`. The 18
   crate copies are byte-for-byte identical to each other, matching each
   `Cargo.toml`'s `license` field; the root's `LICENSE.md` is a longer,
   expanded document (SPDX block, `LICENSES/` reference, per-file

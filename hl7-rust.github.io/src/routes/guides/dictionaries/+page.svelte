@@ -70,15 +70,15 @@ assert!(dictionary.field_cardinality("PID", 3).repeats);`;
 { "inherits": "2.5", "segments": { "SFT": null } }
 
 // Or layer over a dictionary you already hold, ignoring "inherits":
-let derived = hl7_2::Dictionary::from_json_over(&text, "acme", base)?;`;
+let derived = hl7_core::v2::Dictionary::from_json_over(&text, "acme", base)?;`;
 
   const loading = `use std::sync::Arc;
 
 let text = std::fs::read_to_string("acme.json")?;
-let dictionary = hl7_2::Dictionary::from_json(&text, "acme")?;
+let dictionary = hl7_core::v2::Dictionary::from_json(&text, "acme")?;
 
-let options = hl7_2::Options::new().with_dictionary(Arc::new(dictionary));
-let message = hl7_2::parse_with_options(text_of_message, &options)?;
+let options = hl7_core::v2::Options::new().with_dictionary(Arc::new(dictionary));
+let message = hl7_core::v2::parse_with_options(text_of_message, &options)?;
 
 // The vendor's own segment now reads like any standard one.
 assert_eq!(message.tree().find("XPN.2").unwrap().text(), "JOHN");`;

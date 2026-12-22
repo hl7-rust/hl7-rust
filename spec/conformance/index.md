@@ -35,7 +35,7 @@ every line is checkable against the code and the tests.
 
 ## The one-paragraph answer
 
-`hl7-2` reads syntactically well-formed ER7 supplied as UTF-8 text from
+`hl7-core` reads syntactically well-formed ER7 supplied as UTF-8 text from
 any release. Its default parser renders the normalized text back. What varies by
 release, and what the dictionary bounds, is how much of the message it can
 *name*: which fields it knows the data type of, which segments it can check
@@ -64,7 +64,7 @@ With default options, parsing requires a usable MSH header. Call
 `validate()` to inspect findings below the header, or enable strict mode
 to turn error-severity findings into parse failures. Querying, mutation,
 dictionary loading, and struct decoding have their own failure conditions.
-[Parser specification §10](../../hl7-2/spec/index.md#10-errors)
+[Parser specification §10](../../hl7-core/spec/v2/index.md#10-errors)
 
 This is why the incompleteness below is bounded rather than dangerous. A
 library that rejected what it did not recognize would turn every gap into a
@@ -88,7 +88,7 @@ All fourteen published releases resolve: **2.1, 2.2, 2.3, 2.3.1, 2.4, 2.5,
   read as, for a sender that mislabels what it sends. It never waives
   MSH-12: a message without one still fails.
 
-**What each release actually claims**, from `hl7-2`'s `spec/index.md` §3.4:
+**What each release actually claims**, from `hl7-core`'s `spec/index.md` §3.4:
 
 | Release | Modelled differences from v2.5 |
 |---|---|
@@ -105,11 +105,11 @@ v2.5.1. From v2.6 the validator checks the entire field as a single timestamp.
 [v2.5.1 §2.15.9.7](https://www.hl7.eu/HL7v2x/v251/std251/ch02.html)
 and [v2.6 §2.14.9.7](https://www.hl7.eu/HL7v2x/v26/std26/ch02.html).
 Evidence: `integration::message_timestamp_follows_the_declared_release`
-([traceability](../../hl7-2/spec/traceability.md),
-[test](../../hl7-2/tests/main/integration.rs)) parses the same MSH-7 with a
+([traceability](../../hl7-core/spec/v2/traceability.md),
+[test](../../hl7-core/tests/main/integration.rs)) parses the same MSH-7 with a
 precision component under each release: strict parsing accepts it through
 2.5.1 and rejects it from 2.6. Run it alone with
-`cargo test -p hl7-2 message_timestamp_follows_the_declared_release`.
+`cargo test -p hl7-core message_timestamp_follows_the_declared_release`.
 
 Where a release differs from v2.5 in a way not listed, it currently reads as
 v2.5 would.
@@ -165,7 +165,7 @@ release and state only its differences.
 
 ## HL7 v2: encoding
 
-`hl7_2::parse` accepts a Rust `&str`, and the `hl7 v2` command reads files and
+`hl7_core::v2::parse` accepts a Rust `&str`, and the `hl7 v2` command reads files and
 stdin as UTF-8. MSH-18 is message data. A receiver handling another wire
 encoding must decode it using the sender's agreed character set and apply
 the agreed encoding again when writing bytes to that interface.
@@ -263,7 +263,7 @@ directions. What matters for conformance:
 - The naming used by the tree, the JSON keys, and the XML elements is
   deliberately identical, so a path, a key, and an element read the same.
 - `hl7-2-from-er7-into-xml` (since its 0.5.0) and `hl7-2-from-er7-into-json`
-  both read their data types and message structures from `hl7-2`. The two
+  both read their data types and message structures from `hl7-core`. The two
   reverse converters (`hl7-2-from-xml-into-er7` and `hl7-2-from-json-into-er7`)
   carry no dictionary tables and rebuild ER7 from the numeric suffix of each
   element or key name.
@@ -276,7 +276,7 @@ directions. What matters for conformance:
 
 ## HL7 v3
 
-`hl7-3` is **a foundation, not an implementation**, and says so in its own
+`hl7-core` is **a foundation, not an implementation**, and says so in its own
 first section. In scope: six RIM backbone classes (`Act`, `Entity`, `Role`,
 `Participation`, `ActRelationship`, `RoleLink`), six data types (`II`,
 `CD`, `IVL`, `PQ`, `ED`, and `NullFlavor`), and the three-level message

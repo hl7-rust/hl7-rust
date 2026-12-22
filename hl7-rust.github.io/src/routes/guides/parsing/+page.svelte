@@ -40,7 +40,7 @@ let message = v2::parse_with_options(text, &options)?;
 // The vendor's own segment now reads like any standard one.
 assert_eq!(message.tree().find("XPN.2").unwrap().text(), "JOHN");`;
 
-  const structMode = `use hl7_2::{FromHl7, Raw};
+  const structMode = `use hl7_core::v2::{FromHl7, Raw};
 
 #[derive(FromHl7)]
 struct Admission {
@@ -50,13 +50,13 @@ struct Admission {
     #[hl7(raw)]        raw: Raw,
 }
 
-let admission: Admission = hl7_2::parse(text)?.decode()?;
+let admission: Admission = hl7_core::v2::parse(text)?.decode()?;
 assert_eq!(admission.patient_id, "241900");
 
 // The one vendor field no struct models — same object, no second parse.
 assert_eq!(admission.raw.get("ZPD-1")?.as_deref(), Some("local"));`;
 
-  const cargo = `hl7-2 = { version = "0.7", features = ["derive"] }`;
+  const cargo = `hl7-core = { version = "0.7", features = ["derive"] }`;
 
   const options = `let options = v2::Options::new()
     .with_version(v2::Version::V2_3)        // ignore MSH-12
@@ -80,7 +80,7 @@ let message = v2::parse_with_options(text, &options)?;`;
 </script>
 
 <DocPage
-  lede="hl7-2 offers three parsing modes. They are not three libraries to choose between — they are three stages of the same job, and a real integration walks through them in order."
+  lede="hl7-core offers three parsing modes. They are not three libraries to choose between — they are three stages of the same job, and a real integration walks through them in order."
   {contents}
 >
   <h2 id="not-three-libraries">Three modes, not three libraries</h2>

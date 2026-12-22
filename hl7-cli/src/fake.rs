@@ -9,7 +9,7 @@
 //! hl7 fake --type ORM^O01 --type ORU^R01 --count 1000 --seed 42 -o feed.hl7
 //! ```
 
-use hl7_2::Version;
+use hl7_core::v2::Version;
 use hl7_fake::{Generator, Kind};
 use std::io::Write;
 use std::process::ExitCode;
@@ -61,7 +61,7 @@ pub(crate) fn run(arguments: &Args) -> Result<ExitCode, String> {
     for (number, message) in (1..=arguments.count).zip(messages) {
         let message = message.map_err(|error| format!("message {number}: {error}"))?;
         // One message per line, ER7 inside: what `hl7 v2`, the converters,
-        // and `hl7_2::split_messages` read back as a batch.
+        // and `hl7_core::v2::split_messages` read back as a batch.
         sink.write_all(message.to_er7().as_bytes())
             .and_then(|()| sink.write_all(b"\n"))
             .map_err(|error| format!("cannot write output: {error}"))?;

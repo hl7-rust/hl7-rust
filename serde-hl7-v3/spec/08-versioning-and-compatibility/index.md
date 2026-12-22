@@ -28,10 +28,10 @@ bump (pre-1.0) and an update to §2 in the same change:
   wording a format renders is not this crate's.
 - Which methods are reached via `Deref`.
 
-## 8.3 Following `hl7-3`'s own versions
+## 8.3 Following `hl7-core`'s own versions
 
-This crate depends on `hl7-3` by path and version. A new field on an
-`hl7-3` type is a new key here (additive for readers, since S8 ignores
+This crate depends on `hl7-core` by path and version. A new field on an
+`hl7-core` type is a new key here (additive for readers, since S8 ignores
 unknown keys, but a shape change under S10 and so a minor bump); a renamed
 or removed field is a break here too. The inter-crate version requirement
 is checked at release time per the root runbook's step 2.
@@ -46,7 +46,7 @@ is checked at release time per the root runbook's step 2.
 
 The MSRV comes from the workspace-wide **N-2** policy,
 [`spec/rust-msrv-n-minus-2/index.md`](../../../spec/rust-msrv-n-minus-2/index.md).
-This crate's floor is the highest of its own, `serde`'s, and `hl7-3`'s;
+This crate's floor is the highest of its own, `serde`'s, and `hl7-core`'s;
 raising it is a breaking change and lands in a minor bump.
 
 ---

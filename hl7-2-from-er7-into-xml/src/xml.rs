@@ -1,8 +1,8 @@
 //! Building the v2.xml element tree from parsed segments, and serializing it.
 
 use er7::{Component, Field, Repetition, Segment, Separators, Subcomponent};
-use hl7_2::Dictionary;
-use hl7_2::dictionary::VARIABLE;
+use hl7_core::v2::Dictionary;
+use hl7_core::v2::dictionary::VARIABLE;
 use std::fmt::Write as _;
 
 /// XML namespace of the root element in every document this crate emits.
@@ -627,7 +627,7 @@ mod tests {
     #[test]
     fn explicit_null_survives_at_component_and_subcomponent_levels_and_controls_escape() {
         let separators = Separators::default();
-        let dictionary = hl7_2::Version::V2_5.dictionary().unwrap();
+        let dictionary = hl7_core::v2::Version::V2_5.dictionary().unwrap();
         let raw = er7::parse("MSH|^~\\&|A\rPID|1||123||\"\"&A^\"\"\rZED|a^\"\"&b").unwrap();
         let pid = segment_to_node(&raw.segments[1], &separators, &dictionary, false);
         let pid_xml = render_document(&pid);

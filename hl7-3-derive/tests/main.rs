@@ -1,12 +1,12 @@
-//! Tests for the macro, run against the real `hl7-3` crate.
+//! Tests for the macro, run against the real `hl7-core` crate.
 //!
 //! A proc macro can only really be tested by compiling code that uses it,
 //! so these are integration tests rather than unit tests: each one defines
 //! a struct, derives, and checks what the generated code does.
 
-use hl7_3::rim::Act;
-use hl7_3::xml::Element;
 use hl7_3_derive::FromElement as DeriveFromElement;
+use hl7_core::v3::rim::Act;
+use hl7_core::v3::xml::Element;
 
 const XML: &str = r#"
 <observation classCode="OBS" moodCode="EVN">
@@ -34,8 +34,8 @@ struct Observation {
 
 #[test]
 fn reads_each_annotated_field_from_the_element() {
-    use hl7_3::typed::FromElement;
-    let element = hl7_3::xml::parse(XML).unwrap();
+    use hl7_core::v3::typed::FromElement;
+    let element = hl7_core::v3::xml::parse(XML).unwrap();
     let observation = Observation::from_element(&element).unwrap();
     assert_eq!(observation.class_code, "OBS");
     assert_eq!(observation.mood_code, "EVN");
@@ -62,8 +62,8 @@ struct Required {
 
 #[test]
 fn a_missing_attribute_degrades_to_the_default_not_an_error() {
-    use hl7_3::typed::FromElement;
-    let element = hl7_3::xml::parse("<empty/>").unwrap();
+    use hl7_core::v3::typed::FromElement;
+    let element = hl7_core::v3::xml::parse("<empty/>").unwrap();
     let required = Required::from_element(&element).unwrap();
     assert_eq!(required.class_code, "");
 }
@@ -71,7 +71,7 @@ fn a_missing_attribute_degrades_to_the_default_not_an_error() {
 #[derive(Debug, Default, DeriveFromElement)]
 struct Generic<T>
 where
-    T: hl7_3::typed::FromElementValue,
+    T: hl7_core::v3::typed::FromElementValue,
 {
     #[element("classCode")]
     value: T,
@@ -79,8 +79,8 @@ where
 
 #[test]
 fn generic_structs_carry_their_bounds_through() {
-    use hl7_3::typed::FromElement;
-    let element = hl7_3::xml::parse(r#"<act classCode="42"/>"#).unwrap();
+    use hl7_core::v3::typed::FromElement;
+    let element = hl7_core::v3::xml::parse(r#"<act classCode="42"/>"#).unwrap();
     let typed: Generic<u32> = Generic::from_element(&element).unwrap();
     assert_eq!(typed.value, 42);
     let text: Generic<String> = Generic::from_element(&element).unwrap();
@@ -89,12 +89,12 @@ fn generic_structs_carry_their_bounds_through() {
 
 #[test]
 fn a_malformed_value_is_an_error_naming_the_field() {
-    use hl7_3::typed::FromElement;
-    let element = hl7_3::xml::parse(r#"<act classCode="4294967296"/>"#).unwrap();
+    use hl7_core::v3::typed::FromElement;
+    let element = hl7_core::v3::xml::parse(r#"<act classCode="4294967296"/>"#).unwrap();
     let error = Generic::<u32>::from_element(&element).unwrap_err();
     assert_eq!(
         error,
-        hl7_3::Error::InvalidValue {
+        hl7_core::v3::Error::InvalidValue {
             name: "classCode".to_string(),
             value: "4294967296".to_string(),
             expected: "u32",

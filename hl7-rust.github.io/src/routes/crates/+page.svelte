@@ -31,7 +31,7 @@ assert_eq!(message.query("PID-5.1")?.as_deref(), Some("SMITH"));`;
 </script>
 
 <DocPage
-  lede={`One page per workspace member — ${CRATES.length} of them — with what it does, what it depends on, what its features do, and a tour of its API. Start with hl7 or hl7-2 unless you know otherwise.`}
+  lede={`One page per workspace member — ${CRATES.length} of them — with what it does, what it depends on, what its features do, and a tour of its API. Start with hl7 or hl7-core unless you know otherwise.`}
   {contents}
 >
   {#each order as category (category)}
@@ -50,8 +50,8 @@ assert_eq!(message.query("PID-5.1")?.as_deref(), Some("SMITH"));`;
   </p>
   <CodeSample language="rust" code={er7} />
   <p>
-    You rarely add it directly. <code>hl7-2</code> and the conversion crates re-export what you
-    need, and <code>hl7-2</code>'s byte-for-byte round-trip guarantee is really
+    You rarely add it directly. <code>hl7-core</code> and the conversion crates re-export what you
+    need, and <code>hl7-core</code>'s byte-for-byte round-trip guarantee is really
     <code>er7</code>'s guarantee, kept intact.
   </p>
 

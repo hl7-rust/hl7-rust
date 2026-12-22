@@ -160,7 +160,7 @@ for message in split_messages(batch) {
   <p>
     There is no official “v2.json” standard to target, so this crate defines its own mapping —
     designed to preserve everything v2.xml preserves while using idiomatic JSON instead of XML's
-    constructs. It reads the same ER7 parser, <code>hl7_2::Dictionary</code> tables, and
+    constructs. It reads the same ER7 parser, <code>hl7_core::v2::Dictionary</code> tables, and
     message-structure grammars as its XML sibling; only the renderer (and XML's
     <code>--schema-shape</code> mode) differs.
   </p>
@@ -216,7 +216,7 @@ for message in split_messages(batch) {
     This is not the JSON that <a href="/crates/serde-hl7-v2/"><code>serde-hl7-v2</code></a>
     produces, and the two are for different consumers. The document above is a fixed, typed
     mapping for something downstream that is not Rust, and it has a reverse crate. The Serde
-    crate serializes an <code>hl7_2::Message</code> as its ER7 text plus the release it was read
+    crate serializes an <code>hl7_core::v2::Message</code> as its ER7 text plus the release it was read
     as, and its tree — when you ask for one — as one object per node with <code>name</code>,
     <code>path</code>, <code>kind</code>, <code>text</code>, <code>null</code>, and
     <code>children</code>, which is a view for Rust code that already holds the message and is
@@ -305,7 +305,7 @@ for message in split_messages(batch) {
     reverse side, input that is not well-formed XML or JSON.
   </p>
   <p>
-    If you need conformance checking, run <a href="/guides/validating/"><code>hl7-2</code></a>
+    If you need conformance checking, run <a href="/guides/validating/"><code>hl7-core</code></a>
     first and convert what passes.
   </p>
 </DocPage>

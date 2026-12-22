@@ -11,7 +11,7 @@
         "filter": { "name": "hl7", "kind": "bin" }
       },
       "cwd": "${workspaceFolder}",
-      "args": ["v2", "--query", "ZAC-2.1", "hl7-2/samples/vendor.hl7"]
+      "args": ["v2", "--query", "ZAC-2.1", "hl7-core/samples/vendor.hl7"]
     }
   ]
 }

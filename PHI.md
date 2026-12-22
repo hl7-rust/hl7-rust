@@ -50,7 +50,7 @@ documented rather than hidden.
 The defence is on your side and it is short: use `Diagnostic::redacted()` (or
 `hl7 v2 --check --redact`, or `serde_hl7_v2::RedactedDiagnostic`) for
 validation logs, use `response::evaluate_correlated` for log-safe SOAP
-outcomes, and match on `hl7_2::Error` to log only paths and categories rather
+outcomes, and match on `hl7_core::v2::Error` to log only paths and categories rather
 than raw values. [`spec/phi/index.md` § Where a value can escape](spec/phi/index.md#where-a-value-can-escape)
 has the exact variant-by-variant table and the code to copy.
 
@@ -65,7 +65,7 @@ reasoning, is
 ## Verify it yourself
 
 Each claim above is a property of the code, checkable in minutes: one runtime
-dependency (`cargo tree -p hl7-2`), no `std::net`/`std::fs`/`std::env` in
+dependency (`cargo tree -p hl7-core`), no `std::net`/`std::fs`/`std::env` in
 message-handling library sources, no `log` or `tracing` in any manifest.
 [`spec/phi/index.md` § If you are reviewing this for a deployment](spec/phi/index.md#if-you-are-reviewing-this-for-a-deployment)
 is the five-step checklist.

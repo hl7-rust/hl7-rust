@@ -32,7 +32,7 @@ fn accept(request_body: &str) -> Result<String, Fault> {
     let envelope = hl7_3_soap::parse(request_body)?;
     let payload = envelope.payload()?;
     message::check(payload, &["PRPA_IN201305UV02".to_string()], &[])?;
-    // ...decode the payload with hl7-3, and forward it, here...
+    // ...decode the payload with hl7-core, and forward it, here...
     Ok(message::control_id(payload).unwrap_or_default().to_string())
 }`;
 
@@ -86,7 +86,7 @@ match response::evaluate(status, &reply) {
   <p><strong>It does not:</strong></p>
   <p>
     No HTTP client and no HTTP server. No RIM decoding and no domain-payload interpretation either —
-    <a href="/crates/hl7-3/"><code>hl7-3</code></a> owns those.
+    <a href="/crates/hl7-core/"><code>hl7-core</code></a> owns those.
   </p>
 
   <h2 id="receiving">Receiving</h2>
@@ -124,7 +124,7 @@ match response::evaluate(status, &reply) {
     here as <code>xml</code>, shared with <code>hl7-2-soap</code> and the other crates in the family
     that read XML. It has no dependencies of its own, so the audit surface stays small.
   </p>
-  <Callout heading="It deliberately does not depend on hl7-3">
+  <Callout heading="It deliberately does not depend on hl7-core">
     <p>
       A SOAP envelope is XML, and reading one requires no HL7 knowledge beyond the names of a few
       elements. Keeping the transport free of the model means a router can move v3 traffic without

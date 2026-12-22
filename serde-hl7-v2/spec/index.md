@@ -6,13 +6,13 @@ disagrees with this one, this one is right; where this document and a test
 disagree, that is a bug in whichever one is wrong, and the fix updates both
 together.
 
-This crate is a companion to [`hl7-2`](../../hl7-2/spec/index.md) and its
-own spec (hereafter "the `hl7-2` spec"), and a sibling of
+This crate is a companion to [`hl7-core`](../../hl7-core/spec/v2/index.md) and its
+own spec (hereafter "the `hl7-core` spec"), and a sibling of
 [`serde-er7`](https://github.com/er7-rust/er7-rust/tree/main/serde-er7),
 whose specification it follows section for section. This document does not
-restate anything the `hl7-2` spec already settles — the dictionary, the
+restate anything the `hl7-core` spec already settles — the dictionary, the
 three modes, validation, the meaning of a version — it only specifies the
-one thing this crate adds: Serde support for the public types `hl7-2`
+one thing this crate adds: Serde support for the public types `hl7-core`
 already defines.
 
 ## Sections
@@ -40,12 +40,12 @@ same one (S1, S2, S7–S13), so the two crates can be discussed together.
 
 | ID | One-line statement | Section |
 |----|---------------------|---------|
-| S1 | Exactly two runtime dependencies: `serde` and `hl7-2` | [§3](03-dependencies-and-format-agnosticism/index.md) |
+| S1 | Exactly two runtime dependencies: `serde` and `hl7-core` | [§3](03-dependencies-and-format-agnosticism/index.md) |
 | S2 | No format-specific crate is a runtime dependency | [§3](03-dependencies-and-format-agnosticism/index.md) |
-| S3 | `Message` serializes as `{"version", "er7"}` — the release it was read as, and its ER7 text — and deserializes by parsing that text again through `hl7-2` with the version pinned | [§2](02-wire-shapes/index.md), [§4](04-round-trip-guarantee/index.md) |
+| S3 | `Message` serializes as `{"version", "er7"}` — the release it was read as, and its ER7 text — and deserializes by parsing that text again through `hl7-core` with the version pinned | [§2](02-wire-shapes/index.md), [§4](04-round-trip-guarantee/index.md) |
 | S4 | `Node` serializes and deserializes as an object with exactly six required keys, always all present: `name`, `path`, `kind`, `text`, `null`, `children` | [§2](02-wire-shapes/index.md), [§4](04-round-trip-guarantee/index.md) |
 | S5 | `Diagnostic` serializes as an object with four keys, `severity`, `kind`, `path`, `detail`, all required on deserialize | [§2](02-wire-shapes/index.md) |
-| S6 | `Version` serializes as the release string MSH-12 spells; a release `hl7-2` does not know is a deserialize error | [§2](02-wire-shapes/index.md) |
+| S6 | `Version` serializes as the release string MSH-12 spells; a release `hl7-core` does not know is a deserialize error | [§2](02-wire-shapes/index.md) |
 | S7 | A C-like enum (`NodeKind`, `Severity`, `DiagnosticKind`) serializes as its variant name, as a string, via `serialize_str` | [§2](02-wire-shapes/index.md) |
 | S8 | Deserializing an object ignores unknown fields rather than rejecting them | [§5](05-error-handling/index.md) |
 | S9 | A missing required field is a `missing_field` error naming that field | [§5](05-error-handling/index.md) |
@@ -53,7 +53,7 @@ same one (S1, S2, S7–S13), so the two crates can be discussed together.
 | S11 | Every wrapper type implements `Deref` (and `DerefMut` where the wrapped value is mutable) and `From` both ways | [§6](06-ergonomics/index.md) |
 | S12 | Every public item carries a doc comment; `cargo rustdoc --lib -- -W missing-docs` stays clean | [§7](07-testing-strategy/index.md) |
 | S13 | `Strict<T>` (`T` in `Message`, `Node`, `Diagnostic`) rejects an unknown field instead of ignoring it; `T::deserialize` alone stays tolerant (S8), and node strictness applies recursively | [§11](11-strict-mode/index.md) |
-| S15 | `Message::seed(&options)` deserializes under the caller's `hl7_2::Options`; an `Options::version` set there wins over the wire's `"version"`, and `"version"` is otherwise optional, falling back to MSH-12 | [§2](02-wire-shapes/index.md), [§4](04-round-trip-guarantee/index.md) |
+| S15 | `Message::seed(&options)` deserializes under the caller's `hl7_core::v2::Options`; an `Options::version` set there wins over the wire's `"version"`, and `"version"` is otherwise optional, falling back to MSH-12 | [§2](02-wire-shapes/index.md), [§4](04-round-trip-guarantee/index.md) |
 | S16 | `RedactedDiagnostic` serializes a finding as `{"severity", "kind", "path"}` with no `"detail"` and any segment name taken from the message masked as `?`; it is serialize-only | [§2](02-wire-shapes/index.md) |
 | S17 | `Message`, `Node`, and `Diagnostic` round-trip through a non-self-describing format (`bincode`, `postcard`) as well as through JSON: each struct visitor reads its fields positionally (`visit_seq`), in the order they are serialized, as well as by name (`visit_map`) | [§2](02-wire-shapes/index.md), [§4](04-round-trip-guarantee/index.md) |
 
@@ -61,8 +61,8 @@ same one (S1, S2, S7–S13), so the two crates can be discussed together.
 
 In order:
 
-1. **Correctness against the `hl7-2` spec.** If a wire shape would make a
-   round trip lose something `hl7-2` itself preserves — the ER7 bytes, the
+1. **Correctness against the `hl7-core` spec.** If a wire shape would make a
+   round trip lose something `hl7-core` itself preserves — the ER7 bytes, the
    release a message was read as, the absent/empty/null distinction in a
    tree — that shape is wrong, no matter how much more convenient the
    alternative reads in JSON.

@@ -25,7 +25,7 @@ each time.
    own breaking boundary is a breaking change** for any crate whose public
    API exposes that dependency's types (a re-export, a parameter, a return
    type, a public field): after a patch update, a downstream crate's own
-   `hl7_2::Message` is no longer the type this crate takes, per Cargo's
+   `hl7_core::v2::Message` is no longer the type this crate takes, per Cargo's
    [version-incompatibility hazards](https://doc.rust-lang.org/cargo/reference/resolver.html#version-incompatibility-hazards).
    Such a crate takes a minor bump, and so does any crate that re-exports
    *it*. A crate that uses the dependency only internally may stay a patch.

@@ -17,10 +17,10 @@
     { id: 'related', label: 'Related crates' }
   ];
 
-  const cargo = `hl7-3 = { version = "0.4", features = ["derive"] }`;
+  const cargo = `hl7-core = { version = "0.4", features = ["derive"] }`;
 
-  const usage = `use hl7_3::FromElement;
-use hl7_3::rim::Act;
+  const usage = `use hl7_core::v3::FromElement;
+use hl7_core::v3::rim::Act;
 
 #[derive(FromElement, Default)]
 struct Observation {
@@ -28,10 +28,10 @@ struct Observation {
     #[element("moodCode")]           mood_code: String,
     #[element(child = "note")]       note: Option<String>,
     #[element(nested = "component")] component: Act,        // its own FromElement
-    #[element(raw)]                  raw: hl7_3::xml::Element, // the escape hatch
+    #[element(raw)]                  raw: hl7_core::v3::xml::Element, // the escape hatch
 }
 
-let element = hl7_3::xml::parse(xml)?;
+let element = hl7_core::v3::xml::parse(xml)?;
 let observation = Observation::from_element(&element)?;
 assert_eq!(observation.class_code, "OBS");
 
@@ -46,16 +46,16 @@ assert_eq!(observation.raw.attribute("negationInd"), Some("true"));`;
   <p>{crate.summary}</p>
   <Callout heading="You do not depend on this crate directly">
     <p>
-      <a href="/crates/hl7-3/"><code>hl7-3</code></a> re-exports the macro behind its
+      <a href="/crates/hl7-core/"><code>hl7-core</code></a> re-exports the macro behind its
       <code>derive</code> feature. Note that the umbrella <a href="/crates/hl7/"><code>hl7</code></a>
-      crate's own <code>derive</code> feature forwards to <code>hl7-2</code>'s only, so this macro is
-      reached through <code>hl7-3</code> directly.
+      crate's own <code>derive</code> feature forwards to <code>hl7-core</code>'s only, so this macro is
+      reached through <code>hl7-core</code> directly.
     </p>
   </Callout>
   <CodeSample language="toml" code={cargo} />
   <p>
     Keeping the macro in a crate of its own is what lets the default build of
-    <code>hl7-3</code> keep exactly one dependency: <code>proc-macro2</code>, <code>quote</code>,
+    <code>hl7-core</code> keep exactly one dependency: <code>proc-macro2</code>, <code>quote</code>,
     and <code>syn</code> are compiled only for callers who ask for it.
   </p>
 
@@ -77,7 +77,7 @@ assert_eq!(observation.raw.attribute("negationInd"), Some("true"));`;
         </tr>
         <tr>
           <td><code>#[element(raw)]</code></td>
-          <td>The whole element, as <code>hl7_3::xml::Element</code>.</td>
+          <td>The whole element, as <code>hl7_core::v3::xml::Element</code>.</td>
         </tr>
         <tr><td>none</td><td><code>Default::default()</code></td></tr>
       </tbody>
@@ -86,7 +86,7 @@ assert_eq!(observation.raw.attribute("negationInd"), Some("true"));`;
 
   <h2 id="types">Field types</h2>
   <p>
-    Field types convert through <code>hl7_3::typed::FromElementValue</code>:
+    Field types convert through <code>hl7_core::v3::typed::FromElementValue</code>:
     <code>String</code>, <code>bool</code>, and the integer and floating-point types, plus
     <code>Option&lt;T&gt;</code> of any of those.
   </p>
@@ -101,18 +101,18 @@ assert_eq!(observation.raw.attribute("negationInd"), Some("true"));`;
     Unlike <a href="/crates/hl7-2-derive/"><code>hl7-2-derive</code></a>'s
     <code>#[derive(FromHl7)]</code>, a missing attribute or child is not an error — it reads as that
     field's <code>Default</code>, the same degrade-don't-reject choice
-    <a href="/crates/hl7-3/"><code>hl7-3</code></a>'s own <code>rim</code> types make. See that
+    <a href="/crates/hl7-core/"><code>hl7-core</code></a>'s own <code>rim</code> types make. See that
     crate's <code>typed</code> module documentation for why.
   </p>
 
   <h3>No #[derive(ToElement)]</h3>
   <p>
-    <code>hl7-3</code> has no XML-writing capability yet, so a write-direction macro would have
+    <code>hl7-core</code> has no XML-writing capability yet, so a write-direction macro would have
     nothing real to generate.
   </p>
   <p>
     This crate has no <code>spec/index.md</code> of its own; its behavior is documented in its README
-    and in <code>hl7-3</code>'s <code>typed</code> module. A fuller walkthrough is in
+    and in <code>hl7-core</code>'s <code>typed</code> module. A fuller walkthrough is in
     <a href="/guides/struct-mode/#v3">Struct mode and derive</a>.
   </p>
 

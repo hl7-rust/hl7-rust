@@ -15,14 +15,14 @@
     { id: 'stability', label: 'What “0.x” means here' }
   ];
 
-  const resolution = `use hl7_2::Version;
+  const resolution = `use hl7_core::v2::Version;
 
 // From MSH-12, which is the default.
-let message = hl7_2::parse(text)?;
+let message = hl7_core::v2::parse(text)?;
 
 // Forced, for a sender whose MSH-12 does not match what it actually sends.
-let options = hl7_2::Options::new().with_version(Version::V2_3);
-let message = hl7_2::parse_with_options(text, &options)?;
+let options = hl7_core::v2::Options::new().with_version(Version::V2_3);
+let message = hl7_core::v2::parse_with_options(text, &options)?;
 
 // Or resolve a release string the way MSH-12 is resolved: exact if known,
 // otherwise the newest release no newer than what was declared.
@@ -33,7 +33,7 @@ cargo +1.98 check --workspace --all-targets`;
 
   const licenseText = `MIT OR Apache-2.0 OR BSD-3-Clause OR GPL-2.0-only OR GPL-3.0-only OR OGL-UK-3.0 OR CC-BY-SA-4.0`;
 
-  /** From hl7-2's spec/index.md §3.4 — the differences from v2.5 it models. */
+  /** From hl7-core's spec/index.md §3.4 — the differences from v2.5 it models. */
   const deltas = [
     {
       release: '2.1, 2.2, 2.3',
@@ -64,7 +64,7 @@ cargo +1.98 check --workspace --all-targets`;
 >
   <h2 id="hl7-releases">HL7 v2 releases 2.1 through 2.9</h2>
   <p>
-    <a href="/crates/hl7-2/"><code>hl7-2</code></a> covers the fourteen published releases from
+    <a href="/crates/hl7-core/"><code>hl7-core</code></a> covers the fourteen published releases from
     2.1 to 2.9 — including the point releases 2.3.1, 2.5.1, 2.7.1, 2.8.1, and 2.8.2. v2.5 is the
     complete base dictionary; every other release is a <em>delta</em> of it, covering the
     differences this crate models today, and inheriting everything else. Three of the fourteen
@@ -76,7 +76,7 @@ cargo +1.98 check --workspace --all-targets`;
       An unmodelled difference between releases costs you a typed <em>name</em> — a field reads with
       a positional generic name instead of its data type. It never costs a rejected message and
       never costs a value. Each release's exact claim is stated in
-      <code>hl7-2</code>'s <code>spec/index.md</code> §3.4.
+      <code>hl7-core</code>'s <code>spec/index.md</code> §3.4.
     </p>
   </Callout>
 
@@ -117,7 +117,7 @@ cargo +1.98 check --workspace --all-targets`;
   </p>
   <p>
     HL7 v3 is versioned differently — by interaction, not by release — and
-    <a href="/crates/hl7-3/"><code>hl7-3</code></a> is explicit that it implements the shared
+    <a href="/crates/hl7-core/"><code>hl7-core</code></a> is explicit that it implements the shared
     foundation rather than any particular interaction. Read that crate's
     <code>spec/index.md</code> §1 before filing anything as a bug.
   </p>
@@ -193,7 +193,7 @@ cargo +1.98 check --workspace --all-targets`;
   </p>
   <ul>
     <li>
-      <a href="/crates/hl7-2/"><code>hl7-2</code></a> is the most settled — the three modes, the
+      <a href="/crates/hl7-core/"><code>hl7-core</code></a> is the most settled — the three modes, the
       path grammar, and the diagnostic split are stable shapes even while the dictionary keeps
       filling in.
     </li>
@@ -203,7 +203,7 @@ cargo +1.98 check --workspace --all-targets`;
       and the specs record it.
     </li>
     <li>
-      <a href="/crates/hl7-3/"><code>hl7-3</code></a> is explicitly a foundation. Expect it to grow
+      <a href="/crates/hl7-core/"><code>hl7-core</code></a> is explicitly a foundation. Expect it to grow
       rather than to change shape, but read its scope section before depending on a specific
       behavior.
     </li>
@@ -219,7 +219,7 @@ cargo +1.98 check --workspace --all-targets`;
     </li>
   </ul>
   <p>
-    Pin what you depend on the way you would pin any pre-1.0 crate — <code>hl7-2 = "0.7"</code> —
+    Pin what you depend on the way you would pin any pre-1.0 crate — <code>hl7-core = "0.7"</code> —
     and read the crate's <code>spec/index.md</code> rather than inferring guarantees from the type
     signatures.
   </p>

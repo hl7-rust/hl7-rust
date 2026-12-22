@@ -23,7 +23,7 @@ include = [
 
 # One dependency, and it is the XML reader shared with the other crates in
 # this family that read XML. This crate deliberately does not depend on
-# hl7-3 — a SOAP envelope is XML, and reading one requires no RIM
+# hl7-core — a SOAP envelope is XML, and reading one requires no RIM
 # knowledge beyond the names of a few elements. See spec/index.md §1.
 [dependencies]
 hl7-2-xml-lite-helper = { version = "0.2.3", path = "../hl7-2-xml-lite-helper" }

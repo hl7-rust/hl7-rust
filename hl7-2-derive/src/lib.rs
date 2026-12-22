@@ -1,20 +1,20 @@
-//! Derive macros for [`hl7-2`](https://crates.io/crates/hl7-2): map a
+//! Derive macros for [`hl7-core`](https://crates.io/crates/hl7-core): map a
 //! struct's fields to HL7® v2 message paths once, in the type definition,
 //! instead of writing the same accessor calls at every call site.
 //!
-//! This crate is not used directly. `hl7-2` re-exports both macros behind
+//! This crate is not used directly. `hl7-core` re-exports both macros behind
 //! its `derive` feature, so the dependency to add is:
 //!
 //! ```toml
-//! hl7-2 = { version = "0.7", features = ["derive"] }
+//! hl7-core = { version = "0.7", features = ["derive"] }
 //! ```
 //!
 //! Keeping the macros in a crate of their own is what lets the default
-//! build of `hl7-2` keep exactly one dependency: `syn` and `quote` are
+//! build of `hl7-core` keep exactly one dependency: `syn` and `quote` are
 //! compiled only for callers who ask for the macros.
 //!
 //! ```ignore
-//! use hl7_2::{FromHl7, ToHl7, Raw};
+//! use hl7_core::v2::{FromHl7, ToHl7, Raw};
 //!
 //! #[derive(FromHl7, ToHl7)]
 //! struct Result {
@@ -42,19 +42,19 @@
 //! International and their use of these trademarks does not constitute an
 //! endorsement by HL7.
 //!
-//! ## When `hl7-2` is not called `hl7_2`
+//! ## When `hl7-core` is not called `hl7_core::v2`
 //!
-//! The generated code names the crate absolutely, as `::hl7_2`, so that it
+//! The generated code names the crate absolutely, as `::hl7_core::v2`, so that it
 //! works wherever the type is defined without the caller importing
-//! anything. A caller who reaches `hl7-2` through the `hl7` umbrella crate
+//! anything. A caller who reaches `hl7-core` through the `hl7` umbrella crate
 //! (`hl7 = { version = "0.6", features = ["derive"] }`) or renames the
-//! dependency (`hl7 = { package = "hl7-2" }`) has no `::hl7_2` for the macro
+//! dependency (`hl7 = { package = "hl7-core" }`) has no `::hl7_core::v2` for the macro
 //! to reach, and the generated code stops compiling. Say where it is
 //! instead, once, on the struct:
 //!
 //! ```ignore
 //! #[derive(FromHl7)]
-//! #[hl7(crate = hl7::v2)]    // or `crate = "::some::path::to::hl7_2"`
+//! #[hl7(crate = hl7::v2)]    // or `crate = "::some::path::to::hl7_core::v2"`
 //! struct Patient {
 //!     #[hl7("PID-5.1")] family: String,
 //! }
@@ -88,7 +88,7 @@ pub fn derive_from_hl7(input: TokenStream) -> TokenStream {
 /// Derive `ToHl7`: write each annotated field back to its path.
 ///
 /// Writing needs the segments to exist already; build the message with
-/// `hl7_2::Builder` (whose `encode` method takes a `ToHl7`) or add them
+/// `hl7_core::v2::Builder` (whose `encode` method takes a `ToHl7`) or add them
 /// with `Message::append_segment`.
 #[proc_macro_derive(ToHl7, attributes(hl7))]
 pub fn derive_to_hl7(input: TokenStream) -> TokenStream {
@@ -191,27 +191,27 @@ fn named_fields(input: &DeriveInput) -> syn::Result<impl Iterator<Item = (&Ident
                 .filter_map(|field| field.ident.as_ref().map(|ident| (ident, field)))),
             other => Err(syn::Error::new(
                 other.span(),
-                "hl7-2 derives map field names to HL7 paths, so the struct needs named fields",
+                "hl7-core derives map field names to HL7 paths, so the struct needs named fields",
             )),
         },
         Data::Enum(_) | Data::Union(_) => Err(syn::Error::new(
             input.ident.span(),
-            "hl7-2 derives apply to structs; an enum or union has no single message shape",
+            "hl7-core derives apply to structs; an enum or union has no single message shape",
         )),
     }
 }
 
 /// Read one field's `#[hl7(...)]` attribute.
-/// Where the generated code should look for `hl7-2`.
+/// Where the generated code should look for `hl7-core`.
 ///
-/// `::hl7_2` unless the struct says otherwise with `#[hl7(crate = ...)]`,
+/// `::hl7_core::v2` unless the struct says otherwise with `#[hl7(crate = ...)]`,
 /// which is what a caller who renamed the dependency needs: the generated
 /// code names the crate absolutely so that it compiles wherever the type is
 /// defined, and an absolute name that does not exist is a compile error the
 /// caller cannot work around from their side.
 ///
 /// The value is a path, written bare (`crate = hl7`) or quoted
-/// (`crate = "::vendor::hl7_2"`); the quoted form is there because that is
+/// (`crate = "::vendor::hl7_core::v2"`); the quoted form is there because that is
 /// how the rest of the ecosystem spells it.
 fn crate_path(input: &DeriveInput) -> syn::Result<Path> {
     let mut resolved: Option<Path> = None;
@@ -242,7 +242,7 @@ fn crate_path(input: &DeriveInput) -> syn::Result<Path> {
             })?,
         );
     }
-    Ok(resolved.unwrap_or_else(|| syn::parse_quote!(::hl7_2)))
+    Ok(resolved.unwrap_or_else(|| syn::parse_quote!(::hl7_core::v2)))
 }
 
 fn mapping(field: &Field) -> syn::Result<Mapping> {
@@ -359,15 +359,15 @@ mod tests {
 
     #[test]
     fn defaults_to_the_absolute_crate_name() {
-        assert_eq!(resolved("#[allow(dead_code)]"), "::hl7_2");
+        assert_eq!(resolved("#[allow(dead_code)]"), "::hl7_core::v2");
     }
 
     #[test]
     fn a_bare_path_is_taken_as_written() {
         assert_eq!(resolved("#[hl7(crate = hl7)]"), "hl7");
         assert_eq!(
-            resolved("#[hl7(crate = ::vendor::hl7_2)]"),
-            "::vendor::hl7_2"
+            resolved("#[hl7(crate = ::vendor::hl7_core::v2)]"),
+            "::vendor::hl7_core::v2"
         );
         assert_eq!(resolved("#[hl7(crate = crate::renamed)]"), "crate::renamed");
     }
@@ -375,8 +375,8 @@ mod tests {
     #[test]
     fn a_quoted_path_is_the_same_thing() {
         assert_eq!(
-            resolved(r#"#[hl7(crate = "::vendor::hl7_2")]"#),
-            "::vendor::hl7_2"
+            resolved(r#"#[hl7(crate = "::vendor::hl7_core::v2")]"#),
+            "::vendor::hl7_core::v2"
         );
     }
 

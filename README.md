@@ -13,48 +13,32 @@ er7                                    the ER7 encoding: delimiters,
                                        escapes, paths, byte-for-byte
                                        rendering, batch splitting
   |
-hl7-2                                 the HL7 v2 dictionary: releases
-  |                                    2.1-2.9, data types, message
-  |                                    structures; three parsing modes;
-  |                                    mutation; validation
+hl7-core                               the logic, one feature per standard
+  |  v2                                releases 2.1-2.9, three parsing
+  |                                    modes, mutation, validation
+  |  v3                                RIM backbone classes and the message
+  |                                    envelope; a foundation
   |
-  +-- hl7-2-mllp                      transport: HL7 v2 over TCP (MLLP)
-  +-- hl7-2-soap                      transport: HL7 v2 over HTTP (SOAP)
-  +-- hl7-2-from-er7-into-json        format conversions
+  +-- hl7-2-derive, hl7-3-derive       struct mode (behind `derive`)
+  +-- hl7-2-mllp                       transport: HL7 v2 over TCP (MLLP)
+  +-- hl7-2-from-er7-into-json         format conversions
   +-- hl7-2-from-er7-into-xml
-  +-- hl7-2-from-json-into-er7
-  +-- hl7-2-from-xml-into-er7
-  +-- hl7-fake                      synthetic test messages: seeded,
-  |                                    marked as test traffic, made up
-  +-- hl7-2-from-xsd-into-json-dictionary   writes the dictionaries
-  |                                          hl7-2 reads, from HL7
-  |                                          v2.xml XSDs
-  +-- hl7-2-xml-lite-helper            shared minimal XML reader, also
-                                        used directly by:
-        |
-        +-- hl7-3                      HL7 v3: RIM backbone classes,
-              |                        coded values, the three-level
-              |                        message envelope — a foundation,
-              |                        not a full implementation
-              +-- hl7-3-derive         #[derive(FromElement)] for hl7-3's
-              |                        struct mode
-              +-- hl7-3-soap           transport: HL7 v3 over HTTP (SOAP)
-                                       — v3's own historically dominant
-                                       transport
+  +-- hl7-fake                         synthetic test messages
+  +-- serde-hl7-v2, serde-hl7-v3       Serde support
 
-hl7                                     the umbrella crate — hl7::v2 and
-                                       hl7::v3 today, room for hl7::fhir
+hl7-2-xml-lite-helper                  shared minimal XML reader, used by v3,
+                                       the SOAP transports (hl7-2-soap,
+                                       hl7-3-soap), the reverse XML
+                                       conversion, and the dictionary builder
+hl7-2-from-json-into-er7, -from-xml-into-er7    reverse conversions
+hl7-2-from-xsd-into-json-dictionary    v2.xml XSDs to a dictionary
 
-serde-hl7                               Serde support, one module per
-  |                                     standard, mirroring hl7
-  +-- serde-hl7-v2                      Serde for hl7-2's message, tree,
-  |                                     findings, and release
-  +-- serde-hl7-v3                      Serde for hl7-3's envelope, RIM
-                                        classes, data types, and elements
+hl7                                    the crate to add: all of the above
+                                       libraries, by feature
+serde-hl7                              serde-hl7-v2 and -v3 by feature
 
-hl7-cli                                 the one binary, hl7: hl7 v2,
-                                        hl7 fake, hl7 convert — over
-                                        hl7-2, hl7-fake, the conversions
+hl7-cli                                the one binary, hl7: hl7 v2,
+                                       hl7 fake, hl7 convert
 ```
 
 `er7` is [its own crate](https://crates.io/crates/er7), outside this
@@ -64,11 +48,10 @@ workspace. Everything else above is a member here.
 
 | crate                                                                        | what it does                                                                                                           |
 | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| [`hl7`](hl7)                                                                 | Umbrella crate. `hl7::v2` and `hl7::v3` today; room for `hl7::fhir`.                                                   |
-| [`hl7-2`](hl7-2)                                                             | HL7 v2 itself: parse, navigate, validate, modify, render.                                                              |
-| [`hl7-3`](hl7-3)                                                             | HL7 v3: RIM backbone classes, coded values, the three-level message envelope. A foundation, not a full implementation. |
-| [`hl7-2-derive`](hl7-2-derive)                                               | `#[derive(FromHl7)]` / `#[derive(ToHl7)]`, behind `hl7-2`'s `derive` feature.                                          |
-| [`hl7-3-derive`](hl7-3-derive)                                               | `#[derive(FromElement)]`, behind `hl7-3`'s `derive` feature.                                                           |
+| [`hl7`](hl7) | The crate to add: `hl7::v2` and `hl7::v3` by default, everything else by feature. |
+| [`hl7-core`](hl7-core) | The logic: HL7 v2 (parse, navigate, validate, modify, render) and the HL7 v3 foundation. |
+| [`hl7-2-derive`](hl7-2-derive)                                               | `#[derive(FromHl7)]` / `#[derive(ToHl7)]`, behind `hl7-core`'s `derive` feature.                                          |
+| [`hl7-3-derive`](hl7-3-derive)                                               | `#[derive(FromElement)]`, behind `hl7-core`'s `derive` feature.                                                           |
 | [`hl7-2-mllp`](hl7-2-mllp)                                                   | MLLP: HL7 v2 framed on a TCP stream.                                                                                   |
 | [`hl7-2-soap`](hl7-2-soap)                                                   | HL7 v2 carried in a SOAP envelope over HTTP.                                                                           |
 | [`hl7-3-soap`](hl7-3-soap)                                                   | HL7 v3 carried in a SOAP envelope over HTTP — v3's own dominant transport.                                             |
@@ -76,13 +59,13 @@ workspace. Everything else above is a member here.
 | [`hl7-2-from-json-into-er7`](hl7-2-from-json-into-er7)                       | typed JSON → ER7                                                                                                       |
 | [`hl7-2-from-er7-into-xml`](hl7-2-from-er7-into-xml)                         | ER7 → v2.xml XML                                                                                                       |
 | [`hl7-2-from-xml-into-er7`](hl7-2-from-xml-into-er7)                         | v2.xml XML → ER7                                                                                                       |
-| [`hl7-2-from-xsd-into-json-dictionary`](hl7-2-from-xsd-into-json-dictionary) | HL7 v2.xml XSDs → the JSON dictionary `hl7-2` reads                                                                    |
-| [`hl7-2-xml-lite-helper`](hl7-2-xml-lite-helper)                             | Minimal XML reader shared by the v2.xml crates and `hl7-3`                                                             |
+| [`hl7-2-from-xsd-into-json-dictionary`](hl7-2-from-xsd-into-json-dictionary) | HL7 v2.xml XSDs → the JSON dictionary `hl7-core` reads                                                                    |
+| [`hl7-2-xml-lite-helper`](hl7-2-xml-lite-helper)                             | Minimal XML reader shared by the v2.xml crates and `hl7-core`                                                             |
 | [`hl7-fake`](hl7-fake)                                                   | Seeded, synthetic HL7 v2 test messages: test traffic (MSH-11 `T`), every name and identifier made up.                  |
 | [`hl7-cli`](hl7-cli)                                                         | The one binary, `hl7`: `hl7 v2` (tree, query, check, edit), `hl7 fake`, and `hl7 convert`.                         |
 | [`serde-hl7`](serde-hl7)                                                     | Serde umbrella. `serde_hl7::v2` and `serde_hl7::v3`, each behind a feature of the same name, both on by default.       |
-| [`serde-hl7-v2`](serde-hl7-v2)                                               | Serde for `hl7-2`: the message (as ER7 text plus release), the dictionary-named tree, validation findings.             |
-| [`serde-hl7-v3`](serde-hl7-v3)                                               | Serde for `hl7-3`: the envelope, the six RIM classes, the data types, and the XML element tree.                        |
+| [`serde-hl7-v2`](serde-hl7-v2)                                               | Serde for `hl7-core`: the message (as ER7 text plus release), the dictionary-named tree, validation findings.             |
+| [`serde-hl7-v3`](serde-hl7-v3)                                               | Serde for `hl7-core`: the envelope, the six RIM classes, the data types, and the XML element tree.                        |
 
 Each crate has its own `README.md` (user-facing tour) and, where behavior
 is normative, a `spec/index.md` (single source of truth for that crate).
@@ -161,7 +144,7 @@ project is genuinely unsure about, and what evidence would settle each.
 **If you want to cite it:** `CITATION.cff` carries the metadata, including
 an ORCID.
 
-Run the benchmarks with `cargo bench`, or `cargo bench -p hl7-2` for the
+Run the benchmarks with `cargo bench`, or `cargo bench -p hl7-core` for the
 five core operations.
 
 ## Website

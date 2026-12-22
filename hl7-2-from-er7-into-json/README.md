@@ -18,7 +18,7 @@ representation, as a Rust library and command-line tool.
 The ER7 encoding itself comes from the
 [`er7`](https://crates.io/crates/er7) crate, and the HL7 v2.5 data-type
 tables and message-structure grammars come from
-[`hl7-2`](https://crates.io/crates/hl7-2) (`hl7_2::Dictionary`). This crate
+[`hl7-core`](https://crates.io/crates/hl7-core) (`hl7_core::v2::Dictionary`). This crate
 is the JSON mapping layer above them: typed JSON key naming, message-structure
 grouping, and the JSON renderer.
 
@@ -36,7 +36,7 @@ which reads this crate's own JSON output back into ER7. This JSON is a
 *format* — keyed by HL7 names, meant to be read and written by other
 systems — and is not the shape
 [`serde-hl7-v2`](https://github.com/hl7-rust/hl7-rust/tree/main/serde-hl7-v2)
-gives `hl7-2`'s `Node` through Serde (a generic
+gives `hl7-core`'s `Node` through Serde (a generic
 `name`/`path`/`kind`/`text`/`null`/`children` object): the two share their
 node names but are not interchangeable.
 
@@ -107,7 +107,7 @@ let json = hl7_2_from_er7_into_json::convert(er7)?;
 ```
 
 See also `convert_with_options`, `convert_with_dictionary` (for a custom
-`hl7_2::Dictionary`), `convert_preserving_order_with_dictionary`, and
+`hl7_core::v2::Dictionary`), `convert_preserving_order_with_dictionary`, and
 `split_messages` for batch input:
 
 ```rust
@@ -139,7 +139,7 @@ loaded dictionary.
 - **Escape sequences**: `\F\ \S\ \T\ \R\ \E\` decode to the delimiter
   characters and `\Xhh..\` decodes hex bytes. Unlike XML, decoded text
   needs no further escaping for `&`, `<`, `>` in JSON.
-- **Typed key names**: `hl7_2::Dictionary` (bundled HL7 v2.5 tables by default,
+- **Typed key names**: `hl7_core::v2::Dictionary` (bundled HL7 v2.5 tables by default,
   or a custom dictionary via `--dictionary` / `convert_with_dictionary`) maps each
   field of the 37 known v2.5 segments (MSH, SFT, EVN, PID, PD1, NK1, PV1, PV2,
   ROL, DG1, PR1, ORC, OBR, OBX, NTE, AL1, IN1, MRG, MSA, ERR, DSC, BLG, CTI,
@@ -221,7 +221,7 @@ cargo run -p hl7-cli --bin hl7 -- convert er7-to-json samples/orm_o01.hl7
 ## Related crates
 
 Four small crates, built on the same [`er7`](https://crates.io/crates/er7)
-encoding layer (with both forward crates sharing `hl7_2::Dictionary` for
+encoding layer (with both forward crates sharing `hl7_core::v2::Dictionary` for
 types and grammars), cover ER7's two directions against both target formats:
 
 | Crate | Direction |

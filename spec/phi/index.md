@@ -42,7 +42,7 @@ messages can quote a value from the message.** See
   byte-for-byte round trip possible — and it also means the original bytes
   stay in memory for the lifetime of the `Message`.
 - Read the bundled release dictionaries, which are compiled into the binary
-  with `include_str!` from `hl7-2/schemas/` and parsed on first use. No file
+  with `include_str!` from `hl7-core/schemas/` and parsed on first use. No file
   is opened for them at run time.
 - Read a dictionary you supply, from a string or from bytes you read
   yourself. The crate does not fetch it.
@@ -91,7 +91,7 @@ a well-behaved system is a log line.
 | `Error::BadVersion(String)` | The rejected MSH-12.1 value, including any nonnumeric text |
 | `Error::Path(String)`, `Error::UnwritablePath(String)` | The path, which names a location rather than a value |
 | `Error::Invalid(Vec<Diagnostic>)` | Every `Severity::Error` diagnostic, with the caveat below |
-| `hl7_3::Error::InvalidValue { name, value, expected }` | `value` is the offending attribute or child text from the HL7® v3 element, verbatim |
+| `hl7_core::v3::Error::InvalidValue { name, value, expected }` | `value` is the offending attribute or child text from the HL7® v3 element, verbatim |
 
 **Diagnostics that carry message content.** Three kinds interpolate text
 taken from the message:
@@ -102,7 +102,7 @@ taken from the message:
 | `Kind::StructureUnknown` | `detail` names the message structure ID derived from MSH-9 (`{id}`) |
 | `Kind::SegmentUnknown` | `path` is built from the input segment name (`{name}[{n}]`), and `detail` repeats the name |
 
-`Diagnostic::redacted()` (`hl7-2` spec §8.0) is the form that is safe to
+`Diagnostic::redacted()` (`hl7-core` spec §8.0) is the form that is safe to
 log. The MSH-12 `Header` warning for an unmodelled release also quotes the
 declared version in `detail` (a caller can edit MSH-12 after parsing), so
 the safe set is "kind, severity, position", not "every kind except these
@@ -139,7 +139,7 @@ formatting the whole thing:
 
 ```rust
 match message.get("PID-5.1") {
-    Err(hl7_2::Error::BadValue { path, expected, .. }) => {
+    Err(hl7_core::v2::Error::BadValue { path, expected, .. }) => {
         // Deliberately drops `found`.
         eprintln!("{path}: expected {expected}");
     }
@@ -228,7 +228,7 @@ which is where a reviewer should look.
   synthetic.** There is no real patient data anywhere in the history, and
   none may be added — including in an issue, a pull request, a test that
   reproduces a bug, or a benchmark corpus.
-- **Benchmark inputs are either generated in code** (`hl7-2/benches/parse.rs`,
+- **Benchmark inputs are either generated in code** (`hl7-core/benches/parse.rs`,
   and most of the conversion crates' `benches/convert.rs`) **or are this
   repository's own synthetic sample files**, compiled in with `include_str!`
   — `hl7-2-from-xml-into-er7` and `hl7-2-from-json-into-er7` read
@@ -258,7 +258,7 @@ removed, and the history rewritten if it landed in one.
 
 The five things a review usually wants, with where to check each:
 
-1. **Dependency surface.** `cargo tree -p hl7-2` — one crate, `er7`, itself
+1. **Dependency surface.** `cargo tree -p hl7-core` — one crate, `er7`, itself
    dependency-free. Add `--all-features` to see what `derive` pulls in at
    compile time. `cargo tree -p serde-hl7` shows the one crate the opt-in
    Serde bridges add, `serde`.
@@ -274,7 +274,7 @@ The five things a review usually wants, with where to check each:
 3. **No logging.** Grep the manifests for `log` and `tracing`.
 4. **What can appear in an error.**
    [Where a value can escape](#where-a-value-can-escape) above, then
-   `hl7-2`'s `src/lib.rs` `Error` enum and `src/validate.rs` `Diagnostic`.
+   `hl7-core`'s `src/lib.rs` `Error` enum and `src/validate.rs` `Diagnostic`.
 5. **Licensing.** MIT, Apache-2.0, BSD-3-Clause, GPL-2.0-only, GPL-3.0-only, OGL-UK-3.0, or
    CC-BY-SA-4.0, at your option — the same seven in every crate, byte for
    byte.

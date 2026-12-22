@@ -15,7 +15,7 @@ what the library returns:
 
 ```
 hl7-cli (the `hl7` binary)
-  |-- hl7 v2         -> hl7-2
+  |-- hl7 v2         -> hl7-core
   |-- hl7 fake   -> hl7-fake
   +-- hl7 convert    -> the five conversion crates
 ```

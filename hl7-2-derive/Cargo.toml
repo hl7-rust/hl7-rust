@@ -1,10 +1,10 @@
 [package]
 name = "hl7-2-derive"
-version = "0.3.1"
+version = "0.4.0"
 authors = ["Joel Parker Henderson <joel@joelparkerhenderson.com>"]
 edition = "2024"
 rust-version.workspace = true
-description = "Derive macros for the hl7-2 crate: #[derive(FromHl7)] and #[derive(ToHl7)] map struct fields to Health Level Seven (HL7®) version 2 (v2) message paths. Used through hl7-2's `derive` feature, not directly. HL7®, and FHIR® are the registered trademarks of Health Level Seven International and their use of these trademarks does not constitute an endorsement by HL7. This project is an independent work."
+description = "Derive macros for the hl7-core crate: #[derive(FromHl7)] and #[derive(ToHl7)] map struct fields to Health Level Seven (HL7®) version 2 (v2) message paths. Used through hl7-core's `derive` feature, not directly. HL7®, and FHIR® are the registered trademarks of Health Level Seven International and their use of these trademarks does not constitute an endorsement by HL7. This project is an independent work."
 license = "MIT OR Apache-2.0 OR BSD-3-Clause OR GPL-2.0-only OR GPL-3.0-only OR OGL-UK-3.0 OR CC-BY-SA-4.0"
 repository = "https://github.com/hl7-rust/hl7-rust"
 keywords = ["hl7", "healthcare", "derive", "v2", "macro"]
@@ -16,7 +16,7 @@ proc-macro = true
 [dependencies]
 # The three crates every derive macro is built on. They are this crate's only
 # dependencies, and they are compiled only when a caller opts in to the
-# `derive` feature of `hl7-2` — the default build of that crate still has
+# `derive` feature of `hl7-core` — the default build of that crate still has
 # exactly one dependency.
 proc-macro2 = "1"
 quote = "1"
@@ -24,12 +24,12 @@ syn = { version = "3", features = ["derive", "parsing", "printing", "proc-macro"
 
 [dev-dependencies]
 # Path only, deliberately: a proc-macro crate can only be tested by
-# compiling code that uses it, so the tests need `hl7-2` — but `hl7-2`
+# compiling code that uses it, so the tests need `hl7-core` — but `hl7-core`
 # depends on this crate for its `derive` feature. Cargo allows that cycle
 # through dev-dependencies, and a dev-dependency with no version is
 # stripped when publishing, which is what stops the cycle from making
 # either crate unpublishable.
-hl7-2 = { path = "../hl7-2" }
+hl7-core = { path = "../hl7-core" }
 
 # RCA-ENF-1: the workspace's checked-arithmetic lint set (root Cargo.toml).
 [lints]

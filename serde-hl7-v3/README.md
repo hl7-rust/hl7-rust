@@ -11,7 +11,7 @@
 > name, and its domain, which is beyond fair use; we are requesting
 > permission from HL7® for that.
 
-Serde support for [`hl7-3`](../hl7-3), the HL7 v3 foundation crate — so a
+Serde support for [`hl7-core`](../hl7-core), the HL7 v3 foundation crate — so a
 decoded interaction, a RIM class, a data type, or the raw XML element tree
 beneath them can flow through JSON, YAML, or any other Serde data format,
 and come back equal.
@@ -35,13 +35,13 @@ assert_eq!(back, message);
 ```
 
 Most callers reach this crate as `serde_hl7::v3` through the
-[`serde-hl7`](../serde-hl7) umbrella, the way `hl7-3` is reached as
+[`serde-hl7`](../serde-hl7) umbrella, the way `hl7-core` is reached as
 `hl7::v3`. Depend on `serde-hl7-v3` directly when you want v3 alone.
 
 ```
 hl7-2-xml-lite-helper    the XML reader
   |
-hl7-3                 HL7 v3: RIM backbone classes, data types, the envelope
+hl7-core                 HL7 v3: RIM backbone classes, data types, the envelope
   |
   +-- serde-hl7-v3      this crate: Serde for every one of those values
 ```
@@ -52,11 +52,11 @@ implements against.
 
 ## Why this crate exists
 
-HL7 v3's own serialization is XML, and `hl7-3` deliberately reads it
+HL7 v3's own serialization is XML, and `hl7-core` deliberately reads it
 without writing it back — so once a message is decoded, the value has no
-way out except code you write. `hl7-3` also has one runtime dependency and
+way out except code you write. `hl7-core` also has one runtime dependency and
 no Serde support, on purpose. This crate is the bridge: two dependencies,
-`serde` and `hl7-3`, and every `Serialize`/`Deserialize` impl written
+`serde` and `hl7-core`, and every `Serialize`/`Deserialize` impl written
 against Serde's low-level traits — by one `macro_rules!` for the fourteen
 object types, so their shapes and their strict-mode behaviour cannot
 drift, and by hand for the one string type.
@@ -69,12 +69,12 @@ cargo add serde-hl7-v3
 
 ## The shape each type serializes as
 
-Every type is an object whose keys are the `hl7-3` field names in
+Every type is an object whose keys are the `hl7-core` field names in
 lowerCamelCase — which, wherever a field corresponds to an HL7 v3 XML
 attribute or element, is that name: `classCode`, `codeSystem`,
 `interactionId`. An `Option` is its value or `null`; a `Vec` is an array.
 
-| `hl7-3` type | Wrapper | Keys |
+| `hl7-core` type | Wrapper | Keys |
 |---|---|---|
 | `Message` | `Message` | `id`, `creationTime`, `interactionId`, `sender`, `receiver`, `controlAct` |
 | `ControlAct` | `ControlAct` | `classCode`, `moodCode`, `code`, `domain` |
@@ -90,7 +90,7 @@ attribute or element, is that name: `classCode`, `codeSystem`,
 
 On the way back in, only the keys that name a thing are required —
 `classCode`, `moodCode`, `typeCode`, `root`, `code`, an element's `name`
-— and everything else defaults, matching `hl7-3`'s own rule that a missing
+— and everything else defaults, matching `hl7-core`'s own rule that a missing
 wrapper reads as absent rather than failing.
 
 ## What it does
@@ -99,13 +99,13 @@ wrapper reads as absent rather than failing.
   types, and the `Element` tree — a Serde-enabled wrapper for each.
 - **Round trip to an equal value**: every field is on the wire, so a value
   through any format and back compares equal. (Not an XML round trip:
-  `hl7-3` has no XML writer, and its reader normalizes on the way in.)
+  `hl7-core` has no XML writer, and its reader normalizes on the way in.)
 - **HL7 v3's own names as keys**, so the JSON cross-references against the
   XML and the standard without a translation table.
 - **Format-agnostic**: nothing in this crate mentions JSON, YAML, or any
   other format by name. `serde_json` appears only as a dev-dependency.
 - **Ergonomic wrappers**: every wrapper implements `Deref` to its
-  `hl7-3` type and `From` both ways; the fourteen object wrappers add
+  `hl7-core` type and `From` both ways; the fourteen object wrappers add
   `DerefMut` and `Default` (`NullFlavor`, an enum, has neither).
 - **Opt-in strict deserialization, nested to any depth**: `Strict<T>` for
   every object type rejects an unrecognized key wherever it appears —
@@ -114,7 +114,7 @@ wrapper reads as absent rather than failing.
 
 ## What it deliberately does not do
 
-It adds exactly one thing to `hl7-3`: Serde support for its existing
+It adds exactly one thing to `hl7-core`: Serde support for its existing
 public types. It does not write XML, pick a wire format, validate codes
 against a vocabulary domain, or give struct mode's `FromElement` types
 Serde — your struct is yours to derive for.

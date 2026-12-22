@@ -13,7 +13,7 @@
 # Building and testing the crates is cargo's job; helper targets at the end
 # invoke the workspace's own verification scripts (`bin/*`):
 #
-#     cargo build       cargo test       cargo build -p hl7-2
+#     cargo build       cargo test       cargo build -p hl7-core
 
 WEBSITE_PREFIX := hl7-rust.github.io
 WEBSITE_REMOTE := website

@@ -10,11 +10,11 @@
 ## What this is
 
 A library that makes synthetic HL7® v2 messages for testing an interface
-without patient data. It builds them with `hl7-2`'s `Builder` and returns
-`hl7_2::Message`:
+without patient data. It builds them with `hl7-core`'s `Builder` and returns
+`hl7_core::v2::Message`:
 
 ```
-hl7-2
+hl7-core
   |
 hl7-fake     this crate: Generator, Kind
   |
@@ -56,9 +56,9 @@ spec/index.md   Normative specification (source of truth).
 
 ## Dependencies
 
-`hl7-2`, `fake`, and `rand`, the last two with default features off. Keep
+`hl7-core`, `fake`, and `rand`, the last two with default features off. Keep
 it there: no `clap`, no `serde`, no `chrono`. A new message type needs a
-structure `hl7-2` bundles; add the structure there first.
+structure `hl7-core` bundles; add the structure there first.
 
 ## Working conventions
 

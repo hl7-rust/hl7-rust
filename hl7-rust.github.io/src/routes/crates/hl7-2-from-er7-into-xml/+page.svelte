@@ -89,7 +89,7 @@ for message in split_messages(batch) {
   </p>
   <p>
     Since 0.5.0 those tables and grammars come from the
-    <a href="/crates/hl7-2/"><code>hl7-2</code></a> dictionary rather than being hand-written here —
+    <a href="/crates/hl7-core/"><code>hl7-core</code></a> dictionary rather than being hand-written here —
     which is also what lets a caller pass <code>--dictionary</code> to convert against a vendor's own
     XML Schema instead of the bundled v2.5 release.
   </p>
@@ -196,7 +196,7 @@ for message in split_messages(batch) {
     <p>
       No XSD validation, cardinality, or table checking is performed; the input is assumed to be
       sensible HL7 v2.5. If you need conformance checking, run
-      <a href="/guides/validating/"><code>hl7-2</code></a> first and convert what passes.
+      <a href="/guides/validating/"><code>hl7-core</code></a> first and convert what passes.
     </p>
   </Callout>
   <ul>

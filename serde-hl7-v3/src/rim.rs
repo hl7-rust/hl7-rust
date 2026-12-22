@@ -5,7 +5,7 @@
 use crate::{Cd, Ii};
 
 object_wrapper! {
-    /// A Serde-enabled [`hl7_3::rim::Act`].
+    /// A Serde-enabled [`hl7_core::v3::rim::Act`].
     ///
     /// Keys: `"classCode"` and `"moodCode"` (strings, required), `"id"` (an
     /// array of [`Ii`], `[]` when empty), `"code"` and `"statusCode"`
@@ -18,9 +18,9 @@ object_wrapper! {
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// use serde_hl7_v3::Act;
     ///
-    /// let element = hl7_3::xml::parse(r#"<observation classCode="OBS" moodCode="EVN">
+    /// let element = hl7_core::v3::xml::parse(r#"<observation classCode="OBS" moodCode="EVN">
     ///     <id root="1.2.3" extension="1"/><code code="X"/></observation>"#)?;
-    /// let act = Act(hl7_3::rim::Act::from_element(&element));
+    /// let act = Act(hl7_core::v3::rim::Act::from_element(&element));
     ///
     /// let json = serde_json::to_value(&act)?;
     /// assert_eq!(json["classCode"], "OBS");
@@ -30,7 +30,7 @@ object_wrapper! {
     /// # Ok(())
     /// # }
     /// ```
-    Act wraps hl7_3::rim::Act,
+    Act wraps hl7_core::v3::rim::Act,
     expecting "an Act object with \"classCode\", \"moodCode\", \"id\", \"code\", \"statusCode\", \"effectiveTime\", and \"text\"",
     derive [Eq, Default],
     fields {
@@ -45,7 +45,7 @@ object_wrapper! {
 }
 
 object_wrapper! {
-    /// A Serde-enabled [`hl7_3::rim::Entity`].
+    /// A Serde-enabled [`hl7_core::v3::rim::Entity`].
     ///
     /// Keys: `"classCode"` (string, required), `"determinerCode"` (string
     /// or `null`), `"id"` (an array of [`Ii`]), `"code"` ([`Cd`] or
@@ -62,7 +62,7 @@ object_wrapper! {
     /// # Ok(())
     /// # }
     /// ```
-    Entity wraps hl7_3::rim::Entity,
+    Entity wraps hl7_core::v3::rim::Entity,
     expecting "an Entity object with \"classCode\", \"determinerCode\", \"id\", \"code\", and \"name\"",
     derive [Eq, Default],
     fields {
@@ -75,7 +75,7 @@ object_wrapper! {
 }
 
 object_wrapper! {
-    /// A Serde-enabled [`hl7_3::rim::Role`].
+    /// A Serde-enabled [`hl7_core::v3::rim::Role`].
     ///
     /// Keys: `"classCode"` (string, required), `"id"` (an array of
     /// [`Ii`]), `"code"` and `"statusCode"` ([`Cd`] or `null`),
@@ -92,7 +92,7 @@ object_wrapper! {
     /// # Ok(())
     /// # }
     /// ```
-    Role wraps hl7_3::rim::Role,
+    Role wraps hl7_core::v3::rim::Role,
     expecting "a Role object with \"classCode\", \"id\", \"code\", \"statusCode\", and \"effectiveTime\"",
     derive [Eq, Default],
     fields {
@@ -105,7 +105,7 @@ object_wrapper! {
 }
 
 object_wrapper! {
-    /// A Serde-enabled [`hl7_3::rim::Participation`].
+    /// A Serde-enabled [`hl7_core::v3::rim::Participation`].
     ///
     /// Keys: `"typeCode"` (string, required), `"time"` (string or `null`),
     /// `"functionCode"` ([`Cd`] or `null`).
@@ -121,7 +121,7 @@ object_wrapper! {
     /// # Ok(())
     /// # }
     /// ```
-    Participation wraps hl7_3::rim::Participation,
+    Participation wraps hl7_core::v3::rim::Participation,
     expecting "a Participation object with \"typeCode\", \"time\", and \"functionCode\"",
     derive [Eq, Default],
     fields {
@@ -132,7 +132,7 @@ object_wrapper! {
 }
 
 object_wrapper! {
-    /// A Serde-enabled [`hl7_3::rim::ActRelationship`].
+    /// A Serde-enabled [`hl7_core::v3::rim::ActRelationship`].
     ///
     /// Keys: `"typeCode"` (string, required), `"inversionInd"` (boolean or
     /// `null`).
@@ -148,7 +148,7 @@ object_wrapper! {
     /// # Ok(())
     /// # }
     /// ```
-    ActRelationship wraps hl7_3::rim::ActRelationship,
+    ActRelationship wraps hl7_core::v3::rim::ActRelationship,
     expecting "an ActRelationship object with \"typeCode\" and \"inversionInd\"",
     derive [Eq, Default],
     fields {
@@ -158,7 +158,7 @@ object_wrapper! {
 }
 
 object_wrapper! {
-    /// A Serde-enabled [`hl7_3::rim::RoleLink`].
+    /// A Serde-enabled [`hl7_core::v3::rim::RoleLink`].
     ///
     /// Keys: `"typeCode"` (string, required).
     ///
@@ -168,12 +168,12 @@ object_wrapper! {
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// use serde_hl7_v3::RoleLink;
     ///
-    /// let link = RoleLink(hl7_3::rim::RoleLink { type_code: "DIRAUTH".into() });
+    /// let link = RoleLink(hl7_core::v3::rim::RoleLink { type_code: "DIRAUTH".into() });
     /// assert_eq!(serde_json::to_string(&link)?, r#"{"typeCode":"DIRAUTH"}"#);
     /// # Ok(())
     /// # }
     /// ```
-    RoleLink wraps hl7_3::rim::RoleLink,
+    RoleLink wraps hl7_core::v3::rim::RoleLink,
     expecting "a RoleLink object with \"typeCode\"",
     derive [Eq, Default],
     fields {
@@ -187,7 +187,7 @@ mod tests {
     use crate::Strict;
 
     fn act() -> Act {
-        let element = hl7_3::xml::parse(
+        let element = hl7_core::v3::xml::parse(
             r#"<observation classCode="OBS" moodCode="EVN">
                  <id root="1.2.3" extension="1"/><id root="1.2.3" extension="2"/>
                  <code code="X" codeSystem="2.16"/><statusCode code="completed"/>
@@ -195,7 +195,7 @@ mod tests {
                </observation>"#,
         )
         .unwrap();
-        Act(hl7_3::rim::Act::from_element(&element))
+        Act(hl7_core::v3::rim::Act::from_element(&element))
     }
 
     #[test]
@@ -274,7 +274,7 @@ mod tests {
 
     #[test]
     fn inversion_ind_is_a_boolean() {
-        let json = serde_json::to_value(ActRelationship(hl7_3::rim::ActRelationship {
+        let json = serde_json::to_value(ActRelationship(hl7_core::v3::rim::ActRelationship {
             type_code: "COMP".into(),
             inversion_ind: Some(false),
         }))

@@ -19,8 +19,8 @@ below (ER7 parsing and message-structure grouping) describe identical
 behavior between the two crates — same grammar, same delimiter rules, same
 escape rules, same message-structure grammars — and both crates now share
 the same upstream building blocks: `er7` for the ER7 encoding layer and
-`hl7-2` (`hl7_2::Dictionary`) for the v2.5 data types and message structures
-(see `hl7-2/spec/index.md` §0). **Section 4 (element/key naming and rendering)
+`hl7-core` (`hl7_core::v2::Dictionary`) for the v2.5 data types and message structures
+(see `hl7-core/spec/v2/index.md` §0). **Section 4 (element/key naming and rendering)
 is where the two
 diverge in behavior**, because JSON and XML are different target formats
 with different native capabilities (JSON has real arrays and a real null;
@@ -171,7 +171,7 @@ crate something it must read as a group, and the segment and every value in
 it would disappear without an error. Stripping the `.` keeps the invariant
 true by construction rather than by hope.
 
-Two lookups on `hl7_2::Dictionary` drive typed naming, matching the sibling
+Two lookups on `hl7_core::v2::Dictionary` drive typed naming, matching the sibling
 crate (§0):
 
 - `dict.field_type(seg, n)` — the type at field number `n` of a known
@@ -179,7 +179,7 @@ crate (§0):
   PV1, PV2, ROL, DG1, PR1, ORC, OBR, OBX, NTE, AL1, IN1, MRG, MSA, ERR,
   DSC, BLG, CTI, SPM, ACC, CTD, DB1, DRG, FT1, GT1, IN2, IN3, PDA, TQ1,
   TQ2, UB1, UB2; see `spec/schema-data-provenance/index.md` and
-  `hl7-2/spec/traceability.md` for schema verification and test coverage).
+  `hl7-core/spec/v2/traceability.md` for schema verification and test coverage).
 - `dict.composite_components(dt)` — the ordered component data types for a
   known composite type (CX, XPN, XCN, XAD, CE, CWE, EI, HD, TS, MSG, PT,
   VID, SN, …). Anything absent is primitive (ST, ID, IS, NM, SI, DT, DTM,
@@ -187,7 +187,7 @@ crate (§0):
 
 The three `*_with_dictionary` functions use the supplied dictionary for
 both grouping and key names. The other conversion and order-checking
-functions load `hl7_2::Version::V2_5.dictionary()` and report a failure
+functions load `hl7_core::v2::Version::V2_5.dictionary()` and report a failure
 to load that bundled dictionary as `Hl7Error::Dictionary`. The CLI reads
 a custom file itself (§8).
 
@@ -330,7 +330,7 @@ Same scope boundaries as the XML sibling, restated for this crate:
   this crate does not do so, to keep the common (non-repeating) case
   uncluttered.
 - **Two runtime dependencies.** This crate depends on [`er7`] for
-  the encoding layer and [`hl7-2`](../../hl7-2/spec/index.md)
+  the encoding layer and [`hl7-core`](../../hl7-core/spec/v2/index.md)
   (`default-features = false`) for the dictionary and message structures.
   Neither brings in `serde` or `serde_json`.
 

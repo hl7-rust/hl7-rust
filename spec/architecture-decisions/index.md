@@ -23,7 +23,7 @@ consequences. Per-crate `spec/index.md` files and workspace policy specs under
 
 - **Context.** Healthcare adopters audit dependency trees line by line, and most
   deployments only need one layer (ER7 syntax, v2 parsing, MLLP framing, one
-  conversion direction, or opt-in Serde serialization). Meanwhile, all nineteen
+  conversion direction, or opt-in Serde serialization). Meanwhile, all eighteen
   workspace members share one Minimum Supported Rust Version (MSRV) floor.
 - **Decision.** Keep one flat directory per crate with per-crate editions,
   feature sets, and dependency lists, and share no `[workspace.dependencies]`
@@ -31,7 +31,7 @@ consequences. Per-crate `spec/index.md` files and workspace policy specs under
   two releases) and `[workspace.lints.clippy]` across all members. Keep
   [`hl7`](../../hl7/Cargo.toml) and [`serde-hl7`](../../serde-hl7/Cargo.toml)
   as thin re-export umbrellas with separate `v2` and `v3` modules.
-- **Consequences.** Consumers pull only the layer they ask for (`hl7-2` depends
+- **Consequences.** Consumers pull only the layer they ask for (`hl7-core` depends
   only on `er7`, and `hl7-2-mllp` with `--no-default-features` has zero
   dependencies). Bumping the MSRV updates one line in the root `Cargo.toml` and
   the CI `msrv` job, while per-crate releases remain independent. See
@@ -55,7 +55,7 @@ consequences. Per-crate `spec/index.md` files and workspace policy specs under
   Conforming feeds can enforce error-level rules with `Options::strict`, while
   [`RFC.md`](../../RFC.md) §2 keeps open whether a stricter unknown-segment mode
   is ever warranted. See [`spec/conformance/index.md`](../conformance/index.md)
-  and [`hl7-2/spec/index.md`](../../hl7-2/spec/index.md).
+  and [`hl7-core/spec/v2/index.md`](../../hl7-core/spec/v2/index.md).
 
 ## ADR-003: Asymmetric forward and reverse format converters
 
@@ -66,7 +66,7 @@ consequences. Per-crate `spec/index.md` files and workspace policy specs under
   ([`hl7-2-from-er7-into-xml`](../../hl7-2-from-er7-into-xml/spec/index.md) and
   [`hl7-2-from-er7-into-json`](../../hl7-2-from-er7-into-json/spec/index.md))
   read segment field types, composite components, and message-structure grammars
-  from `hl7_2::Dictionary` and emit element or key names ending in the 1-based
+  from `hl7_core::v2::Dictionary` and emit element or key names ending in the 1-based
   numeric position (such as `XPN.1` or `PID.5`). The reverse converters
   ([`hl7-2-from-xml-into-er7`](../../hl7-2-from-xml-into-er7/spec/index.md) and
   [`hl7-2-from-json-into-er7`](../../hl7-2-from-json-into-er7/spec/index.md))
@@ -83,10 +83,10 @@ consequences. Per-crate `spec/index.md` files and workspace policy specs under
 - **Context.** HL7® v2 distinguishes an absent field (`||`, meaning "not sent")
   from an explicit null (`""`, meaning "delete the value on file"), and real
   feeds vary in trailing whitespace, BOMs, and line endings (`\r`, `\n`, `\r\n`).
-- **Decision.** `hl7-2` delegates ER7 encoding to [`er7`](https://crates.io/crates/er7),
+- **Decision.** `hl7-core` delegates ER7 encoding to [`er7`](https://crates.io/crates/er7),
   which retains segment bytes as sent and decodes escape sequences on demand so
   unmodified messages round-trip byte for byte and `Repetition::is_null` stays
-  distinct from empty fields and literal `\X2222\` data. Before parsing, `hl7-2`
+  distinct from empty fields and literal `\X2222\` data. Before parsing, `hl7-core`
   and the forward converters strip a leading UTF-8 BOM, normalize line endings to
   `\r`, trim Unicode `White_Space` around each segment line, and drop blank
   lines.
@@ -94,7 +94,7 @@ consequences. Per-crate `spec/index.md` files and workspace policy specs under
   explicit null survives every parser, builder, and converter boundary, and
   indented or `\n`-separated inputs parse cleanly. Callers that need exact
   leading or trailing segment-line whitespace preserved can call `er7` directly.
-  See [`hl7-2/spec/index.md`](../../hl7-2/spec/index.md) §2.1 and
+  See [`hl7-core/spec/v2/index.md`](../../hl7-core/spec/v2/index.md) §2.1 and
   [`spec/conformance/index.md`](../conformance/index.md#hl7-v2-encoding).
 
 ## ADR-005: Opt-in, format-agnostic Serde bridges without Serde in core crates

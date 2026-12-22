@@ -1,22 +1,22 @@
-//! Derive macro for [`hl7-3`](https://crates.io/crates/hl7-3): map a
+//! Derive macro for [`hl7-core`](https://crates.io/crates/hl7-core): map a
 //! struct's fields to XML element attributes and children once, in the
 //! type definition, instead of writing the same accessor calls at every
 //! call site.
 //!
-//! This crate is not used directly. `hl7-3` re-exports the macro behind
+//! This crate is not used directly. `hl7-core` re-exports the macro behind
 //! its `derive` feature, so the dependency to add is:
 //!
 //! ```toml
-//! hl7-3 = { version = "0.4", features = ["derive"] }
+//! hl7-core = { version = "0.4", features = ["derive"] }
 //! ```
 //!
 //! Keeping the macro in a crate of their own is what lets the default
-//! build of `hl7-3` keep exactly one dependency: `syn` and `quote` are
+//! build of `hl7-core` keep exactly one dependency: `syn` and `quote` are
 //! compiled only for callers who ask for the macro.
 //!
 //! ```ignore
-//! use hl7_3::FromElement;
-//! use hl7_3::rim::Act;
+//! use hl7_core::v3::FromElement;
+//! use hl7_core::v3::rim::Act;
 //!
 //! #[derive(FromElement, Default)]
 //! struct Observation {
@@ -24,7 +24,7 @@
 //!     #[element("moodCode")]      mood_code: String,
 //!     #[element(child = "note")]  note: Option<String>,
 //!     #[element(nested = "component")] component: Act, // its own FromElement
-//!     #[element(raw)]             raw: hl7_3::xml::Element, // the escape hatch
+//!     #[element(raw)]             raw: hl7_core::v3::xml::Element, // the escape hatch
 //! }
 //! ```
 //!
@@ -35,10 +35,10 @@
 //! | `#[element("classCode")]` | the `classCode` attribute, via `FromElementValue::from_attribute` |
 //! | `#[element(child = "note")]` | the `note` child's text, via `FromElementValue::from_child_text` |
 //! | `#[element(nested = "component")]` | the `component` child, via the field type's own `FromElement` |
-//! | `#[element(raw)]` | the whole element (field type must be `hl7_3::xml::Element`) |
+//! | `#[element(raw)]` | the whole element (field type must be `hl7_core::v3::xml::Element`) |
 //! | none | `Default::default()` |
 //!
-//! There is no `#[derive(ToElement)]`: `hl7-3` has no XML-writing
+//! There is no `#[derive(ToElement)]`: `hl7-core` has no XML-writing
 //! capability yet (see its `spec/index.md` §1), so a write-direction macro
 //! would have nothing real to generate.
 //!
@@ -48,18 +48,18 @@
 //! International and their use of these trademarks does not constitute an
 //! endorsement by HL7.
 //!
-//! ## When `hl7-3` is not called `hl7_3`
+//! ## When `hl7-core` is not called `hl7_core::v3`
 //!
-//! The generated code names the crate absolutely, as `::hl7_3`, so that it
+//! The generated code names the crate absolutely, as `::hl7_core::v3`, so that it
 //! works wherever the type is defined without the caller importing
 //! anything. A caller who renames the dependency —
-//! `hl7 = { package = "hl7-3" }` in `Cargo.toml`, or a workspace that
-//! aliases it — has no `::hl7_3` for the macro to reach, and the generated
+//! `hl7 = { package = "hl7-core" }` in `Cargo.toml`, or a workspace that
+//! aliases it — has no `::hl7_core::v3` for the macro to reach, and the generated
 //! code stops compiling. Say where it is instead, once, on the struct:
 //!
 //! ```ignore
 //! #[derive(FromElement)]
-//! #[element(crate = hl7)]        // or `crate = "::some::path::to::hl7_3"`
+//! #[element(crate = hl7)]        // or `crate = "::some::path::to::hl7_core::v3"`
 //! struct Author {
 //!     #[element("classCode")] class_code: String,
 //! }
@@ -166,20 +166,20 @@ fn named_fields(input: &DeriveInput) -> syn::Result<impl Iterator<Item = (&Ident
                 .filter_map(|field| field.ident.as_ref().map(|ident| (ident, field)))),
             other => Err(syn::Error::new(
                 other.span(),
-                "hl7-3 derives map field names to element attributes and children, so the struct needs named fields",
+                "hl7-core derives map field names to element attributes and children, so the struct needs named fields",
             )),
         },
         Data::Enum(_) | Data::Union(_) => Err(syn::Error::new(
             input.ident.span(),
-            "hl7-3 derives apply to structs; an enum or union has no single element shape",
+            "hl7-core derives apply to structs; an enum or union has no single element shape",
         )),
     }
 }
 
 /// Read one field's `#[element(...)]` attribute.
-/// Where the generated code should look for `hl7-3`.
+/// Where the generated code should look for `hl7-core`.
 ///
-/// `::hl7_3` unless the struct says otherwise with
+/// `::hl7_core::v3` unless the struct says otherwise with
 /// `#[element(crate = ...)]`, which is what a caller who renamed the
 /// dependency needs: the generated code names the crate absolutely so that
 /// it compiles wherever the type is defined, and an absolute name that does
@@ -187,7 +187,7 @@ fn named_fields(input: &DeriveInput) -> syn::Result<impl Iterator<Item = (&Ident
 /// side.
 ///
 /// The value is a path, written bare (`crate = hl7`) or quoted
-/// (`crate = "::vendor::hl7_3"`); the quoted form is there because that is
+/// (`crate = "::vendor::hl7_core::v3"`); the quoted form is there because that is
 /// how the rest of the ecosystem spells it.
 fn crate_path(input: &DeriveInput) -> syn::Result<Path> {
     let mut resolved: Option<Path> = None;
@@ -218,7 +218,7 @@ fn crate_path(input: &DeriveInput) -> syn::Result<Path> {
             })?,
         );
     }
-    Ok(resolved.unwrap_or_else(|| syn::parse_quote!(::hl7_3)))
+    Ok(resolved.unwrap_or_else(|| syn::parse_quote!(::hl7_core::v3)))
 }
 
 fn mapping(field: &Field) -> syn::Result<Mapping> {
@@ -281,23 +281,23 @@ mod tests {
 
     #[test]
     fn defaults_to_the_absolute_crate_name() {
-        assert_eq!(resolved("#[allow(dead_code)]"), "::hl7_3");
+        assert_eq!(resolved("#[allow(dead_code)]"), "::hl7_core::v3");
     }
 
     #[test]
     fn a_bare_path_is_taken_as_written() {
         assert_eq!(resolved("#[element(crate = hl7)]"), "hl7");
         assert_eq!(
-            resolved("#[element(crate = ::vendor::hl7_3)]"),
-            "::vendor::hl7_3"
+            resolved("#[element(crate = ::vendor::hl7_core::v3)]"),
+            "::vendor::hl7_core::v3"
         );
     }
 
     #[test]
     fn a_quoted_path_is_the_same_thing() {
         assert_eq!(
-            resolved(r#"#[element(crate = "::vendor::hl7_3")]"#),
-            "::vendor::hl7_3"
+            resolved(r#"#[element(crate = "::vendor::hl7_core::v3")]"#),
+            "::vendor::hl7_core::v3"
         );
     }
 

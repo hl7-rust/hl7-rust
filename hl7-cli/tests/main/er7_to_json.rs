@@ -200,7 +200,7 @@ fn converts_against_a_supplied_dictionary_and_cli_flag() {
             ]
         }
     }"#;
-    let dictionary = hl7_2::Dictionary::from_json(json_dict, "vendor").unwrap();
+    let dictionary = hl7_core::v2::Dictionary::from_json(json_dict, "vendor").unwrap();
     let er7 = "MSH|^~\\&|A||||1||ZXX^Z01|1|P|2.5\rZPD|FAMILY^GIVEN";
     let options = Options {
         flat: false,

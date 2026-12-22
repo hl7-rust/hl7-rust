@@ -17,7 +17,7 @@
 //! | `req T` | `T` (a Serde-native type) | `T` | `missing_field` error (S9) |
 //! | `opt T` | `Option<T>` | `T` or `null` | `None` |
 //! | `dflt T` | `T: Default` | `T` | `T::default()` |
-//! | `reqw W` | the `hl7-3` type wrapper `W` wraps | `W`'s shape | `missing_field` error |
+//! | `reqw W` | the `hl7-core` type wrapper `W` wraps | `W`'s shape | `missing_field` error |
 //! | `optw W` | `Option<…>` | `W`'s shape or `null` | `None` |
 //! | `vecw W` | `Vec<…>` | array of `W`'s shape | `[]` |
 
@@ -572,18 +572,18 @@ mod tests {
 
     #[test]
     fn deeply_nested_elements_are_rejected_without_stack_overflow() {
-        let mut element = hl7_3::xml::Element::default();
+        let mut element = hl7_core::v3::xml::Element::default();
         for _ in 0..=MAX_DEPTH {
-            element = hl7_3::xml::Element {
+            element = hl7_core::v3::xml::Element {
                 children: vec![element],
-                ..hl7_3::xml::Element::default()
+                ..hl7_core::v3::xml::Element::default()
             };
         }
         let bytes = postcard::to_allocvec(&crate::Element(element)).unwrap();
         let error = postcard::from_bytes::<crate::Element>(&bytes).unwrap_err();
         assert_eq!(error, postcard::Error::SerdeDeCustom);
 
-        let ii = Ii(hl7_3::Ii {
+        let ii = Ii(hl7_core::v3::Ii {
             root: "1.2.3".to_string(),
             extension: Some("42".to_string()),
         });

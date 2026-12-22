@@ -16,12 +16,12 @@
   ];
 
   const cargo = `[dependencies]
-hl7-2 = { version = "0.7", features = ["derive"] }
+hl7-core = { version = "0.1", features = ["derive"] }
 
 # Or through the umbrella crate, which forwards the feature:
-hl7 = { version = "0.6", features = ["derive"] }`;
+hl7 = { version = "0.7", features = ["derive"] }`;
 
-  const reading = `use hl7_2::{FromHl7, Raw};
+  const reading = `use hl7_core::v2::{FromHl7, Raw};
 
 #[derive(FromHl7)]
 struct Admission {
@@ -33,13 +33,13 @@ struct Admission {
     #[hl7(raw)]          raw: Raw,       // the whole message, kept alongside
 }
 
-let admission: Admission = hl7_2::parse(text)?.decode()?;
+let admission: Admission = hl7_core::v2::parse(text)?.decode()?;
 assert_eq!(admission.family_name, "EVERYWOMAN");`;
 
   const raw = `// The one vendor field no struct models — same object, no second parse.
 assert_eq!(admission.raw.get("ZPD-1")?.as_deref(), Some("local"));`;
 
-  const writing = `use hl7_2::{FromHl7, ToHl7};
+  const writing = `use hl7_core::v2::{FromHl7, ToHl7};
 
 #[derive(FromHl7, ToHl7)]
 struct Admission {
@@ -48,7 +48,7 @@ struct Admission {
 }
 
 // Writing needs the segments to exist already.
-let message = hl7_2::Builder::new(hl7_2::Version::V2_5)?
+let message = hl7_core::v2::Builder::new(hl7_core::v2::Version::V2_5)?
     .message_type("ADT", "A01")
     .control_id("MSG00042")
     .segment("PID")
@@ -56,19 +56,19 @@ let message = hl7_2::Builder::new(hl7_2::Version::V2_5)?
     .build_valid()?;`;
 
   const append = `// Or add the segment to a message you already hold:
-let mut message = hl7_2::parse(text)?;
+let mut message = hl7_core::v2::parse(text)?;
 message.append_segment("ZPD")?;
 message.set("ZPD-1", "local")?;`;
 
-  const errors = `match hl7_2::parse(text)?.decode::<Admission>() {
+  const errors = `match hl7_core::v2::parse(text)?.decode::<Admission>() {
     Ok(admission) => { /* every required path was present and fit */ }
-    Err(hl7_2::Error::MissingField { path }) => { /* a plain field's path named nothing */ }
-    Err(hl7_2::Error::BadValue { path, expected, found }) => { /* present, wrong shape */ }
+    Err(hl7_core::v2::Error::MissingField { path }) => { /* a plain field's path named nothing */ }
+    Err(hl7_core::v2::Error::BadValue { path, expected, found }) => { /* present, wrong shape */ }
     Err(other) => { /* a bad path, or a message-level problem */ }
 }`;
 
-  const v3 = `use hl7_3::FromElement;
-use hl7_3::rim::Act;
+  const v3 = `use hl7_core::v3::FromElement;
+use hl7_core::v3::rim::Act;
 
 #[derive(FromElement, Default)]
 struct Observation {
@@ -76,10 +76,10 @@ struct Observation {
     #[element("moodCode")]           mood_code: String,
     #[element(child = "note")]       note: Option<String>,
     #[element(nested = "component")] component: Act,
-    #[element(raw)]                  raw: hl7_3::xml::Element,
+    #[element(raw)]                  raw: hl7_core::v3::xml::Element,
 }
 
-let element = hl7_3::xml::parse(xml)?;
+let element = hl7_core::v3::xml::parse(xml)?;
 let observation = Observation::from_element(&element);   // no Result
 assert_eq!(observation.class_code, "OBS");`;
 </script>
@@ -106,7 +106,7 @@ assert_eq!(observation.class_code, "OBS");`;
   <p>
     The macros live in <a href="/crates/hl7-2-derive/"><code>hl7-2-derive</code></a>, which you do
     not depend on directly. Keeping them in a crate of their own is what lets the default build of
-    <code>hl7-2</code> hold exactly one dependency: <code>proc-macro2</code>, <code>quote</code>,
+    <code>hl7-core</code> hold exactly one dependency: <code>proc-macro2</code>, <code>quote</code>,
     and <code>syn</code> are compiled only for callers who ask for the macros.
   </p>
 
@@ -156,7 +156,7 @@ assert_eq!(observation.class_code, "OBS");`;
 
   <h2 id="types">Field types</h2>
   <p>
-    Field types convert through <code>hl7_2::FromHl7Value</code> and
+    Field types convert through <code>hl7_core::v2::FromHl7Value</code> and
     <code>ToHl7Value</code>: <code>String</code>, <code>bool</code>, the integer and floating-point
     types, and <code>Option&lt;T&gt;</code> and <code>Vec&lt;T&gt;</code> of those.
   </p>
@@ -169,7 +169,7 @@ assert_eq!(observation.class_code, "OBS");`;
     </li>
   </ul>
   <p>
-    For a domain type of your own, implement <code>hl7_2::FromHl7Text</code>; then
+    For a domain type of your own, implement <code>hl7_core::v2::FromHl7Text</code>; then
     <code>Option</code> and <code>Vec</code> of it follow automatically.
   </p>
   <Callout heading="Be sparing with plain types">
@@ -221,7 +221,7 @@ assert_eq!(observation.class_code, "OBS");`;
 
   <h2 id="v3">The v3 equivalent, and how it differs</h2>
   <p>
-    <a href="/crates/hl7-3/"><code>hl7-3</code></a> has its own derive, behind its own
+    <a href="/crates/hl7-core/"><code>hl7-core</code></a> has its own derive, behind its own
     <code>derive</code> feature, mapping struct fields to XML attributes and children instead of
     HL7 paths.
   </p>
@@ -240,7 +240,7 @@ assert_eq!(observation.class_code, "OBS");`;
         </tr>
         <tr>
           <td><code>#[element(raw)]</code></td>
-          <td>The whole element, as <code>hl7_3::xml::Element</code>.</td>
+          <td>The whole element, as <code>hl7_core::v3::xml::Element</code>.</td>
         </tr>
         <tr><td>none</td><td><code>Default::default()</code></td></tr>
       </tbody>
@@ -251,19 +251,19 @@ assert_eq!(observation.class_code, "OBS");`;
     <li>
       <strong>No <code>Result</code> anywhere.</strong> A missing attribute or child is not an
       error — it reads as that field's <code>Default</code>, matching the degrade-don't-reject
-      choice <code>hl7-3</code>'s own <code>rim</code> types make.
+      choice <code>hl7-core</code>'s own <code>rim</code> types make.
     </li>
     <li>
       <strong>No <code>Vec&lt;T&gt;</code> support yet.</strong> A repeating child needs
       <code>element.children_named(...)</code> by hand for now.
     </li>
     <li>
-      <strong>No <code>#[derive(ToElement)]</code>.</strong> <code>hl7-3</code> has no XML-writing
+      <strong>No <code>#[derive(ToElement)]</code>.</strong> <code>hl7-core</code> has no XML-writing
       capability yet, so a write-direction macro would have nothing real to generate.
     </li>
   </ul>
   <p>
-    Note that the umbrella crate's <code>derive</code> feature forwards to <code>hl7-2</code>'s
-    only. For the v3 macro, enable the feature on <code>hl7-3</code>.
+    Note that the umbrella crate's <code>derive</code> feature forwards to <code>hl7-core</code>'s
+    only. For the v3 macro, enable the feature on <code>hl7-core</code>.
   </p>
 </DocPage>

@@ -9,7 +9,7 @@
 //!
 //! The ER7 encoding itself — parsing, delimiters, escape sequences — comes
 //! from [`er7`]; the HL7 v2.5 data-type tables that name JSON keys and the
-//! message-structure grammars that group segments are read from the [`hl7_2`]
+//! message-structure grammars that group segments are read from the [`hl7_core::v2`]
 //! dictionary (a vendor dialect can be supplied through
 //! [`convert_with_dictionary`]). This crate is the JSON renderer on top of
 //! the two.
@@ -74,9 +74,9 @@ pub enum Hl7Error {
     /// The MSH header line is malformed.
     BadMshHeader(String),
     /// The bundled v2.5 dictionary [`convert`] and [`convert_with_options`]
-    /// use did not load (see `hl7_2::Version::dictionary`), which would
-    /// mean `hl7-2` shipped a malformed file.
-    Dictionary(hl7_2::Error),
+    /// use did not load (see `hl7_core::v2::Version::dictionary`), which would
+    /// mean `hl7-core` shipped a malformed file.
+    Dictionary(hl7_core::v2::Error),
 }
 
 impl fmt::Display for Hl7Error {
@@ -144,7 +144,7 @@ pub fn convert(er7_text: &str) -> Result<String, Hl7Error> {
 /// cannot be read. [`Hl7Error::Dictionary`] if the bundled v2.5
 /// dictionary cannot be loaded.
 pub fn convert_with_options(er7_text: &str, options: Options) -> Result<String, Hl7Error> {
-    let dictionary = hl7_2::Version::V2_5
+    let dictionary = hl7_core::v2::Version::V2_5
         .dictionary()
         .map_err(Hl7Error::Dictionary)?;
     convert_with_dictionary(er7_text, &dictionary, options)
@@ -158,7 +158,7 @@ pub fn convert_with_options(er7_text: &str, options: Options) -> Result<String, 
 /// produces that dialect's JSON keys and groups.
 ///
 /// ```
-/// let dictionary = hl7_2::Version::V2_5.dictionary()?;
+/// let dictionary = hl7_core::v2::Version::V2_5.dictionary()?;
 /// let json = hl7_2_from_er7_into_json::convert_with_dictionary(
 ///     "MSH|^~\\&|APP||||1||ACK|1|P|2.5\rMSA|AA|1",
 ///     &dictionary,
@@ -175,7 +175,7 @@ pub fn convert_with_options(er7_text: &str, options: Options) -> Result<String, 
 /// failing.
 pub fn convert_with_dictionary(
     er7_text: &str,
-    dictionary: &hl7_2::Dictionary,
+    dictionary: &hl7_core::v2::Dictionary,
     options: Options,
 ) -> Result<String, Hl7Error> {
     let (root_name, nodes) = message_nodes(er7_text, dictionary, options.flat)?;
@@ -192,7 +192,7 @@ pub fn convert_preserving_order(
     er7_text: &str,
     options: Options,
 ) -> Result<Option<String>, Hl7Error> {
-    let dictionary = hl7_2::Version::V2_5
+    let dictionary = hl7_core::v2::Version::V2_5
         .dictionary()
         .map_err(Hl7Error::Dictionary)?;
     convert_preserving_order_with_dictionary(er7_text, &dictionary, options)
@@ -205,7 +205,7 @@ pub fn convert_preserving_order(
 /// The same [`Hl7Error`] as [`convert_with_dictionary`].
 pub fn convert_preserving_order_with_dictionary(
     er7_text: &str,
-    dictionary: &hl7_2::Dictionary,
+    dictionary: &hl7_core::v2::Dictionary,
     options: Options,
 ) -> Result<Option<String>, Hl7Error> {
     let (root_name, nodes) = message_nodes(er7_text, dictionary, options.flat)?;
@@ -235,7 +235,7 @@ fn render(root_name: String, nodes: &[json::Node], options: Options) -> String {
 ///
 /// The same [`Hl7Error`] as [`convert_with_options`].
 pub fn preserves_segment_order(er7_text: &str, options: Options) -> Result<bool, Hl7Error> {
-    let dictionary = hl7_2::Version::V2_5
+    let dictionary = hl7_core::v2::Version::V2_5
         .dictionary()
         .map_err(Hl7Error::Dictionary)?;
     preserves_segment_order_with_dictionary(er7_text, &dictionary, options)
@@ -248,7 +248,7 @@ pub fn preserves_segment_order(er7_text: &str, options: Options) -> Result<bool,
 /// The same [`Hl7Error`] as [`convert_with_dictionary`].
 pub fn preserves_segment_order_with_dictionary(
     er7_text: &str,
-    dictionary: &hl7_2::Dictionary,
+    dictionary: &hl7_core::v2::Dictionary,
     options: Options,
 ) -> Result<bool, Hl7Error> {
     let (_, nodes) = message_nodes(er7_text, dictionary, options.flat)?;
@@ -258,7 +258,7 @@ pub fn preserves_segment_order_with_dictionary(
 /// Build the segment and group layout used by both rendering and order checks.
 fn message_nodes(
     er7_text: &str,
-    dictionary: &hl7_2::Dictionary,
+    dictionary: &hl7_core::v2::Dictionary,
     flat: bool,
 ) -> Result<(String, Vec<json::Node>), Hl7Error> {
     let message = er7::parse(&normalize(er7_text))?;
@@ -339,7 +339,7 @@ pub fn split_messages(text: &str) -> Vec<String> {
 /// Derive the message structure ID (and root object key) from MSH-9:
 /// MSH-9.3 when present, otherwise the structure the dictionary says carries
 /// this message code and trigger event.
-fn root_name(message: &er7::Message, dictionary: &hl7_2::Dictionary) -> String {
+fn root_name(message: &er7::Message, dictionary: &hl7_core::v2::Dictionary) -> String {
     if let Some(structure_id) = message.message_structure() {
         return structure_id;
     }
@@ -383,7 +383,7 @@ mod tests {
             (Hl7Error::MissingMsh, "does not start"),
             (Hl7Error::BadMshHeader("bad".into()), "bad"),
             (
-                Hl7Error::Dictionary(hl7_2::Error::MissingMsh),
+                Hl7Error::Dictionary(hl7_core::v2::Error::MissingMsh),
                 "bundled dictionary",
             ),
         ] {
@@ -393,7 +393,7 @@ mod tests {
 
     #[test]
     fn root_name_covers_empty_aliased_and_code_only_headers() {
-        let dictionary = hl7_2::Version::V2_5.dictionary().unwrap();
+        let dictionary = hl7_core::v2::Version::V2_5.dictionary().unwrap();
         for (header, expected) in [
             ("MSH|^~\\&|A||||1||||1|P|2.5", "HL7Message"),
             ("MSH|^~\\&|A||||1||ADT^A08|1|P|2.5", "ADT_A01"),

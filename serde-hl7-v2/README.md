@@ -11,7 +11,7 @@
 > name, and its domain, which is beyond fair use; we are requesting
 > permission from HL7® for that.
 
-Serde support for [`hl7-2`](../hl7-2), the HL7 v2 dictionary layer — so a
+Serde support for [`hl7-core`](../hl7-core), the HL7 v2 dictionary layer — so a
 parsed message, its dictionary-named tree, or its validation findings can
 flow through JSON, YAML, or any other Serde data format, and the message
 can come back out unchanged.
@@ -32,15 +32,15 @@ assert_eq!(back.version(), message.version());
 ```
 
 Most callers reach this crate as `serde_hl7::v2` through the
-[`serde-hl7`](../serde-hl7) umbrella, the way `hl7-2` is reached as
+[`serde-hl7`](../serde-hl7) umbrella, the way `hl7-core` is reached as
 `hl7::v2`. Depend on `serde-hl7-v2` directly when you want v2 alone.
 
 ```
 er7                    the ER7 encoding — serde-er7 gives its tree Serde support
   |
-hl7-2               HL7 v2 itself: the dictionary, three modes, validation
+hl7-core               HL7 v2 itself: the dictionary, three modes, validation
   |
-  +-- serde-hl7-v2    this crate: Serde for hl7-2's message, tree, and findings
+  +-- serde-hl7-v2    this crate: Serde for hl7-core's message, tree, and findings
 ```
 
 This README is a tour. [`spec/index.md`](spec/index.md) is the normative
@@ -49,11 +49,11 @@ implements against.
 
 ## Why this crate exists
 
-`hl7-2` has one runtime dependency, `er7`, and no Serde support of its
+`hl7-core` has one runtime dependency, `er7`, and no Serde support of its
 own, on purpose — in a domain where dependency trees get audited, adding
-`serde` there would cost every user of `hl7-2` a dependency they may not
+`serde` there would cost every user of `hl7-core` a dependency they may not
 want. This crate is the bridge instead: two dependencies, `serde` and
-`hl7-2`, and nothing else. Every `Serialize`/`Deserialize` impl is written
+`hl7-core`, and nothing else. Every `Serialize`/`Deserialize` impl is written
 by hand against the low-level trait methods — the same pattern
 [serde's own documentation](https://docs.rs/serde/latest/serde/) walks
 through — because the types are foreign and the shapes below are chosen,
@@ -67,7 +67,7 @@ cargo add serde-hl7-v2
 
 ## The shape each type serializes as
 
-| `hl7-2` type | Wrapper | Serializes as | Deserializes |
+| `hl7-core` type | Wrapper | Serializes as | Deserializes |
 |---|---|---|---|
 | `Message` | `Message` | `{"version": "2.5", "er7": "MSH\|^~\\&\|…"}` | yes: the text is parsed again, the version pinned, the dictionary resolved |
 | `Node` | `Node` | `{"name": "PID.5", "path": "PID[1]-5[1]", "kind": "Field", "text": "SMITH^JOHN", "null": false, "children": [...]}` | yes: recursively, as a detached snapshot |
@@ -80,10 +80,10 @@ cargo add serde-hl7-v2
 
 **Why the message is text, not a tree.** The segment/field/component tree
 already has a Serde crate — [`serde-er7`](https://crates.io/crates/serde-er7),
-over the `er7` types `hl7-2` exposes as `Message::raw()`. Repeating it
+over the `er7` types `hl7-core` exposes as `Message::raw()`. Repeating it
 here would be two crates specifying one wire shape for one set of bytes.
 ER7 text is the form every HL7 v2 system already agrees on, it round-trips
-exactly, and what only this crate can add — because only `hl7-2` has the
+exactly, and what only this crate can add — because only `hl7-core` has the
 dictionary — is the tree with `PID.5` and `XPN.1` for names, which is
 `Node`.
 
@@ -93,7 +93,7 @@ dictionary — is the tree with `PID.5` and `XPN.1` for names, which is
   the HL7 release it was read as — which `Options::version` may have
   forced, or MSH-12's `2.5.2` may have resolved to `2.5.1` — so
   `message.version()` survives the round trip along with the bytes.
-- **The dictionary-named tree**: `Node` serializes `hl7_2::Message::tree()`
+- **The dictionary-named tree**: `Node` serializes `hl7_core::v2::Message::tree()`
   as one object per node, six keys always present, for logs, document
   stores, and queries that want `PID.5` rather than field five.
 - **Validation findings**: `Diagnostic` round-trips, so an API can return
@@ -104,7 +104,7 @@ dictionary — is the tree with `PID.5` and `XPN.1` for names, which is
 - **Format-agnostic**: nothing in this crate mentions JSON, YAML, or any
   other format by name. `serde_json` appears only as a dev-dependency.
 - **Ergonomic wrappers**: every wrapper implements `Deref` to its
-  `hl7-2` type (`DerefMut` too for `Message` and `Diagnostic`, the two
+  `hl7-core` type (`DerefMut` too for `Message` and `Diagnostic`, the two
   that are mutable) and `From` both ways, so `message.get("PID-5.1")`,
   `message.tree()`, and the rest work directly on the wrapper.
 - **Opt-in strict deserialization**: `Strict<Message>` and
@@ -114,7 +114,7 @@ dictionary — is the tree with `PID.5` and `XPN.1` for names, which is
 
 ## What it deliberately does not do
 
-It adds exactly one thing to `hl7-2`: Serde support for its existing
+It adds exactly one thing to `hl7-core`: Serde support for its existing
 public types. It does not pick a wire format, define a second tree shape
 for ER7, serialize dictionaries (they are already JSON, in the shape
 `Dictionary::from_json` reads), or give struct mode's `FromHl7` types

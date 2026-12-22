@@ -7,20 +7,20 @@
 ```toml
 [dependencies]
 serde = "1"
-hl7-2 = { version = "0.7.0", path = "../hl7-2", default-features = false }
+hl7-core = { version = "0.7.0", path = "../hl7-core", default-features = false }
 ```
 
 Both are the point of the crate: `serde` is the trait vocabulary being
-implemented against, and `hl7-2` is the value tree being wrapped. Neither
+implemented against, and `hl7-core` is the value tree being wrapped. Neither
 can be dropped without dropping the crate's purpose. `default-features =
-false` keeps `hl7-2`'s opt-in `derive` feature off, so no proc-macro crate
-enters the tree through this one; `hl7-2`'s own single dependency, `er7`,
+false` keeps `hl7-core`'s opt-in `derive` feature off, so no proc-macro crate
+enters the tree through this one; `hl7-core`'s own single dependency, `er7`,
 is the whole transitive surface. No third runtime dependency should be
 added without updating this section and explaining, here, what it buys
 that these two do not.
 
-The `hl7-2` requirement above follows the workspace release so that
-this crate and its caller share one `hl7_2::Message` type. `0.4.0` introduced
+The `hl7-core` requirement above follows the workspace release so that
+this crate and its caller share one `hl7_core::v2::Message` type. `0.4.0` introduced
 `Diagnostic::redacted_path`, which `RedactedDiagnostic` (rule S16) uses to
 mask a sender's segment name. It also carries `Node::new` (from `0.3.3`),
 which this crate's recursive `Node` deserializer uses to restore a detached
@@ -54,12 +54,12 @@ JSON, regardless of what its `Cargo.toml` says. A caller who wants that
 convenience writes `serde_json::to_string(&message)` themselves; it is one
 call, and it keeps the choice visible at the call site.
 
-## 3.4 The `hl7_2` re-export
+## 3.4 The `hl7_core::v2` re-export
 
-`serde-hl7-v2` re-exports the whole `hl7-2` crate as `serde_hl7_v2::hl7_2`,
-mirroring the convenience `hl7-2` itself extends for `er7`. This lets a
-caller depend on `serde-hl7-v2` alone and still name `hl7_2::Options`,
-`hl7_2::Error`, and `hl7_2::er7::Message` without a second, separately
+`serde-hl7-v2` re-exports the whole `hl7-core` crate as `serde_hl7_v2::hl7_core::v2`,
+mirroring the convenience `hl7-core` itself extends for `er7`. This lets a
+caller depend on `serde-hl7-v2` alone and still name `hl7_core::v2::Options`,
+`hl7_core::v2::Error`, and `hl7_core::v2::er7::Message` without a second, separately
 versioned dependency. The re-export is exempt from S1/S2: it does not add a
 dependency, it exposes one that already exists.
 

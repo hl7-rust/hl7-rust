@@ -30,7 +30,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Each Latin-1 byte maps to the Unicode code point with the same value.
     let text: String = received.iter().copied().map(char::from).collect();
-    let message = hl7_2::parse(&text)?;
+    let message = hl7_core::v2::parse(&text)?;
     assert_eq!(message.get("MSH-18")?.as_deref(), Some("8859/1"));
     let mut reply = ack::acknowledge_message(&message, AckCode::Accept, "ACK1", "20260814")?;
     reply.set("MSH-18", "8859/1")?;

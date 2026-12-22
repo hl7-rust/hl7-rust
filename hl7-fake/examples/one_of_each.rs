@@ -19,7 +19,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Some(text) => text.parse()?,
         None => 0,
     };
-    let mut generator = Generator::new(seed, hl7_2::Version::V2_5);
+    let mut generator = Generator::new(seed, hl7_core::v2::Version::V2_5);
     for kind in Kind::ALL {
         let message = generator.message(kind)?;
         println!("# {kind} (seed {seed}, message {})", generator.count());

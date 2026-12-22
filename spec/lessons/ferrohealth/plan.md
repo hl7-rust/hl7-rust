@@ -12,7 +12,7 @@ The maintainer's existing B10 task covers obtaining the v2.5 schemas. Once avail
 
 ## While waiting for schemas — make one release claim easier to verify
 
-Add the test reference at the MSH-7 transition in the existing conformance table. A reader should be able to run the linked test and see why the same timestamp with a precision component has different outcomes across the boundary. Once B10 produces a reviewed result, link it beside the dictionary coverage claim. Extend this approach where a reader needs to distinguish tested behavior from independently checked dictionary content. [Release table](../../conformance/index.md#hl7-v2-releases) · [Traceability](../../../hl7-2/spec/traceability.md)
+Add the test reference at the MSH-7 transition in the existing conformance table. A reader should be able to run the linked test and see why the same timestamp with a precision component has different outcomes across the boundary. Once B10 produces a reviewed result, link it beside the dictionary coverage claim. Extend this approach where a reader needs to distinguish tested behavior from independently checked dictionary content. [Release table](../../conformance/index.md#hl7-v2-releases) · [Traceability](../../../hl7-core/spec/v2/traceability.md)
 
 ## At the next idle benchmark run — publish once
 

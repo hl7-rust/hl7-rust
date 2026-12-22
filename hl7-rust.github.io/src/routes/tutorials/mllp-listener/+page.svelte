@@ -158,7 +158,7 @@ cargo run --example tcp_listener`;
   <CodeSample language="sh" code={setup} />
   <p>
     <code>hl7-2-mllp</code>'s <code>ack</code> feature is on by default, which is what pulls in
-    <code>hl7-2</code> for building acknowledgements. If you only need framing, see
+    <code>hl7-core</code> for building acknowledgements. If you only need framing, see
     <a href="/guides/mllp/#features">the features table</a>.
   </p>
 

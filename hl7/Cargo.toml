@@ -1,6 +1,6 @@
 [package]
 name = "hl7"
-version = "0.6.0"
+version = "0.7.0"
 authors = ["Joel Parker Henderson <joel@joelparkerhenderson.com>"]
 edition = "2024"
 rust-version.workspace = true
@@ -12,26 +12,25 @@ categories = ["parser-implementations"]
 
 # One dependency per feature; `src/lib.rs` says where each is re-exported.
 [dependencies]
-hl7-2 = { version = "0.7.3", path = "../hl7-2", optional = true }
-hl7-3 = { version = "0.4.1", path = "../hl7-3", optional = true }
+hl7-core = { version = "0.1.0", path = "../hl7-core", default-features = false, optional = true }
 hl7-fake = { version = "0.1.0", path = "../hl7-fake", optional = true }
 # Its default `ack` feature pulls in `hl7-2`, as a user of MLLP expects.
-hl7-2-mllp = { version = "0.6.2", path = "../hl7-2-mllp", optional = true }
+hl7-2-mllp = { version = "0.7.0", path = "../hl7-2-mllp", optional = true }
 hl7-2-soap = { version = "0.3.2", path = "../hl7-2-soap", optional = true }
 hl7-3-soap = { version = "0.4.2", path = "../hl7-3-soap", optional = true }
-hl7-2-from-er7-into-json = { version = "0.9.4", path = "../hl7-2-from-er7-into-json", optional = true }
-hl7-2-from-er7-into-xml = { version = "0.11.3", path = "../hl7-2-from-er7-into-xml", optional = true }
+hl7-2-from-er7-into-json = { version = "0.10.0", path = "../hl7-2-from-er7-into-json", optional = true }
+hl7-2-from-er7-into-xml = { version = "0.12.0", path = "../hl7-2-from-er7-into-xml", optional = true }
 hl7-2-from-json-into-er7 = { version = "0.8.3", path = "../hl7-2-from-json-into-er7", optional = true }
 hl7-2-from-xml-into-er7 = { version = "0.10.3", path = "../hl7-2-from-xml-into-er7", optional = true }
 hl7-2-from-xsd-into-json-dictionary = { version = "0.2.6", path = "../hl7-2-from-xsd-into-json-dictionary", optional = true }
 # No default features: `v2` and `v3` choose which halves Serde covers.
-serde-hl7 = { version = "0.5.0", path = "../serde-hl7", optional = true, default-features = false }
+serde-hl7 = { version = "0.6.0", path = "../serde-hl7", optional = true, default-features = false }
 
 [features]
 default = ["v2", "v3"]
-v2 = ["dep:hl7-2", "serde-hl7?/v2"]
-v3 = ["dep:hl7-3", "serde-hl7?/v3"]
-derive = ["v2", "hl7-2/derive"]
+v2 = ["dep:hl7-core", "hl7-core/v2", "serde-hl7?/v2"]
+v3 = ["dep:hl7-core", "hl7-core/v3", "serde-hl7?/v3"]
+derive = ["v2", "hl7-core/derive-v2"]
 fake = ["dep:hl7-fake"]
 mllp = ["dep:hl7-2-mllp"]
 mllp-clock = ["mllp", "hl7-2-mllp/clock"]

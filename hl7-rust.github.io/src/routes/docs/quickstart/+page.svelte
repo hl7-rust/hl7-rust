@@ -23,7 +23,7 @@ NTE|1||Fasting sample.
 OBX|1|NM|2093-3^Cholesterol^LN||187|mg/dL|<200|N|||F
 OBX|2|NM|2085-9^HDL Cholesterol^LN||55|mg/dL|>40|N|||F`;
 
-  const cliTree = `$ cargo install hl7-2
+  const cliTree = `$ cargo install hl7-core
 $ hl7 v2 oru_r01.hl7
 ORU_R01
   MSH
@@ -183,7 +183,7 @@ $ hl7 convert er7-to-xml oru_r01.hl7 | hl7 convert xml-to-er7`;
   <CodeSample language="rust" code={answer} />
   <p>
     An unmodified message writes back byte for byte — that guarantee comes from the
-    <code>er7</code> layer, and <code>hl7-2</code> does not weaken it. To put that
+    <code>er7</code> layer, and <code>hl7-core</code> does not weaken it. To put that
     acknowledgement on a socket, see <a href="/guides/mllp/">MLLP over TCP</a>.
   </p>
 

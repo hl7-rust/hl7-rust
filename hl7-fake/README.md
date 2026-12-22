@@ -18,12 +18,12 @@ interface without patient data.
 ```rust
 use hl7_fake::{Generator, Kind};
 
-let mut generator = Generator::new(42, hl7_2::Version::V2_5);
+let mut generator = Generator::new(42, hl7_core::v2::Version::V2_5);
 let message = generator.message(Kind::OruR01)?;
 assert_eq!(message.get("MSH-11")?.as_deref(), Some("T"));      // test traffic
 assert_eq!(message.get("PID-3.4")?.as_deref(), Some("SYNTHETIC"));
 println!("{}", message.to_er7());
-# Ok::<(), hl7_2::Error>(())
+# Ok::<(), hl7_core::v2::Error>(())
 ```
 
 From the command line, the same messages come from `hl7 fake` in
@@ -42,13 +42,13 @@ take from it; `seed()` and `count()` say how to make a message again.
 ```rust
 use hl7_fake::{Generator, Kind};
 
-let mut generator = Generator::new(7, hl7_2::Version::V2_5);
+let mut generator = Generator::new(7, hl7_core::v2::Version::V2_5);
 for message in generator.messages(&[Kind::AdtA01, Kind::OruR01]).take(1000) {
     let er7 = message?.to_er7();
     // send er7 to the interface under test …
 }
 assert_eq!(generator.count(), 1000);
-# Ok::<(), hl7_2::Error>(())
+# Ok::<(), hl7_core::v2::Error>(())
 ```
 
 ## Examples
@@ -76,7 +76,7 @@ cargo run -p hl7-fake --example test_an_interface -- 1000
 | `ORU^R01` | `MSH PID PV1 OBR OBX…` — that panel's results, with LOINC codes, units, reference ranges, and `L`/`N`/`H` flags |
 
 Every message, for every release from 2.1 to 2.9, parses and validates
-with no error under `hl7-2`.
+with no error under `hl7-core`.
 
 ## Repeatable
 
@@ -99,7 +99,7 @@ between its releases, which is why the promise is per build (your
 
 ## Dependencies
 
-`hl7-2`, plus `fake` (names and addresses) and `rand` (the seeded
+`hl7-core`, plus `fake` (names and addresses) and `rand` (the seeded
 generator), both with default features off. They reach only crates that
 depend on this one.
 

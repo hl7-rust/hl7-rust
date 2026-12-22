@@ -186,7 +186,7 @@ cargo run --example tcp_sender       # sends, waits, checks the echo`;
         <tr><th>Feature</th><th>Default</th><th>Effect</th></tr>
       </thead>
       <tbody>
-        <tr><td><code>ack</code></td><td>on</td><td>Acknowledgement generation; pulls in <code>hl7-2</code>.</td></tr>
+        <tr><td><code>ack</code></td><td>on</td><td>Acknowledgement generation; pulls in <code>hl7-core</code>.</td></tr>
         <tr>
           <td><code>clock</code></td>
           <td>off</td>
@@ -212,7 +212,7 @@ cargo run --example tcp_sender       # sends, waits, checks the echo`;
     <li>No TLS. Compose it — <code>IoTransport</code> takes any stream.</li>
     <li>No async runtime.</li>
     <li>No connection pooling, and no retry or reconnect policy.</li>
-    <li>No opinion on HL7 v2 semantics — that is <a href="/crates/hl7-2/"><code>hl7-2</code></a>.</li>
+    <li>No opinion on HL7 v2 semantics — that is <a href="/crates/hl7-core/"><code>hl7-core</code></a>.</li>
   </ul>
 
   <h2 id="production">What a production listener also needs</h2>

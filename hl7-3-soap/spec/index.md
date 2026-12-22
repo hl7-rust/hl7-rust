@@ -17,22 +17,22 @@ bug.
 ```
 hl7-2-xml-lite-helper    the XML reader this crate reads through
   |
-hl7-3                    RIM backbone classes, data types, message
+hl7-core                    RIM backbone classes, data types, message
   |                      envelope
   |
   +-- hl7-3-soap         transport: HL7 v3 over HTTP   (this crate)
 ```
 
-Unlike `hl7-2`, HL7 v3 has no MLLP-equivalent transport crate — v3 was
+Unlike `hl7-core`, HL7 v3 has no MLLP-equivalent transport crate — v3 was
 designed with SOAP as its own historically dominant transport (NHS
 England's Personal Demographics Service and IHE profiles built on v3 both
 carry it this way), so there is no "the other one" for this crate to sit
 beside.
 
-It depends on neither `hl7-3` nor any RIM decoding, and that is deliberate:
+It depends on neither `hl7-core` nor any RIM decoding, and that is deliberate:
 a SOAP envelope is XML, and reading one requires no HL7 v3 knowledge
 beyond the names of a few elements (§4). A caller that needs the payload
-decoded reaches for `hl7-3` itself.
+decoded reaches for `hl7-core` itself.
 
 ## 1. Scope
 
@@ -43,7 +43,7 @@ acknowledgement (`MCCI_IN000002UV01`), and the WSDL that describes the
 endpoint.
 
 **Out of scope:** HTTP itself — no client, no server, no TLS, no retries.
-RIM decoding and domain-payload interpretation, which belong to `hl7-3`.
+RIM decoding and domain-payload interpretation, which belong to `hl7-core`.
 SOAP 1.2, WS-Security, WS-Addressing, MTOM, and attachments: none of them
 appear in the HL7 v3 interfaces this was built from, and guessing at them
 would be worse than not having them. Validating a payload against HL7 v3's
@@ -87,7 +87,7 @@ necessarily mean to send on its own.
 
 One carriage, unlike `hl7-2-soap`'s two: HL7 v3 is XML natively, so the
 payload is always a complete v3 message — the same transport wrapper,
-control act wrapper, and domain payload `hl7-3::message::parse` reads,
+control act wrapper, and domain payload `hl7-core::message::parse` reads,
 root element named for the interaction (`PRPA_IN201305UV02` and so on).
 There is no ER7-in-a-wrapper carriage to read; v3 has no ER7 form to wrap.
 
@@ -222,7 +222,7 @@ contract cannot drift from what the code accepts.
 - SOAP 1.1 (W3C Note, 2000): envelope, `Body`, `Fault`
 - WSDL 1.1 (W3C Note, 2001)
 - HL7 v3 message wrapper and `MCCI_IN000002UV01` acknowledgement shape
-- `hl7-3`, `spec/index.md` — the RIM and message envelope this crate
+- `hl7-core`, `spec/index.md` — the RIM and message envelope this crate
   carries without decoding
 - `hl7-2-soap`, `spec/index.md` — the v2 sibling this crate mirrors
 
