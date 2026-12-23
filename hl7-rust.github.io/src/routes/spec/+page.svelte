@@ -90,6 +90,13 @@
       '§5 output',
       '§8 command line'
     ],
+    'hl7-2-redact': [
+      '§3 the header',
+      '§4 segment names',
+      '§5 fields',
+      '§6 policies',
+      '§8 known limits'
+    ],
     'hl7-2-xml-lite-helper': [
       '§2 why it exists, and why the name',
       '§3 reading',
@@ -120,7 +127,7 @@
 </script>
 
 <DocPage
-  lede="Fourteen of the eighteen crates carry a normative spec/index.md — the single source of truth for that crate's behavior. This site does not restate them; it points at them and says what each one covers."
+  lede="Fifteen of the nineteen crates carry a normative spec/index.md — the single source of truth for that crate's behavior. This site does not restate them; it points at them and says what each one covers."
   {contents}
 >
   <h2 id="what-a-spec-is">What a spec is here</h2>
@@ -273,7 +280,7 @@
       <a href={`${REPO}/blob/main/spec/rust-fuzz/index.md`}><code>spec/rust-fuzz/index.md</code></a>
     </dt>
     <dd>
-      Why the nine crates with fuzz targets keep them outside the main Cargo workspace — each
+      Why the ten crates with fuzz targets keep them outside the main Cargo workspace — each
       declares its own empty <code>[workspace]</code> — so fuzzing never pulls the MSRV floor onto a
       nightly-only toolchain.
     </dd>

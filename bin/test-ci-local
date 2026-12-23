@@ -67,6 +67,7 @@ check_changes() {
 
 echo "==> Testing bin/ci-changes"
 check_changes "hl7-2-mllp/src/lib.rs" "true" "crates" "hl7 hl7-2-mllp" "true" "false" "hl7-2-mllp + umbrella"
+check_changes "hl7-2-redact/src/lib.rs" "true" "crates" "hl7 hl7-2-redact" "true" "false" "hl7-2-redact + umbrella"
 check_changes "hl7-2-soap/src/lib.rs" "true" "crates" "hl7 hl7-2-soap" "true" "false" "hl7-2-soap + umbrella"
 check_changes "hl7-3-soap/src/lib.rs" "true" "crates" "hl7 hl7-3-soap" "true" "false" "hl7-3-soap + umbrella"
 check_changes "hl7/src/lib.rs" "true" "crates" "hl7" "true" "false" "leaf hl7"
@@ -76,9 +77,9 @@ check_changes "serde-hl7-v3/src/lib.rs" "true" "crates" "hl7 serde-hl7 serde-hl7
 check_changes "hl7-core/src/v2/mod.rs" "true" "crates" "hl7 hl7-2-derive hl7-2-from-er7-into-json hl7-2-from-er7-into-xml hl7-2-from-xsd-into-json-dictionary hl7-2-mllp hl7-3-derive hl7-cli hl7-core hl7-fake serde-hl7 serde-hl7-v2 serde-hl7-v3" "true" "false" "foundation hl7-core v2"
 check_changes "hl7-core/src/v3/mod.rs" "true" "crates" "hl7 hl7-2-derive hl7-2-from-er7-into-json hl7-2-from-er7-into-xml hl7-2-from-xsd-into-json-dictionary hl7-2-mllp hl7-3-derive hl7-cli hl7-core hl7-fake serde-hl7 serde-hl7-v2 serde-hl7-v3" "true" "false" "foundation hl7-core v3"
 check_changes "hl7-2-xml-lite-helper/src/lib.rs" "true" "crates" "hl7 hl7-2-derive hl7-2-from-er7-into-json hl7-2-from-er7-into-xml hl7-2-from-xml-into-er7 hl7-2-from-xsd-into-json-dictionary hl7-2-mllp hl7-2-soap hl7-2-xml-lite-helper hl7-3-derive hl7-3-soap hl7-cli hl7-core hl7-fake serde-hl7 serde-hl7-v2 serde-hl7-v3" "true" "false" "shared hl7-2-xml-lite-helper"
-check_changes "Cargo.toml" "true" "all" "hl7 hl7-2-derive hl7-2-from-er7-into-json hl7-2-from-er7-into-xml hl7-2-from-json-into-er7 hl7-2-from-xml-into-er7 hl7-2-from-xsd-into-json-dictionary hl7-2-mllp hl7-2-soap hl7-2-xml-lite-helper hl7-3-derive hl7-3-soap hl7-cli hl7-core hl7-fake serde-hl7 serde-hl7-v2 serde-hl7-v3" "true" "false" "root Cargo.toml"
-check_changes "Cargo.lock" "true" "all" "hl7 hl7-2-derive hl7-2-from-er7-into-json hl7-2-from-er7-into-xml hl7-2-from-json-into-er7 hl7-2-from-xml-into-er7 hl7-2-from-xsd-into-json-dictionary hl7-2-mllp hl7-2-soap hl7-2-xml-lite-helper hl7-3-derive hl7-3-soap hl7-cli hl7-core hl7-fake serde-hl7 serde-hl7-v2 serde-hl7-v3" "true" "false" "root Cargo.lock"
-check_changes ".config/nextest.toml" "true" "all" "hl7 hl7-2-derive hl7-2-from-er7-into-json hl7-2-from-er7-into-xml hl7-2-from-json-into-er7 hl7-2-from-xml-into-er7 hl7-2-from-xsd-into-json-dictionary hl7-2-mllp hl7-2-soap hl7-2-xml-lite-helper hl7-3-derive hl7-3-soap hl7-cli hl7-core hl7-fake serde-hl7 serde-hl7-v2 serde-hl7-v3" "true" "false" ".config/nextest.toml"
+check_changes "Cargo.toml" "true" "all" "hl7 hl7-2-derive hl7-2-from-er7-into-json hl7-2-from-er7-into-xml hl7-2-from-json-into-er7 hl7-2-from-xml-into-er7 hl7-2-from-xsd-into-json-dictionary hl7-2-mllp hl7-2-redact hl7-2-soap hl7-2-xml-lite-helper hl7-3-derive hl7-3-soap hl7-cli hl7-core hl7-fake serde-hl7 serde-hl7-v2 serde-hl7-v3" "true" "false" "root Cargo.toml"
+check_changes "Cargo.lock" "true" "all" "hl7 hl7-2-derive hl7-2-from-er7-into-json hl7-2-from-er7-into-xml hl7-2-from-json-into-er7 hl7-2-from-xml-into-er7 hl7-2-from-xsd-into-json-dictionary hl7-2-mllp hl7-2-redact hl7-2-soap hl7-2-xml-lite-helper hl7-3-derive hl7-3-soap hl7-cli hl7-core hl7-fake serde-hl7 serde-hl7-v2 serde-hl7-v3" "true" "false" "root Cargo.lock"
+check_changes ".config/nextest.toml" "true" "all" "hl7 hl7-2-derive hl7-2-from-er7-into-json hl7-2-from-er7-into-xml hl7-2-from-json-into-er7 hl7-2-from-xml-into-er7 hl7-2-from-xsd-into-json-dictionary hl7-2-mllp hl7-2-redact hl7-2-soap hl7-2-xml-lite-helper hl7-3-derive hl7-3-soap hl7-cli hl7-core hl7-fake serde-hl7 serde-hl7-v2 serde-hl7-v3" "true" "false" ".config/nextest.toml"
 check_changes ".githooks/pre-push" "false" "none" "" "false" "false" ".githooks/pre-push"
 check_changes "README.md
 spec/tests/optimizations/index.md" "false" "none" "" "true" "false" "docs only"

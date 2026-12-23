@@ -55,7 +55,7 @@ export const CATEGORIES: Record<CrateCategory, { label: string; blurb: string }>
   },
   tooling: {
     label: 'Tooling and helpers',
-    blurb: 'The macros, the dictionary builder, the shared XML reader, the test-message generator, and the hl7 command.'
+    blurb: 'The macros, the dictionary builder, the shared XML reader, the test-message generator, the redactor, and the hl7 command.'
   }
 };
 
@@ -76,6 +76,7 @@ export const CRATES: Crate[] = [
       { name: 'derive', default: false, effect: 'The v2 derive macros.' },
       { name: 'fake', default: false, effect: '`hl7::fake`: synthetic test messages.' },
       { name: 'mllp', default: false, effect: '`hl7::mllp`; also `mllp-clock` and `mllp-noncompliance`.' },
+      { name: 'redact', default: false, effect: '`hl7::redact`: mask a message before logging it.' },
       { name: 'soap-v2', default: false, effect: '`hl7::soap_v2`.' },
       { name: 'soap-v3', default: false, effect: '`hl7::soap_v3`.' },
       { name: 'convert', default: false, effect: '`hl7::convert`: ER7 to and from JSON and XML.' },
@@ -333,6 +334,19 @@ export const CRATES: Crate[] = [
     spec: true,
     dependencies: ['hl7-core', 'fake', 'rand'],
     related: ['hl7-core', 'hl7-cli']
+  },
+  {
+    name: 'hl7-2-redact',
+    ident: 'hl7_2_redact',
+    slug: 'hl7-2-redact',
+    tagline: 'Mask an HL7 v2 message before logging it',
+    summary:
+      'Keeps the shape of a message and its routing fields, and replaces everything else. It masks by default, treats a line that is not a segment as text, and masks a message whole if its header is damaged. It is for logs, and does not make a message anonymous.',
+    category: 'tooling',
+    version: '0.2.0',
+    spec: true,
+    dependencies: [],
+    related: ['hl7-core', 'hl7-2-mllp', 'hl7-fake']
   }
 ];
 

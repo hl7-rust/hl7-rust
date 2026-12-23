@@ -20,7 +20,7 @@ ecosystem this repository actually has:
 
 | Ecosystem | Directory | Covers |
 | --- | --- | --- |
-| `cargo` | `/` | All eighteen workspace members, which share one root `Cargo.lock` |
+| `cargo` | `/` | All nineteen workspace members, which share one root `Cargo.lock` |
 | `github-actions` | `/` | The actions pinned in `.github/workflows/*.yml` |
 | `github-actions` | `/hl7-rust.github.io` | The actions pinned in `hl7-rust.github.io/.github/workflows/deploy.yml` |
 | `npm` | `/hl7-rust.github.io` | The website; GitHub's `npm` ecosystem handler reads `pnpm-lock.yaml` natively — there is no separate `pnpm` value |

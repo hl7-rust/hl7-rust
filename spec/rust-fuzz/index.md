@@ -2,7 +2,7 @@
 
 # Rust fuzzing
 
-Nine crates have fuzz targets. All keep them **outside** the main
+Ten crates have fuzz targets. All keep them **outside** the main
 Cargo workspace, on purpose, and this is the rule that says so and why.
 
 ## The rule
@@ -49,14 +49,15 @@ verbatim in each:
 | `hl7-2-from-json-into-er7` | `convert`, `roundtrip` |
 | `hl7-core` | `dictionary` (since 2026-09-01), `parse` |
 | `hl7-2-mllp` | `framer` |
+| `hl7-2-redact` | `redact` |
 | `hl7-2-soap`, `hl7-3-soap` | `soap` |
 | `serde-hl7-v2`, `serde-hl7-v3` | `deserialize` |
 
-Twelve targets across nine crates: the surfaces that take untrusted input,
+Thirteen targets across ten crates: the surfaces that take untrusted input,
 which are the hand-rolled XML and JSON readers, the conversions built on
 them, ER7 parsing, validation, and encoded writes in `hl7-core`, its JSON
-dictionary reader, MLLP framing, SOAP requests and responses, and the Serde
-deserializers. The targets added on 2026-12-04 were each run for one to four
+dictionary reader, MLLP framing, SOAP requests and responses, the Serde
+deserializers, and redaction. The targets added on 2026-12-04 were each run for one to four
 minutes, which is a smoke test and not a campaign. No CI job runs any of
 them. The ER7 layer is the `er7` dependency's own to fuzz; it is exercised
 here only through `hl7-core`.

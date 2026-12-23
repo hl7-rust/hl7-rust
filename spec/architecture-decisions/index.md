@@ -18,12 +18,13 @@ consequences. Per-crate `spec/index.md` files and workspace policy specs under
 - [ADR-007: Diagnostic detail by default paired with log-safe redaction APIs](#adr-007-diagnostic-detail-by-default-paired-with-log-safe-redaction-apis)
 - [ADR-008: Standalone fuzz workspaces outside the main Cargo workspace](#adr-008-standalone-fuzz-workspaces-outside-the-main-cargo-workspace)
 - [ADR-009: Defense-in-depth verification via 100% coverage, mutation tracking, and checked arithmetic](#adr-009-defense-in-depth-verification-via-100-coverage-mutation-tracking-and-checked-arithmetic)
+- [ADR-010: Whole-message redaction in a crate of its own that masks by default](#adr-010-whole-message-redaction-in-a-crate-of-its-own-that-masks-by-default)
 
 ## ADR-001: Layered single-purpose crates with per-crate manifests
 
 - **Context.** Healthcare adopters audit dependency trees line by line, and most
   deployments only need one layer (ER7 syntax, v2 parsing, MLLP framing, one
-  conversion direction, or opt-in Serde serialization). Meanwhile, all eighteen
+  conversion direction, or opt-in Serde serialization). Meanwhile, all nineteen
   workspace members share one Minimum Supported Rust Version (MSRV) floor.
 - **Decision.** Keep one flat directory per crate with per-crate editions,
   feature sets, and dependency lists, and share no `[workspace.dependencies]`
@@ -159,7 +160,7 @@ consequences. Per-crate `spec/index.md` files and workspace policy specs under
   with an empty `[workspace]` table in its `Cargo.toml`, excluded from the root
   `Cargo.toml` `members` list.
 - **Consequences.** Workspace MSRV, Clippy, test, and coverage commands remain
-  100% stable-toolchain compatible while nine untrusted-input crates maintain
+  100% stable-toolchain compatible while ten untrusted-input crates maintain
   standalone `cargo-fuzz` targets. See [`spec/rust-fuzz/index.md`](../rust-fuzz/index.md)
   and [`spec/rust-msrv-n-minus-2/index.md`](../rust-msrv-n-minus-2/index.md).
 
@@ -181,6 +182,22 @@ consequences. Per-crate `spec/index.md` files and workspace policy specs under
   [`spec/rust-checked-arithmetic/index.md`](../rust-checked-arithmetic/index.md),
   [`spec/test-coverage/index.md`](../test-coverage/index.md), and
   [`spec/mutation-testing/index.md`](../mutation-testing/index.md).
+
+## ADR-010: Whole-message redaction in a crate of its own that masks by default
+
+- **Context.** People log whole messages, and several projects had each written
+  a redactor for that. Most of them trusted text for where it stood in the
+  message, so a line break in a note could put patient details in a log.
+- **Decision.** Bring `hl7-2-redact` into the workspace as the one place this
+  is done. It masks every value that a policy does not name, keeps a segment
+  name only if HL7 defines it or the policy names it, and masks a message whole
+  if its header is damaged. It depends on nothing, not even `er7`, because it
+  has to handle text that a parser would reject.
+- **Consequences.** The workspace now has a redaction function, which
+  [`spec/phi/index.md`](../phi/index.md) had ruled out. It is for logs only:
+  de-identification remains out of scope, because whether a data set is
+  anonymous is a judgement and not a property of code. See
+  [`hl7-2-redact/spec/index.md`](../../hl7-2-redact/spec/index.md).
 
 ---
 

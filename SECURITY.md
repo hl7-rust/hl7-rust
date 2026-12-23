@@ -115,8 +115,10 @@ here, and so the boundary is honest rather than convenient:
 - **Memory holding message text is not zeroed on drop.** Documented, and
   not currently defended against.
 - **No encryption, no access control, no audit trail, no
-  de-identification.** These are parsing libraries; all four belong to the
-  system around them.
+  de-identification.** These are libraries; all four belong to the system
+  around them. `hl7-2-redact` masks a message for a log, and does not claim
+  that the result is anonymous. A value that its specification says is masked
+  and is not **is** a vulnerability.
 - **A missing HL7® feature.** File it as an issue.
 
 ## Security properties you can rely on
@@ -145,7 +147,7 @@ Each one is checkable in a few minutes, which is the point:
   and XML readers, so deeply nested input is an error rather than a stack
   overflow ([`spec/threat-model/index.md`](spec/threat-model/index.md)).
 - **Fuzzing** on the parsing surfaces that take untrusted structured input:
-  twelve targets across nine crates, listed in
+  thirteen targets across ten crates, listed in
   [`spec/rust-fuzz/index.md`](spec/rust-fuzz/index.md). None runs in CI.
 - **A published threat model** covering input integrity, resource exhaustion,
   confidentiality, transport boundaries, and supply-chain residual risks:
@@ -155,7 +157,7 @@ Each one is checkable in a few minutes, which is the point:
 
 A security policy that lists no gaps is a security policy nobody checked.
 
-- **Fuzzing covers 9 of 19 crates, in short runs.** The ER7 parsing surface
+- **Fuzzing covers 10 of 19 crates, in short runs.** The ER7 parsing surface
   in `er7` itself — a dependency, not a crate this repository publishes — is
   reached only through `hl7-core`.
 - **CI is new, and narrow.** Since 2026-08-26,

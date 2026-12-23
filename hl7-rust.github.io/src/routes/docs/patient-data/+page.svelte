@@ -24,7 +24,7 @@
     { not: 'No environment variables', check: 'std::env appears in no library source, only in the CLI’s argument parsing' },
     { not: 'No sockets opened', check: 'No library source opens a socket; MLLP is generic over a byte stream you supply (std::net appears once in hl7-2-mllp/src/lib.rs, inside a rustdoc example only)' },
     { not: 'No subprocesses', check: 'std::process appears in no library source' },
-    { not: 'No serialization framework', check: 'No serde in any of the fourteen parsing, transport, conversion, and helper crates; the JSON reader is hand-written and reads only dictionaries. The one exception is opt-in and separate: the three serde-hl7 bridge crates depend on serde and nothing else beyond the crate each wraps, so a caller who never adds them never carries it' }
+    { not: 'No serialization framework', check: 'No serde in any of the fifteen parsing, transport, conversion, redaction, and helper crates; the JSON reader is hand-written and reads only dictionaries. The one exception is opt-in and separate: the three serde-hl7 bridge crates depend on serde and nothing else beyond the crate each wraps, so a caller who never adds them never carries it' }
   ];
 
   const redacted = `MSH|^~\\&|LAB|ACME|EHR|CLINIC|20260814080000||ORU^R01|MSG00042|P|2.5
@@ -147,6 +147,11 @@ grep -rn "^log = \\|^tracing" --include=Cargo.toml .  # nothing`;
     <code>detail</code> as message content.
   </p>
 
+  <p>
+    To log a message itself, mask it first with
+    <a href="/crates/hl7-2-redact/"><code>hl7-2-redact</code></a>.
+  </p>
+
   <h2 id="not-defended">What is not defended against</h2>
   <p>Stated plainly, because a security review will ask and a vague answer is worse than a limitation.</p>
   <ul>
@@ -165,9 +170,9 @@ grep -rn "^log = \\|^tracing" --include=Cargo.toml .  # nothing`;
       stream you give it. If that stream should be TLS, you supply the TLS stream.
     </li>
     <li>
-      <strong>No de-identification.</strong> There is no scrub, redact, or anonymise function, and
-      none is planned. Redaction is a policy decision about a particular data set, not a library
-      default.
+      <strong>No de-identification.</strong> Nothing here makes a data set anonymous.
+      <a href="/crates/hl7-2-redact/"><code>hl7-2-redact</code></a> masks a message for a log, by
+      position, and what it keeps can still say something about a patient.
     </li>
     <li>
       <strong>No audit trail.</strong> Nothing records that a message was read. If your environment

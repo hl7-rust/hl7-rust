@@ -15,7 +15,7 @@ changing the workspace's own code — for that, see the sibling
 
 ## Install and quick start
 
-Eighteen crates; one binary, `hl7` (from `hl7-cli`), with `hl7 v2`,
+Nineteen crates; one binary, `hl7` (from `hl7-cli`), with `hl7 v2`,
 `hl7 fake`, and `hl7 convert` subcommands. Full install notes: [`INSTALL.md`](../INSTALL.md).
 
 ```sh
@@ -26,12 +26,13 @@ hl7 fake --count 10 --seed 1         # synthetic test messages, to practice on
 ```toml
 [dependencies]
 hl7 = "0.7"          # umbrella: hl7::v2 + hl7::v3 (both live in hl7-core 0.1.x)
-# hl7-2-mllp, hl7-2-soap, serde-hl7 are separate opt-in crates
+# hl7-2-mllp, hl7-2-soap, hl7-2-redact, serde-hl7 are separate opt-in crates
 ```
 
 Trouble? An unparseable message usually has no valid `MSH`; unknown segments
 and Z-segments are kept, not rejected. Run `hl7 v2 --check FILE` first, and
-never paste real patient data into issues (see `PHI.md`).
+never paste real patient data into issues (see `PHI.md`). To log a message, mask
+it first with `hl7-2-redact`.
 
 ## HL7 is a family, not one standard
 

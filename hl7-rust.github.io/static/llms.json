@@ -1,7 +1,7 @@
 {
   "name": "HL7® Rust",
   "trademark_notice": "HL7®, and FHIR® are the registered trademarks of Health Level Seven International and their use of these trademarks does not constitute an endorsement by HL7. This project is an independent work, not affiliated with or endorsed by Health Level Seven International.",
-  "summary": "Parse, navigate, validate, modify, and render Health Level Seven (HL7) messages in Rust. A Cargo workspace of eighteen small, mostly dependency-free crates: HL7 v2 (releases 2.1-2.9) with three parsing modes, a command-line tool (hl7) and a synthetic test-message generator, a foundation for HL7 v3, format conversion between ER7 (pipe-delimited), the official v2.xml, and JSON, transports (MLLP, SOAP), tooling to build a vendor dictionary from a site's own XSDs, and opt-in Serde support in three separate bridge crates.",
+  "summary": "Parse, navigate, validate, modify, and render Health Level Seven (HL7) messages in Rust. A Cargo workspace of nineteen small, mostly dependency-free crates: HL7 v2 (releases 2.1-2.9) with three parsing modes, a command-line tool (hl7) and a synthetic test-message generator, a foundation for HL7 v3, format conversion between ER7 (pipe-delimited), the official v2.xml, and JSON, transports (MLLP, SOAP), tooling to build a vendor dictionary from a site's own XSDs, and opt-in Serde support in three separate bridge crates.",
   "sections": [
     {
       "title": "Start here",
@@ -24,6 +24,7 @@
         { "title": "hl7-2-mllp", "url": "https://hl7-rust.github.io/crates/hl7-2-mllp/", "description": "HL7 v2 framed on a TCP stream (MLLP)" },
         { "title": "hl7-2-soap", "url": "https://hl7-rust.github.io/crates/hl7-2-soap/", "description": "HL7 v2 carried in a SOAP envelope over HTTP" },
         { "title": "hl7-3-soap", "url": "https://hl7-rust.github.io/crates/hl7-3-soap/", "description": "HL7 v3 carried in a SOAP envelope over HTTP - v3's own historically dominant transport" },
+        { "title": "hl7-2-redact", "url": "https://hl7-rust.github.io/crates/hl7-2-redact/", "description": "Mask an HL7 v2 message before it is logged" },
         { "title": "hl7-2-from-er7-into-json", "url": "https://hl7-rust.github.io/crates/hl7-2-from-er7-into-json/", "description": "ER7 -> typed JSON" },
         { "title": "hl7-2-from-json-into-er7", "url": "https://hl7-rust.github.io/crates/hl7-2-from-json-into-er7/", "description": "typed JSON -> ER7" },
         { "title": "hl7-2-from-er7-into-xml", "url": "https://hl7-rust.github.io/crates/hl7-2-from-er7-into-xml/", "description": "ER7 -> official v2.xml XML" },

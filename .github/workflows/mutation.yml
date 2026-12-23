@@ -41,7 +41,7 @@ jobs:
               hl7-2-derive hl7-3-derive serde-hl7-v3
               hl7-2-from-xml-into-er7 hl7-3-soap hl7-2-soap
               hl7-2-from-er7-into-xml hl7-2-xml-lite-helper serde-hl7-v2
-              hl7-2-mllp hl7-2-from-xsd-into-json-dictionary
+              hl7-2-mllp hl7-2-redact hl7-2-from-xsd-into-json-dictionary
               hl7-2-from-json-into-er7 hl7-2-from-er7-into-json hl7-fake hl7-cli
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -69,7 +69,7 @@ jobs:
           retention-days: 7
 
   aggregate:
-    name: check and archive all 16 crates
+    name: check and archive all 17 crates
     needs: mutants
     runs-on: ubuntu-latest
     steps:
@@ -78,14 +78,14 @@ jobs:
           pattern: mutants-*
           merge-multiple: true
           path: target/mutants
-      - name: Verify all 16 crate reports are present
+      - name: Verify all 17 crate reports are present
         run: |
           set -eu
           for crate in \
             hl7-2-derive hl7-3-derive serde-hl7-v3 \
             hl7-2-from-xml-into-er7 hl7-3-soap hl7-2-soap \
             hl7-2-from-er7-into-xml hl7-2-xml-lite-helper serde-hl7-v2 \
-            hl7-2-mllp hl7-2-from-xsd-into-json-dictionary \
+            hl7-2-mllp hl7-2-redact hl7-2-from-xsd-into-json-dictionary \
             hl7-2-from-json-into-er7 hl7-2-from-er7-into-json hl7-fake hl7-cli hl7-core
           do
             test -d "target/mutants/$crate/mutants.out"

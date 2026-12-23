@@ -32,7 +32,7 @@ pins down.
    ([`spec/test-coverage/index.md`](../test-coverage/index.md)).
 3. **A weekly check, not a pull-request gate.** A full run takes about half
    an hour, so `.github/workflows/mutation.yml` runs it weekly and on demand
-   across two shards (`hl7-core` and the other 15 crates) and aggregates all 17
+   across two shards (`hl7-core` and the other 16 crates) and aggregates all 17
    reports once, failing if more mutants survive than are accepted below
    (`ACCEPTED_MISSED`, now 10) or more than 20 time out
    (`ACCEPTED_TIMEOUTS`). The score is recorded here, with
@@ -112,6 +112,10 @@ detected, if crudely.
 crates added by the nineteenth release, which the crate lists had left out:
 `hl7-fake` (then `hl7-random`) 27 caught, 0 missed; `hl7-cli` 54 caught,
 0 missed. The first pass missed 8 and 3, closed with tests.
+
+**2026-12-23** (all features, `rustc 1.100.1`), the first run of
+`hl7-2-redact`, new to the workspace: 85 caught, 0 missed. The first pass missed one,
+closed with a test.
 
 ### First hosted run across two shards
 

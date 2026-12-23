@@ -17,6 +17,7 @@ chain or licensing risk needs the whole chain, not the most recent link.
 
 - [The short answer](#the-short-answer)
 - [Added from hl7-dictionary](#added-from-hl7-dictionary)
+- [The segment names in hl7-2-redact](#the-segment-names-in-hl7-2-redact)
 - [The chain, oldest first](#the-chain-oldest-first)
 - [Where the trail ends, and why that is stated rather than hidden](#where-the-trail-ends-and-why-that-is-stated-rather-than-hidden)
 - [What this data is, legally](#what-this-data-is-legally)
@@ -65,6 +66,17 @@ What this does not establish:
   differences are listed in [`tasks.md`](../../tasks.md), and none was changed
   on that dictionary's word alone (MRG-6 and MRG-7 were later verified against
   HL7® v2.5 Chapter 3 and corrected on 2026-12-07).
+
+## The segment names in hl7-2-redact
+
+`hl7-2-redact/src/segments.rs` lists 197 segment names, and nothing else about
+them. They were read on 2026-12-23 from the per-release segment index that HL7®
+Europe publishes at <https://www.hl7.eu/>, for the 14 releases from 2.1 to 2.9,
+and compared with the segment names in
+[`hl7apy`](https://github.com/crs4/hl7apy), which covers releases to 2.8.2. The
+two agree on 190. The other 7 are new in release 2.9. `ZL7`, which the index
+lists as an example of a site's own segment, was left out. Every segment in
+`hl7-core/schemas/` is in the list.
 
 ## The chain, oldest first
 

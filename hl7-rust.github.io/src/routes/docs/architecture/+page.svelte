@@ -38,6 +38,7 @@ hl7-2-xml-lite-helper                  shared minimal XML reader, used by v3,
                                        conversion, and the dictionary builder
 hl7-2-from-json-into-er7, -from-xml-into-er7    reverse conversions
 hl7-2-from-xsd-into-json-dictionary    v2.xml XSDs to a dictionary
+hl7-2-redact                           masks a message before it is logged
 
 hl7                                    the crate to add: all of the above
                                        libraries, by feature
@@ -56,7 +57,7 @@ pub use hl7_core::v3;`;
 </script>
 
 <DocPage
-  lede="Eighteen crates in one Cargo workspace, plus er7 outside it. This page is the reasoning: what each seam is for, and why you can stop at any of them."
+  lede="Nineteen crates in one Cargo workspace, plus er7 outside it. This page is the reasoning: what each seam is for, and why you can stop at any of them."
   {contents}
 >
   <h2 id="map">The map</h2>
@@ -70,7 +71,7 @@ pub use hl7_core::v3;`;
   <h2 id="layers">One crate per layer</h2>
   <p>
     Read the map top to bottom and each line is a layer that can be taken on its own. That is the
-    organising principle, and it is worth spelling out because it is what makes eighteen crates
+    organising principle, and it is worth spelling out because it is what makes nineteen crates
     less alarming than it sounds.
   </p>
   <dl>
@@ -111,7 +112,7 @@ pub use hl7_core::v3;`;
     </dd>
     <dt>The tooling — everything else</dt>
     <dd>
-      The derive macros, the dictionary builder, and the shared XML reader. Each is in a crate of
+      The derive macros, the dictionary builder, the shared XML reader, and the redactor. Each is in a crate of
       its own for a specific reason, given below.
     </dd>
   </dl>
@@ -141,8 +142,8 @@ pub use hl7_core::v3;`;
   <p>
     <code>hl7-core</code> has one dependency for each half it builds: <code>er7</code> for v2, the XML reader
     for v3.
-    <code>hl7-2-soap</code> has one. <code>hl7-2-xml-lite-helper</code> has none, and intends to
-    keep it that way. <code>hl7-2-mllp</code> with <code>--no-default-features</code> has none.
+    <code>hl7-2-soap</code> has one. <code>hl7-2-xml-lite-helper</code> and
+    <code>hl7-2-redact</code> have none, and intend to keep it that way. <code>hl7-2-mllp</code> with <code>--no-default-features</code> has none.
     Each Serde crate has exactly two, <code>serde</code> and the crate it wraps — every impl is
     hand-written against Serde's low-level traits, so there is no derive and no proc-macro crate
     behind it.
@@ -215,7 +216,7 @@ pub use hl7_core::v3;`;
     adding one would touch every member's manifest at once. The one deliberate exception is
     <code>[workspace.package] rust-version</code>, inherited by every member as
     <code>rust-version.workspace = true</code>, because that single value has to move in lockstep
-    across all eighteen crates — see
+    across all nineteen crates — see
     <a href="/docs/versions/#msrv">Versions and compatibility</a>.
   </p>
   <p>

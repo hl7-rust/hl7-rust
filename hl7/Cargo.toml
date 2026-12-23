@@ -16,6 +16,8 @@ hl7-core = { version = "0.1.0", path = "../hl7-core", default-features = false, 
 hl7-fake = { version = "0.1.0", path = "../hl7-fake", optional = true }
 # Its default `ack` feature pulls in `hl7-2`, as a user of MLLP expects.
 hl7-2-mllp = { version = "0.7.0", path = "../hl7-2-mllp", optional = true }
+# Masks a message before it is logged. No dependencies.
+hl7-2-redact = { version = "0.2.0", path = "../hl7-2-redact", optional = true }
 hl7-2-soap = { version = "0.3.2", path = "../hl7-2-soap", optional = true }
 hl7-3-soap = { version = "0.4.2", path = "../hl7-3-soap", optional = true }
 hl7-2-from-er7-into-json = { version = "0.10.0", path = "../hl7-2-from-er7-into-json", optional = true }
@@ -35,6 +37,7 @@ fake = ["dep:hl7-fake"]
 mllp = ["dep:hl7-2-mllp"]
 mllp-clock = ["mllp", "hl7-2-mllp/clock"]
 mllp-noncompliance = ["mllp", "hl7-2-mllp/noncompliance"]
+redact = ["dep:hl7-2-redact"]
 soap-v2 = ["dep:hl7-2-soap"]
 soap-v3 = ["dep:hl7-3-soap"]
 convert = [
@@ -52,6 +55,7 @@ full = [
     "fake",
     "mllp-clock",
     "mllp-noncompliance",
+    "redact",
     "soap-v2",
     "soap-v3",
     "convert",

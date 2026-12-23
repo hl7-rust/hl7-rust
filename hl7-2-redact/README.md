@@ -1,181 +1,119 @@
 # hl7-2-redact
 
-Redaction for HL7 v2 messages in ER7 (pipe-hat) encoding, in either
-direction: **reject by default** and name what survives, or **accept by
-default** and name what does not.
+[![crates.io](https://img.shields.io/crates/v/hl7-2-redact.svg)](https://crates.io/crates/hl7-2-redact)
+[![docs.rs](https://img.shields.io/docsrs/hl7-2-redact)](https://docs.rs/hl7-2-redact)
+[![CI](https://github.com/hl7-rust/hl7-rust/actions/workflows/ci.yml/badge.svg)](https://github.com/hl7-rust/hl7-rust/actions/workflows/ci.yml)
+[![license](https://img.shields.io/crates/l/hl7-2-redact.svg)](https://github.com/hl7-rust/hl7-rust/blob/main/LICENSE.md)
 
-An HL7 v2 message is almost entirely patient detail. A process that logs one
-— to find a failure, to trace a flow, to answer "what happened to the message
-the ward is asking about?" — is putting clinical data into a store that is
-queried far more widely, and retained far longer, than the message store it
-came from. This crate is what goes between.
+> HL7®, and FHIR® are the registered trademarks of Health Level Seven International and their use of these trademarks does not constitute an endorsement by HL7.
+>
+> This project uses the HL7® name in its package names, its organization
+> name, and its domain, which is beyond fair use; we are requesting
+> permission from HL7® for that.
+
+Mask an HL7® v2 message before you log it. The shape and the routing fields
+stay; everything else becomes `***`.
+
+```sh
+cargo add hl7-2-redact
+```
 
 ```rust
 use hl7_2_redact::redact;
 
-let message = "MSH|^~\\&|252|252|100|100|20260729095037|SEC|ADT^A28^ADT_A05|MSG1|P|2.5\r\
-               PID|1||B0000010612^^^328^PI||SURNAME^FORENAME||20010909|M";
+let message = "MSH|^~\\&|LAB|ACME|EHR|CLINIC|20260814080000||ORU^R01|MSG42|P|2.5\r\
+               PID|1||241900^^^ACME||SMITH^JOHN||19700101|M";
 
-let redacted = redact(message);
-
-// Routing metadata is accepted, so the message is still findable.
-assert!(redacted.contains("|252|252|100|100|20260729095037|"));
-assert!(redacted.contains("ADT^A28^ADT_A05"));
-// The patient is not.
-assert!(!redacted.contains("SURNAME"));
-assert!(!redacted.contains("B0000010612"));
-// MSH-8, the security field, is not accepted.
-assert!(!redacted.contains("SEC"));
+assert_eq!(
+    redact(message),
+    "MSH|^~\\&|LAB|ACME|EHR|CLINIC|20260814080000||ORU^R01|***|P|2.5\r\
+     PID|***||***||***||***|***"
+);
 ```
 
-## Two dispositions
+It has no dependencies, no input makes it panic, and the whole crate is short
+enough to review.
 
-Every field is either **accepted** — it survives into the output — or
-**rejected** — it is replaced by a mask. A `Policy` decides which, starting
-from a default disposition and applying whatever exceptions you name.
+**It does not de-identify.** It edits by position, and keeps an accepted field
+whatever is in it. To replace patient identifiers and still have a usable
+message, see [`er7-redact`](https://crates.io/crates/er7-redact).
 
-| | Starts from | You name | Use when |
-| --- | --- | --- | --- |
-| `Policy::reject_all()` | reject everything | what to **accept** | the payload is clinical and you are publishing a little of it |
-| `Policy::accept_all()` | accept everything | what to **reject** | the payload is already known-safe and you are removing a few known fields |
-
-**Reject by default is the safer of the two, and it is the default.** The
-difference is what happens when a sender adds a field nobody anticipated:
-rejecting by default masks it, accepting by default publishes it. Reach for
-`accept_all()` when you genuinely know the whole shape of what you are
-handling — a synthetic corpus, a message that has already been through a
-redactor, a feed with no patient content — and not merely because it is fewer
-lines to write.
-
-`Policy::routing_metadata()` is the built-in reject-by-default answer: ten
-`MSH` fields — the routing and metadata a support engineer needs to find one
-message among millions — and nothing else, from any segment. `MSH-8`, the
-security field, is deliberately not among them.
+## Choose what is kept
 
 ```rust
 use hl7_2_redact::Policy;
 
-// Reject by default, naming what survives.
-let strict = Policy::reject_all()
-    .accept("MSH", [2, 9, 10])
-    .accept("EVN", [1]);
+// Start from the default, and keep the event type and the control ID too.
+let policy = Policy::routing_metadata()
+    .accept("EVN", [1])
+    .accept("MSH", [10]);
 
-// Accept by default, naming what does not.
-let loose = Policy::accept_all()
-    .reject_segment("PID")
-    .reject_segment("NK1")
-    .reject("PV1", [7]);
+// Start from nothing.
+let strict = Policy::reject_all().accept("MSH", [9]);
+
+// Keep everything except what you name. Only for messages known to be safe.
+let open = Policy::accept_all().reject("PID", [3, 5, 7, 11]);
 ```
 
-### Order of decision
+Prefer the first two. When a sender adds a field nobody expected, they mask it,
+and the third publishes it.
 
-For each field, in this order:
+The control ID, `MSH-10`, is masked by default because some senders build it
+from a patient's number.
 
-1. a **reject** exception naming it wins,
-2. otherwise an **accept** exception naming it wins,
-3. otherwise the policy's disposition applies.
+## Free text with line breaks
 
-Reject beating accept is deliberate. A field named in both lists is a policy
-somebody got wrong, and masking it is the direction that fails safely.
-
-## Shape survives, content does not
-
-Field *positions* are preserved: an empty field stays empty and a populated
-one becomes the mask. Segment identifiers are structural and are always
-emitted.
+A line break inside a note leaves its next words where a segment's name should
+be. So a name is kept only if HL7 defines it, or the policy names it:
 
 ```rust
-# use hl7_2_redact::redact;
-// PID-2 is empty and PID-3 is not; both stay where they are.
-assert_eq!(redact("MSH|^~\\&|A\rPID|1||X"), "MSH|^~\\&|A\rPID|***||***");
+use hl7_2_redact::{Policy, redact};
+
+let message = "MSH|^~\\&|LAB\rNTE|1||Seen today\nSMITH, John\rZPD|local";
+assert_eq!(redact(message), "MSH|^~\\&|LAB\rNTE|***||***\r***\r***|***");
+
+let policy = Policy::routing_metadata().keep_segment_name("ZPD");
+assert_eq!(policy.redact(message), "MSH|^~\\&|LAB\rNTE|***||***\r***\rZPD|***");
 ```
 
-That keeps visible which segments arrived, how many fields each carried, and
-where the gaps are — which is most of what a structural problem looks like,
-without any of the content.
+## Messages that cannot be read
 
-## Field numbering
-
-Field numbers are HL7's own, 1-based. The crate applies the `MSH`/`BHS`/`FHS`
-offset for you — in `MSH|^~\&|…`, `MSH-1` *is* the separator, so splitting on
-it shifts every field number by one. `accept("MSH", [9])` accepts the message
-type, which is what `MSH-9` means to a person reading the standard. Getting
-that wrong shifts an entire policy by one, which publishes the field next to
-the one you meant to publish — so it applies to `reject` exceptions equally.
-
-## What this is not
-
-**Not a de-identification tool.** It is a positional editor. It cannot find
-an identifier written into a free-text segment that a policy accepts, and it
-has no opinion about whether what survives is anonymous enough for a given
-purpose — that is a judgement about a whole data set, made by a person.
-
-**Not a parser.** It never allocates proportional to a declared length, and
-never panics on arbitrary bytes. Anything it cannot recognise as ER7 is
-handled whole rather than inspected, because the content of an unrecognised
-payload is by definition unknown. Those properties matter because the caller
-is usually an ingress process logging whatever arrived on a socket —
-including the five-byte frame with a multi-byte character where the field
-separator should be, which is what a fuzzer finds in seconds.
-
-## An invalid payload: mask it, pass it, or refuse it
-
-`Unrecognised` decides what happens to a payload that is not readable as ER7
-at all:
-
-| | What comes out | Use when |
-| --- | --- | --- |
-| `Unrecognised::Reject` | the mask, in place of the whole payload | the default: safe, and always produces a log line |
-| `Unrecognised::Accept` | the payload, unchanged | you already know it is not clinical |
-| `Unrecognised::Refuse` | nothing — `try_redact` returns `Refused` | a placeholder is not good enough and the caller must decide |
-
-Refusal is the one that needs the fallible API. `***` in a log line cannot
-distinguish "this was masked" from "this could not be read", and for a caller
-that must fail the operation, raise an alert, or route the payload somewhere
-it can be inspected safely, that distinction is the whole point.
+Text that is not HL7 v2, or whose header is damaged, is masked whole. To find
+out about it instead:
 
 ```rust
 use hl7_2_redact::{Policy, Refusal, Unrecognised};
 
 let policy = Policy::routing_metadata().on_unrecognised(Unrecognised::Refuse);
-
-// A real message is redacted as usual.
-let redacted = policy.try_redact("MSH|^~\&|APID|1||SECRET")?;
-assert_eq!(redacted, "MSH|^~\&|APID|***||***");
-
-// A payload that is invalid is refused.
-let error = policy.try_redact(r#"{"nhsNumber": "4444444444"}"#).unwrap_err();
-assert_eq!(error.reason(), Refusal::NotAMessageHeader);
-# Ok::<(), hl7_2_redact::Refused>(())
+let refused = policy.try_redact("MSH |^~\\&|LAB").unwrap_err();
+assert_eq!(refused.reason(), Refusal::UnusableDelimiters);
 ```
 
-`Refusal` separates `NotAMessageHeader` from `HeaderTooShort`, because a
-wrong format and a truncated frame usually have different causes — the
-difference between suspecting a sender and suspecting a socket.
+The error holds a reason and a length, and none of the text.
 
-**The error carries no payload content, deliberately.** An error type that
-quoted the offending input would defeat the crate: the refusal exists
-precisely because the content is unknown, and the error is the thing most
-likely to be logged. What it carries instead is the reason and the payload's
-length in bytes — enough to tell a five-byte truncation from a five-megabyte
-wrong format, and nothing that could be a patient.
+Remove MLLP framing before redacting, and redact messages one at a time.
 
-Two smaller guarantees: an empty payload is returned unchanged under every
-setting, refusal included; and on refusal `try_redact_into` leaves your buffer
-exactly as it found it, so a caller reusing one buffer cannot end up logging a
-half-written message.
+## Moving from 0.1
 
-## Hot paths
+Version 0.1 could let patient details through. Please upgrade.
 
-`Policy::redact_into` appends to a buffer you own, so a steady stream of
-messages does not mean a steady stream of allocations.
+- A line's first item was kept whatever it was. Now it has to be a segment name
+  that HL7 defines or the policy names. Name your Z-segments with
+  `keep_segment_name`.
+- A header with a wrong separator was accepted. Now the message is masked whole.
+- A later line starting `MSH` kept its routing fields. Now it does so only in a
+  batch.
+- `MSH-10` was kept by default. Add it back with `.accept("MSH", [10])`.
+- `Policy::accept_all()` with something rejected returned unreadable text
+  unchanged. Now it masks it.
+- `Refusal` has a new reason and is `#[non_exhaustive]`.
 
-## Dependencies
+## Specification
 
-None, deliberately. This runs on a logging hot path in processes that handle
-clinical data; every crate it pulled in would be a crate that has to be
-audited for the same reason this one exists.
+`spec/index.md` is the source of truth, and lists the known limits. If it and
+the README disagree, the spec wins.
 
 ## License
 
-MIT or Apache-2.0, at your option.
+Licensed under any of MIT, Apache-2.0, BSD-3-Clause, GPL-2.0-only, GPL-3.0-only, OGL-UK-3.0, or
+CC-BY-SA-4.0, at your option.

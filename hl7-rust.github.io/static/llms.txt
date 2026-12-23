@@ -3,7 +3,7 @@
 > HL7®, and FHIR® are the registered trademarks of Health Level Seven International and their use of these trademarks does not constitute an endorsement by HL7.
 
 Parse, navigate, validate, modify, and render Health Level Seven (HL7)
-messages in Rust. A Cargo workspace of eighteen small, mostly
+messages in Rust. A Cargo workspace of nineteen small, mostly
 dependency-free crates: HL7 v2 (releases 2.1-2.9) with three parsing
 modes and a command-line tool, a foundation for HL7 v3, format
 conversion between ER7 (pipe-delimited), the official v2.xml, and JSON,
@@ -30,6 +30,7 @@ endorsed by Health Level Seven International.
 - [hl7-2-mllp](https://hl7-rust.github.io/crates/hl7-2-mllp/): HL7 v2 framed on a TCP stream (MLLP)
 - [hl7-2-soap](https://hl7-rust.github.io/crates/hl7-2-soap/): HL7 v2 carried in a SOAP envelope over HTTP
 - [hl7-3-soap](https://hl7-rust.github.io/crates/hl7-3-soap/): HL7 v3 carried in a SOAP envelope over HTTP — v3's own historically dominant transport
+- [hl7-2-redact](https://hl7-rust.github.io/crates/hl7-2-redact/): mask an HL7 v2 message before it is logged
 - [hl7-2-from-er7-into-json](https://hl7-rust.github.io/crates/hl7-2-from-er7-into-json/): ER7 -> typed JSON
 - [hl7-2-from-json-into-er7](https://hl7-rust.github.io/crates/hl7-2-from-json-into-er7/): typed JSON -> ER7
 - [hl7-2-from-er7-into-xml](https://hl7-rust.github.io/crates/hl7-2-from-er7-into-xml/): ER7 -> official v2.xml XML

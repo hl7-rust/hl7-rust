@@ -18,6 +18,39 @@ The full release runbook — the inter-crate version-requirement check, the
 tag-and-sign step, and who may decide a release is warranted — is
 [`spec/release-process/index.md`](spec/release-process/index.md).
 
+## Unreleased
+
+`hl7-2-redact` 0.2.0, new to this workspace. `hl7` 0.7.0 gains a feature.
+
+### Added
+
+- `hl7-2-redact` joins from its own repository, with its history. It masks an
+  HL7® v2 message before it is logged. `hl7` includes it by the feature
+  `redact`.
+- `Policy::keep_segment_name`, `is_standard_segment_name`, and
+  `Refusal::UnusableDelimiters`.
+
+### Changed
+
+- **Breaking:** `hl7-2-redact` masks `MSH-10` by default, because some senders
+  build it from a patient's number. Add `.accept("MSH", [10])` to keep it.
+- **Breaking:** Z-segment names are masked unless the policy names them.
+- **Breaking:** `Refusal` is `#[non_exhaustive]`, and
+  `ROUTING_METADATA_MSH_FIELDS` has nine fields.
+- `hl7-2-redact` takes this workspace's seven licences.
+
+### Security
+
+- `hl7-2-redact` 0.1.0 could leave patient details in its result. Upgrade.
+  - The first item on every line was kept, so a line break in a note let its
+    next words through. Now it must be a segment name.
+  - A stray character after `MSH` was taken as the separator, which could let
+    whole segments through. Now the message is masked whole.
+  - A line starting `MSH` inside a note kept its routing fields. Now only a
+    batch may have a second header.
+  - `Policy::accept_all()` with something rejected returned unreadable text
+    unchanged. Now it is masked.
+
 ## 2026-12-22 — `hl7-core`, `hl7` by feature, and `hl7 fake`
 
 ### Added
@@ -803,51 +836,9 @@ second.
 
 `hl7` 0.2.1 · `hl7` 0.2.2
 
-## 2026-08-29, fifth release
-
-Every crate takes a **minor** bump, not a patch — the MSRV change below is,
-by this document's own rule two paragraphs up, always a breaking change.
-
-### Changed
-
-- **MSRV raised from N-3 to N-2**: current stable is 1.98.0, so the floor
-  moves from 1.95 to 1.96 —
-  [`spec/rust-msrv-n-minus-2/index.md`](spec/rust-msrv-n-minus-2/index.md).
-  The mechanism changed with the number: `rust-version` now lives once, in
-  the root `Cargo.toml`'s `[workspace.package]`, and every member inherits
-  it as `rust-version.workspace = true` instead of declaring its own
-  literal value. Verified rather than assumed: `cargo metadata` confirms
-  all fourteen crates resolve to `1.96`, `cargo package` confirms the
-  published manifest carries a literal `rust-version = "1.96"` (not the
-  workspace reference, which would be meaningless outside this repository),
-  and `cargo +1.96 check --workspace --all-targets` is clean with no code
-  changes needed.
-
-### Fixed
-
-- **A `BrokenPipe` race in `hl7-2`'s own test suite**, which ships inside
-  the published package. The integration test helper wrote a message to
-  the CLI's stdin and unwrapped the result; the specific test that hit it
-  passes deliberately bad usage, which makes the CLI exit before reading
-  stdin at all, so the write raced the child closing its end of the pipe.
-  Whether it failed was decided by process scheduling, not by anything the
-  test controlled — which is why it passed locally every time and only
-  once, in CI. The fix stops treating that write's failure as fatal: a
-  `BrokenPipe` there means the child didn't want the input, which is the
-  exact scenario under test, not an infrastructure failure.
-
-### Released
-
-`hl7` 0.2.0 · `hl7-2` 0.3.0 · `hl7-3` 0.2.0 · `hl7-2-derive` 0.2.0 ·
-`hl7-3-derive` 0.2.0 · `hl7-2-mllp` 0.2.0 · `hl7-2-soap` 0.2.0 ·
-`hl7-3-soap` 0.2.0 · `hl7-2-xml-lite-helper` 0.2.0 ·
-`hl7-2-from-er7-into-xml` 0.7.0 · `hl7-2-from-xml-into-er7` 0.7.0 ·
-`hl7-2-from-er7-into-json` 0.5.0 · `hl7-2-from-json-into-er7` 0.5.0 ·
-`hl7-2-from-xsd-into-json-dictionary` 0.2.0
-
 ## August 2026 and earlier
 
-The fourth release back to the workspace's founding are in
+The fifth release back to the workspace's founding are in
 [`CHANGELOG-2026-08.md`](CHANGELOG-2026-08.md).
 
 ---

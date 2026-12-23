@@ -64,7 +64,7 @@
     {
       href: '/crates/',
       label: 'Crate reference',
-      blurb: 'Eighteen workspace members, each with its features, dependencies, and API tour.'
+      blurb: 'Nineteen workspace members, each with its features, dependencies, and API tour.'
     }
   ];
 
@@ -118,6 +118,7 @@ hl7-core                                  the HL7 v2 dictionary: releases
   |
   +-- hl7-2-mllp                       transport: HL7 v2 over TCP (MLLP)
   +-- hl7-2-soap                       transport: HL7 v2 over HTTP (SOAP)
+  +-- hl7-2-redact                     masks a message before it is logged
   +-- hl7-2-from-er7-into-json         format conversions
   +-- hl7-2-from-er7-into-xml
   +-- hl7-2-from-json-into-er7

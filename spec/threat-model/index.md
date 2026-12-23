@@ -148,6 +148,13 @@ the safe fields a caller can retain. Message buffers are not zeroed on drop and
 may remain in swap, a core dump, allocator memory, terminal scrollback, or a
 caller-created log.
 
+`hl7-2-redact` masks a whole message before a caller logs it. The threat it is
+built around is text that is not what its position says: a line break in a note,
+which puts free text where a segment name belongs, and a damaged header, which
+makes every field boundary wrong. It keeps a name only if HL7® defines it or the
+caller's policy names it, and masks the message whole if the header cannot be
+read. Its [§8](../../hl7-2-redact/spec/index.md) lists what can still get through.
+
 MLLP supplies framing only. SOAP helpers supply envelope handling only. Neither
 provides encryption, peer authentication, or authorization. Use a caller-owned
 TLS or otherwise protected stream and apply deployment policy outside these
@@ -182,7 +189,8 @@ Before accepting untrusted traffic, a system embedding these crates should:
 4. compare acknowledgement control IDs and persist before promising acceptance;
 5. treat sender-declared authorities as claims until bound to an authenticated
    peer;
-6. log paths and error categories, not whole errors or diagnostic details;
+6. log paths and error categories, not whole errors or diagnostic details, and
+   mask a message with `hl7-2-redact` before logging it;
 7. constrain CLI and schema-generator filesystem permissions;
 8. pin and audit dependencies, and verify signed source tags when provenance
    matters.

@@ -54,6 +54,10 @@ outcomes, and match on `hl7_core::v2::Error` to log only paths and categories ra
 than raw values. [`spec/phi/index.md` § Where a value can escape](spec/phi/index.md#where-a-value-can-escape)
 has the exact variant-by-variant table and the code to copy.
 
+To log a message itself, mask it first with
+[`hl7-2-redact`](hl7-2-redact/README.md). It keeps the shape and the routing
+fields, and replaces the rest. It does not make a message anonymous.
+
 ## What is deliberately not defended against
 
 Stated so you find it here rather than in an audit: no memory zeroing, no

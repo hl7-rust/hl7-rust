@@ -22,6 +22,7 @@
 //! | `derive` | `#[derive(FromHl7, ToHl7)]` |
 //! | `fake` | `hl7::fake`: synthetic test messages |
 //! | `mllp`, `mllp-clock`, `mllp-noncompliance` | `hl7::mllp` and its options |
+//! | `redact` | `hl7::redact`: mask a message before logging it |
 //! | `soap-v2`, `soap-v3` | `hl7::soap_v2`, `hl7::soap_v3` |
 //! | `convert` | `hl7::convert`: ER7 to and from JSON and XML |
 //! | `dictionary` | `hl7::dictionary`: XSD to JSON dictionary |
@@ -88,6 +89,8 @@ pub use hl7_core::v3;
 
 #[cfg(feature = "mllp")]
 pub use hl7_2_mllp as mllp;
+#[cfg(feature = "redact")]
+pub use hl7_2_redact as redact;
 #[cfg(feature = "soap-v2")]
 pub use hl7_2_soap as soap_v2;
 #[cfg(feature = "soap-v3")]

@@ -30,7 +30,7 @@
 # `Cargo.lock`, not download it from that release.
 #
 # Disk, not time, is the constraint these build jobs manage. A workspace
-# `target/` is one shared directory across all eighteen members, so
+# `target/` is one shared directory across all nineteen members, so
 # `cargo test`, `cargo clippy --all-targets --all-features`, and `cargo doc`
 # all write into the same place. Rather than deleting preinstalled runner
 # software unconditionally, `free-disk-space.sh` checks free space first and

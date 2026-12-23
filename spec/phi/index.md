@@ -61,12 +61,13 @@ Verifiable by reading the manifests and grepping the sources:
 | No sockets opened | No library source opens a socket; the MLLP crate is generic over a byte stream you supply. `std::net` does appear once, in `hl7-2-mllp/src/lib.rs`, but only inside a rustdoc usage example (`//! use std::net::TcpListener;`) — not runtime library code, and worth knowing about before you go looking, since it is the one `std::net` hit a source grep turns up |
 | No subprocesses | `std::process` appears in no library source |
 | No global or ambient state | Nothing is cached across calls except the lazily parsed bundled dictionaries, which contain no message data |
-| No serialization framework | No `serde` in any of the fourteen parsing, transport, conversion, and helper crates; the JSON reader is hand-written and reads only dictionaries. The one exception is opt-in and separate: the three `serde-hl7` bridge crates (`serde-hl7`, `serde-hl7-v2`, `serde-hl7-v3`) depend on `serde` and nothing else beyond the crate each wraps, so a caller who never adds them never carries it |
+| No serialization framework | No `serde` in any of the fifteen parsing, transport, conversion, redaction, and helper crates; the JSON reader is hand-written and reads only dictionaries. The one exception is opt-in and separate: the three `serde-hl7` bridge crates (`serde-hl7`, `serde-hl7-v2`, `serde-hl7-v3`) depend on `serde` and nothing else beyond the crate each wraps, so a caller who never adds them never carries it |
 
 The whole runtime dependency surface of the workspace is `er7`, plus
 `jiff` in `hl7-2-mllp` — optional, off by default, and used only to stamp
 a generated acknowledgement with the wall clock — and `serde` in the three
-`serde-hl7` bridge crates, which nothing else here depends on. Two crates outside that surface touch no patient message by
+`serde-hl7` bridge crates, which nothing else here depends on. `hl7-2-redact`
+depends on nothing. Two crates outside that surface touch no patient message by
 design: `hl7-fake` adds `fake` (word lists for made-up names and
 addresses) and `rand` (the seeded ChaCha8 generator), which also links
 `getrandom`, although a seeded generator never calls it; and `hl7-cli`, the
@@ -148,6 +149,12 @@ match message.get("PID-5.1") {
 }
 ```
 
+**To log a message itself**, mask it first with
+[`hl7-2-redact`](../../hl7-2-redact/spec/index.md). By default it keeps the
+segment names HL7® defines, which fields were filled in, and the routing fields
+of `MSH`. It replaces everything else, and masks the whole message if its header
+is damaged. Its §8 lists what can still get through.
+
 The same applies to `Message::validate`: filter on `severity` and `kind`,
 log `path`, and treat `detail` as message content.
 
@@ -169,9 +176,11 @@ worse than a limitation:
 - **No encryption, at rest or in transit.** MLLP is plaintext framing on
   whatever stream you give it; if that stream should be TLS, you supply the
   TLS stream.
-- **No de-identification.** There is no scrub, redact, or anonymize
-  function, and none is planned. Redaction is a policy decision about a
-  particular data set, not a library default.
+- **No de-identification.** Nothing here makes a data set anonymous, and
+  nothing is planned that would claim to. `hl7-2-redact` masks a message for a
+  log by position. It keeps the fields its policy accepts, whatever is in them,
+  so its result can still hold something about a patient. Whether data is
+  anonymous is a judgement about that data, for a person to make.
 - **No audit trail.** Nothing records that a message was read. If your
   environment requires an access log, that is above this layer.
 

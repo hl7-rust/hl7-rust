@@ -160,7 +160,7 @@ spec/                workspace-wide specs, including the MSRV policy
       <strong>No shared <code>[workspace.dependencies]</code></strong> without discussion — it would
       touch every member's manifest at once. The one deliberate exception is
       <code>rust-version</code>, below, inherited via <code>[workspace.package]</code> because all
-      eighteen members must always agree on that one value.
+      nineteen members must always agree on that one value.
     </li>
     <li>
       <strong>MSRV is current stable minus two.</strong> Raising the floor is routine and expected,

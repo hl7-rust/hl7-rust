@@ -672,6 +672,8 @@ Per `spec/post-quantum-cryptography/`.
       by feature** (maintainer's direction, 2026-12-22).
 - [ ] **Twentieth release** (maintainer directed, 2026-12-22): publish to
       crates.io and the website.
+- [ ] **`hl7-2-redact` 0.2.0** joined from its own repository, with its leaks
+      fixed (2026-12-23). Publish it, then archive the old repository.
 - Next evidence needed for the audit follow-ups above includes instrumented
   CI runs, licensed v2.5 schemas from the maintainer, and an idle benchmark
   host. The [mutation record](spec/mutation-testing/index.md) distinguishes

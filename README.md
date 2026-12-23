@@ -32,6 +32,7 @@ hl7-2-xml-lite-helper                  shared minimal XML reader, used by v3,
                                        conversion, and the dictionary builder
 hl7-2-from-json-into-er7, -from-xml-into-er7    reverse conversions
 hl7-2-from-xsd-into-json-dictionary    v2.xml XSDs to a dictionary
+hl7-2-redact                           masks a message before it is logged
 
 hl7                                    the crate to add: all of the above
                                        libraries, by feature
@@ -55,6 +56,7 @@ workspace. Everything else above is a member here.
 | [`hl7-2-mllp`](hl7-2-mllp)                                                   | MLLP: HL7 v2 framed on a TCP stream.                                                                                   |
 | [`hl7-2-soap`](hl7-2-soap)                                                   | HL7 v2 carried in a SOAP envelope over HTTP.                                                                           |
 | [`hl7-3-soap`](hl7-3-soap)                                                   | HL7 v3 carried in a SOAP envelope over HTTP — v3's own dominant transport.                                             |
+| [`hl7-2-redact`](hl7-2-redact)                                               | Masks an HL7 v2 message before it is logged: keeps its shape and routing fields.                                       |
 | [`hl7-2-from-er7-into-json`](hl7-2-from-er7-into-json)                       | ER7 → typed JSON                                                                                                       |
 | [`hl7-2-from-json-into-er7`](hl7-2-from-json-into-er7)                       | typed JSON → ER7                                                                                                       |
 | [`hl7-2-from-er7-into-xml`](hl7-2-from-er7-into-xml)                         | ER7 → v2.xml XML                                                                                                       |

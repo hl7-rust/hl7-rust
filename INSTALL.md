@@ -75,6 +75,7 @@ Or take the layer you want directly, and skip what you do not:
 cargo add hl7-core                                  # HL7 v2 alone
 cargo add hl7-2-mllp                             # MLLP framing over TCP
 cargo add hl7-2-soap                             # SOAP envelopes over HTTP
+cargo add hl7-2-redact                           # mask a message before logging it
 cargo add hl7-2-from-er7-into-json               # one conversion direction
 cargo add hl7-core                                  # the HL7 v3 foundation
 cargo add serde-hl7                              # Serde for v2 and v3, opt-in

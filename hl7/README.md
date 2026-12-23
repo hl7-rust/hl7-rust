@@ -45,7 +45,7 @@ cargo add hl7 --features full     # everything
 ```
 
 `v2` and `v3` are on by default. The opt-in features are `derive`, `fake`,
-`mllp` (with `mllp-clock` and `mllp-noncompliance`), `soap-v2`, `soap-v3`,
+`mllp` (with `mllp-clock` and `mllp-noncompliance`), `redact`, `soap-v2`, `soap-v3`,
 `convert`, `dictionary`, `serde`, and `full`. The `hl7` command is the
 separate [`hl7-cli`](https://github.com/hl7-rust/hl7-rust/tree/main/hl7-cli)
 crate.
@@ -86,6 +86,8 @@ for the normative specification.
   [`serde-hl7-v3`](https://github.com/hl7-rust/hl7-rust/tree/main/serde-hl7-v3)
 - [`hl7-2-mllp`](https://github.com/hl7-rust/hl7-rust/tree/main/hl7-2-mllp) — MLLP: sending
   and receiving HL7 v2 messages over TCP
+- [`hl7-2-redact`](https://github.com/hl7-rust/hl7-rust/tree/main/hl7-2-redact) — masks a
+  message before it is logged
 - [`hl7-2-from-er7-into-json`](https://github.com/hl7-rust/hl7-rust/tree/main/hl7-2-from-er7-into-json),
   [`-into-xml`](https://github.com/hl7-rust/hl7-rust/tree/main/hl7-2-from-er7-into-xml),
   [`hl7-2-from-json-into-er7`](https://github.com/hl7-rust/hl7-rust/tree/main/hl7-2-from-json-into-er7),

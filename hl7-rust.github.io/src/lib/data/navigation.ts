@@ -48,7 +48,7 @@ export const SECTIONS: NavSection[] = [
       {
         href: '/docs/architecture/',
         label: 'Architecture',
-        blurb: 'How eighteen crates fit together, and why the seams fall where they do.'
+        blurb: 'How nineteen crates fit together, and why the seams fall where they do.'
       },
       {
         href: '/docs/cli/',
@@ -190,7 +190,7 @@ export const SECTIONS: NavSection[] = [
   {
     title: 'Crates',
     href: '/crates/',
-    blurb: 'A reference page for each of the eighteen workspace members.',
+    blurb: 'A reference page for each of the nineteen workspace members.',
     links: CRATES.map((crate) => ({
       href: `/crates/${crate.slug}/`,
       label: crate.name,

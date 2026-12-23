@@ -1,27 +1,29 @@
 [package]
 name = "hl7-2-redact"
-version = "0.1.0"
+version = "0.2.0"
+authors = ["Joel Parker Henderson <joel@joelparkerhenderson.com>"]
 edition = "2024"
-rust-version = "1.85"
-license = "MIT OR Apache-2.0"
-description = "Redaction for HL7 v2 messages in ER7 encoding, reject-by-default or accept-by-default, with invalid payloads masked, passed or refused."
-repository = "https://github.com/joelparkerhenderson/hl7-2-redact"
-documentation = "https://docs.rs/hl7-2-redact"
+rust-version.workspace = true
+description = "Mask an HL7® v2 message before logging it: keep its shape and routing fields, replace everything else. Rejects by default, treats a broken line as text, and has no dependencies. HL7®, and FHIR® are the registered trademarks of Health Level Seven International and their use of these trademarks does not constitute an endorsement by HL7. This project is an independent work."
+license = "MIT OR Apache-2.0 OR BSD-3-Clause OR GPL-2.0-only OR GPL-3.0-only OR OGL-UK-3.0 OR CC-BY-SA-4.0"
+repository = "https://github.com/hl7-rust/hl7-rust"
 readme = "README.md"
-keywords = ["hl7", "er7", "redaction", "phi", "logging"]
+keywords = ["hl7", "healthcare", "redaction", "phi", "logging"]
 categories = ["text-processing", "encoding"]
-include = ["src/**/*", "README.md", "LICENSE-MIT", "LICENSE-APACHE"]
+include = ["src/**/*", "spec/**/*", "tests/**/*", "/LICENSE.md", "/README.md"]
 
-# No dependencies, deliberately. This runs on a logging hot path in
-# processes that handle clinical data; every crate it pulled in would be a
-# crate that has to be audited for the same reason this one exists.
+# None, deliberately: this runs wherever a message is logged, and a reviewer
+# has to be able to read all of it. See spec/index.md §7.
 [dependencies]
 
-[lints.rust]
-missing_docs = "deny"
-unsafe_code = "forbid"
+[dev-dependencies]
+criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support"] }
+proptest = { version = "1.12.0", default-features = false, features = ["std"] }
 
-[lints.clippy]
-pedantic = { level = "warn", priority = -1 }
-unwrap_used = "warn"
-expect_used = "warn"
+[[bench]]
+name = "redact"
+harness = false
+
+# RCA-ENF-1: the workspace's checked-arithmetic lint set (root Cargo.toml).
+[lints]
+workspace = true

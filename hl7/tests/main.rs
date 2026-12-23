@@ -7,6 +7,8 @@ use hl7::convert::{er7_to_json, er7_to_xml, json_to_er7, xml_to_er7};
 use hl7::dictionary;
 #[cfg(feature = "mllp")]
 use hl7::mllp;
+#[cfg(feature = "redact")]
+use hl7::redact;
 #[cfg(feature = "serde")]
 use hl7::serde;
 #[cfg(feature = "soap-v2")]
