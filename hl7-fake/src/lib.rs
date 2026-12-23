@@ -683,7 +683,9 @@ fn patient(builder: Builder, rng: &mut ChaCha8Rng) -> Builder {
     );
     let city: String = CityName().fake_with_rng(rng);
     let state: String = StateAbbr().fake_with_rng(rng);
+    // `fake` drops the leading zeros of a low ZIP code.
     let zip: String = ZipCode().fake_with_rng(rng);
+    let zip = format!("{zip:0>5}");
     let birth = format!(
         "{:04}{:02}{:02}",
         rng.random_range(1930..=2020_u32),

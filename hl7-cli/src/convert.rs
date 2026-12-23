@@ -39,7 +39,7 @@ pub(crate) struct Er7ToJson {
     /// Convert against this JSON dictionary instead of the bundled HL7 v2.5
     /// tables; build one from a directory of XSDs with
     /// `hl7 convert xsd-to-dictionary`
-    #[arg(long, value_name = "FILE")]
+    #[arg(short = 'd', long, value_name = "FILE")]
     dictionary: Option<String>,
     /// Fail when the JSON cannot keep the segments in their original order
     #[arg(long)]
@@ -64,7 +64,7 @@ pub(crate) struct Er7ToXml {
     /// Convert against this JSON dictionary instead of the bundled HL7 v2.5
     /// tables; build one from a directory of XSDs with
     /// `hl7 convert xsd-to-dictionary`
-    #[arg(long, value_name = "FILE")]
+    #[arg(short = 'd', long, value_name = "FILE")]
     dictionary: Option<String>,
     /// Let the dictionary decide the document's shape: write required
     /// fields even when empty, keep the repetition separator in fields that
@@ -172,14 +172,14 @@ pub(crate) fn run(command: Command) -> Result<ExitCode, String> {
             let er7_text =
                 hl7_2_from_json_into_er7::convert_with_options(&text, arguments.render_options())
                     .map_err(|error| error.to_string())?;
-            write_output(arguments.output.as_deref(), &er7_text)
+            write_er7(arguments.output.as_deref(), er7_text)
         }
         Command::XmlToEr7(arguments) => {
             let text = read_input(arguments.input.as_deref())?;
             let er7_text =
                 hl7_2_from_xml_into_er7::convert_with_options(&text, arguments.render_options())
                     .map_err(|error| error.to_string())?;
-            write_output(arguments.output.as_deref(), &er7_text)
+            write_er7(arguments.output.as_deref(), er7_text)
         }
         Command::XsdToDictionary(arguments) => xsd_to_dictionary(arguments),
     }
@@ -294,6 +294,13 @@ fn read_input(path: Option<&str>) -> Result<String, String> {
         }
         Some(path) => std::fs::read_to_string(path).map_err(|e| format!("reading {path}: {e}")),
     }
+}
+
+/// Write a converted message: as it is to a file or a pipe, and one segment
+/// per line to a terminal (spec §1).
+fn write_er7(path: Option<&str>, er7: String) -> Result<ExitCode, String> {
+    let on_terminal = crate::terminal::is_destination(path);
+    write_output(path, &crate::terminal::document(er7, on_terminal))
 }
 
 /// Write `text` to the named file, or to standard output.

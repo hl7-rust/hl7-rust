@@ -35,7 +35,7 @@ hl7 convert er7-to-json | er7-to-xml | json-to-er7 | xml-to-er7 | xsd-to-diction
 ```
 
 Arguments are parsed by `clap`, with its default features off: no colour,
-no terminal detection (only `hl7 fake` has any, §3), and no environment variable is read. `hl7` with no
+no terminal detection for its own messages, and no environment variable is read. `hl7` with no
 subcommand prints its help and is a usage error. `-h, --help` and
 `-V, --version` work at every level and print to standard output.
 
@@ -45,6 +45,13 @@ second operand, `-` included, is a usage error, failing before any input is
 read or output file is opened. `-o, --output FILE` writes to FILE instead of
 standard output. Nothing else is read or written: no config file, no
 history, no temporary file (see [`spec/phi/index.md`](../../spec/phi/index.md)).
+
+**ER7 on a terminal.** HL7 ends a segment with `\r`, which on a terminal
+makes each segment overwrite the one before it. So when standard output is a
+terminal and there is no `-o`, `hl7 v2 --er7`, `hl7 fake`, and the two
+conversions to ER7 print each segment on its own line, whatever terminator
+was asked for, and a blank line after each message or document. A file or a
+pipe gets exactly what the rest of this document says.
 
 **Exit status.**
 
@@ -121,9 +128,7 @@ traffic (MSH-11 `T`), and with made-up names and identifiers.
 
 Output to a file or a pipe is what `hl7 v2 --er7` prints: each message's
 ER7, `\r` between segments, followed by `\n`, so `hl7 fake --count 100 | hl7 v2 --check`
-reads it straight back. When standard output is a terminal, where `\r`
-would make each segment overwrite the one before it, each segment is on its
-own line and a blank line follows each message. Messages are written as they are made, so a large
+reads it straight back; on a terminal, see §1. Messages are written as they are made, so a large
 count does not have to fit in memory. The same arguments give the same
 bytes from the same build.
 
@@ -143,7 +148,7 @@ already ends in a newline, so the join reads as a blank line; with
 output as a whole is not one JSON value when there is more than one message.
 
 - `--flat` forces flat rendering for every message.
-- `--dictionary FILE` reads the file as UTF-8 and passes the text and path
+- `-d, --dictionary FILE` reads the file as UTF-8 and passes the text and path
   to `hl7_core::v2::Dictionary::from_json`. It applies to every message, including
   with `--require-order`. A read or dictionary error names the path and
   fails (1) before writing output.
@@ -158,7 +163,7 @@ output as a whole is not one JSON value when there is more than one message.
 the documents are joined with a blank line.
 
 - `--flat` forces flat rendering for every message.
-- `--dictionary FILE` converts against that JSON dictionary instead of the
+- `-d, --dictionary FILE` converts against that JSON dictionary instead of the
   bundled v2.5 tables (that crate's §4a); a read or load failure aborts the
   run (1).
 - `--schema-shape` sets `Options::schema_shape`, so the dictionary also
@@ -200,6 +205,8 @@ written to the output file when conversion fails.
 
 | § | rule | test |
 |---|---|---|
+| 1 | a terminal gets one segment per line; a file or pipe gets ER7 | `terminal::tests` (in `src/terminal.rs`) |
+| 1 | every command in `--help`, `EXAMPLES.md`, and `README.md` is accepted | `tests::every_documented_command_is_accepted` (in `src/main.rs`) |
 | 1 | subcommands, help, version, and usage errors at the top level | `top_level::the_command_lists_its_subcommands_and_needs_one` |
 | 1, 2 | usage errors exit 2 with nothing on standard output; run-time failures exit 1 | `v2::the_cli_reports_bad_usage_without_a_stack_trace`, `v2::the_cli_rejects_missing_or_invalid_option_values`, `v2::the_cli_reports_an_unknown_option_and_hides_paths_unless_asked` |
 | 1 | a second input is refused before anything is read or written | `v2::the_cli_rejects_a_second_input_when_one_is_stdin`, `xml_to_er7::a_second_input_is_an_error_even_when_it_is_a_dash` |
@@ -209,7 +216,6 @@ written to the output file when conversion fails.
 | 3 | the same seed gives the same output; the default seed is fixed | `fake::the_cli_fakes_the_same_messages_for_the_same_seed` |
 | 3 | without `--type`, every type is taken in turn | `fake::the_cli_fakes_every_type_in_turn_unless_told_which` |
 | 3 | generated messages take the types in turn and read back | `fake::the_cli_fakes_test_messages_that_read_back` |
-| 3 | a terminal gets one segment per line; a file or pipe gets ER7 | `fake::tests::a_terminal_gets_one_segment_per_line` (in `src/fake.rs`) |
 | 3 | fake's usage errors and output file | `fake::the_cli_fake_rejects_bad_usage_and_writes_files` |
 | 3 | a failed write, inside the loop or at the final flush, exits 1 | `fake::the_cli_fake_reports_a_failed_write_while_generating_or_at_the_end` |
 | 4.1 | er7-to-json options, files, and errors | `er7_to_json::cli_contract_covers_success_and_argument_errors`, `er7_to_json::cli_reads_and_writes_named_files`, `er7_to_json::the_cli_takes_a_file_name_without_a_separator`, `er7_to_json::converts_against_a_supplied_dictionary_and_cli_flag` |

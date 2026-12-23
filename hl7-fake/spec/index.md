@@ -8,7 +8,7 @@ here is exercised by a test (§6). `README.md` summarizes it.
 `hl7-fake` is a library: it builds messages with `hl7-core`'s `Builder` and
 returns them as `hl7_core::v2::Message`, so everything `hl7-core` does — paths,
 validation, rendering — applies to them. It has no command line; `hl7
-generate`, in `hl7-cli` (that crate's §3), is the one built on it. It adds
+fake`, in `hl7-cli` (that crate's §3), is the one built on it. It adds
 two dependencies of its own: `fake`, for names and addresses, and `rand`,
 for the seeded generator. Neither reaches a crate that does not depend on
 `hl7-fake`.
@@ -59,7 +59,7 @@ No value comes from a record. Names and addresses are drawn at random from
 to a real person is a coincidence of common words, never a copy. Medical
 record numbers are random nine-digit numbers whose assigning authority is
 `SYNTHETIC` (PID-3.4, identifier type `MR`), so they cannot collide with a
-real facility's numbering. Telephone numbers are in 555-0100 to 555-0199,
+real facility's numbering. ZIP codes have five digits. Telephone numbers are in 555-0100 to 555-0199,
 the North American range reserved for fiction. Birth dates fall between
 1930 and 2020, and message and observation times in 2026. This is the
 workspace rule that every sample is synthetic
@@ -94,6 +94,7 @@ diagnostic under its release (`hl7-core` §8).
 | 1 | seed and release accessors; `messages` takes kinds in turn | `a_generator_reports_its_seed_and_release_and_iterates_kinds_in_turn` |
 | 2 | the same seed gives the same messages; a different seed does not | `the_same_seed_gives_the_same_messages` |
 | 3, 4 | test traffic, synthetic identifiers, fictional telephone numbers and dates | `messages_are_marked_as_test_traffic_and_made_up` |
+| 4 | ZIP codes have five digits | `zip_codes_have_five_digits` |
 | 5 | each kind's segments, structure, and observations | `each_kind_has_its_structure_and_segments`, `tests::decimals_read_tenths` |
 | 3 | numbering stops at `u64::MAX` | `tests::numbering_stops_at_the_largest_number` |
 | 5 | every kind validates under every release | `every_kind_validates_under_every_release` |

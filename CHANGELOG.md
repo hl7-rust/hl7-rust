@@ -20,7 +20,7 @@ tag-and-sign step, and who may decide a release is warranted — is
 
 ## Unreleased
 
-`hl7-cli` 0.3.0.
+`hl7-cli` 0.3.0 and `hl7-fake` 0.1.1.
 
 ### Changed
 
@@ -29,9 +29,14 @@ tag-and-sign step, and who may decide a release is warranted — is
 
 ### Fixed
 
-- `hl7 fake` in a terminal showed only each message's last segment, because
-  the carriage returns made the segments overwrite each other. A terminal now
-  gets one segment per line; files and pipes get ER7 as before.
+- `hl7 fake`, `hl7 v2 --er7`, and the conversions to ER7 showed only each
+  message's last segment in a terminal, because the carriage returns made the
+  segments overwrite each other. A terminal now gets one segment per line;
+  files and pipes get ER7 as before.
+- `hl7 convert er7-to-json` and `er7-to-xml` accept `-d`, which `--help`
+  already showed.
+- `hl7-fake` writes ZIP codes with all five digits.
+- `bin/ci-local`, and so the pre-push hook, fails when a step fails.
 
 ## 2026-12-23, twenty-first release
 

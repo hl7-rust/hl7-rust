@@ -38,6 +38,7 @@
 
 mod convert;
 mod fake;
+mod terminal;
 mod v2;
 
 use clap::{CommandFactory, FromArgMatches};
@@ -56,7 +57,7 @@ endorsement by HL7.";
 /// `hl7 --help`'s examples: one line per subcommand, the tour.
 const TOP_EXAMPLES: &str = "  hl7 v2 message.hl7                          Print a message as a tree
   hl7 v2 --check batch.hl7                    Validate every message in a batch
-  hl7 fake --count 100 --seed 42          Write 100 synthetic test messages
+  hl7 fake --count 100 --seed 42              Write 100 synthetic test messages
   hl7 convert er7-to-json message.hl7         Convert ER7 to JSON
   hl7 <subcommand> --help                     Every option, with examples";
 
@@ -79,11 +80,11 @@ const V2_EXAMPLES: &str =
 const FAKE_EXAMPLES: &str = "  hl7 fake                                One ADT^A01 from seed 0
   hl7 fake --count 1000 --seed 42 > feed.hl7
                                               A thousand, of every type, repeatably
-  hl7 fake --type ADT^A01 --count 10      Admissions only
+  hl7 fake --type ADT^A01 --count 10          Admissions only
   hl7 fake --type ORM^O01 --type ORU^R01 --count 10
                                               Orders and results, in turn
-  hl7 fake --type oru_r01 -v 2.3          Results for release 2.3 (_ for ^)
-  hl7 fake --count 100 | hl7 v2 --check   Fake, then validate
+  hl7 fake --type oru_r01 -v 2.3              Results for release 2.3 (_ for ^)
+  hl7 fake --count 100 | hl7 v2 --check       Fake, then validate
   hl7 fake --count 5 | hl7 convert er7-to-json --compact
                                               Fake, then convert";
 
@@ -97,7 +98,7 @@ const CONVERT_EXAMPLES: &str = "  hl7 convert er7-to-json message.hl7         ER
 /// `hl7 convert er7-to-json --help`'s examples.
 const ER7_TO_JSON_EXAMPLES: &str =
     "  hl7 convert er7-to-json message.hl7         Pretty-printed JSON
-  hl7 convert er7-to-json --compact batch.hl7 One line per message
+  hl7 convert er7-to-json --compact m.hl7     One line per message
   hl7 convert er7-to-json --flat message.hl7  No message-structure groups
   hl7 convert er7-to-json --require-order m.hl7
                                               Fail rather than reorder segments
@@ -109,7 +110,7 @@ const ER7_TO_XML_EXAMPLES: &str =
   hl7 convert er7-to-xml --flat message.hl7   No message-structure groups
   hl7 convert er7-to-xml -d site.json --schema-shape m.hl7
                                               Shaped by a dictionary built from XSDs
-  hl7 convert er7-to-xml -o message.xml m.hl7 Write to a file";
+  hl7 convert er7-to-xml -o m.xml m.hl7       Write to a file";
 
 /// `hl7 convert json-to-er7 --help`'s and `xml-to-er7 --help`'s examples.
 const TO_ER7_EXAMPLES: &str =
@@ -210,6 +211,66 @@ fn main() -> ExitCode {
         Err(message) => {
             eprintln!("hl7: error: {message}");
             ExitCode::from(1)
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Every `hl7` command line in `text`, split into arguments. A comment
+    /// starts at `#`, or in `--help` at a run of spaces; a pipeline gives
+    /// one command for each `hl7` in it; redirections are dropped.
+    fn commands(text: &str) -> Vec<Vec<String>> {
+        text.lines()
+            .map(|line| line.trim_start().split(" #").next().unwrap_or_default())
+            .map(|line| line.split("  ").next().unwrap_or_default())
+            .flat_map(|line| line.split(" | "))
+            .map(|command| command.split(" > ").next().unwrap_or_default().trim())
+            .filter(|command| command.starts_with("hl7 ") && !command.contains('<'))
+            .map(words)
+            .collect()
+    }
+
+    /// A command line's words, as a shell splits them: quotes group.
+    fn words(command: &str) -> Vec<String> {
+        let mut words = vec![String::new()];
+        let mut quote = None;
+        for character in command.chars() {
+            match (quote, character) {
+                (Some(open), _) if open == character => quote = None,
+                (None, '\'' | '"') => quote = Some(character),
+                (None, ' ') => words.push(String::new()),
+                _ => words.last_mut().unwrap().push(character),
+            }
+        }
+        words
+    }
+
+    #[test]
+    fn every_documented_command_is_accepted() {
+        let help = [
+            TOP_EXAMPLES,
+            V2_EXAMPLES,
+            FAKE_EXAMPLES,
+            CONVERT_EXAMPLES,
+            ER7_TO_JSON_EXAMPLES,
+            ER7_TO_XML_EXAMPLES,
+            TO_ER7_EXAMPLES,
+            XSD_EXAMPLES,
+        ];
+        let documents = [include_str!("../EXAMPLES.md"), include_str!("../README.md")];
+        for text in help.iter().chain(&documents) {
+            let commands = commands(text);
+            assert!(!commands.is_empty(), "no command found in {text}");
+            for words in commands {
+                // $RANDOM stands for any number.
+                let words = words.iter().map(|word| word.replace("$RANDOM", "7"));
+                let line: Vec<String> = words.collect();
+                let result = command().try_get_matches_from(&line);
+                assert!(result.is_ok(), "{line:?}: {}", result.unwrap_err());
+            }
         }
     }
 }

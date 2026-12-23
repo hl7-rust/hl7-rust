@@ -187,3 +187,13 @@ fn abnormal_flags_agree_with_the_value_and_reference_range() {
     }
     assert!(on_low && on_high, "no value landed on a range boundary");
 }
+
+#[test]
+fn zip_codes_have_five_digits() {
+    let mut generator = Generator::new(0, Version::V2_5);
+    for message in generator.messages(&[Kind::AdtA01]).take(500) {
+        let zip = message.unwrap().get("PID-11.5").unwrap().unwrap();
+        let digits = zip.chars().filter(char::is_ascii_digit).count();
+        assert!(zip.len() == 5 && digits == 5, "{zip:?}");
+    }
+}

@@ -150,6 +150,7 @@ pub(crate) fn run(arguments: Args, matches: &ArgMatches) -> Result<ExitCode, Str
     options.strict = arguments.strict;
     options.version = arguments.hl7_version;
     let redact = arguments.redact;
+    let on_terminal = crate::terminal::is_destination(arguments.output.as_deref());
 
     if let Some(path) = arguments.dictionary {
         let text = std::fs::read_to_string(&path)
@@ -217,6 +218,7 @@ pub(crate) fn run(arguments: Args, matches: &ArgMatches) -> Result<ExitCode, Str
             arguments.flat,
             arguments.paths,
             redact,
+            on_terminal,
             &mut text,
         )?;
     }
@@ -269,6 +271,7 @@ fn render(
     flat: bool,
     show_paths: bool,
     redact: bool,
+    on_terminal: bool,
     text: &mut String,
 ) -> Result<bool, String> {
     match output {
@@ -277,8 +280,7 @@ fn render(
             Ok(false)
         }
         Output::Er7 => {
-            text.push_str(&message.to_er7());
-            text.push('\n');
+            text.push_str(&crate::terminal::message(&message.to_er7(), on_terminal));
             Ok(false)
         }
         Output::Query(path) => {

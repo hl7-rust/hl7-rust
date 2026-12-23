@@ -428,7 +428,7 @@ dependencies = [
 
 [[package]]
 name = "hl7-fake"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "fake",
  "hl7-core",

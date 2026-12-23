@@ -330,7 +330,7 @@ export const CRATES: Crate[] = [
     summary:
       'ADT, ORM, and ORU messages for testing an interface without patient data: the same seed gives the same messages, every message is marked as test traffic (MSH-11 `T`), and every name and identifier is made up. A library; `hl7 fake` is its command line.',
     category: 'tooling',
-    version: '0.1.0',
+    version: '0.1.1',
     spec: true,
     dependencies: ['hl7-core', 'fake', 'rand'],
     related: ['hl7-core', 'hl7-cli']
