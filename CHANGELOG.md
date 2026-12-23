@@ -18,7 +18,7 @@ The full release runbook — the inter-crate version-requirement check, the
 tag-and-sign step, and who may decide a release is warranted — is
 [`spec/release-process/index.md`](spec/release-process/index.md).
 
-## Unreleased
+## 2026-12-23, twenty-first release
 
 `hl7-2-redact` 0.2.0, new to this workspace, and `hl7` 0.7.1.
 
