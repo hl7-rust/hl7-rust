@@ -70,8 +70,10 @@ instead of three.
 ## 3. The envelope (`src/envelope.rs`)
 
 A document whose root is not `Envelope` is a `Client` fault, as is a
-document that is not well-formed XML. `Header` is optional and returned as
-it is.
+document that is not well-formed XML. So is anything after the envelope but
+white space, comments, and processing instructions: a second envelope that
+was silently dropped would be a lost message. `Header` is optional and
+returned as it is.
 
 **A body carries exactly one business payload.** Zero or more than one is a
 `Client` fault. SOAP permits several; no HL7 interface uses several, and a
@@ -156,7 +158,9 @@ control ID it is answering.
 A sender reads a response by these rules, in order:
 
 An `Envelope` with more than one `Body` is rejected under any status, because
-the one that was meant cannot be known.
+the one that was meant cannot be known. So is a body that holds one document
+and then anything but white space, comments, or processing instructions: what
+follows may be the refusal.
 
 1. A status outside 2xx is a rejection. The transport already said no.
 2. A `Fault` element anywhere is a rejection, **even under HTTP 200** —
@@ -187,7 +191,9 @@ message, or one that names none is a rejection. The code and the control ID
 must come from the **same** element — the one element inside the SOAP
 `Body` (or the document, when there is no `Body`) with a `Status` child —
 so a code in one element and an ID in another, an ID only in the `Header`,
-or two acknowledgements (or two `Status` children) are no evidence. Its
+or two acknowledgements (or two `Status` children) are no evidence. Two
+`MessageControlId` children name no message, and a `Fault` anywhere, or
+anything after the document, leaves no evidence at all. Its
 reasons are fixed strings (`HTTP <status>`, `SOAP fault`, `negative
 acknowledgement in the response`, and the three correlation reasons) and
 never quote the peer's fault or status text, which can echo the message

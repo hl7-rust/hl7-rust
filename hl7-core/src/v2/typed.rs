@@ -302,74 +302,198 @@ impl<T: FromHl7Text> FromHl7Value for Vec<T> {
     }
 }
 
+/// Read one entry per repetition, `None` where a repetition has no value, so
+/// an entry's index is its repetition's position and a write puts every value
+/// back where it came from.
+impl<T: FromHl7Text> FromHl7Value for Vec<Option<T>> {
+    fn from_hl7_value(message: &Message, path: &str) -> Result<Self, Error> {
+        let target = er7::Path::parse(path)?;
+        let texts = match (target.field, target.repetition) {
+            (Some(number), None) => message.values_by_repetition(&target, number).concat(),
+            _ => message.repetitions(path)?,
+        };
+        texts
+            .iter()
+            .map(|text| {
+                (!text.is_empty())
+                    .then(|| T::from_hl7_text(text, path))
+                    .transpose()
+            })
+            .collect()
+    }
+}
+
 /// Replace the list at the selected field, component, or subcomponent.
 impl<T: ToHl7Text> ToHl7Value for Vec<T> {
     fn to_hl7_value(&self, message: &mut Message, path: &str) -> Result<(), Error> {
-        let mut target = er7::Path::parse(path)?;
-        let field_number = target.field.ok_or_else(|| {
-            Error::UnwritablePath(format!("{path}: a repeating value needs a field"))
-        })?;
-        if target.repetition.is_some() {
-            return Err(Error::UnwritablePath(format!(
-                "{path}: a repeating value needs an open repetition index"
-            )));
-        }
-        // Checked here, not only per write: an empty vector writes nothing
-        // and goes straight to truncating the field.
-        if field_number <= 2 && matches!(target.segment.as_str(), "MSH" | "FHS" | "BHS") {
-            return Err(Error::UnwritablePath(format!(
-                "{}-{field_number} declares the message delimiters and cannot be rewritten",
-                target.segment
-            )));
-        }
-        // Every value and position is checked before the first write so a
-        // rejected vector leaves the message unchanged.
-        crate::v2::message::check_position(field_number, "field")?;
-        if let Some(component) = target.component {
-            crate::v2::message::check_position(component, "component")?;
-        }
-        if let Some(subcomponent) = target.subcomponent {
-            crate::v2::message::check_position(subcomponent, "subcomponent")?;
-        }
-        if !self.is_empty() {
-            crate::v2::message::check_position(self.len(), "repetition")?;
-        }
-        let occurrence = target.segment_occurrence.unwrap_or(1);
-        if target.component.is_some()
-            && let Some(existing) = message
-                .raw()
-                .segment_at(&target.segment, occurrence)
-                .and_then(|segment| segment.field(field_number))
-                .map(|field| field.repetitions.len())
-            && existing > self.len()
-        {
-            crate::v2::message::check_position(existing, "repetition")?;
-        }
-        for value in self {
-            value.check_hl7_text(path)?;
-        }
-        for (repetition, value) in (1_usize..).zip(self) {
-            target.repetition = Some(repetition);
-            message.write_value(&target, value.to_hl7_text().as_deref())?;
-        }
-        let Some(field) = message
-            .raw_mut()
-            .segment_at_mut(&target.segment, occurrence)
-            .and_then(|segment| segment.field_mut(field_number))
-        else {
-            return Ok(());
-        };
-        if target.component.is_none() {
-            field.repetitions.truncate(self.len());
-        } else {
-            // Later repetitions may still hold siblings outside the mapped path.
-            for repetition in (1..=field.repetitions.len()).skip(self.len()) {
-                target.repetition = Some(repetition);
-                message.write_value(&target, None)?;
-            }
-        }
-        Ok(())
+        let values: Vec<Option<&T>> = self.iter().map(Some).collect();
+        write_list(&values, message, path, Positions::Unknown)
     }
+}
+
+/// Replace the list by position; `None` empties that repetition's value.
+impl<T: ToHl7Text> ToHl7Value for Vec<Option<T>> {
+    fn to_hl7_value(&self, message: &mut Message, path: &str) -> Result<(), Error> {
+        let values: Vec<Option<&T>> = self.iter().map(Option::as_ref).collect();
+        write_list(&values, message, path, Positions::Known)
+    }
+}
+
+/// Whether a list says which repetition each of its values belongs to.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Positions {
+    /// `Vec<Option<T>>`: an entry for every repetition.
+    Known,
+    /// `Vec<T>`: reading leaves out the repetitions with no value.
+    Unknown,
+}
+
+fn write_list<T: ToHl7Text>(
+    values: &[Option<&T>],
+    message: &mut Message,
+    path: &str,
+    positions: Positions,
+) -> Result<(), Error> {
+    let mut target = er7::Path::parse(path)?;
+    let field_number = target
+        .field
+        .ok_or_else(|| Error::UnwritablePath(format!("{path}: a repeating value needs a field")))?;
+    if target.repetition.is_some() {
+        return Err(Error::UnwritablePath(format!(
+            "{path}: a repeating value needs an open repetition index"
+        )));
+    }
+    // Checked here, not only per write: an empty vector writes nothing
+    // and goes straight to truncating the field.
+    if field_number <= 2 && matches!(target.segment.as_str(), "MSH" | "FHS" | "BHS") {
+        return Err(Error::UnwritablePath(format!(
+            "{}-{field_number} declares the message delimiters and cannot be rewritten",
+            target.segment
+        )));
+    }
+    // Every value and position is checked before the first write so a
+    // rejected vector leaves the message unchanged.
+    crate::v2::message::check_position(field_number, "field")?;
+    if let Some(component) = target.component {
+        crate::v2::message::check_position(component, "component")?;
+    }
+    if let Some(subcomponent) = target.subcomponent {
+        crate::v2::message::check_position(subcomponent, "subcomponent")?;
+    }
+    if !values.is_empty() {
+        crate::v2::message::check_position(values.len(), "repetition")?;
+    }
+    let occurrence = target.segment_occurrence.unwrap_or(1);
+    if target.component.is_some()
+        && let Some(existing) = message
+            .raw()
+            .segment_at(&target.segment, occurrence)
+            .and_then(|segment| segment.field(field_number))
+            .map(|field| field.repetitions.len())
+        && existing > values.len()
+    {
+        crate::v2::message::check_position(existing, "repetition")?;
+    }
+    for value in values.iter().flatten() {
+        value.check_hl7_text(path)?;
+    }
+    check_list_positions(values, message, &target, field_number, positions, path)?;
+    for (repetition, value) in (1_usize..).zip(values) {
+        target.repetition = Some(repetition);
+        let text = value.and_then(ToHl7Text::to_hl7_text);
+        message.write_value(&target, text.as_deref())?;
+    }
+    let Some(field) = message
+        .raw_mut()
+        .segment_at_mut(&target.segment, occurrence)
+        .and_then(|segment| segment.field_mut(field_number))
+    else {
+        return Ok(());
+    };
+    if target.component.is_none() {
+        field.repetitions.truncate(values.len());
+    } else {
+        // Later repetitions may still hold siblings outside the mapped path.
+        for repetition in (1..=field.repetitions.len()).skip(values.len()) {
+            target.repetition = Some(repetition);
+            message.write_value(&target, None)?;
+        }
+    }
+    Ok(())
+}
+
+/// Refuse a list that would put a value on data it does not belong to (spec
+/// §6.1).
+fn check_list_positions<T: ToHl7Text>(
+    values: &[Option<&T>],
+    message: &Message,
+    target: &er7::Path,
+    field_number: usize,
+    positions: Positions,
+    path: &str,
+) -> Result<(), Error> {
+    let existing = message.values_by_repetition(target, field_number);
+    // Reading an open occurrence gathers every segment; writing goes to one.
+    if existing
+        .iter()
+        .skip(1)
+        .flatten()
+        .any(|text| !text.is_empty())
+    {
+        return Err(Error::UnwritablePath(format!(
+            "{path}: several segments have values here; name one, such as {}[1]",
+            target.segment
+        )));
+    }
+    if positions == Positions::Known || target.component.is_none() {
+        return Ok(());
+    }
+    let siblings = message
+        .raw()
+        .segment_at(&target.segment, target.segment_occurrence.unwrap_or(1))
+        .map_or(Vec::new(), |segment| {
+            Message::has_siblings(segment, target, field_number)
+        });
+    let existing = existing.first().map_or(&[][..], Vec::as_slice);
+    let Some(last) = existing.iter().rposition(|text| !text.is_empty()) else {
+        // Nothing was there to be read, so nothing can be misplaced.
+        return Ok(());
+    };
+    let new: Vec<String> = values
+        .iter()
+        .map(|value| {
+            value
+                .and_then(ToHl7Text::to_hl7_text)
+                .unwrap_or(String::new())
+        })
+        .collect();
+    // Reading skips a repetition with no value. A list built from that reading
+    // is one place early from there on, and a value added at its end lands on
+    // the skipped repetition's siblings.
+    let filled = existing
+        .iter()
+        .zip(&new)
+        .map(|(old, new)| old.is_empty() && !new.is_empty());
+    let fills = filled.clone().take(last).any(|filled| filled)
+        || filled
+            .zip(&siblings)
+            .any(|(filled, beside)| filled && *beside);
+    // With entries added or removed, a value that now stands in for a
+    // different one, and was elsewhere before, has left its siblings behind.
+    let count = |texts: &[String]| texts.iter().filter(|text| !text.is_empty()).count();
+    let shifted = count(existing) != count(&new)
+        && siblings.contains(&true)
+        && existing
+            .iter()
+            .zip(&new)
+            .any(|(old, new)| !new.is_empty() && old != new && existing.contains(new));
+    if fills || shifted {
+        return Err(Error::UnwritablePath(format!(
+            "{path}: the list does not say which repetition each value belongs to, and \
+             writing it would put a value beside another one's data; use a list of options"
+        )));
+    }
+    Ok(())
 }
 
 /// The whole parsed message, kept alongside typed data.

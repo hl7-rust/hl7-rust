@@ -212,8 +212,8 @@ fn a_second_document_is_refused_rather_than_dropped() {
 #[test]
 fn hex_escapes_written_by_the_forward_crate_are_kept() {
     for (declared, escape) in [("^~\\&amp;", '\\'), ("^~!&amp;", '!')] {
-        for hex in ["X2222", "X01"] {
-            let value = format!("a{escape}{hex}{escape}b");
+        for (before, hex, after) in [("", "X2222", ""), ("a", "X01", "b"), ("", "XEFBFBE", "")] {
+            let value = format!("{before}{escape}{hex}{escape}{after}");
             let xml = format!(
                 "<ACK><MSH><MSH.1>|</MSH.1><MSH.2>{declared}</MSH.2></MSH>\
                  <NTE><NTE.3>{value}</NTE.3></NTE></ACK>"

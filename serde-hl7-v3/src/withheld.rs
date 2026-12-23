@@ -1,0 +1,197 @@
+//! Errors that say what was expected and never what was found.
+//!
+//! Serde's own constructors, and the formats that use them, quote the value
+//! they could not use. In this crate that value can identify a patient, and a
+//! Serde error is only a string, so its caller could not redact it (spec §5.1).
+
+use serde::de;
+
+/// `error`, unless it is a report of a wrong type or value, which quotes the
+/// input; then a report without it.
+///
+/// A format raises that report itself, before any visitor of this crate runs,
+/// and an error type offers nothing but its text to recognize it by.
+pub(crate) fn withhold<E: de::Error>(error: E, expected: &str) -> E {
+    if quotes_a_value::<E>(&error.to_string()) {
+        return E::custom(format_args!(
+            "invalid type (value withheld), expected {expected}"
+        ));
+    }
+    error
+}
+
+/// Whether `text` has the wording `E` gives a wrong type or a wrong value.
+///
+/// An error type may reword Serde's (`ron` does), so this makes one of each
+/// about a marker and looks for the words around the marker.
+fn quotes_a_value<E: de::Error>(text: &str) -> bool {
+    const FOUND: char = '\u{1}';
+    const WANTED: char = '\u{2}';
+    let (found, wanted) = (FOUND.to_string(), WANTED.to_string());
+    let (found, wanted) = (de::Unexpected::Other(&found), wanted.as_str());
+    [
+        E::invalid_type(found, &wanted),
+        E::invalid_value(found, &wanted),
+    ]
+    .iter()
+    .any(|sample| {
+        let sample = sample.to_string();
+        // An error type that keeps no text quotes nothing.
+        sample.contains(FOUND) && {
+            let mut rest = text;
+            sample.split([FOUND, WANTED]).all(|words| {
+                rest.split_once(words).is_some_and(|(_, after)| {
+                    rest = after;
+                    true
+                })
+            })
+        }
+    })
+}
+
+/// An unrecognized key, without the key: a misplaced value can be one.
+pub(crate) fn unknown_field<E: de::Error>(known: &[&str]) -> E {
+    E::custom(format_args!(
+        "unknown field (name withheld), expected one of {}",
+        known.join(", ")
+    ))
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::{
+        Act, ActRelationship, Cd, ControlAct, Ed, Element, Entity, Ii, Ivl, Message, NullFlavor,
+        Participation, Pq, Role, RoleLink, Strict,
+    };
+    use serde::de::{self, DeserializeOwned};
+
+    /// Asserts that `json` is refused, read from text and from a value tree
+    /// (which report a wrong type in different places), without a quotation.
+    fn refuses<T: DeserializeOwned>(json: &str) {
+        let value: serde_json::Value = serde_json::from_str(json).unwrap();
+        for error in [
+            serde_json::from_str::<T>(json).err().unwrap(),
+            serde_json::from_value::<T>(value).err().unwrap(),
+        ] {
+            let error = error.to_string();
+            assert!(
+                !error.contains("SMITH") && !error.contains("19700101"),
+                "{error}"
+            );
+            assert!(error.contains("expected"), "{error}");
+        }
+    }
+
+    /// Every key of every object, given a value of the wrong type.
+    macro_rules! refuses_everywhere {
+        ($($ty:ident [$($key:literal),+]),+ $(,)?) => {$(
+            for value in [r#""SMITH""#, "19700101", "-19700101", "19700101.5"] {
+                refuses::<$ty>(value);
+                refuses::<Strict<$ty>>(value);
+            }
+            for json in [r#"{"SMITH":1}"#, r#"{"19700101":"SMITH"}"#] {
+                refuses::<Strict<$ty>>(json);
+            }
+            $(
+                refuses::<$ty>(&format!(r#"{{"{}":19700101}}"#, $key));
+                refuses::<Strict<$ty>>(&format!(r#"{{"{}":19700101}}"#, $key));
+            )+
+        )+};
+    }
+
+    #[test]
+    fn no_error_quotes_the_input() {
+        refuses_everywhere!(
+            Message ["id", "creationTime", "interactionId", "sender", "receiver", "controlAct"],
+            ControlAct ["classCode", "moodCode", "code", "domain"],
+            Element ["name", "attributes", "text", "children"],
+            Ii ["root", "extension"],
+            Cd ["code", "codeSystem", "displayName"],
+            Ivl ["value", "low", "high"],
+            Pq ["value", "unit"],
+            Ed ["mediaType", "representation", "text"],
+            Act ["classCode", "moodCode", "id", "code", "statusCode", "effectiveTime", "text"],
+            Entity ["classCode", "determinerCode", "id", "code", "name"],
+            Role ["classCode", "id", "code", "statusCode", "effectiveTime"],
+            Participation ["typeCode", "time", "functionCode"],
+            ActRelationship ["typeCode", "inversionInd"],
+            RoleLink ["typeCode"],
+        );
+        refuses::<NullFlavor>("19700101");
+        refuses::<Element>(r#"{"name":"a","attributes":{"x":19700101}}"#);
+        refuses::<Element>(r#"{"name":"a","attributes":"SMITH"}"#);
+        refuses::<Element>(r#"{"name":"a","children":["SMITH"]}"#);
+        refuses::<Message>(r#"{"id":"SMITH"}"#);
+        refuses::<ActRelationship>(r#"{"typeCode":"COMP","inversionInd":"SMITH"}"#);
+        // Fields given in order, as a positional format gives them.
+        refuses::<Ii>("[19700101,null]");
+        refuses::<Ii>(r#"["1.2.3",19700101]"#);
+        refuses::<Element>(r#"["a",{"x":19700101},"",[]]"#);
+    }
+
+    #[test]
+    fn a_wrong_type_names_the_field() {
+        let error = serde_json::from_str::<Ii>(r#"{"root":19700101}"#).unwrap_err();
+        assert!(error.to_string().contains(r#"a valid "root""#), "{error}");
+    }
+
+    #[test]
+    fn other_errors_keep_their_own_words() {
+        let error = serde_json::from_str::<Ii>(r#"{"root":"x"#).unwrap_err();
+        assert!(error.is_eof(), "{error}");
+    }
+
+    /// An error type with its own wording, as `ron` has.
+    #[derive(Debug)]
+    struct Reworded(String);
+
+    impl std::fmt::Display for Reworded {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            f.write_str(&self.0)
+        }
+    }
+
+    impl std::error::Error for Reworded {}
+
+    impl de::Error for Reworded {
+        fn custom<T: std::fmt::Display>(text: T) -> Reworded {
+            Reworded(text.to_string())
+        }
+
+        fn invalid_type(found: de::Unexpected<'_>, wanted: &dyn de::Expected) -> Reworded {
+            Reworded(format!("Expected {wanted} but found {found} instead"))
+        }
+
+        fn invalid_value(found: de::Unexpected<'_>, wanted: &dyn de::Expected) -> Reworded {
+            Reworded(format!("{found} is not {wanted}"))
+        }
+    }
+
+    #[test]
+    fn a_format_with_its_own_wording_is_not_quoted_either() {
+        fn refused<'de, T: serde::Deserialize<'de>>() -> String {
+            let input = de::value::StrDeserializer::<Reworded>::new("SMITH");
+            T::deserialize(input).err().unwrap().to_string()
+        }
+        for error in [
+            refused::<Message>(),
+            refused::<Strict<Message>>(),
+            refused::<Element>(),
+            refused::<Ii>(),
+            refused::<Act>(),
+        ] {
+            assert!(error.contains("value withheld"), "{error}");
+            assert!(!error.contains("SMITH"), "{error}");
+        }
+        let value: Reworded = de::Error::invalid_value(de::Unexpected::Str("SMITH"), &"x");
+        assert_eq!(
+            super::withhold(value, "y").to_string(),
+            "invalid type (value withheld), expected y"
+        );
+        let kept: Reworded = de::Error::missing_field("root");
+        assert_eq!(
+            super::withhold(kept, "y").to_string(),
+            "missing field `root`"
+        );
+    }
+}

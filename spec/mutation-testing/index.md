@@ -113,6 +113,12 @@ crates added by the nineteenth release, which the crate lists had left out:
 `hl7-fake` (then `hl7-random`) 27 caught, 0 missed; `hl7-cli` 54 caught,
 0 missed. The first pass missed 8 and 3, closed with tests.
 
+**2026-12-23** (all features, `rustc 1.100.1`), only the lines changed since
+`6e187ba`: 181 mutants, 10 missed. Tests closed nine, and the tenth went when
+its expression was rewritten. After review fixes to `hl7-core`, the two
+converters into ER7, and the two Serde crates, reruns of the files changed
+missed none.
+
 ### First hosted run across two shards
 
 The [serial run](https://github.com/hl7-rust/hl7-rust/actions/runs/47644099507)
@@ -157,10 +163,10 @@ rather than silenced in the code (rule 4).
   consulted for Z-segments, since other segments are kept regardless.
 - `hl7-core/src/v2/typed.rs:132` — the default `check_hl7_text` replaced by
   `Ok(())`, which is what its body does.
-- `hl7-2-from-er7-into-xml/src/xml.rs:201` — `>` for `>=` on a field's
+- `hl7-2-from-er7-into-xml/src/xml.rs:218` — `>` for `>=` on a field's
   repetition count: with exactly one repetition the joined text is the
   repetition itself.
-- `hl7-2-mllp/src/framer.rs:183` — `>` for `>=` in `push`: at offset zero
+- `hl7-2-mllp/src/framer.rs:190` — `>` for `>=` in `push`: at offset zero
   there is nothing to drain either way.
 - `hl7-2-mllp/src/framer.rs:55` — `Tolerance::lenient` returning
   `Default::default()`. With the `noncompliance` feature on (the all-features

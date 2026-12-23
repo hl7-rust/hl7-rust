@@ -190,7 +190,8 @@ mod tests {
         let plain: Ii = serde_json::from_str(json).unwrap();
         assert_eq!(plain.extension, None, "the typo is silently absent");
         let err = serde_json::from_str::<Strict<Ii>>(json).unwrap_err();
-        assert!(err.to_string().contains("exension"), "{err}");
+        assert!(err.to_string().contains("unknown field"), "{err}");
+        assert!(!err.to_string().contains("exension"), "{err}");
     }
 
     #[test]

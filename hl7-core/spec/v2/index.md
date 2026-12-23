@@ -372,6 +372,10 @@ outright, and `Message::layout` exposes the match itself.
 A required group is never left empty, including after the matcher backtracks
 out of one it tried.
 
+Time and memory are proportional to the number of segments for a given
+grammar, whether or not they fit. The matcher keeps a way back only where the
+next segment could start either branch, and tries no state twice.
+
 ### 4.6 Detached nodes
 
 `Node::new` constructs a standalone snapshot from the same six facts the
@@ -424,7 +428,11 @@ floating-point types, and `Option<T>` and `Vec<T>` of those:
   `Error::MissingField`, because a non-optional field is a promise;
 - `Option<T>` reads absent, empty, and the explicit null as `None`;
 - `Vec<T>` reads through `Message::repetitions`, so `#[hl7("PID-3")]` gives
-  one entry per repetition rather than one string containing all of them;
+  one entry per repetition rather than one string containing all of them. It
+  leaves out repetitions with no value, so an index is not a position;
+- `Vec<Option<T>>` gives an entry for every repetition, `None` where there is
+  no value, so an index is a position and a write puts every value back where it
+  was (an explicit null, read as `None`, is written as empty);
 - `bool` reads `Y`/`N` (and `1`/`0`, `true`/`false`) and writes `Y`/`N`;
 - a value that does not fit its Rust type is `Error::BadValue`, naming the
   path.
@@ -449,6 +457,26 @@ path such as `PID-3.1`, the writer clears that position in any remaining
 repetitions and preserves their other data. These edits apply to the
 selected segment occurrence (the first by default). A vector write needs
 a field path with an open repetition index, even if the vector is empty.
+In a `Vec<Option<T>>`, `None` empties that repetition's value.
+
+A vector write never moves a value onto data it did not come from. These are
+`UnwritablePath` and change nothing:
+
+- a path with no segment occurrence, when a segment after the first has a
+  value there: reading gathers them all, but a write goes to one;
+- a `Vec<T>` at a component or subcomponent path, when some repetition has a
+  value there already and the vector would fill one that has none, if that one
+  comes before the last value or holds other data. Reading
+  `111^^^A~^^^B~333^^^C` at `PID-3.1` gives `111` and `333`, and writing those
+  in order would give `333` to authority `B`;
+- such a `Vec<T>` with more or fewer values than are there, when it would
+  replace a value with the text of another one and some repetition holds other
+  data. Removing the first of `111^^^A~222^^^B` would give `222` to authority `A`.
+
+Use `Vec<Option<T>>` for those. A `Vec<T>` with as many values as before is
+taken to be in the same order: each value replaces the one at its index.
+`ToHl7::to_hl7` writes field by field, so when a later field is refused the
+earlier ones are already written.
 
 ### 6.2 Multi-modal access
 

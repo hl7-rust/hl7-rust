@@ -11,7 +11,9 @@
 //! 2. The result is a **fixed point**: a second trip through both crates
 //!    changes nothing. Anything the pair drops, it drops on the first pass;
 //!    a value that keeps changing is a value being mangled.
-//! 3. The explicit null and an empty value stay distinct — they instruct a
+//! 3. Every value that is not blank reads the same afterwards, in the same
+//!    order: a value mangled on the *first* trip can still be a fixed point.
+//! 4. The explicit null and an empty value stay distinct — they instruct a
 //!    receiver to do opposite things.
 
 #![no_main]
@@ -38,6 +40,26 @@ fuzz_target!(|data: &[u8]| {
         panic!("a converted message no longer survives the round trip: {once:?}");
     };
     assert_eq!(once, twice, "the round trip is not a fixed point");
+
+    // The forward crate trims each segment, so white space at the ends is not
+    // compared.
+    let values = |text: &str| {
+        er7::parse(text).map_or_else(
+            |_| Vec::new(),
+            |m| {
+                m.segments
+                    .iter()
+                    .flat_map(|s| &s.fields)
+                    .flat_map(|f| &f.repetitions)
+                    .flat_map(|r| &r.components)
+                    .flat_map(|c| &c.subcomponents)
+                    .map(|s| s.value(&m.separators).trim().to_string())
+                    .filter(|value| !value.is_empty())
+                    .collect::<Vec<_>>()
+            },
+        )
+    };
+    assert_eq!(values(&source), values(&once), "a value changed");
 
     // A null must never appear where the source had none: reading an empty
     // element as `""` turns a padded document into deletion instructions.

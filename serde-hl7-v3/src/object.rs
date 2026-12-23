@@ -27,9 +27,14 @@ use std::marker::PhantomData;
 use serde::de::{self, DeserializeSeed, Deserializer, SeqAccess, Visitor};
 use serde::{Serialize, Serializer};
 
+use crate::withheld::withhold;
+
 /// Maximum object nesting depth accepted during deserialization, guarding
 /// against stack overflow on formats without a built-in recursion limit.
 pub(crate) const MAX_DEPTH: usize = 128;
+
+const OBJECT_OR_NULL: &str = "an object or null";
+const ARRAY_OF_OBJECTS: &str = "an array of objects";
 
 /// Borrowed serialization for object wrappers so recursive trees serialize in
 /// O(N) time and O(1) extra heap memory rather than cloning every subtree.
@@ -136,7 +141,9 @@ impl<'de, T: StrictDeserialize> DeserializeSeed<'de> for OptionSeed<T> {
     where
         D: Deserializer<'de>,
     {
-        deserializer.deserialize_option(self)
+        deserializer
+            .deserialize_option(self)
+            .map_err(|error| withhold(error, OBJECT_OR_NULL))
     }
 }
 
@@ -144,7 +151,7 @@ impl<'de, T: StrictDeserialize> Visitor<'de> for OptionSeed<T> {
     type Value = Option<T>;
 
     fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
-        formatter.write_str("an object or null")
+        formatter.write_str(OBJECT_OR_NULL)
     }
 
     fn visit_none<E: de::Error>(self) -> Result<Option<T>, E> {
@@ -187,7 +194,9 @@ impl<'de, T: StrictDeserialize> DeserializeSeed<'de> for VecSeed<T> {
     where
         D: Deserializer<'de>,
     {
-        deserializer.deserialize_seq(self)
+        deserializer
+            .deserialize_seq(self)
+            .map_err(|error| withhold(error, ARRAY_OF_OBJECTS))
     }
 }
 
@@ -195,7 +204,7 @@ impl<'de, T: StrictDeserialize> Visitor<'de> for VecSeed<T> {
     type Value = Vec<T>;
 
     fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
-        formatter.write_str("an array of objects")
+        formatter.write_str(ARRAY_OF_OBJECTS)
     }
 
     fn visit_seq<A>(self, mut seq: A) -> Result<Vec<T>, A::Error>
@@ -235,7 +244,9 @@ impl<'de> serde::Deserialize<'de> for MapKey<'de> {
                 Ok(MapKey(std::borrow::Cow::Owned(value.to_owned())))
             }
         }
-        deserializer.deserialize_identifier(KeyVisitor)
+        deserializer
+            .deserialize_identifier(KeyVisitor)
+            .map_err(|error| withhold(error, "a field name"))
     }
 }
 
@@ -288,41 +299,41 @@ macro_rules! field {
     (@slot optw $ty:ty) => { Option<$ty> };
     (@slot vecw $ty:ty) => { Vec<$ty> };
 
-    (@read $map:ident, $strict:expr, $depth:expr, req $ty:ty) => {
-        $map.next_value::<$ty>()?
+    (@read $map:ident, $strict:expr, $depth:expr, $key:literal, req $ty:ty) => {
+        $map.next_value::<$ty>().map_err(|error| $crate::withheld::withhold(error, concat!("a valid \"", $key, "\"")))?
     };
-    (@read $map:ident, $strict:expr, $depth:expr, opt $ty:ty) => {
-        $map.next_value::<Option<$ty>>()?
+    (@read $map:ident, $strict:expr, $depth:expr, $key:literal, opt $ty:ty) => {
+        $map.next_value::<Option<$ty>>().map_err(|error| $crate::withheld::withhold(error, concat!("a valid \"", $key, "\"")))?
     };
-    (@read $map:ident, $strict:expr, $depth:expr, dflt $ty:ty) => {
-        $map.next_value::<$ty>()?
+    (@read $map:ident, $strict:expr, $depth:expr, $key:literal, dflt $ty:ty) => {
+        $map.next_value::<$ty>().map_err(|error| $crate::withheld::withhold(error, concat!("a valid \"", $key, "\"")))?
     };
-    (@read $map:ident, $strict:expr, $depth:expr, reqw $ty:ty) => {
+    (@read $map:ident, $strict:expr, $depth:expr, $key:literal, reqw $ty:ty) => {
         $map.next_value_seed($crate::object::Seed::<$ty>::new($strict, $depth))?
     };
-    (@read $map:ident, $strict:expr, $depth:expr, optw $ty:ty) => {
+    (@read $map:ident, $strict:expr, $depth:expr, $key:literal, optw $ty:ty) => {
         $map.next_value_seed($crate::object::OptionSeed::<$ty>::new($strict, $depth))?
     };
-    (@read $map:ident, $strict:expr, $depth:expr, vecw $ty:ty) => {
+    (@read $map:ident, $strict:expr, $depth:expr, $key:literal, vecw $ty:ty) => {
         $map.next_value_seed($crate::object::VecSeed::<$ty>::new($strict, $depth))?
     };
 
-    (@next $seq:ident, $strict:expr, $depth:expr, req $ty:ty) => {
-        $seq.next_element::<$ty>()?
+    (@next $seq:ident, $strict:expr, $depth:expr, $key:literal, req $ty:ty) => {
+        $seq.next_element::<$ty>().map_err(|error| $crate::withheld::withhold(error, concat!("a valid \"", $key, "\"")))?
     };
-    (@next $seq:ident, $strict:expr, $depth:expr, opt $ty:ty) => {
-        $seq.next_element::<Option<$ty>>()?
+    (@next $seq:ident, $strict:expr, $depth:expr, $key:literal, opt $ty:ty) => {
+        $seq.next_element::<Option<$ty>>().map_err(|error| $crate::withheld::withhold(error, concat!("a valid \"", $key, "\"")))?
     };
-    (@next $seq:ident, $strict:expr, $depth:expr, dflt $ty:ty) => {
-        $seq.next_element::<$ty>()?
+    (@next $seq:ident, $strict:expr, $depth:expr, $key:literal, dflt $ty:ty) => {
+        $seq.next_element::<$ty>().map_err(|error| $crate::withheld::withhold(error, concat!("a valid \"", $key, "\"")))?
     };
-    (@next $seq:ident, $strict:expr, $depth:expr, reqw $ty:ty) => {
+    (@next $seq:ident, $strict:expr, $depth:expr, $key:literal, reqw $ty:ty) => {
         $seq.next_element_seed($crate::object::Seed::<$ty>::new($strict, $depth))?
     };
-    (@next $seq:ident, $strict:expr, $depth:expr, optw $ty:ty) => {
+    (@next $seq:ident, $strict:expr, $depth:expr, $key:literal, optw $ty:ty) => {
         $seq.next_element_seed($crate::object::OptionSeed::<$ty>::new($strict, $depth))?
     };
-    (@next $seq:ident, $strict:expr, $depth:expr, vecw $ty:ty) => {
+    (@next $seq:ident, $strict:expr, $depth:expr, $key:literal, vecw $ty:ty) => {
         $seq.next_element_seed($crate::object::VecSeed::<$ty>::new($strict, $depth))?
     };
 
@@ -440,11 +451,11 @@ macro_rules! object_wrapper {
                             $(
                                 $key => {
                                     $crate::object::ensure_field_empty::<_, V::Error>($field.as_ref(), $key)?;
-                                    $field = Some(field!(@read map, self.strict, self.depth, $mode $ty));
+                                    $field = Some(field!(@read map, self.strict, self.depth, $key, $mode $ty));
                                 }
                             )+
                             _ if self.strict => {
-                                return Err(serde::de::Error::unknown_field(key.0.as_ref(), FIELDS));
+                                return Err($crate::withheld::unknown_field(FIELDS));
                             }
                             _ => {
                                 let _ = map.next_value::<serde::de::IgnoredAny>()?;
@@ -468,7 +479,7 @@ macro_rules! object_wrapper {
                     A: serde::de::SeqAccess<'de>,
                 {
                     $(
-                        let Some(value) = field!(@next seq, self.strict, self.depth, $mode $ty) else {
+                        let Some(value) = field!(@next seq, self.strict, self.depth, $key, $mode $ty) else {
                             // The field's position, counted without arithmetic.
                             let index = FIELDS.iter().take_while(|key| **key != $key).count();
                             return Err(serde::de::Error::invalid_length(index, &self));
@@ -493,11 +504,13 @@ macro_rules! object_wrapper {
                     let Some(remaining) = depth.checked_sub(1) else {
                         return Err(serde::de::Error::custom("nesting depth limit exceeded"));
                     };
-                    deserializer.deserialize_struct(
+                    deserializer
+                    .deserialize_struct(
                         stringify!($name),
                         FIELDS,
                         $crate::object::ObjectVisitor::<$name>::new(strict, remaining),
                     )
+                    .map_err(|error| $crate::withheld::withhold(error, $expecting))
                 }
             }
 
@@ -516,8 +529,8 @@ macro_rules! object_wrapper {
 
             impl<'de> serde::Deserialize<'de> for $crate::Strict<$name> {
                 /// See [`Strict`](crate::Strict) (rule S13): an unrecognized
-                /// key, here or in any nested object, is a
-                /// `serde::de::Error::unknown_field` rather than being ignored.
+                /// key, here or in any nested object, is an error, which does
+                /// not quote the key, rather than being ignored.
                 fn deserialize<D>(deserializer: D) -> Result<$crate::Strict<$name>, D::Error>
                 where
                     D: serde::Deserializer<'de>,
@@ -548,6 +561,14 @@ mod tests {
             .deserialize(map)
             .unwrap_err();
         assert!(error.to_string().contains("object or null"), "{error}");
+
+        // A visitor used on its own says the same.
+        let seed = OptionSeed::<Ii>::new(false, MAX_DEPTH);
+        let expected: &dyn de::Expected = &seed;
+        assert_eq!(expected.to_string(), OBJECT_OR_NULL);
+        let seed = VecSeed::<Ii>::new(false, MAX_DEPTH);
+        let expected: &dyn de::Expected = &seed;
+        assert_eq!(expected.to_string(), ARRAY_OF_OBJECTS);
 
         let scalar = serde::de::value::BoolDeserializer::<serde::de::value::Error>::new(true);
         let error = VecSeed::<Ii>::new(false, MAX_DEPTH)

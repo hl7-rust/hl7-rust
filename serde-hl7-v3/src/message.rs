@@ -194,22 +194,22 @@ mod tests {
     fn strict_reaches_every_nested_level() {
         // Top level.
         let err = serde_json::from_str::<Strict<Message>>(r#"{"idd":null}"#).unwrap_err();
-        assert!(err.to_string().contains("idd"), "{err}");
+        assert!(err.to_string().contains("one of id, creationTime"), "{err}");
         // Inside a wrapped Ii.
         let err = serde_json::from_str::<Strict<Message>>(r#"{"id":{"root":"1","ext":"x"}}"#)
             .unwrap_err();
-        assert!(err.to_string().contains("ext"), "{err}");
+        assert!(err.to_string().contains("one of root, extension"), "{err}");
         // Inside the control act, its code, and the domain element's children.
         let json = r#"{"controlAct":{"classCode":"CACT","moodCode":"EVN","code":{"code":"X","codeSystm":"y"}}}"#;
         let err = serde_json::from_str::<Strict<Message>>(json).unwrap_err();
-        assert!(err.to_string().contains("codeSystm"), "{err}");
+        assert!(err.to_string().contains("one of code, codeSystem"), "{err}");
         let json = r#"{"controlAct":{"classCode":"CACT","moodCode":"EVN","domain":{"name":"observation","children":[{"name":"id","attrs":{}}]}}}"#;
         assert!(
             serde_json::from_str::<Message>(json).is_ok(),
             "plain stays tolerant"
         );
         let err = serde_json::from_str::<Strict<Message>>(json).unwrap_err();
-        assert!(err.to_string().contains("attrs"), "{err}");
+        assert!(err.to_string().contains("one of name, attributes"), "{err}");
     }
 
     #[test]

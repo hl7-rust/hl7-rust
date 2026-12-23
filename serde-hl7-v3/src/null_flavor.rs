@@ -7,6 +7,8 @@ use std::ops::Deref;
 use serde::de::{self, Visitor};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
+use crate::withheld::withhold;
+
 /// A Serde-enabled [`hl7_core::v3::NullFlavor`].
 ///
 /// Serializes as the `nullFlavor` code, a bare string — `"NI"`, `"UNK"`,
@@ -68,13 +70,15 @@ impl Serialize for NullFlavor {
     }
 }
 
+const EXPECTED: &str = "a nullFlavor code such as \"NI\" or \"UNK\"";
+
 struct NullFlavorVisitor;
 
 impl Visitor<'_> for NullFlavorVisitor {
     type Value = NullFlavor;
 
     fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
-        formatter.write_str("a nullFlavor code such as \"NI\" or \"UNK\"")
+        formatter.write_str(EXPECTED)
     }
 
     fn visit_str<E>(self, value: &str) -> Result<NullFlavor, E>
@@ -90,7 +94,9 @@ impl<'de> Deserialize<'de> for NullFlavor {
     where
         D: Deserializer<'de>,
     {
-        deserializer.deserialize_str(NullFlavorVisitor)
+        deserializer
+            .deserialize_str(NullFlavorVisitor)
+            .map_err(|error| withhold(error, EXPECTED))
     }
 }
 
@@ -104,6 +110,8 @@ mod tests {
             .unwrap_err()
             .to_string();
         assert!(error.contains("a nullFlavor code"), "{error}");
+        let expected: &dyn de::Expected = &NullFlavorVisitor;
+        assert_eq!(expected.to_string(), EXPECTED);
     }
 
     #[test]

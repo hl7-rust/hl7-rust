@@ -18,6 +18,43 @@ The full release runbook — the inter-crate version-requirement check, the
 tag-and-sign step, and who may decide a release is warranted — is
 [`spec/release-process/index.md`](spec/release-process/index.md).
 
+## Unreleased
+
+New patch versions: `hl7-2-xml-lite-helper` 0.2.4, `hl7-2-soap` 0.3.3,
+`hl7-3-soap` 0.4.3, `hl7-2-from-json-into-er7` 0.8.4, and
+`hl7-2-from-xml-into-er7` 0.10.4. The other crates named here carry these
+changes in the versions listed under 2026-12-22.
+
+### Changed
+
+- **Breaking:** `hl7-core` refuses to write a `Vec<T>` where it would move a
+  value to another repetition or segment. `Vec<Option<T>>` is new and keeps
+  every position.
+- **Breaking:** `hl7-2-from-er7-into-xml`'s `xml::segment_to_node` takes a
+  padding limit and returns a `Result`; `Hl7Error` gains `TooMuchPadding`.
+- `hl7-2-from-json-into-er7` and `hl7-2-from-xml-into-er7` refuse a later
+  header segment that does not declare the message's field separator.
+- `hl7-2-xml-lite-helper` deprecates `Error::Unclosed` and
+  `Error::Mismatched`; both cases are now `Error::Malformed`.
+
+### Fixed
+
+- Converting JSON or XML back to ER7 keeps the delimiters of every `FHS`,
+  `BHS`, and `MSH`, not only the first, and no longer changes a value whose
+  literal escape character comes before a formatting sequence or spells a
+  hex escape. A formatting sequence now wins over text that resembles one.
+
+### Security
+
+- `hl7-2-mllp` examines each byte of a frame once, however small the reads.
+- `hl7-2-soap` and `hl7-3-soap` refuse anything after the envelope or
+  response, treat a `Fault` anywhere as a rejection, and accept a correlated
+  acknowledgement only when it names one message.
+- `serde-hl7-v2`, `serde-hl7-v3`, and `hl7-2-xml-lite-helper` errors no longer
+  quote the input.
+- `hl7-core`'s structure matcher uses memory in proportion to the message,
+  and `hl7-2-from-er7-into-xml` limits schema-mode padding.
+
 ## 2026-12-22 — `hl7-core`, `hl7` by feature, and `hl7 fake`
 
 ### Added
@@ -803,51 +840,9 @@ second.
 
 `hl7` 0.2.1 · `hl7` 0.2.2
 
-## 2026-08-29, fifth release
-
-Every crate takes a **minor** bump, not a patch — the MSRV change below is,
-by this document's own rule two paragraphs up, always a breaking change.
-
-### Changed
-
-- **MSRV raised from N-3 to N-2**: current stable is 1.98.0, so the floor
-  moves from 1.95 to 1.96 —
-  [`spec/rust-msrv-n-minus-2/index.md`](spec/rust-msrv-n-minus-2/index.md).
-  The mechanism changed with the number: `rust-version` now lives once, in
-  the root `Cargo.toml`'s `[workspace.package]`, and every member inherits
-  it as `rust-version.workspace = true` instead of declaring its own
-  literal value. Verified rather than assumed: `cargo metadata` confirms
-  all fourteen crates resolve to `1.96`, `cargo package` confirms the
-  published manifest carries a literal `rust-version = "1.96"` (not the
-  workspace reference, which would be meaningless outside this repository),
-  and `cargo +1.96 check --workspace --all-targets` is clean with no code
-  changes needed.
-
-### Fixed
-
-- **A `BrokenPipe` race in `hl7-2`'s own test suite**, which ships inside
-  the published package. The integration test helper wrote a message to
-  the CLI's stdin and unwrapped the result; the specific test that hit it
-  passes deliberately bad usage, which makes the CLI exit before reading
-  stdin at all, so the write raced the child closing its end of the pipe.
-  Whether it failed was decided by process scheduling, not by anything the
-  test controlled — which is why it passed locally every time and only
-  once, in CI. The fix stops treating that write's failure as fatal: a
-  `BrokenPipe` there means the child didn't want the input, which is the
-  exact scenario under test, not an infrastructure failure.
-
-### Released
-
-`hl7` 0.2.0 · `hl7-2` 0.3.0 · `hl7-3` 0.2.0 · `hl7-2-derive` 0.2.0 ·
-`hl7-3-derive` 0.2.0 · `hl7-2-mllp` 0.2.0 · `hl7-2-soap` 0.2.0 ·
-`hl7-3-soap` 0.2.0 · `hl7-2-xml-lite-helper` 0.2.0 ·
-`hl7-2-from-er7-into-xml` 0.7.0 · `hl7-2-from-xml-into-er7` 0.7.0 ·
-`hl7-2-from-er7-into-json` 0.5.0 · `hl7-2-from-json-into-er7` 0.5.0 ·
-`hl7-2-from-xsd-into-json-dictionary` 0.2.0
-
 ## August 2026 and earlier
 
-The fourth release back to the workspace's founding are in
+The fifth release back to the workspace's founding are in
 [`CHANGELOG-2026-08.md`](CHANGELOG-2026-08.md).
 
 ---

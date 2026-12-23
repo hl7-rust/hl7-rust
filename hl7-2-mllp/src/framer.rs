@@ -95,6 +95,10 @@ pub struct Framer {
     buffer: Vec<u8>,
     offset: usize,
     discarded: usize,
+    /// How many bytes after the unread start block are known to hold neither
+    /// `<VT>` nor `<FS>`, so a frame arriving in many reads is examined once
+    /// rather than from its start on every call (spec §4.4).
+    scanned: usize,
     /// A lenient frame ended at `<FS>` with nothing after it yet, so a
     /// `<CR>` arriving next still belongs to that frame.
     carriage_return_due: bool,
@@ -111,6 +115,7 @@ impl Framer {
             buffer: Vec::new(),
             offset: 0,
             discarded: 0,
+            scanned: 0,
             carriage_return_due: false,
             limit: DEFAULT_LIMIT,
             tolerance: Tolerance::default(),
@@ -147,6 +152,7 @@ impl Framer {
 
     /// Advance the read cursor by `count` bytes, clearing the buffer once empty.
     fn advance(&mut self, count: usize) {
+        self.scanned = 0;
         let next = self.offset.checked_add(count).unwrap_or(self.buffer.len());
         if next >= self.buffer.len() {
             self.buffer.clear();
@@ -175,6 +181,7 @@ impl Framer {
         self.buffer = Vec::new();
         self.offset = 0;
         self.discarded = 0;
+        self.scanned = 0;
         self.carriage_return_due = false;
     }
 
@@ -241,20 +248,22 @@ impl Framer {
         // (RCA-LEN-2).
         let unread = self.unread();
         let body = unread.split_first().map_or(&[][..], |(_, body)| body);
+        // Whichever block comes first decides, so one search finds both, and
+        // it starts where the last call stopped.
         let Some((payload, trailer)) = body
-            .iter()
-            .position(|&byte| byte == END_BLOCK)
+            .get(self.scanned..)
+            .and_then(|new| {
+                new.iter()
+                    .position(|&byte| byte == END_BLOCK || byte == START_BLOCK)
+            })
+            .and_then(|found| found.checked_add(self.scanned))
             .and_then(|end| body.split_at_checked(end))
         else {
-            // No end block yet, so a second start block cannot belong to a
-            // finished frame: the sender began one without ending the last.
-            if body.contains(&START_BLOCK) {
-                return Err(self.fail(Error::EmbeddedStartBlock));
-            }
+            self.scanned = body.len();
             self.check_limit()?;
             return Ok(None);
         };
-        if payload.contains(&START_BLOCK) {
+        if trailer.first() == Some(&START_BLOCK) {
             return Err(self.fail(Error::EmbeddedStartBlock));
         }
 
@@ -303,6 +312,7 @@ impl Framer {
             [_, _, ..] => Err(self.fail(Error::NoCarriageReturn)),
             // Strict mode: the end block arrived but its carriage return has not yet.
             _ => {
+                self.scanned = payload.len();
                 self.check_limit()?;
                 Ok(None)
             }
@@ -658,5 +668,71 @@ mod compaction_tests {
         assert!(framer.next_frame().unwrap().is_some());
         framer.push(b"D");
         assert_eq!((framer.offset, framer.buffer.len()), (0, 2));
+    }
+}
+
+#[cfg(test)]
+mod scan_tests {
+    use super::*;
+
+    /// Everything a caller can see from feeding `stream` in `size`-byte reads.
+    fn observe(stream: &[u8], size: usize, tolerance: Tolerance) -> (Vec<Vec<u8>>, Option<Error>) {
+        let mut framer = Framer::new().with_tolerance(tolerance);
+        let mut payloads = Vec::new();
+        for piece in stream.chunks(size) {
+            framer.push(piece);
+            loop {
+                match framer.next_frame() {
+                    Ok(Some(payload)) => payloads.push(payload),
+                    Ok(None) => break,
+                    Err(error) => return (payloads, Some(error)),
+                }
+            }
+        }
+        (payloads, None)
+    }
+
+    #[test]
+    fn the_size_of_the_reads_never_changes_the_frames() {
+        let streams: [&[u8]; 5] = [
+            b"\x0bone\x1c\r\x0b\x1c\r\x0bthree\x1c\r",
+            b"\x0bone\x1c\r\x0btw\x0bo\x1c\r",
+            b"\x0bone\x1c\r\x0btwo\x1cX",
+            b"\x0bone\x1c\r\x0btwo",
+            b"\x0b\x0b",
+        ];
+        for stream in streams {
+            for tolerance in [Tolerance::Strict, Tolerance::Lenient] {
+                let whole = observe(stream, stream.len(), tolerance);
+                for size in 1..stream.len() {
+                    let (payloads, error) = observe(stream, size, tolerance);
+                    assert_eq!(payloads, whole.0, "{stream:?} by {size}");
+                    assert_eq!(
+                        error.as_ref().map(std::mem::discriminant),
+                        whole.1.as_ref().map(std::mem::discriminant),
+                        "{stream:?} by {size}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn bytes_already_examined_are_not_examined_again() {
+        let mut framer = Framer::new().with_tolerance(Tolerance::Strict);
+        framer.push(b"\x0bABC");
+        assert_eq!(framer.next_frame(), Ok(None));
+        assert_eq!(framer.scanned, 3);
+        framer.push(b"DE\x1c");
+        assert_eq!(framer.next_frame(), Ok(None));
+        // It waits at the end block for the carriage return.
+        assert_eq!(framer.scanned, 5);
+        framer.push(b"\r\x0bF");
+        assert_eq!(framer.next_frame(), Ok(Some(b"ABCDE".to_vec())));
+        assert_eq!(framer.scanned, 0);
+        assert_eq!(framer.next_frame(), Ok(None));
+        assert_eq!(framer.scanned, 1);
+        framer.reset();
+        assert_eq!(framer.scanned, 0);
     }
 }

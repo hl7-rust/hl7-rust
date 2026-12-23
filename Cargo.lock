@@ -328,7 +328,7 @@ dependencies = [
 
 [[package]]
 name = "hl7-2-from-json-into-er7"
-version = "0.8.3"
+version = "0.8.4"
 dependencies = [
  "criterion",
  "er7",
@@ -336,7 +336,7 @@ dependencies = [
 
 [[package]]
 name = "hl7-2-from-xml-into-er7"
-version = "0.10.3"
+version = "0.10.4"
 dependencies = [
  "criterion",
  "er7",
@@ -361,14 +361,14 @@ dependencies = [
 
 [[package]]
 name = "hl7-2-soap"
-version = "0.3.2"
+version = "0.3.3"
 dependencies = [
  "hl7-2-xml-lite-helper",
 ]
 
 [[package]]
 name = "hl7-2-xml-lite-helper"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "criterion",
 ]
@@ -385,7 +385,7 @@ dependencies = [
 
 [[package]]
 name = "hl7-3-soap"
-version = "0.4.2"
+version = "0.4.3"
 dependencies = [
  "hl7-2-xml-lite-helper",
 ]

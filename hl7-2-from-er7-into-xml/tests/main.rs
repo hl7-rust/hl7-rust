@@ -297,6 +297,36 @@ fn schema_convert(er7: &str) -> String {
 const HEADER: &str = "MSH|^~\\&|APP||||1||ADT^A01^ADT_A01|1|P|2.5\r";
 
 #[test]
+fn a_dictionary_whose_types_contain_themselves_cannot_pad_without_limit() {
+    // Six components of the type itself, eight levels deep, is 1.6 million
+    // elements for one empty field.
+    let convert = |components: &str| {
+        let dictionary = hl7_core::v2::Dictionary::from_json(
+            &format!(
+                r#"{{"types": {{"LOOP": [{components}]}},
+                "segments": {{"PID": [{{"type": "LOOP", "required": true}}]}}}}"#
+            ),
+            "test",
+        )
+        .unwrap();
+        convert_with_dictionary(
+            &format!("{HEADER}PID|"),
+            &dictionary,
+            Options {
+                schema_shape: true,
+                ..Default::default()
+            },
+        )
+    };
+    assert!(matches!(
+        convert(&[r#""LOOP""#; 6].join(",")),
+        Err(hl7_2_from_er7_into_xml::Hl7Error::TooMuchPadding)
+    ));
+    // One branch is only as deep as the depth cap.
+    assert!(convert(r#""LOOP", "ST""#).is_ok());
+}
+
+#[test]
 fn a_required_field_is_written_even_when_the_message_leaves_it_empty() {
     // PID-2 and PID-5 are required; the message supplies neither. Each is
     // written as the full tree its data type declares, because the schema

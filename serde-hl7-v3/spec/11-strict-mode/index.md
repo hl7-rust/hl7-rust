@@ -16,9 +16,9 @@ error of any kind. `Strict<T>` is the opt-in that reports it.
 `Deserialize` for every object-shaped `T` in this crate — `Message`,
 `ControlAct`, `Element`, the five data-type structs, and the six RIM
 classes. Where the ordinary `T::deserialize` ignores a key it does not
-recognize (S8), `Strict::<T>::deserialize` reports it with
-`serde::de::Error::unknown_field`, naming the key and listing the keys it
-could have been.
+recognize (S8), `Strict::<T>::deserialize` reports it, listing the keys it
+could have been. It does not quote the key, because a misplaced value can be
+one ([§5.1](../05-error-handling/index.md)).
 
 `NullFlavor` is a bare string that accepts any code by design (S6), so
 there is no `Strict<NullFlavor>`; nothing about it changes between the two

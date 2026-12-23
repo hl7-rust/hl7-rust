@@ -97,7 +97,7 @@ pub fn success_with_root(root: &str, control_id: &str) -> String {
 ///
 /// 1. **A non-success status is a rejection.** Whatever the body says, the
 ///    transport already said no.
-/// 2. **A `Fault` element is a rejection**, even under HTTP 200. Some
+/// 2. **A `Fault` element anywhere is a rejection**, even under HTTP 200. Some
 ///    stacks answer 200 and put the refusal in the body; believing the
 ///    status there would lose messages silently.
 /// 3. **`acknowledgement/typeCode/@code` decides**, when the interface
@@ -105,16 +105,25 @@ pub fn success_with_root(root: &str, control_id: &str) -> String {
 /// 4. **Otherwise accepted.** A bare 200 with an empty or unrecognised body
 ///    is what a minimal endpoint returns, and treating that as failure
 ///    would resend every message forever.
+///
+/// Anything after the response document is a rejection too: it may be the
+/// refusal, and believing only the first document would hide it.
 #[must_use]
 pub fn evaluate(status: u16, body: &str) -> Outcome {
     if !(200..300).contains(&status) {
         return Outcome::Rejected(format!("HTTP {status}"));
     }
 
-    let Ok(root) = xml::parse(body) else {
+    let root = match xml::parse_single(body) {
+        Ok(root) => root,
+        // One document and then something else. What follows may be a refusal,
+        // so the first document cannot be believed on its own.
+        Err(_) if xml::parse(body).is_ok() => {
+            return Outcome::Rejected("content after the response document".to_string());
+        }
         // Unparseable under a success status: nothing here contradicts the
         // transport, and rule 4 applies.
-        return Outcome::Accepted;
+        Err(_) => return Outcome::Accepted,
     };
 
     // Which of two bodies the peer meant is unknowable, and one may be a
@@ -122,11 +131,9 @@ pub fn evaluate(status: u16, body: &str) -> Outcome {
     if root.local_name() == "Envelope" && root.children_named("Body").nth(1).is_some() {
         return Outcome::Rejected("multiple Body elements".to_string());
     }
-    let Some(scope) = body_scope(&root) else {
-        return Outcome::Accepted;
-    };
-
-    if let Some(fault) = scope.find("Fault") {
+    // Looked for in the whole document, not only the `Body`: a peer that puts
+    // its fault in the wrong place has still refused the message.
+    if let Some(fault) = root.find("Fault") {
         let code = fault
             .child("faultcode")
             .map_or_default(|element| element.text.trim());
@@ -140,6 +147,9 @@ pub fn evaluate(status: u16, body: &str) -> Outcome {
             (false, false) => format!("{code}: {reason}"),
         });
     }
+    let Some(scope) = body_scope(&root) else {
+        return Outcome::Accepted;
+    };
 
     let mut acks = Vec::new();
     acknowledgements(scope, &mut acks);
@@ -216,13 +226,13 @@ pub struct Evidence {
 /// here: it yields no evidence.
 #[must_use]
 pub fn evidence(body: &str) -> Evidence {
-    let Ok(root) = xml::parse(body) else {
+    let Ok(root) = xml::parse_single(body) else {
         return Evidence::default();
     };
-    let Some(scope) = body_scope(&root) else {
+    if root.find("Fault").is_some() {
         return Evidence::default();
-    };
-    evidence_in_scope(scope)
+    }
+    body_scope(&root).map_or_else(Evidence::default, evidence_in_scope)
 }
 
 fn evidence_in_scope(scope: &xml::Element) -> Evidence {
@@ -239,9 +249,8 @@ fn evidence_in_scope(scope: &xml::Element) -> Evidence {
         Ok("CA") => Some(AckCode::Commit),
         _ => None,
     };
-    let id = acknowledgement
-        .child("targetMessage")
-        .and_then(|target| target.child("id"));
+    let id =
+        only_child(acknowledgement, "targetMessage").and_then(|target| only_child(target, "id"));
     let control_id_root = id
         .and_then(|id| id.attribute("root"))
         .map(str::trim)
@@ -259,6 +268,14 @@ fn evidence_in_scope(scope: &xml::Element) -> Evidence {
     }
 }
 
+/// The one direct child with this local name, or `None` when there are none or
+/// several: which of several the peer meant is unknowable.
+fn only_child<'a>(element: &'a xml::Element, name: &'a str) -> Option<&'a xml::Element> {
+    let mut children = element.children_named(name);
+    let child = children.next()?;
+    children.next().is_none().then_some(child)
+}
+
 /// Every `acknowledgement` element under `element`, itself included.
 fn acknowledgements<'a>(element: &'a xml::Element, found: &mut Vec<&'a xml::Element>) {
     if element.local_name() == "acknowledgement" {
@@ -273,21 +290,21 @@ fn correlated_evidence(status: u16, body: &str) -> Result<Evidence, Outcome> {
     if !(200..300).contains(&status) {
         return Err(Outcome::Rejected(format!("HTTP {status}")));
     }
-    let Ok(root) = xml::parse(body) else {
-        return Err(Outcome::Rejected(
-            "no positive acknowledgement in the response".to_string(),
-        ));
-    };
-    let Some(scope) = body_scope(&root) else {
+    let Ok(root) = xml::parse_single(body) else {
         return Err(Outcome::Rejected(
             "no positive acknowledgement in the response".to_string(),
         ));
     };
     // `evaluate`'s reasons quote the peer's fault and status text, which can
     // echo the message; this API's reasons are fixed strings.
-    if scope.find("Fault").is_some() {
+    if root.find("Fault").is_some() {
         return Err(Outcome::Rejected("SOAP fault".to_string()));
     }
+    let Some(scope) = body_scope(&root) else {
+        return Err(Outcome::Rejected(
+            "no positive acknowledgement in the response".to_string(),
+        ));
+    };
     let mut acks = Vec::new();
     acknowledgements(scope, &mut acks);
     if acks
@@ -705,5 +722,72 @@ mod root_tests {
                 .as_deref(),
             Some("1.2.3")
         );
+    }
+}
+
+#[cfg(test)]
+mod whole_document_tests {
+    use super::*;
+
+    const NONE: &str = "no positive acknowledgement in the response";
+
+    #[test]
+    fn nothing_after_the_response_document_is_ignored() {
+        let accepted = success("1");
+        let fault = crate::Fault::server("PATIENTMARK").to_envelope();
+        for body in [
+            format!("{accepted}{fault}"),
+            format!("{accepted}{accepted}"),
+            format!("{accepted} trailing"),
+        ] {
+            assert_eq!(
+                evaluate(200, &body),
+                Outcome::Rejected("content after the response document".into())
+            );
+            assert_eq!(evidence(&body), Evidence::default());
+            assert_eq!(
+                evaluate_correlated(200, &body, "1"),
+                Outcome::Rejected(NONE.into())
+            );
+        }
+        let padded = format!("<?xml version=\"1.0\"?>{accepted}\r\n<!-- done -->\n");
+        assert!(evaluate(200, &padded).is_accepted());
+        assert!(evaluate_correlated(200, &padded, "1").is_accepted());
+    }
+
+    #[test]
+    fn a_fault_outside_the_body_is_still_a_rejection() {
+        let accepted = success("1");
+        let beside = accepted.replace("<soapenv:Body>", "<Fault/><soapenv:Body>");
+        let in_header =
+            accepted.replace("<soapenv:Body>", "<Header><Fault/></Header><soapenv:Body>");
+        let no_body = "<Envelope><Fault><faultstring>no</faultstring></Fault></Envelope>";
+        for body in [beside.as_str(), in_header.as_str(), no_body] {
+            assert_ne!(body, accepted);
+            assert!(!evaluate(200, body).is_accepted(), "{body}");
+            assert_eq!(evidence(body), Evidence::default(), "{body}");
+            assert_eq!(
+                evaluate_correlated(200, body, "1"),
+                Outcome::Rejected("SOAP fault".into()),
+                "{body}"
+            );
+        }
+    }
+
+    #[test]
+    fn an_acknowledgement_naming_several_messages_names_none() {
+        for ids in [
+            r#"<targetMessage><id extension="1"/></targetMessage><targetMessage><id extension="2"/></targetMessage>"#,
+            r#"<targetMessage><id extension="1"/><id extension="2"/></targetMessage>"#,
+        ] {
+            let body = format!(r#"<acknowledgement><typeCode code="AA"/>{ids}</acknowledgement>"#);
+            assert_eq!(evidence(&body).control_id, None);
+            for expected in ["1", "2"] {
+                assert_eq!(
+                    evaluate_correlated(200, &body, expected),
+                    Outcome::Rejected("the acknowledgement does not name a message".into())
+                );
+            }
+        }
     }
 }

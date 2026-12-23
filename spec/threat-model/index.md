@@ -107,6 +107,12 @@ consecutive leniently discarded leading bytes (`IoTransport::receive` reads in
 appends the caller's slice before `next_frame` checks the limit and one-shot
 `hl7_2_mllp::decode` has no byte limit.
 
+Work is kept in proportion to the input where a peer controls its shape. The
+framer examines each byte once, however small the reads. The structure matcher
+in `hl7-core` takes time and memory proportional to the number of segments. In
+schema mode, `hl7-2-from-er7-into-xml` pads one message with at most 1,000,000
+empty elements and then fails.
+
 There is no universal byte-size, segment-count, field-count, or repetition-count
 limit for a complete message, XML document, JSON document, dictionary, schema
 set, or CLI input. Parsers and converters allocate in proportion to accepted

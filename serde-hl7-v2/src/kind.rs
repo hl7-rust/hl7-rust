@@ -105,11 +105,18 @@ macro_rules! variant_string {
                         E: de::Error,
                     {
                         $name::parse(value)
-                            .ok_or_else(|| de::Error::unknown_variant(value, $name::NAMES))
+                            .ok_or_else(|| {
+                                de::Error::custom(format_args!(
+                                    "unknown variant (name withheld), expected one of {}",
+                                    $name::NAMES.join(", ")
+                                ))
+                            })
                     }
                 }
 
-                deserializer.deserialize_str(V)
+                deserializer
+                    .deserialize_str(V)
+                    .map_err(|error| $crate::withheld::withhold(error, $expecting))
             }
         }
     };
@@ -242,11 +249,12 @@ mod tests {
     #[test]
     fn rejects_an_unknown_variant() {
         let err = serde_json::from_str::<NodeKind>(r#""Repetition""#).unwrap_err();
-        assert!(err.to_string().contains("Repetition"), "{err}");
+        assert!(err.to_string().contains("unknown variant"), "{err}");
+        assert!(!err.to_string().contains("Repetition"), "{err}");
         let err = serde_json::from_str::<Severity>(r#""Fatal""#).unwrap_err();
-        assert!(err.to_string().contains("Fatal"), "{err}");
+        assert!(err.to_string().contains("one of Error, Warning"), "{err}");
         let err = serde_json::from_str::<DiagnosticKind>(r#""Typo""#).unwrap_err();
-        assert!(err.to_string().contains("Typo"), "{err}");
+        assert!(err.to_string().contains("SegmentMissing"), "{err}");
         let err = serde_json::from_str::<NodeKind>("1").unwrap_err();
         assert!(err.to_string().contains("Group"), "{err}");
     }

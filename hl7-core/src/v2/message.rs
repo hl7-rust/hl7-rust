@@ -337,6 +337,63 @@ impl Message {
         Ok(values)
     }
 
+    /// The text at `path` in every repetition of field `number`, one list for
+    /// each segment `path` matches. A repetition with nothing there gives an
+    /// empty string, so an index in the list is a repetition's position.
+    pub(crate) fn values_by_repetition(&self, path: &Path, number: usize) -> Vec<Vec<String>> {
+        let separators = &self.raw.separators;
+        let text = |repetition: &er7::Repetition| match (path.component, path.subcomponent) {
+            (None, _) => Some(repetition.to_text(separators)),
+            (Some(component), None) => repetition
+                .component(component)
+                .map(|component| component.to_text(separators)),
+            (Some(component), Some(subcomponent)) => repetition
+                .component(component)
+                .and_then(|component| component.subcomponent(subcomponent))
+                .map(|subcomponent| subcomponent.value(separators).into_owned()),
+        };
+        (1_usize..)
+            .zip(self.raw.segments_named(&path.segment))
+            .filter(|(occurrence, _)| {
+                path.segment_occurrence
+                    .is_none_or(|wanted| wanted == *occurrence)
+            })
+            .map(|(_, segment)| {
+                segment
+                    .field(number)
+                    .into_iter()
+                    .flat_map(|field| &field.repetitions)
+                    // hl7-core/spec/v2/index.md §6.1: nothing there is the empty string.
+                    .map(|repetition| text(repetition).unwrap_or(String::new()))
+                    .collect()
+            })
+            .collect()
+    }
+
+    /// Whether each repetition of field `number` in `segment` holds data
+    /// outside the component or subcomponent `path` names.
+    pub(crate) fn has_siblings(segment: &er7::Segment, path: &Path, number: usize) -> Vec<bool> {
+        let beside = |repetition: &er7::Repetition| {
+            (1_usize..)
+                .zip(&repetition.components)
+                .any(|(component, content)| {
+                    (1_usize..)
+                        .zip(&content.subcomponents)
+                        .any(|(subcomponent, leaf)| {
+                            let mapped = path.component.is_none_or(|n| n == component)
+                                && path.subcomponent.is_none_or(|n| n == subcomponent);
+                            !mapped && !leaf.is_empty()
+                        })
+                })
+        };
+        segment
+            .field(number)
+            .into_iter()
+            .flat_map(|field| &field.repetitions)
+            .map(beside)
+            .collect()
+    }
+
     /// The data type the dictionary gives the field at `path`, resolving
     /// OBX-5 through OBX-2. `None` when the segment or field is unknown.
     /// # Errors

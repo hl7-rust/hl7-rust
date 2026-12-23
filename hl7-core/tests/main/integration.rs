@@ -202,6 +202,161 @@ fn writing_a_shorter_vector_replaces_existing_repetitions() {
 }
 
 #[test]
+fn a_component_vector_never_moves_a_value_to_another_repetition() {
+    use hl7_core::v2::{Error, FromHl7Value, ToHl7Value};
+
+    let header = "MSH|^~\\&|A||||20260814||ADT^A01|1|P|2.5";
+    for (field, positions) in [
+        (
+            "111^^^A^MR~^^^B^SS~333^^^C^DL",
+            vec![Some("111"), None, Some("333")],
+        ),
+        ("~222^^^B^SS", vec![None, Some("222")]),
+        ("111~\"\"^x~333", vec![Some("111"), None, Some("333")]),
+    ] {
+        let text = format!("{header}\rPID|1||{field}");
+        let mut message = hl7_core::v2::parse(&text).unwrap();
+        // Reading without positions still works, but cannot be written back.
+        let bare = Vec::<String>::from_hl7_value(&message, "PID-3.1").unwrap();
+        let expected: Vec<&str> = positions.iter().copied().flatten().collect();
+        assert_eq!(bare, expected);
+        assert!(matches!(
+            bare.to_hl7_value(&mut message, "PID-3.1"),
+            Err(Error::UnwritablePath(reason)) if !reason.contains("333")
+        ));
+        assert_eq!(message.to_er7(), text);
+        // With positions, every value goes back where it was.
+        let placed = Vec::<Option<String>>::from_hl7_value(&message, "PID-3.1").unwrap();
+        assert_eq!(
+            placed.iter().map(Option::as_deref).collect::<Vec<_>>(),
+            positions
+        );
+        placed.to_hl7_value(&mut message, "PID-3.1").unwrap();
+        let after = Vec::<Option<String>>::from_hl7_value(&message, "PID-3.1").unwrap();
+        assert_eq!(after, placed);
+    }
+
+    let text = format!("{header}\rPID|1||111^^^A^MR~^^^B^SS~333^^^C^DL");
+    let mut message = hl7_core::v2::parse(&text).unwrap();
+    vec![Some(1_u32), None, Some(3)]
+        .to_hl7_value(&mut message, "PID-3.1")
+        .unwrap();
+    assert_eq!(
+        message.to_er7(),
+        format!("{header}\rPID|1||1^^^A^MR~^^^B^SS~3^^^C^DL")
+    );
+    // A repetition too short to have the component keeps its place too.
+    let short = format!("{header}\rPID|1||111^x~222~333^y");
+    let mut short_message = hl7_core::v2::parse(&short).unwrap();
+    let placed = Vec::<Option<String>>::from_hl7_value(&short_message, "PID-3.2").unwrap();
+    assert_eq!(placed, [Some("x".to_owned()), None, Some("y".to_owned())]);
+    placed.to_hl7_value(&mut short_message, "PID-3.2").unwrap();
+    assert_eq!(short_message.to_er7(), short);
+    // Adding or removing entries must not re-pair the values that stay.
+    let write = |field: &str, path: &str, list: &[&str]| {
+        let before = format!("{header}\rPID|1||{field}");
+        let mut message = hl7_core::v2::parse(&before).unwrap();
+        let list: Vec<String> = list.iter().map(|text| (*text).to_owned()).collect();
+        match list.to_hl7_value(&mut message, path) {
+            Ok(()) => message.to_er7().rsplit('|').next().map(str::to_owned),
+            Err(error) => {
+                assert!(matches!(error, Error::UnwritablePath(_)), "{error}");
+                assert_eq!(message.to_er7(), before);
+                None
+            }
+        }
+    };
+    for (field, path, list) in [
+        // The first was removed.
+        ("111^^^A~222^^^B", "PID-3.1", &["222"][..]),
+        ("111~222^^^B", "PID-3.1", &["222"]),
+        ("111^^^A~222", "PID-3.1", &["222"]),
+        ("111^^^A~^^^B~333^^^C", "PID-3.1", &["333"]),
+        ("1&A~2&B", "PID-3.1.1", &["2"]),
+        // One was put in front.
+        ("111^^^A~222^^^B", "PID-3.1", &["0", "111", "222"]),
+        // One was added, and would land on another authority.
+        ("111^^^A~^^^B", "PID-3.1", &["111", "NEW"]),
+        ("1&A~&B", "PID-3.1.1", &["1", "NEW"]),
+    ] {
+        assert_eq!(write(field, path, list), None, "{field} {list:?}");
+    }
+    for (field, path, list, after) in [
+        ("111^^^A~222^^^B", "PID-3.1", &["111"][..], "111^^^A~^^^B"),
+        ("111^^^A~222^^^B", "PID-3.1", &["9", "222"], "9^^^A~222^^^B"),
+        (
+            "111^^^A~222^^^B",
+            "PID-3.1",
+            &["222", "222"],
+            "222^^^A~222^^^B",
+        ),
+        (
+            "111^^^A~222^^^B",
+            "PID-3.1",
+            &["111", "222", "3"],
+            "111^^^A~222^^^B~3",
+        ),
+        // With no value there before, the list is all there is to go by.
+        ("^^^A~^^^B", "PID-3.1", &["1", "2"], "1^^^A~2^^^B"),
+        // With nothing beside the values, moving one changes nothing else.
+        ("111~222", "PID-3.1", &["222"], "222~"),
+        ("111~", "PID-3.1", &["111", "2"], "111~2"),
+    ] {
+        assert_eq!(
+            write(field, path, list).as_deref(),
+            Some(after),
+            "{field} {list:?}"
+        );
+    }
+    // An empty string, and a list that stops at the gap, move nothing.
+    for list in [vec!["7", "", "9"], vec!["7"], vec![]] {
+        let mut message = hl7_core::v2::parse(&text).unwrap();
+        let list: Vec<String> = list.into_iter().map(str::to_owned).collect();
+        list.to_hl7_value(&mut message, "PID-3.1").unwrap();
+        assert_eq!(message.get("PID-3[2].1").unwrap().as_deref(), Some(""));
+    }
+    // A whole-field path has no siblings to be paired with.
+    let mut message = hl7_core::v2::parse(&format!("{header}\rPID|1||A~~C")).unwrap();
+    let list = Vec::<String>::from_hl7_value(&message, "PID-3").unwrap();
+    list.to_hl7_value(&mut message, "PID-3").unwrap();
+    assert_eq!(message.repetitions("PID-3").unwrap(), ["A", "C"]);
+}
+
+#[test]
+fn a_vector_gathered_from_several_segments_is_not_written_into_the_first() {
+    use hl7_core::v2::{Error, FromHl7Value, ToHl7Value};
+
+    let text = "MSH|^~\\&|A||||20260814||ORU^R01|1|P|2.5\rOBX|1|NM|A^a||7\rOBX|2|NM|B^b||8~9";
+    let mut message = hl7_core::v2::parse(text).unwrap();
+    let all = Vec::<Option<String>>::from_hl7_value(&message, "OBX-5").unwrap();
+    assert_eq!(all, ["7", "8", "9"].map(|text| Some(text.to_owned())));
+    let bare = Vec::<String>::from_hl7_value(&message, "OBX-5").unwrap();
+    for refused in [
+        all.to_hl7_value(&mut message, "OBX-5"),
+        bare.to_hl7_value(&mut message, "OBX-5"),
+    ] {
+        assert!(matches!(refused, Err(Error::UnwritablePath(reason)) if reason.contains("OBX[1]")));
+    }
+    assert_eq!(message.to_er7(), text);
+    vec![Some(1_u32), Some(2)]
+        .to_hl7_value(&mut message, "OBX[2]-5")
+        .unwrap();
+    assert!(
+        message
+            .to_er7()
+            .ends_with("OBX|1|NM|A^a||7\rOBX|2|NM|B^b||1~2")
+    );
+    // One occurrence is read without the others.
+    let second = Vec::<Option<String>>::from_hl7_value(&message, "OBX[2]-5").unwrap();
+    assert_eq!(second, [Some("1".to_owned()), Some("2".to_owned())]);
+    // A path that already names the repetition reads that one.
+    let one = Vec::<Option<String>>::from_hl7_value(&message, "OBX[2]-5[2]").unwrap();
+    assert_eq!(one, [Some("2".to_owned())]);
+    let part = Vec::<Option<String>>::from_hl7_value(&message, "OBX-3.1.1").unwrap();
+    assert_eq!(part, [Some("A".to_owned()), Some("B".to_owned())]);
+}
+
+#[test]
 fn writing_a_component_vector_preserves_sibling_values() {
     use hl7_core::v2::ToHl7Value;
 

@@ -8,6 +8,7 @@ use serde::de::{self, DeserializeSeed, MapAccess, SeqAccess, Visitor};
 use serde::ser::SerializeStruct;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
+use crate::withheld::{Text, unknown_field, withhold};
 use crate::{Strict, Version};
 
 /// A Serde-enabled [`hl7_core::v2::Message`] — the crate's main entry point.
@@ -179,6 +180,7 @@ impl Serialize for Message {
 }
 
 const FIELDS: &[&str] = &["version", "er7"];
+const EXPECTED: &str = "a Message object with \"er7\" and, optionally, \"version\"";
 
 /// Deserializes a [`Message`] under a caller's [`hl7_core::v2::Options`]; see
 /// [`Message::seed`]. Implements [`DeserializeSeed`], so it is used through
@@ -208,14 +210,16 @@ impl<'de> DeserializeSeed<'de> for MessageSeed<'_> {
     where
         D: Deserializer<'de>,
     {
-        deserializer.deserialize_struct(
-            "Message",
-            FIELDS,
-            MessageVisitor {
-                options: Some(self.options),
-                strict: self.strict,
-            },
-        )
+        deserializer
+            .deserialize_struct(
+                "Message",
+                FIELDS,
+                MessageVisitor {
+                    options: Some(self.options),
+                    strict: self.strict,
+                },
+            )
+            .map_err(|error| withhold(error, EXPECTED))
     }
 }
 
@@ -233,7 +237,7 @@ impl<'de> Visitor<'de> for MessageVisitor<'_> {
     type Value = Message;
 
     fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
-        formatter.write_str("a Message object with \"er7\" and, optionally, \"version\"")
+        formatter.write_str(EXPECTED)
     }
 
     fn visit_map<V>(self, mut map: V) -> Result<Message, V::Error>
@@ -241,7 +245,7 @@ impl<'de> Visitor<'de> for MessageVisitor<'_> {
         V: MapAccess<'de>,
     {
         let mut version: Option<Version> = None;
-        let mut er7: Option<String> = None;
+        let mut er7: Option<Text> = None;
 
         while let Some(key) = map.next_key::<crate::diagnostic::MapKey<'de>>()? {
             match key.0.as_ref() {
@@ -258,7 +262,7 @@ impl<'de> Visitor<'de> for MessageVisitor<'_> {
                     er7 = Some(map.next_value()?);
                 }
                 _ if self.strict => {
-                    return Err(de::Error::unknown_field(key.0.as_ref(), FIELDS));
+                    return Err(unknown_field(FIELDS));
                 }
                 _ => {
                     let _ = map.next_value::<de::IgnoredAny>()?;
@@ -267,7 +271,7 @@ impl<'de> Visitor<'de> for MessageVisitor<'_> {
         }
 
         let er7 = er7.ok_or_else(|| de::Error::missing_field("er7"))?;
-        self.finish(version, &er7)
+        self.finish(version, &er7.0)
     }
 
     /// A non-self-describing format (`bincode`, `postcard`) hands a struct
@@ -277,8 +281,8 @@ impl<'de> Visitor<'de> for MessageVisitor<'_> {
         A: SeqAccess<'de>,
     {
         let version: Version = crate::diagnostic::next_field(&mut sequence, 0, &self)?;
-        let er7: String = crate::diagnostic::next_field(&mut sequence, 1, &self)?;
-        self.finish(Some(version), &er7)
+        let er7: Text = crate::diagnostic::next_field(&mut sequence, 1, &self)?;
+        self.finish(Some(version), &er7.0)
     }
 }
 
@@ -320,20 +324,22 @@ impl<'de> Deserialize<'de> for Message {
     where
         D: Deserializer<'de>,
     {
-        deserializer.deserialize_struct(
-            "Message",
-            FIELDS,
-            MessageVisitor {
-                options: None,
-                strict: false,
-            },
-        )
+        deserializer
+            .deserialize_struct(
+                "Message",
+                FIELDS,
+                MessageVisitor {
+                    options: None,
+                    strict: false,
+                },
+            )
+            .map_err(|error| withhold(error, EXPECTED))
     }
 }
 
 impl<'de> Deserialize<'de> for Strict<Message> {
-    /// See [`Strict`] (rule S13): an unrecognized key is a
-    /// `serde::de::Error::unknown_field` rather than being ignored.
+    /// See [`Strict`] (rule S13): an unrecognized key is an
+    /// error, which does not quote the key, rather than being ignored.
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
         D: Deserializer<'de>,
@@ -348,6 +354,7 @@ impl<'de> Deserialize<'de> for Strict<Message> {
                 },
             )
             .map(Strict)
+            .map_err(|error| withhold(error, EXPECTED))
     }
 }
 
@@ -437,7 +444,12 @@ mod tests {
     fn strict_rejects_an_unknown_field() {
         let json = r#"{"version":"2.5","er7":"MSH|^~\\&|LAB|||||||||2.5","verison":"2.5"}"#;
         let err = serde_json::from_str::<Strict<Message>>(json).unwrap_err();
-        assert!(err.to_string().contains("verison"), "{err}");
+        let text = err.to_string();
+        assert!(
+            text.contains("unknown field") && text.contains("version, er7"),
+            "{text}"
+        );
+        assert!(!text.contains("verison"), "{text}");
     }
 
     #[test]
@@ -505,7 +517,7 @@ mod tests {
             .strict()
             .deserialize(&mut deserializer)
             .unwrap_err();
-        assert!(err.to_string().contains("extra"), "{err}");
+        assert!(err.to_string().contains("unknown field"), "{err}");
     }
 
     #[test]
