@@ -43,8 +43,17 @@ subcommand prints its help and is a usage error. `-h, --help` and
 operand, read as a file, or standard input when it is absent or `-`; a
 second operand, `-` included, is a usage error, failing before any input is
 read or output file is opened. `-o, --output FILE` writes to FILE instead of
-standard output; `-` is standard output. Nothing else is read or written: no config file, no
-history, no temporary file (see [`spec/phi/index.md`](../../spec/phi/index.md)).
+standard output; `-` is standard output. Nothing else is read or written: no config file and no
+history (see [`spec/phi/index.md`](../../spec/phi/index.md)).
+
+**An existing output file is replaced whole or not at all.** FILE may be the
+input. `hl7 v2` and `hl7 convert` write the result to a new file beside it,
+`.hl7-<process id>.tmp`, with the same permissions, and rename that over it. If
+anything fails, the new file is removed and the old one is as it was. If the
+process is killed at that moment, the new file can be left behind. The folder
+must allow new files. A read-only file is refused, a symbolic link still points
+to its file, and anything that is not an ordinary file, such as `/dev/null`, is
+written to directly. `hl7 fake`, which reads nothing, writes to FILE as it goes.
 
 **ER7 on a terminal.** HL7 ends a segment with `\r`, which on a terminal
 makes each segment overwrite the one before it. So when standard output is a
@@ -210,6 +219,7 @@ written to the output file when conversion fails.
 | § | rule | test |
 |---|---|---|
 | 1 | `-o -` is standard output | `top_level::a_dash_is_standard_output` |
+| 1 | an existing output file is replaced whole or not at all | `output::tests` (in `src/output.rs`), `v2::a_file_can_be_edited_in_place` |
 | 1 | a failure is status 1 even when standard error is closed | `top_level::a_closed_standard_error_keeps_the_exit_status` |
 | 1 | a terminal gets one segment per line; a file or pipe gets ER7 | `terminal::tests` (in `src/terminal.rs`) |
 | 1 | every command in `--help`, `EXAMPLES.md`, and `README.md` is accepted | `tests::every_documented_command_is_accepted` (in `src/main.rs`) |

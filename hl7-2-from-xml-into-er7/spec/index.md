@@ -318,12 +318,18 @@ crate's own philosophy:
   (or [`parse`]) once per document. Anything but white space, comments, and
   processing instructions after the root element, including a second
   document, is an `Xml` error: nothing is converted.
+- **An `<escape>` element is an error.** Some producers write a formatting
+  sequence as an element inside a value: `line 1<escape V=".br"/>line 2`. The
+  XML reader does not keep where a child stands in the text around it, so the
+  value cannot be rebuilt. `parse` and `convert` return an `Xml` error with the
+  tag's byte offset, instead of an empty field. `reconstruct::reconstruct`,
+  which is given an element tree, does not check.
 
 ## 6. Errors
 
 | `Hl7Error` variant | When |
 |---------------------|------|
-| `Xml(xml::Error)`    | the input is not well-formed XML by `hl7-2-xml-lite-helper`'s rules |
+| `Xml(xml::Error)`    | the input is not well-formed XML by `hl7-2-xml-lite-helper`'s rules, or it holds an `<escape>` element (§5) |
 | `Empty`              | the document has no segment elements at all |
 | `MissingMsh`         | the first segment element is not `MSH`, `FHS`, or `BHS` |
 | `BadMshHeader(detail)` | the opening header's `.1`/`.2` fields don't declare a usable delimiter set, a later header's do not fit it (§4.1), a segment name is empty or holds a delimiter, or the gaps in the message pass the padding limit (§5) |

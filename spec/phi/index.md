@@ -193,8 +193,12 @@ The `hl7` binary, from `hl7-cli` — `hl7 v2`, `hl7 fake`, and the
 `hl7 convert` subcommands — does what you point it at and nothing else:
 read a named file or standard input, write a named file or standard
 output, exit. No config file is searched
-for, no environment variable is consulted, no history is kept, no temporary
-file is written. `hl7 fake` reads nothing at all: its messages come
+for, no environment variable is consulted, and no history is kept. The one
+temporary file is the new version of an output file that already exists: it
+sits beside that file, with the same permissions, for as long as the write
+takes, so that a failed write cannot destroy the only copy of a message. If the
+process is killed at that moment, a `.hl7-<process id>.tmp` file can be left
+behind, and it holds message text. `hl7 fake` reads nothing at all: its messages come
 from a seed, are marked as test traffic (MSH-11 `T`), and carry only
 made-up names and identifiers (`hl7-fake/spec/index.md` §3–§4).
 

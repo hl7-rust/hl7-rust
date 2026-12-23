@@ -116,6 +116,24 @@ fn the_cli_reads_a_batch_and_a_dictionary() {
 }
 
 #[test]
+fn a_file_can_be_edited_in_place() {
+    let directory = std::env::temp_dir().join(format!("hl7-in-place-{}", std::process::id()));
+    std::fs::create_dir_all(&directory).unwrap();
+    let path = directory.join("m.hl7");
+    std::fs::write(&path, ORU).unwrap();
+    let file = path.to_str().unwrap();
+    let edit = |change: &str| cli(&["--er7", "--set", change, "-o", file, file], "").0;
+    assert_eq!(edit("PID-8=M"), 0);
+    let edited = std::fs::read_to_string(&path).unwrap();
+    assert!(edited.contains("|19620320|M\r"), "{edited}");
+    // A failed edit leaves the file as it was, and nothing beside it.
+    assert_eq!(edit("ZZZ-1=M"), 1);
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), edited);
+    assert_eq!(std::fs::read_dir(&directory).unwrap().count(), 1);
+    std::fs::remove_dir_all(directory).unwrap();
+}
+
+#[test]
 fn er7_output_warns_when_batch_segments_are_left_out() {
     let batch = "../hl7-core/samples/batch.hl7";
     let warned = |arguments: &[&str]| {

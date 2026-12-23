@@ -224,9 +224,8 @@ pub(crate) fn run(arguments: Args, matches: &ArgMatches) -> Result<ExitCode, Str
     }
 
     match crate::terminal::named(arguments.output.as_deref()) {
-        Some(path) => {
-            std::fs::write(path, &text).map_err(|error| format!("cannot write {path}: {error}"))?
-        }
+        Some(path) => crate::output::write(path, &text)
+            .map_err(|error| format!("cannot write {path}: {error}"))?,
         None => {
             let stdout = std::io::stdout();
             let mut stdout = stdout.lock();

@@ -184,7 +184,11 @@ grep -rn "^log = \\|^tracing" --include=Cargo.toml .  # nothing`;
   <p>
     The binaries do what you point them at and nothing else: read a named file or standard input,
     write a named file or standard output, exit. No config file is searched for, no environment
-    variable is consulted, no history is kept, no temporary file is written.
+    variable is consulted, and no history is kept. The one temporary file is the new version of an
+    output file that already exists. It sits beside that file, with the same permissions, for as
+    long as the write takes, so that a failed write cannot destroy the only copy of a message. If the
+    process is killed at that moment, a file named <code>.hl7-&lt;process id&gt;.tmp</code> can be
+    left behind, and it holds message text.
   </p>
   <p>
     Two ordinary shell hazards are worth naming anyway, because they are how PHI most often leaks

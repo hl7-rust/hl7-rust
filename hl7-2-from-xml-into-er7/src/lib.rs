@@ -125,7 +125,46 @@ pub fn parse(xml_text: &str) -> Result<er7::Message, Hl7Error> {
     // One message per document (spec §5): reading only the first of several
     // would drop the rest without a word.
     let root = xml::parse_single(xml_text)?;
+    if has_escape_element(&root) {
+        return Err(Hl7Error::Xml(xml::Error::Malformed(
+            "an <escape> element, which this crate cannot convert without losing text,".to_string(),
+            escape_offset(xml_text),
+        )));
+    }
     reconstruct::reconstruct(&root)
+}
+
+/// The element some v2.xml producers write for a formatting sequence:
+/// `line 1<escape V=".br"/>line 2` (spec §5).
+const ESCAPE: &str = "escape";
+
+fn has_escape_element(element: &xml::Element) -> bool {
+    element.local_name() == ESCAPE || element.children.iter().any(has_escape_element)
+}
+
+/// Where the first `<escape>` tag starts, in bytes, in a document that has
+/// one: for the error message only.
+fn escape_offset(xml_text: &str) -> usize {
+    let mut rest = xml_text;
+    while let Some((_, tail)) = rest.split_once('<') {
+        // Markup inside these is text.
+        let hidden = [("!--", "-->"), ("![CDATA[", "]]>"), ("?", "?>")]
+            .iter()
+            .find(|(open, _)| tail.starts_with(open));
+        if let Some((_, close)) = hidden {
+            rest = tail.split_once(close).map_or("", |(_, after)| after);
+            continue;
+        }
+        let name = tail
+            .split(|c: char| c.is_whitespace() || c == '/' || c == '>')
+            .next();
+        if name.and_then(|name| name.rsplit(':').next()) == Some(ESCAPE) {
+            // The tag starts at the `<`, one byte before `tail`.
+            return xml_text.len().saturating_sub(tail.len()).saturating_sub(1);
+        }
+        rest = tail;
+    }
+    xml_text.len()
 }
 
 /// Convert one v2.xml document to ER7 text, with default rendering:
@@ -161,6 +200,32 @@ mod tests {
     #[test]
     fn maps_xml_errors_onto_this_crates_type() {
         assert!(matches!(convert("not xml"), Err(Hl7Error::Xml(_))));
+    }
+
+    #[test]
+    fn an_escape_element_is_an_error_that_says_where() {
+        let head = r"<X><MSH><MSH.1>|</MSH.1><MSH.2>^~\&amp;</MSH.2></MSH><NTE>";
+        for value in [
+            r#"<NTE.3>line1<escape V=".br"/>line2</NTE.3>"#,
+            r#"<NTE.3><!-- <escape/> --><![CDATA[<escape/>]]><?p <escape/> ?><escape V=".br"/></NTE.3>"#,
+            r#"<NTE.3><v2:escape V="H"></v2:escape></NTE.3>"#,
+            r#"<NTE.3><CE.1><CE.2>a<escape V="N"/></CE.2></CE.1></NTE.3>"#,
+        ] {
+            let document = format!("{head}{value}</NTE></X>");
+            let tag = ["<escape V", "<v2:escape V"]
+                .iter()
+                .find_map(|tag| document.find(tag))
+                .unwrap();
+            let error = convert(&document).unwrap_err();
+            assert!(
+                matches!(&error, Hl7Error::Xml(xml::Error::Malformed(_, at)) if *at == tag),
+                "{error} {tag}"
+            );
+        }
+        // As text, or with another name, it is not one.
+        let kept = format!("{head}<NTE.3><![CDATA[<escape/>]]></NTE.3></NTE></X>");
+        assert!(convert(&kept).unwrap().ends_with("NTE|||<escape/>"));
+        assert_eq!(escape_offset("<a><!-- <escape/>"), 17);
     }
 
     #[test]

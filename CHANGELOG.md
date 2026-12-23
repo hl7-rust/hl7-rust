@@ -51,6 +51,11 @@ tag-and-sign step, and who may decide a release is warranted — is
   dictionary lacks one of its segments, such as `RXO` in a v2.5 order. The
   mismatch is now a warning.
 - `hl7 v2 --er7` warns when it leaves out batch segments.
+- `-o` replaces an existing file whole or not at all, so editing a file in
+  place cannot lose it when a write fails. This uses a brief temporary file
+  beside it, with the same permissions.
+- Converting XML to ER7 is an error when a value holds an `<escape>` element.
+  Before, the whole value was lost.
 - An apostrophe in a processing instruction inside a `DOCTYPE` no longer makes
   the document unreadable.
 - `#[hl7("Z_1-1")]`, which always failed at run time, is a compile error.

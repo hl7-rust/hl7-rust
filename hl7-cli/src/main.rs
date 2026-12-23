@@ -38,6 +38,7 @@
 
 mod convert;
 mod fake;
+mod output;
 mod terminal;
 mod v2;
 

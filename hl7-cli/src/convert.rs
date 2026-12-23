@@ -306,7 +306,9 @@ fn write_er7(path: Option<&str>, er7: String) -> Result<ExitCode, String> {
 /// Write `text` to the named file, or to standard output.
 fn write_output(path: Option<&str>, text: &str) -> Result<ExitCode, String> {
     match crate::terminal::named(path) {
-        Some(path) => std::fs::write(path, text).map_err(|e| format!("writing {path}: {e}"))?,
+        Some(path) => {
+            crate::output::write(path, text).map_err(|e| format!("writing {path}: {e}"))?
+        }
         None => {
             let mut stdout = std::io::stdout().lock();
             stdout
