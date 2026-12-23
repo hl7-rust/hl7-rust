@@ -8,7 +8,7 @@ type: software
 # version cited here is the umbrella `hl7` crate's, which re-exports
 # `hl7-core`, and the date is that version's crates.io publish date.
 version: 0.7.0
-date-released: '2026-12-22'
+date-released: '2026-12-23'
 authors:
   - given-names: Joel Parker
     family-names: Henderson

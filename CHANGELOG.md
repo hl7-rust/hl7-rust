@@ -18,12 +18,13 @@ The full release runbook — the inter-crate version-requirement check, the
 tag-and-sign step, and who may decide a release is warranted — is
 [`spec/release-process/index.md`](spec/release-process/index.md).
 
-## Unreleased
+## 2026-12-23, twentieth release
 
 New patch versions: `hl7-2-xml-lite-helper` 0.2.4, `hl7-2-soap` 0.3.3,
 `hl7-3-soap` 0.4.3, `hl7-2-from-json-into-er7` 0.8.4, and
 `hl7-2-from-xml-into-er7` 0.10.4. The other crates named here carry these
-changes in the versions listed under 2026-12-22.
+changes in the versions listed under 2026-12-22, which were published with
+them.
 
 ### Changed
 

@@ -23,8 +23,17 @@ is a single self-contained executable with no runtime to install alongside
 it — no JVM, no interpreter, no service.
 
 ```sh
-cargo install hl7-cli                                 # installs `hl7`
+brew install hl7-rust/tap/hl7    # macOS and Linux, with Homebrew
+winget install hl7               # Windows, with winget
+cargo install hl7-cli            # anywhere, with Rust 1.98 or later
 ```
+
+The winget package is not available yet: Microsoft has to accept it first. Until
+then, Windows users can download `hl7-<version>-x86_64-pc-windows-msvc.zip` (or `aarch64` for
+Arm) from the [releases page](https://github.com/hl7-rust/hl7-rust/releases).
+
+Homebrew and winget install a prebuilt binary, so they need no Rust. Upgrade
+with `brew upgrade hl7`, `winget upgrade hl7`, or the same `cargo install`.
 
 `hl7 v2` reads, queries, checks, and edits; `hl7 fake` writes
 synthetic test messages; `hl7 convert` runs the five conversions
@@ -166,7 +175,9 @@ The second prints a tree rooted at `ADT_A01` — the structure that
 ## Uninstalling
 
 ```sh
-cargo uninstall hl7-core       # and any other installed crate by name
+brew uninstall hl7
+winget uninstall hl7
+cargo uninstall hl7-cli
 ```
 
 Nothing is left behind: no config directory is created, no cache is

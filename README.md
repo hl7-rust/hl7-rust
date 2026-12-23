@@ -75,6 +75,19 @@ appears, and no parser, transport, or converter depends on them, so JSON,
 YAML, or any other Serde format is one added crate away rather than a
 dependency everyone carries.
 
+## Install the command
+
+```sh
+brew install hl7-rust/tap/hl7    # macOS and Linux, with Homebrew
+winget install hl7               # Windows, with winget
+cargo install hl7-cli            # anywhere, with Rust 1.98 or later
+```
+
+The winget package is not available yet: Microsoft has to accept it first. Until
+then, Windows users can download `hl7-<version>-x86_64-pc-windows-msvc.zip` (or `aarch64` for
+Arm) from the [releases page](https://github.com/hl7-rust/hl7-rust/releases).
+[`INSTALL.md`](INSTALL.md) covers this and the libraries.
+
 ## Agent skills
 
 Two [Agent Skills](https://code.claude.com/docs/en/skills) for Claude
