@@ -67,8 +67,8 @@ cargo add hl7 --features full     # everything`;
   <Callout heading="derive is the v2 derives">
     <p>
       This crate's <code>derive</code> feature gives you <code>#[derive(FromHl7)]</code> and
-      <code>#[derive(ToHl7)]</code>. For the v3 <code>#[derive(FromElement)]</code>, depend on
-      <a href="/crates/hl7-core/"><code>hl7-core</code></a> with its <code>derive-v3</code> feature.
+      <code>#[derive(ToHl7)]</code>. For the v3 <code>#[derive(FromElement)]</code>, add
+      <code>derive-v3</code>.
     </p>
   </Callout>
 

@@ -1,6 +1,6 @@
 [package]
 name = "hl7"
-version = "0.7.1"
+version = "0.7.2"
 authors = ["Joel Parker Henderson <joel@joelparkerhenderson.com>"]
 edition = "2024"
 rust-version.workspace = true
@@ -33,6 +33,7 @@ default = ["v2", "v3"]
 v2 = ["dep:hl7-core", "hl7-core/v2", "serde-hl7?/v2"]
 v3 = ["dep:hl7-core", "hl7-core/v3", "serde-hl7?/v3"]
 derive = ["v2", "hl7-core/derive-v2"]
+derive-v3 = ["v3", "hl7-core/derive-v3"]
 fake = ["dep:hl7-fake"]
 mllp = ["dep:hl7-2-mllp"]
 mllp-clock = ["mllp", "hl7-2-mllp/clock"]
@@ -52,6 +53,7 @@ full = [
     "v2",
     "v3",
     "derive",
+    "derive-v3",
     "fake",
     "mllp-clock",
     "mllp-noncompliance",

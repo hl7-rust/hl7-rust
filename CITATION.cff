@@ -7,7 +7,7 @@ type: software
 # The workspace's 19 crates version independently (see CHANGELOG.md); the
 # version cited here is the umbrella `hl7` crate's, which re-exports
 # `hl7-core`, and the date is that version's crates.io publish date.
-version: 0.7.1
+version: 0.7.2
 date-released: '2026-12-23'
 authors:
   - given-names: Joel Parker

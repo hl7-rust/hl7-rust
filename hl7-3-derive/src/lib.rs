@@ -59,7 +59,7 @@
 //!
 //! ```ignore
 //! #[derive(FromElement)]
-//! #[element(crate = hl7)]        // or `crate = "::some::path::to::hl7_core::v3"`
+//! #[element(crate = hl7::v3)]    // or `crate = "::some::path::to::hl7_core::v3"`
 //! struct Author {
 //!     #[element("classCode")] class_code: String,
 //! }
@@ -186,7 +186,7 @@ fn named_fields(input: &DeriveInput) -> syn::Result<impl Iterator<Item = (&Ident
 /// not exist is a compile error the caller cannot work around from their
 /// side.
 ///
-/// The value is a path, written bare (`crate = hl7`) or quoted
+/// The value is a path, written bare (`crate = hl7::v3`) or quoted
 /// (`crate = "::vendor::hl7_core::v3"`); the quoted form is there because that is
 /// how the rest of the ecosystem spells it.
 fn crate_path(input: &DeriveInput) -> syn::Result<Path> {

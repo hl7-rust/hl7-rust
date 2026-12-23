@@ -37,14 +37,14 @@
     { operation: 'render', what: 'Message back to ER7 text', paid: 'Once per message written out' }
   ];
 
-  const run = `cargo bench -p hl7-2              # the five groups
+  const run = `cargo bench -p hl7-core           # the five groups
 cargo bench                       # every crate that has benchmarks
-cargo bench -p hl7-2 -- parse     # one group`;
+cargo bench -p hl7-core -- parse  # one group`;
 
   const compare = `git stash
-cargo bench -p hl7-2 -- --save-baseline before
+cargo bench -p hl7-core -- --save-baseline before
 git stash pop
-cargo bench -p hl7-2 -- --baseline before`;
+cargo bench -p hl7-core -- --baseline before`;
 </script>
 
 <DocPage
@@ -57,7 +57,7 @@ cargo bench -p hl7-2 -- --baseline before`;
     <strong>Toolchain:</strong> rustc 1.98.0, release profile.
     <strong>Date:</strong> 30 August 2026 (historical measurement).
     <strong>Crates:</strong> <code>hl7-2</code> 0.3.0 over <code>er7</code> 0.2.1.
-    <strong>Method:</strong> <code>cargo bench -p hl7-2</code>, Criterion defaults, machine
+    <strong>Method:</strong> <code>cargo bench -p hl7-2</code> (that crate is now <code>hl7-core</code>), Criterion defaults, machine
     otherwise idle. The middle column is Criterion's point estimate; the interval is its confidence
     interval, reported rather than quietly dropped.
   </p>

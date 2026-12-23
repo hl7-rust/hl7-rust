@@ -19,7 +19,8 @@
 //! | Feature | Adds |
 //! | ------- | ---- |
 //! | `v2`, `v3` | `hl7::v2`, `hl7::v3` |
-//! | `derive` | `#[derive(FromHl7, ToHl7)]` |
+//! | `derive` | `#[derive(FromHl7, ToHl7)]`, for v2 |
+//! | `derive-v3` | `#[derive(FromElement)]`, for v3 |
 //! | `fake` | `hl7::fake`: synthetic test messages |
 //! | `mllp`, `mllp-clock`, `mllp-noncompliance` | `hl7::mllp` and its options |
 //! | `redact` | `hl7::redact`: mask a message before logging it |
@@ -57,7 +58,9 @@
 //! When using `#[derive(FromHl7)]` / `#[derive(ToHl7)]` through this umbrella
 //! crate (`hl7 = { version = "0.7", features = ["derive"] }`), annotate the
 //! struct with `#[hl7(crate = hl7::v2)]` so generated paths resolve through
-//! `hl7::v2` rather than a direct `::hl7_core::v2` dependency.
+//! `hl7::v2` rather than a direct `::hl7_core::v2` dependency. For
+//! `#[derive(FromElement)]` (feature `derive-v3`), that is
+//! `#[element(crate = hl7::v3)]`.
 //!
 //! Nothing lives at the root but the modules. A name that means one thing
 //! in v2 means another in FHIR — a "message", a "segment", a "code" — and

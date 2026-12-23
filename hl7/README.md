@@ -39,12 +39,12 @@ into `hl7`.
 
 ```sh
 cargo add hl7
-cargo add hl7 --features derive   # pulls in hl7-core's derive macros
+cargo add hl7 --features derive   # the v2 derive macros; derive-v3 has v3's
 cargo add hl7 --features fake,mllp,convert
 cargo add hl7 --features full     # everything
 ```
 
-`v2` and `v3` are on by default. The opt-in features are `derive`, `fake`,
+`v2` and `v3` are on by default. The opt-in features are `derive`, `derive-v3`, `fake`,
 `mllp` (with `mllp-clock` and `mllp-noncompliance`), `redact`, `soap-v2`, `soap-v3`,
 `convert`, `dictionary`, `serde`, and `full`. The `hl7` command is the
 separate [`hl7-cli`](https://github.com/hl7-rust/hl7-rust/tree/main/hl7-cli)

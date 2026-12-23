@@ -210,7 +210,7 @@ fn named_fields(input: &DeriveInput) -> syn::Result<impl Iterator<Item = (&Ident
 /// defined, and an absolute name that does not exist is a compile error the
 /// caller cannot work around from their side.
 ///
-/// The value is a path, written bare (`crate = hl7`) or quoted
+/// The value is a path, written bare (`crate = hl7::v2`) or quoted
 /// (`crate = "::vendor::hl7_core::v2"`); the quoted form is there because that is
 /// how the rest of the ecosystem spells it.
 fn crate_path(input: &DeriveInput) -> syn::Result<Path> {

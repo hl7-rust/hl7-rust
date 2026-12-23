@@ -133,8 +133,8 @@ pub use hl7_core::v3;`;
   <Callout heading="One asymmetry to know about">
     <p>
       <code>hl7</code>'s <code>derive</code> feature is the v2 derives. For v3's
-      <code>#[derive(FromElement)]</code>, depend on <code>hl7-core</code> with its
-      <code>derive-v3</code> feature.
+      <code>#[derive(FromElement)]</code>, add <code>derive-v3</code>. In
+      <code>hl7-core</code>, <code>derive</code> is both.
     </p>
   </Callout>
 

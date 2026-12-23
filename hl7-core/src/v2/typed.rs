@@ -94,6 +94,11 @@ pub trait FromHl7Value: Sized {
 
 /// The inverse of [`FromHl7Value`]. A [`ToHl7Text`] scalar can be written
 /// as a required, optional, or repeating field.
+///
+/// Writing back a value that was not edited leaves the message as it is. An
+/// edited value with delimiters in it cannot replace one that has parts, such
+/// as all of `PID-5`: it is refused, because the parts would become one
+/// escaped value. Name each part in its own path instead.
 pub trait ToHl7Value {
     /// Write `self` to `path` in `message`.
     /// # Errors
@@ -262,11 +267,65 @@ impl<T: FromHl7Text> FromHl7Value for T {
 impl<T: ToHl7Text> ToHl7Value for T {
     fn to_hl7_value(&self, message: &mut Message, path: &str) -> Result<(), Error> {
         self.check_hl7_text(path)?;
-        match self.to_hl7_text() {
-            Some(text) => message.set(path, &text),
-            None => message.clear(path),
+        let Some(text) = self.to_hl7_text() else {
+            return message.clear(path);
+        };
+        // The one place a write to an open path goes to.
+        let mut target = er7::Path::parse(path)?;
+        target.segment_occurrence = target.segment_occurrence.or(Some(1));
+        if target.component.is_some() {
+            target.repetition = target.repetition.or(Some(1));
         }
+        if !text.is_empty() {
+            if message.raw().query_path(&target).first() == Some(&text) {
+                return Ok(());
+            }
+            let separators = message.separators();
+            let levels = [
+                separators.repetition,
+                separators.component,
+                separators.subcomponent,
+            ];
+            check_not_flattened(message, &target, &text, &levels, path)?;
+        }
+        message.set(path, &text)
     }
+}
+
+/// Whether a value at `target` is divided by one of `levels`. In raw text a
+/// delimiter that is data is escaped, so any other one divides.
+fn has_parts(message: &Message, target: &er7::Path, levels: &[char]) -> bool {
+    message
+        .raw()
+        .query_path_raw(target)
+        .iter()
+        .any(|raw| raw.contains(levels))
+}
+
+/// Refuse `text` when it holds delimiters and the value it would replace is
+/// divided by one of `levels` (spec §6.1). Reading such a value gives its
+/// parts and their delimiters as one string; writing that string escapes the
+/// delimiters, which would turn the parts into one value.
+fn check_not_flattened(
+    message: &Message,
+    target: &er7::Path,
+    text: &str,
+    levels: &[char],
+    path: &str,
+) -> Result<(), Error> {
+    let separators = message.separators();
+    let delimiters = [
+        separators.repetition,
+        separators.component,
+        separators.subcomponent,
+    ];
+    if text.contains(delimiters) && has_parts(message, target, levels) {
+        return Err(Error::UnwritablePath(format!(
+            "{path}: the value there has parts, and this text would replace them with one \
+             escaped value; name each part in its own path, or use `Message::set_er7`"
+        )));
+    }
+    Ok(())
 }
 
 /// Absent, empty, and explicit-null values all read as `None`.
@@ -398,10 +457,43 @@ fn write_list<T: ToHl7Text>(
         value.check_hl7_text(path)?;
     }
     check_list_positions(values, message, &target, field_number, positions, path)?;
-    for (repetition, value) in (1_usize..).zip(values) {
-        target.repetition = Some(repetition);
-        let text = value.and_then(ToHl7Text::to_hl7_text);
-        message.write_value(&target, text.as_deref())?;
+    target.segment_occurrence = Some(occurrence);
+    let existing = message.values_by_repetition(&target, field_number).concat();
+    let texts: Vec<Option<String>> = values
+        .iter()
+        .map(|value| value.and_then(ToHl7Text::to_hl7_text))
+        .collect();
+    let parts = [
+        message.separators().component,
+        message.separators().subcomponent,
+    ];
+    // The list as it was read, without the repetitions that have no value.
+    // Closing those gaps would put a value with parts in another's place.
+    if positions == Positions::Unknown
+        && has_parts(message, &target, &parts)
+        && texts
+            .iter()
+            .flatten()
+            .eq(existing.iter().filter(|text| !text.is_empty()))
+    {
+        return Ok(());
+    }
+    let unchanged = |repetition: Option<&String>, text: &Option<String>| {
+        text.as_ref()
+            .is_some_and(|text| !text.is_empty() && repetition == Some(text))
+    };
+    for (index, text) in texts.iter().enumerate() {
+        if let Some(new) = text
+            && !unchanged(existing.get(index), text)
+        {
+            check_not_flattened(message, &target, new, &parts, path)?;
+        }
+    }
+    for (index, text) in texts.iter().enumerate() {
+        if !unchanged(existing.get(index), text) {
+            target.repetition = index.checked_add(1);
+            message.write_value(&target, text.as_deref())?;
+        }
     }
     let Some(field) = message
         .raw_mut()
@@ -570,6 +662,93 @@ mod tests {
         fn to_hl7_text(&self) -> Option<String> {
             None
         }
+    }
+
+    /// Read a `T` at `path`, change it, and write it back.
+    fn rewrite<T: FromHl7Value + ToHl7Value>(
+        pid: &str,
+        path: &str,
+        change: impl FnOnce(&mut T),
+    ) -> Result<String, Error> {
+        let mut message =
+            crate::v2::parse(&format!("MSH|^~\\&|A||||1||ADT^A01|1|P|2.5\rPID|{pid}")).unwrap();
+        let before = message.to_er7();
+        let mut value = T::from_hl7_value(&message, path)?;
+        change(&mut value);
+        let result = value.to_hl7_value(&mut message, path);
+        let after = message.to_er7();
+        if result.is_err() {
+            assert_eq!(after, before, "a refused write changes nothing");
+        }
+        result.map(|()| after.split_once("PID|").unwrap().1.to_string())
+    }
+
+    #[test]
+    fn an_unedited_value_with_parts_is_written_back_as_it_was() {
+        for pid in [
+            "SMITH&VAN^JOHN",
+            "A^B~C^D",
+            r"SMITH \T\ SONS^X",
+            "A~~B^C",
+            "1~2",
+        ] {
+            let same = |_: &mut String| {};
+            assert_eq!(rewrite::<String>(pid, "PID-1", same).unwrap(), pid);
+            let same = |_: &mut Option<String>| {};
+            assert_eq!(rewrite::<Option<String>>(pid, "PID-1", same).unwrap(), pid);
+            let same = |_: &mut Vec<String>| {};
+            assert_eq!(rewrite::<Vec<String>>(pid, "PID-1", same).unwrap(), pid);
+            let same = |_: &mut Vec<Option<String>>| {};
+            assert_eq!(
+                rewrite::<Vec<Option<String>>>(pid, "PID-1", same).unwrap(),
+                pid
+            );
+        }
+        // One part of a component, and an open repetition.
+        let same = |_: &mut String| {};
+        assert_eq!(
+            rewrite::<String>("A^B&C~D^E&F", "PID-1.2", same).unwrap(),
+            "A^B&C~D^E&F"
+        );
+    }
+
+    #[test]
+    fn an_edit_cannot_turn_parts_into_one_escaped_value() {
+        let refused = |result: Result<String, Error>| {
+            assert!(
+                matches!(result, Err(Error::UnwritablePath(_))),
+                "{result:?}"
+            );
+        };
+        let edit = |text: &mut String| *text = "SMITH^JANE".to_string();
+        refused(rewrite::<String>("SMITH^JOHN", "PID-1", edit));
+        let grow = |texts: &mut Vec<String>| texts.push("3^^^C".to_string());
+        refused(rewrite::<Vec<String>>("1^^^A~2^^^B", "PID-1", grow));
+        let shrink = |texts: &mut Vec<String>| drop(texts.remove(0));
+        refused(rewrite::<Vec<String>>("1^^^A~2^^^B", "PID-1", shrink));
+
+        // Text without delimiters replaces the whole value (spec §7.1).
+        let plain = |text: &mut String| *text = "JONES".to_string();
+        assert_eq!(
+            rewrite::<String>("SMITH^JOHN", "PID-1", plain).unwrap(),
+            "JONES"
+        );
+        // Where there are no parts to lose, a delimiter is data.
+        let data = |text: &mut String| *text = "SMITH & SONS".to_string();
+        assert_eq!(
+            rewrite::<String>("SMITH", "PID-1", data).unwrap(),
+            r"SMITH \T\ SONS"
+        );
+        let data = |texts: &mut Vec<String>| texts.push("C&D".to_string());
+        assert_eq!(
+            rewrite::<Vec<String>>("A~B", "PID-1", data).unwrap(),
+            r"A~B~C\T\D"
+        );
+        // Shortening a list of plain values still works.
+        let shrink = |texts: &mut Vec<String>| drop(texts.remove(0));
+        assert_eq!(rewrite::<Vec<String>>("A~B", "PID-1", shrink).unwrap(), "B");
+        let empty = |text: &mut String| text.clear();
+        assert_eq!(rewrite::<String>("A^B|x", "PID-1", empty).unwrap(), "|x");
     }
 
     // The shape `#[derive(FromHl7)]` generates, written out so the trait is

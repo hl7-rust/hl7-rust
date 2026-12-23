@@ -29,3 +29,41 @@ fn a_fake_message_is_a_v2_message() {
         .expect("builds");
     assert_eq!(message.structure_id(), "ADT_A01");
 }
+
+/// Both derives work with `hl7` as the only dependency, in the documented form.
+#[cfg(feature = "derive")]
+#[test]
+fn the_v2_derives_resolve_through_the_wrapper() {
+    use hl7::v2::{FromHl7, ToHl7};
+
+    #[derive(FromHl7, ToHl7)]
+    #[hl7(crate = hl7::v2)]
+    struct Patient {
+        #[hl7("PID-5.1")]
+        family: String,
+    }
+
+    let mut message =
+        v2::parse("MSH|^~\\&|A||||1||ADT^A01|1|P|2.5\rPID|1||||SMITH").expect("parses");
+    let mut patient = Patient::from_hl7(&message).expect("reads");
+    patient.family.push('E');
+    patient.to_hl7(&mut message).expect("writes");
+    assert!(message.to_er7().ends_with("SMITHE"));
+}
+
+#[cfg(feature = "derive-v3")]
+#[test]
+fn the_v3_derive_resolves_through_the_wrapper() {
+    use hl7::v3::FromElement;
+
+    #[derive(FromElement)]
+    #[element(crate = hl7::v3)]
+    struct Author {
+        #[element("classCode")]
+        class_code: String,
+    }
+
+    let element = v3::xml::parse(r#"<author classCode="ASSIGNED"/>"#).expect("parses");
+    let author = Author::from_element(&element).expect("reads");
+    assert_eq!(author.class_code, "ASSIGNED");
+}

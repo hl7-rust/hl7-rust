@@ -50,7 +50,7 @@ root document.
    `<crate>/spec/index.md` exists, and `CITATION.cff` must match
    `hl7/Cargo.toml`'s `version`. Any `[dependencies]` snippet (`<crate> = "<ver>"`
    or `<crate> = { version = "<ver>"`) in `README.md`, `INSTALL.md`,
-   `*/README.md`, Agent Skill files, the doc comments of each crate's `src/`,
+   `*/README.md`, `*/spec/`, Agent Skill files, the doc comments of each crate's `src/`,
    and non-news pages under `hl7-rust.github.io/src/` must match the workspace manifest's `X.Y.Z`
    or `X.Y` version. Keeping version sync mechanical prevents drift
    between the workspace, examples, the documentation site, and citation

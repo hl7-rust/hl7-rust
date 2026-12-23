@@ -40,7 +40,7 @@ method comes first and the figures come last.
 
 ## What is measured, and why those five
 
-`hl7-2/benches/parse.rs` measures five operations separately rather than
+`hl7-core/benches/parse.rs` measures five operations separately rather than
 one end-to-end figure, because they scale differently and a given interface
 pays for only some of them:
 
@@ -83,9 +83,9 @@ sizes. They are chosen to bracket the range, not to average it.
 ## Running them
 
 ```sh
-cargo bench -p hl7-2                     # the five groups above
+cargo bench -p hl7-core                  # the five groups above
 cargo bench                              # every crate that has benchmarks
-cargo bench -p hl7-2 -- parse            # one group
+cargo bench -p hl7-core -- parse         # one group
 ```
 
 Benchmarks build under the `bench` profile, which is `release` plus debug
@@ -99,9 +99,9 @@ same sitting, minutes apart:
 
 ```sh
 git stash
-cargo bench -p hl7-2 -- --save-baseline before
+cargo bench -p hl7-core -- --save-baseline before
 git stash pop
-cargo bench -p hl7-2 -- --baseline before
+cargo bench -p hl7-core -- --baseline before
 ```
 
 Criterion prints the change and whether it considers it significant. Treat
@@ -116,7 +116,7 @@ that changed nothing.
 **Date:** 2026-08-30 (historical). Idle-machine remeasurement is tracked in
 [`tasks.md`](../../tasks.md).
 **Crates:** `hl7-2` 0.3.0, `er7` 0.2.1.
-**Method:** `cargo bench -p hl7-2`, Criterion defaults, machine otherwise
+**Method:** `cargo bench -p hl7-2` (that crate is now `hl7-core`), Criterion defaults, machine otherwise
 idle.
 **Record:** [`record.json`](record.json) (all three benchmark publications are checked against this record by `bin/check-docs`).
 

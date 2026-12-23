@@ -33,6 +33,7 @@ shrink to a minimal failing case) in `tests/main/properties.rs`; derive tests in
 | 5 | schema mode end to end | `integration::schema_mode_teaches_the_parser_one_vendors_dialect` |
 | 6 | the four attributes | `derive::reads_each_annotated_field_from_its_path`, `derive::nests_structs_and_keeps_the_raw_message` |
 | 6.1 | required, optional, repeating, bad values | `typed::tests::reads_scalars_repetitions_and_absences`, `typed::tests::a_required_field_that_is_absent_is_an_error`, `typed::tests::a_value_of_the_wrong_shape_names_the_path`, `typed::tests::booleans_read_the_spellings_senders_use` |
+| 6.1 | a write never turns parts into one escaped value | `typed::tests::an_unedited_value_with_parts_is_written_back_as_it_was`, `typed::tests::an_edit_cannot_turn_parts_into_one_escaped_value` |
 | 6.1 | custom scalar conversion on derived fields | `integration::derived_fields_use_custom_scalar_conversions` |
 | 6.1 | vector writes preflight positions and replace existing values at the selected path | `integration::writing_a_shorter_vector_replaces_existing_repetitions`, `integration::writing_a_component_vector_preserves_sibling_values`, `integration::a_rejected_vector_write_leaves_every_byte_alone`, `typed::tests::vector_writes_require_a_field_with_an_open_repetition` |
 | 6.1 | vector writes never move a value to another repetition or segment | `integration::a_component_vector_never_moves_a_value_to_another_repetition`, `integration::a_vector_gathered_from_several_segments_is_not_written_into_the_first` |

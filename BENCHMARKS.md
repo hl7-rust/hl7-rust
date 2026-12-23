@@ -17,7 +17,7 @@ summary a person lands on from the repository root.
 **Date:** 2026-08-30 (historical). Idle-machine remeasurement is tracked in
 [`tasks.md`](tasks.md).
 **Crates:** `hl7-2` 0.3.0 over `er7` 0.2.1 (the releases measured on that date).
-**Method:** `cargo bench -p hl7-2`, Criterion defaults, machine otherwise
+**Method:** `cargo bench -p hl7-2` (that crate is now `hl7-core`), Criterion defaults, machine otherwise
 idle. Time is Criterion's point estimate; the interval is its confidence
 interval, reported rather than quietly dropped.
 
@@ -77,7 +77,7 @@ omitting the row.
 ## The inputs
 
 Two, at the two sizes that matter, both built in code at the top of
-`hl7-2/benches/parse.rs` so the input is readable next to the measurement
+`hl7-core/benches/parse.rs` so the input is readable next to the measurement
 and cannot drift:
 
 - **small — 177 bytes.** A four-segment `ADT^A08`. The shape most
@@ -97,8 +97,8 @@ Every input is synthetic. No real patient data, ever, for any reason —
 
 ```sh
 cargo bench                       # every crate that has benchmarks
-cargo bench -p hl7-2              # the five groups above
-cargo bench -p hl7-2 -- parse     # one group
+cargo bench -p hl7-core           # the five groups above
+cargo bench -p hl7-core -- parse  # one group
 ```
 
 Benchmarks build under the `bench` profile: release, with debug assertions
@@ -111,9 +111,9 @@ The only comparison that means anything is the same machine, minutes apart:
 
 ```sh
 git stash
-cargo bench -p hl7-2 -- --save-baseline before
+cargo bench -p hl7-core -- --save-baseline before
 git stash pop
-cargo bench -p hl7-2 -- --baseline before
+cargo bench -p hl7-core -- --baseline before
 ```
 
 Criterion prints the change and whether it considers it significant. Treat

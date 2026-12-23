@@ -68,12 +68,13 @@ export const CRATES: Crate[] = [
     summary:
       'A thin wrapper and nothing else. `hl7::v2` and `hl7::v3` are on by default; fake messages, MLLP, SOAP, conversions, dictionaries, and Serde are opt-in features, and `full` takes them all. The `hl7` command is the separate `hl7-cli` crate.',
     category: 'core',
-    version: '0.7.1',
+    version: '0.7.2',
     spec: false,
     features: [
       { name: 'v2', default: true, effect: '`hl7::v2`, from `hl7-core`.' },
       { name: 'v3', default: true, effect: '`hl7::v3`, from `hl7-core`.' },
       { name: 'derive', default: false, effect: 'The v2 derive macros.' },
+      { name: 'derive-v3', default: false, effect: 'The v3 derive macro, `#[derive(FromElement)]`.' },
       { name: 'fake', default: false, effect: '`hl7::fake`: synthetic test messages.' },
       { name: 'mllp', default: false, effect: '`hl7::mllp`; also `mllp-clock` and `mllp-noncompliance`.' },
       { name: 'redact', default: false, effect: '`hl7::redact`: mask a message before logging it.' },

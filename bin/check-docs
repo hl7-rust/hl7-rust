@@ -190,6 +190,8 @@ def check_metadata_sync():
         readme = os.path.join(member, "README.md")
         if os.path.exists(readme):
             dep_files.append(readme)
+        for root, _, filenames in os.walk(os.path.join(member, "spec")):
+            dep_files += [os.path.join(root, fn) for fn in sorted(filenames) if fn.endswith(".md")]
     for root, _, filenames in os.walk("hl7-rust.github.io/src"):
         if "/routes/news" in root.replace("\\", "/"):
             continue
@@ -197,11 +199,12 @@ def check_metadata_sync():
             if fn.endswith((".svelte", ".ts")):
                 dep_files.append(os.path.join(root, fn))
     dep_re = re.compile(
-        r'(?m)^[ \t]*(hl7(?:-[a-z0-9-]+)?|serde-hl7(?:-[a-z0-9-]+)?)\s*='
+        r'(?m)^(?:[^\n]*(?:`|<code>))?[ \t]*(hl7(?:-[a-z0-9-]+)?|serde-hl7(?:-[a-z0-9-]+)?)\s*='
         r'\s*(?:\{\s*version\s*=\s*)?"([0-9]+\.[0-9]+(?:\.[0-9]+)?)"'
     )
-    # In Rust, only doc comments: a snippet on its own line or in backticks.
-    rustdoc_re = re.compile(dep_re.pattern.replace(r"^[ \t]*", r"^[ \t]*//[/!](?:[^\n]*`)?[ \t]*", 1))
+    # A snippet on its own line, in backticks, or in `<code>`; in Rust, only
+    # in doc comments.
+    rustdoc_re = re.compile(dep_re.pattern.replace("(?m)^", r"(?m)^[ \t]*//[/!]", 1))
     for member in members:
         for root, _, filenames in os.walk(os.path.join(member, "src")):
             dep_files += [os.path.join(root, fn) for fn in sorted(filenames) if fn.endswith(".rs")]

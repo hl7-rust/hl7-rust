@@ -417,7 +417,7 @@ both from one attribute per field:
 
 Generated code uses the absolute path `::hl7_core::v2` by default. For a renamed
 dependency, set `#[hl7(crate = ...)]` on the struct. The attribute accepts
-a bare path (`crate = hl7`) or a quoted path (`crate = "::vendor::hl7_core::v2"`).
+a bare path (`crate = hl7::v2`) or a quoted path (`crate = "::vendor::hl7_core::v2"`).
 
 ### 6.1 Value conversion
 
@@ -445,6 +445,19 @@ then supports required (`T`), optional (`Option<T>`), and repeating
 A write of a non-finite `f32` or `f64` is `BadValue`, before anything changes,
 for scalars, options, and vectors. The check is `ToHl7Text::check_hl7_text`,
 which accepts everything by default.
+
+A path such as `PID-5` names a value that can have parts. Reading one into a
+scalar gives the parts and their delimiters as one string, and a write escapes
+delimiters (§7.1). So that this never turns parts into one value:
+
+- writing back text that was not edited leaves the message as it is (a
+  `Vec<T>` of values without parts still closes the gaps it does not list);
+- edited text that holds a component, subcomponent, or repetition delimiter is
+  `UnwritablePath` when the value it would replace has parts. For a list, that
+  is any repetition's value. Nothing changes. Name each part in its own path,
+  or use `Message::set_er7`.
+
+Text with no delimiter replaces the whole value.
 
 A vector write to `MSH`, `FHS`, or `BHS` field 1 or 2, even an empty one, is
 refused.
