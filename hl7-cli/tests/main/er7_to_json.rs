@@ -12,12 +12,8 @@ fn run_cli(args: &[&str], stdin: &str) -> Output {
         .stderr(Stdio::piped())
         .spawn()
         .unwrap();
-    child
-        .stdin
-        .take()
-        .unwrap()
-        .write_all(stdin.as_bytes())
-        .unwrap();
+    // The command may refuse its arguments and exit before reading.
+    let _ = child.stdin.take().unwrap().write_all(stdin.as_bytes());
     child.wait_with_output().unwrap()
 }
 
@@ -89,12 +85,8 @@ fn cli_contract_covers_success_and_argument_errors() {
         .spawn()
         .unwrap();
     drop(child.stdout.take());
-    child
-        .stdin
-        .take()
-        .unwrap()
-        .write_all(message.as_bytes())
-        .unwrap();
+    // The command may refuse its arguments and exit before reading.
+    let _ = child.stdin.take().unwrap().write_all(message.as_bytes());
     assert!(!child.wait().unwrap().success());
     std::fs::remove_dir_all(directory).unwrap();
 }
