@@ -21,8 +21,8 @@ tag-and-sign step, and who may decide a release is warranted — is
 ## Unreleased
 
 `hl7-cli` 0.3.0, `hl7-fake` 0.1.1, `hl7-2-from-json-into-er7` 0.8.5,
-`hl7-2-from-xml-into-er7` 0.10.5, `hl7-2-soap` 0.3.4, `hl7-3-soap` 0.4.4, and
-`hl7-2-xml-lite-helper` 0.2.5.
+`hl7-2-from-xml-into-er7` 0.10.5, `hl7-2-soap` 0.3.4, `hl7-3-soap` 0.4.4,
+`hl7-2-xml-lite-helper` 0.2.5, `hl7-core` 0.1.1, and `hl7-2-derive` 0.4.1.
 
 ### Changed
 
@@ -41,6 +41,13 @@ tag-and-sign step, and who may decide a release is warranted — is
 - SOAP faults and `hl7_2_soap::message::wrap_er7` always write well-formed XML.
   A character XML cannot carry becomes U+FFFD in a fault, and an HL7® hex escape
   in a wrapped message.
+- Validation and strict mode no longer refuse a message only because the
+  dictionary lacks one of its segments, such as `RXO` in a v2.5 order. The
+  mismatch is now a warning.
+- `hl7 v2 --er7` warns when it leaves out batch segments.
+- An apostrophe in a processing instruction inside a `DOCTYPE` no longer makes
+  the document unreadable.
+- `#[hl7("Z_1-1")]`, which always failed at run time, is a compile error.
 - `hl7 convert er7-to-json` and `er7-to-xml` accept `-d`, which `--help`
   already showed.
 - `hl7-fake` writes ZIP codes with all five digits.

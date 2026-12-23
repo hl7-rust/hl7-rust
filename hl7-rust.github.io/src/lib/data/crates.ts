@@ -95,7 +95,7 @@ export const CRATES: Crate[] = [
     summary:
       'The code behind `hl7`. `v2` covers releases 2.1 through 2.9 in three modes — generic, schema-based, and struct-based — with validation and editing. `v3` is a foundation: the Reference Information Model classes, their data types, and the three-level message envelope. It replaces the earlier `hl7-2` and `hl7-3` crates.',
     category: 'core',
-    version: '0.1.0',
+    version: '0.1.1',
     spec: true,
     features: [
       { name: 'v2', default: true, effect: '`hl7_core::v2`; pulls in `er7`.' },
@@ -211,7 +211,7 @@ export const CRATES: Crate[] = [
     summary:
       'Map a struct’s fields to HL7 v2 message paths once, in the type definition, instead of writing the same accessor calls at every call site. You do not depend on this crate directly — it arrives through `hl7-core`’s `derive` feature, which keeps `syn` and `quote` out of the default build.',
     category: 'tooling',
-    version: '0.4.0',
+    version: '0.4.1',
     spec: false,
     dependencies: ['proc-macro2', 'quote', 'syn'],
     related: ['hl7-core', 'hl7-3-derive']

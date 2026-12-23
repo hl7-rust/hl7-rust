@@ -84,6 +84,29 @@ fn a_whole_message_round_trips_through_a_non_self_describing_format() {
 }
 
 #[test]
+fn nesting_round_trips_up_to_the_documented_limits() {
+    let nested = |depth: usize| {
+        let mut element = hl7_core::v3::xml::Element::default();
+        for _ in 1..depth {
+            element = hl7_core::v3::xml::Element {
+                children: vec![element],
+                ..hl7_core::v3::xml::Element::default()
+            };
+        }
+        serde_hl7_v3::Element(element)
+    };
+    let json = |depth| serde_json::to_string(&nested(depth)).unwrap();
+    let read = serde_json::from_str::<serde_hl7_v3::Element>(&json(63)).unwrap();
+    assert_eq!(read.0, nested(63).0);
+    assert!(serde_json::from_str::<serde_hl7_v3::Element>(&json(64)).is_err());
+
+    let bytes = |depth| postcard::to_allocvec(&nested(depth)).unwrap();
+    let read = postcard::from_bytes::<serde_hl7_v3::Element>(&bytes(128)).unwrap();
+    assert_eq!(read.0, nested(128).0);
+    assert!(postcard::from_bytes::<serde_hl7_v3::Element>(&bytes(129)).is_err());
+}
+
+#[test]
 fn the_sample_message_serializes_to_the_documented_shape() {
     let message = Message::parse(QUERY).unwrap();
     let json = serde_json::to_value(&message).unwrap();

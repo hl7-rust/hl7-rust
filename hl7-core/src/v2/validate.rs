@@ -281,14 +281,20 @@ fn structure(message: &Message, dictionary: &Dictionary, found: &mut Vec<Diagnos
         }
     }
     if !missing && message.layout().is_none() {
-        // A site can include Z-segments in its grammar. Keep those in the
-        // retry so their position and repetition constraints still apply.
-        let mut declared = BTreeSet::new();
-        collect_z_segments(items, &mut declared);
+        // Set aside what the dictionary cannot place: local Z-segments, and
+        // segment IDs it does not define. Keep any that the grammar names, so
+        // their position and repetition constraints still apply, and any
+        // name that is not a segment ID, which is the sender's error.
+        let mut named = BTreeSet::new();
+        collect_segment_names(items, &mut named);
         let retained: Vec<&str> = message
             .segments()
             .map(|segment| segment.name.as_str())
-            .filter(|name| !is_z_segment(name) || declared.contains(name))
+            .filter(|name| {
+                named.contains(name)
+                    || !is_segment_id(name)
+                    || (!is_z_segment(name) && dictionary.segment_fields(name).is_some())
+            })
             .collect();
         let extensions = retained.len() < message.segments().count();
         if extensions && crate::v2::structure::group(items, &retained).is_some() {
@@ -296,8 +302,9 @@ fn structure(message: &Message, dictionary: &Dictionary, found: &mut Vec<Diagnos
                 Kind::StructureMismatch,
                 "",
                 format!(
-                    "the segments fit structure {id} after omitting local Z-segments \
-                     absent from its grammar; segments are read flat"
+                    "the segments fit structure {id} after omitting those that are local \
+                     (Z-segments) or that dictionary {} does not define; segments are read flat",
+                    dictionary.name()
                 ),
             ));
         } else {
@@ -313,24 +320,30 @@ fn structure(message: &Message, dictionary: &Dictionary, found: &mut Vec<Diagnos
     }
 }
 
-/// True when `name` is an HL7® v2 Z-segment ID: three ASCII uppercase letters
-/// or digits starting with `'Z'`.
-fn is_z_segment(name: &str) -> bool {
+/// True when `name` is shaped like an HL7® v2 segment ID: an uppercase ASCII
+/// letter, then two uppercase letters or digits. Anything else is damage, such
+/// as free text after an unescaped line break.
+fn is_segment_id(name: &str) -> bool {
     name.len() == 3
-        && name.starts_with('Z')
+        && name.starts_with(|c: char| c.is_ascii_uppercase())
         && name
             .bytes()
             .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit())
 }
 
-fn collect_z_segments<'a>(items: &'a [Item], names: &mut BTreeSet<&'a str>) {
+/// True when `name` is a Z-segment ID: a segment ID starting with `'Z'`.
+fn is_z_segment(name: &str) -> bool {
+    is_segment_id(name) && name.starts_with('Z')
+}
+
+/// Every segment name in a grammar, at any depth.
+fn collect_segment_names<'a>(items: &'a [Item], names: &mut BTreeSet<&'a str>) {
     for item in items {
         match item {
-            Item::Segment { name, .. } if is_z_segment(name) => {
+            Item::Segment { name, .. } => {
                 names.insert(name);
             }
-            Item::Segment { .. } => {}
-            Item::Group { items, .. } => collect_z_segments(items, names),
+            Item::Group { items, .. } => collect_segment_names(items, names),
         }
     }
 }
@@ -687,6 +700,41 @@ mod tests {
         assert_eq!(kinds("EVN|A01\rPV1|1\rPID|1"), [Severity::Error]);
         // In order and clean: nothing.
         assert_eq!(kinds("EVN|A01\rPID|1\rPV1|1"), []);
+    }
+
+    #[test]
+    fn a_segment_the_dictionary_lacks_is_not_the_senders_error() {
+        let severities = |text: &str| {
+            diagnostics(text)
+                .into_iter()
+                .filter(|finding| finding.kind == Kind::StructureMismatch)
+                .map(|finding| finding.severity)
+                .collect::<Vec<_>>()
+        };
+        let order = "MSH|^~\\&|A||||20260101||ORM^O01^ORM_O01|1|P|2.5\rPID|1";
+        // RXO is a valid choice in ORM_O01, but v2.5 here does not define it.
+        assert_eq!(
+            severities(&format!("{order}\rORC|NW|1\rRXO|1^A")),
+            [Severity::Warning]
+        );
+        // Setting it aside does not excuse the segments that are defined.
+        assert_eq!(
+            severities(&format!("{order}\rRXO|1^A\rORC|NW|1\rPID|2")),
+            [Severity::Error]
+        );
+        // A name that is not a segment ID is damage, not a coverage gap.
+        for name in ["rxo", "1XO", "RXOX", "THE PATIENT"] {
+            assert_eq!(
+                severities(&format!("{order}\rORC|NW|1\r{name}|1")),
+                [Severity::Error],
+                "{name}"
+            );
+        }
+        let result = "MSH|^~\\&|A||||20260101||ORU^R01^ORU_R01|1|P|2.8\rPID|1\rPRT|1";
+        assert_eq!(
+            severities(&format!("{result}\rOBR|1|||1^A")),
+            [Severity::Warning]
+        );
     }
 
     #[test]

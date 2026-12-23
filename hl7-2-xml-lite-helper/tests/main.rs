@@ -394,3 +394,10 @@ fn escape_replaces_what_xml_cannot_carry() {
     let kept = "\t\n\r \u{7F}\u{D7FF}\u{E000}\u{FFFD}\u{10FFFF}";
     assert_eq!(escape(kept), kept);
 }
+
+#[test]
+fn a_processing_instruction_in_a_doctype_may_hold_any_text() {
+    let root = parse("<!DOCTYPE a [ <?note it's ]> \"here ?> ]><a>x</a>").unwrap();
+    assert_eq!(root.text, "x");
+    assert!(parse("<!DOCTYPE a [ <?note ]><a/>").is_err());
+}

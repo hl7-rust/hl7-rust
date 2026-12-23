@@ -585,7 +585,7 @@ diagnostics. It never fails and never changes the message.
 |---|---|
 | `Header` | MSH-12 names an unmodelled release, or was emptied by hand after parsing (parsing itself rejects an empty MSH-12) |
 | `StructureUnknown` | no grammar for this structure ID |
-| `StructureMismatch` | removing only Z-segments absent from the structure gives a match (§8.1) |
+| `StructureMismatch` | setting aside only Z-segments and segment IDs the dictionary does not define gives a match (§8.1) |
 | `SegmentUnknown` | a segment the dictionary does not define |
 | `FieldUnknown` | a field past the end of the segment's definition |
 | `ComponentUnknown` | a component past the end of the data type's definition |
@@ -620,12 +620,18 @@ see `spec/phi/index.md`. The `hl7 v2 --redact` command-line option (§12) uses i
 `validate::tests::redacted_diagnostics_never_carry_message_text`, and for the CLI
 `integration::redact_keeps_message_text_out_of_check_output_and_errors`.
 
-### 8.1 Z-segments
+### 8.1 Z-segments and undefined segments
 
 Local Z-segments never produce `SegmentUnknown`. Validation enforces the
 order and cardinality of every Z-segment named in the selected structure,
 including inside groups. A mismatch earns a warning if omitting the
 Z-segments absent from that structure makes the remaining segments fit.
+
+The same holds for a segment the dictionary does not define, such as `RXO`
+in a v2.5 `ORM_O01`: it earns `SegmentUnknown`, and a mismatch that it alone
+causes is a warning, because the gap is in the dictionary (§3.4). A name that
+is not a segment ID (an uppercase letter, then two uppercase letters or
+digits) is still an error: it is damage, not a gap.
 
 ### 8.2 Strict mode
 

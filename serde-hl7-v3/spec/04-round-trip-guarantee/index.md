@@ -66,7 +66,16 @@ element — carries its code exactly, unknown codes included (S6).
 `Element::attributes` carries a `nullFlavor` attribute like any other,
 so the raw form survives too.
 
-## 4.5 Testing this guarantee
+## 4.5 How deep a value may nest
+
+Reading back refuses an `Element` nested more than 128 deep, so that hostile
+input cannot exhaust the stack. A format may stop sooner: `serde_json` counts
+each array and object toward its own limit of 128, which allows 63 nested
+elements. Past either limit, reading is an error, and never a changed value.
+`hl7-core` reads XML up to 256 deep, so a document can hold a tree that this
+crate writes but does not read back. HL7 v3 messages do not come near 63.
+
+## 4.6 Testing this guarantee
 
 Every fixture in `tests/main.rs` follows the same shape: build or
 parse a value, serialize, deserialize, assert equality. New fixtures added

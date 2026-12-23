@@ -48,6 +48,7 @@ shrink to a minimal failing case) in `tests/main/properties.rs`; derive tests in
 | 7.4 | builder write selection | `integration::builder_setters_fill_the_appended_segment`, `integration::whole_message_encoding_ends_the_builders_segment_selection` |
 | 7.4 | reply routing, processing ID, and dictionary | `builder::tests::swaps_complete_routing_fields`, `integration::acknowledgements_copy_the_complete_processing_id`, `integration::acknowledgements_use_the_received_messages_dictionary` |
 | 8 | every diagnostic kind | `validate::tests::*` |
+| 8.1 | a segment the dictionary lacks is a warning | `validate::tests::a_segment_the_dictionary_lacks_is_not_the_senders_error` |
 | 8.1 | Z-segment leniency | `validate::tests::unknown_segments_and_fields_are_warnings_not_errors`, `integration::the_samples_parse_and_report_what_they_should`, `integration::strict_mode_checks_z_segments_named_in_the_structure` |
 | 8.2 | strict mode | `tests::strict_mode_turns_diagnostics_into_a_failure`, `integration::strict_mode_is_the_difference_between_reporting_and_refusing` |
 | 9 | batch splitting | `tests::splits_batches_into_messages`, `integration::a_batch_file_becomes_one_message_each` |

@@ -294,11 +294,7 @@ fn validate_path(path: &str) -> Result<(), &'static str> {
         None => (path, None),
     };
     let (seg_name, _) = split_optional_index(seg_part)?;
-    if seg_name.is_empty()
-        || !seg_name
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b == b'_')
-    {
+    if seg_name.is_empty() || !seg_name.bytes().all(|b| b.is_ascii_alphanumeric()) {
         return Err("expected a non-empty ASCII segment name");
     }
     let Some(rest) = rest else {
@@ -461,7 +457,9 @@ mod path_tests {
 
     #[test]
     fn a_path_takes_only_name_characters_and_plain_digits() {
-        assert!(validate_path("Z_1-1").is_ok());
+        assert!(validate_path("ZA1-1").is_ok());
+        // `er7` refuses this one, so it could only ever fail at run time.
+        assert!(validate_path("Z_1-1").is_err());
         assert!(validate_path("P#D-1").is_err());
         assert!(parse_positive("+1").is_err());
         assert_eq!(parse_positive("12"), Ok(12));

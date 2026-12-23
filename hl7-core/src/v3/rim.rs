@@ -50,9 +50,10 @@ pub struct Act {
     /// Where the act stands (`ActStatus`: `active`, `completed`,
     /// `cancelled`, ...).
     pub status_code: Option<Cd>,
-    /// When the act happened, happens, or is meant to happen. Carried as
-    /// the raw text HL7 v3's `TS`/`IVL<TS>` types serialize to — see
-    /// `spec/index.md` §1 for why this crate doesn't parse it further yet.
+    /// When the act happened, happens, or is meant to happen: the raw text of
+    /// `effectiveTime/@value`. An interval written as `low` and `high` has no
+    /// such attribute, so it reads as `None`; read it from the [`Element`]
+    /// with [`Ivl::from_element`](crate::v3::vocabulary::Ivl::from_element).
     pub effective_time: Option<String>,
     /// Free text describing the act, when the message carries one
     /// alongside or instead of `code`.
@@ -73,9 +74,9 @@ pub struct Entity {
     /// What kind of entity this is, more specifically than `classCode`
     /// alone says (a device's model, an organization's type).
     pub code: Option<Cd>,
-    /// A name for this entity, when it has one as free text (a person's or
-    /// organization's name is usually structured in real messages; this
-    /// crate reads it as text — see `spec/index.md` §1).
+    /// A name for this entity, when it is written as free text. A structured
+    /// name, with `given` and `family` elements, reads as `None`; read its
+    /// parts from the [`Element`].
     pub name: Option<String>,
 }
 
@@ -93,7 +94,8 @@ pub struct Role {
     pub code: Option<Cd>,
     /// Where the role stands (`RoleStatus`: `active`, `terminated`, ...).
     pub status_code: Option<Cd>,
-    /// When this role applies, as raw text (see [`Act::effective_time`]).
+    /// When this role applies: `effectiveTime/@value`, with the same limit as
+    /// [`Act::effective_time`].
     pub effective_time: Option<String>,
 }
 

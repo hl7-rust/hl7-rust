@@ -422,6 +422,11 @@ impl<'a> Cursor<'a> {
                 self.take_through("-->")?;
                 continue;
             }
+            // An apostrophe in one is text, not the start of a literal.
+            if self.eat("<?") {
+                self.take_through("?>")?;
+                continue;
+            }
             if let Some(quote) = ['"', '\''].into_iter().find(|&q| self.rest.starts_with(q)) {
                 self.rest = self.rest.strip_prefix(quote).unwrap_or(self.rest);
                 let (_, tail) = self

@@ -116,6 +116,20 @@ fn the_cli_reads_a_batch_and_a_dictionary() {
 }
 
 #[test]
+fn er7_output_warns_when_batch_segments_are_left_out() {
+    let batch = "../hl7-core/samples/batch.hl7";
+    let warned = |arguments: &[&str]| {
+        let output = crate::hl7(&["v2"]).args(arguments).output().unwrap();
+        assert_eq!(output.status.code(), Some(0));
+        String::from_utf8(output.stderr).unwrap()
+    };
+    assert!(warned(&["--er7", batch]).starts_with("hl7: warning: the batch segments"));
+    // Nothing is lost by reading, or from a file that is not a batch.
+    assert_eq!(warned(&["-q", "MSH-10", batch]), "");
+    assert_eq!(warned(&["--er7", "../hl7-core/samples/oru_r01.hl7"]), "");
+}
+
+#[test]
 fn the_cli_reports_bad_usage_without_a_stack_trace() {
     // A usage error exits with clap's status, 2, and prints nothing on
     // standard output (spec §2).

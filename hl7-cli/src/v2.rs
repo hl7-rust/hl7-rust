@@ -236,11 +236,35 @@ pub(crate) fn run(arguments: Args, matches: &ArgMatches) -> Result<ExitCode, Str
                 .map_err(|error| format!("cannot write output: {error}"))?;
         }
     }
+    if output == Output::Er7 && drops_envelope(&input, &messages) {
+        // Written like `main`'s errors, which also ignore a closed pipe.
+        let _ = writeln!(
+            std::io::stderr(),
+            "hl7: warning: the batch segments (FHS, BHS, BTS, FTS) are not part of any \
+             message and were left out"
+        );
+    }
     Ok(if found_problems {
         ExitCode::from(2)
     } else {
         ExitCode::SUCCESS
     })
+}
+
+/// True when `input` has batch segments that none of `messages` has, which
+/// writing the messages back out would lose.
+fn drops_envelope(input: &str, messages: &[String]) -> bool {
+    let envelopes = |text: &str| {
+        text.split(['\r', '\n'])
+            .map(|line| line.trim_start_matches('\u{feff}').trim_start())
+            .filter(|line| {
+                ["FHS", "BHS", "BTS", "FTS"]
+                    .iter()
+                    .any(|name| line.starts_with(name))
+            })
+            .count()
+    };
+    envelopes(input) > envelopes(&messages.join("\r"))
 }
 
 /// A parse error that carries no text from the message: a strict-mode
