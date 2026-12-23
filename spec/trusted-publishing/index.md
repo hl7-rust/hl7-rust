@@ -19,7 +19,7 @@ a workflow that proves its identity per run.
 ## The policy
 
 Adopt Trusted Publishing once it is production-ready across every code
-forge this project mirrors to (GitHub.com, GitLab.com, Codeberg.org) and
+forge this project mirrors to (GitHub.com, GitLab.com, CodeFloe.com) and
 every destination it publishes to (crates.io today; npm for
 `hl7-rust.github.io` if that ever needs it), not piecemeal per forge. This
 project pushes to all three remotes on one `git push` and treats them as
@@ -31,7 +31,7 @@ retiring the token once, for good.
 ## Where each forge stands
 
 Re-checked 2026-11-20 (previously 2026-09-01), so this is against current
-fact rather than an old assumption — and the re-check found the Codeberg
+fact rather than an old assumption — and the re-check found the Forgejo
 wait got no closer, not further along as the previous check's wording
 might have implied:
 
@@ -39,11 +39,11 @@ might have implied:
 | --- | --- |
 | GitHub Actions | Generally available on crates.io's side since July 2025. |
 | GitLab CI/CD | Beta, and GitLab.com-only; self-hosted GitLab is not supported (confirmed against the Rust blog's 2026-01-21 crates.io development update). |
-| Codeberg / Forgejo | No support on crates.io's side. Forgejo's own tracking issue for it (`codeberg.org/forgejo/forgejo/issues/9939`) was closed 2026-03-20 as "not actionable" — a Forgejo maintainer stated the trust relationship has to be established from crates.io's side first, and it hasn't been, so there is nothing here for Forgejo to build against yet, let alone for this project to adopt. |
+| CodeFloe (runs Forgejo) | No support on crates.io's side. Forgejo's own tracking issue for it (`codeberg.org/forgejo/forgejo/issues/9939`) was closed 2026-03-20 as "not actionable" — a Forgejo maintainer stated the trust relationship has to be established from crates.io's side first, and it hasn't been, so there is nothing here for Forgejo to build against yet, let alone for this project to adopt. |
 
 GitHub Actions alone clearing the bar is what makes adopting Trusted
 Publishing "for GitHub only" a live temptation and, per the policy above,
-a declined one: this project mirrors equally to GitLab and Codeberg, and
+a declined one: this project mirrors equally to GitLab and CodeFloe, and
 a credential that still has to exist for two of three remotes is not
 retired.
 
@@ -52,7 +52,7 @@ retired.
 [`MAINTAINERS.md`](../../MAINTAINERS.md)'s publishing-identities section
 and [`RFC.md`](../../RFC.md) §8 both state the current wait against these
 same facts. `tasks.md` carries the open item and is the place to check for
-the latest status; revisit this spec when Codeberg support lands on
+the latest status; revisit this spec when Forgejo support lands on
 crates.io's side.
 
 ---

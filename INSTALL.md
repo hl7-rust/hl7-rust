@@ -115,7 +115,7 @@ cargo bench -p hl7-core
 
 Mirrors of the repository are on
 [GitLab](https://gitlab.com/hl7-rust) and
-[Codeberg](https://codeberg.org/hl7-rust); issues live on GitHub.
+[CodeFloe](https://codefloe.com/hl7-rust); issues live on GitHub.
 
 ## Requirements
 

@@ -32,12 +32,12 @@ Grouped by `plan.md` workstream. Order within a group is priority order.
 
 - [ ] Adopt Trusted Publishing for crates.io releases, in place of the
       long-lived API token, once it is production-ready across GitHub,
-      GitLab, and Codeberg — the policy in
+      GitLab, and CodeFloe — the policy in
       `spec/trusted-publishing/index.md`. Re-checked 2026-11-20 (previously
       2026-09-01), so this is against current fact, not a stale one: GitHub
       Actions has been GA since July 2025; GitLab CI/CD support is still
       GitLab.com-only beta (self-hosted GitLab unsupported, per the Rust
-      blog's 2026-01-21 development update); Codeberg/Forgejo still has no
+      blog's 2026-01-21 development update); CodeFloe's Forgejo still has no
       support on crates.io's side, and the wait got no closer this check —
       Forgejo's own tracking issue
       (`codeberg.org/forgejo/forgejo/issues/9939`) was closed 2026-03-20 as
@@ -50,7 +50,7 @@ Grouped by `plan.md` workstream. Order within a group is priority order.
       workflow still has to exist for the other two mirrors — a partial
       win the stated policy declines. MAINTAINERS.md's
       publishing-identities section and RFC.md §8 both state this now;
-      revisit when Codeberg lands.
+      revisit when Forgejo lands.
 - [x] Consciously accept, here, the declared gaps closing the SBOM and
       fuzzing items above left standing — `spec/professionalization/index.md`
       rule 3 requires every gap `SECURITY.md` or `MAINTAINERS.md` names be
@@ -90,7 +90,7 @@ Grouped by `plan.md` workstream. Order within a group is priority order.
         engineering, not a documentation fix, and per
         `spec/trusted-publishing/index.md`'s policy it would have to carry
         Trusted Publishing's OIDC flow rather than a workflow-embedded
-        long-lived token, so it is blocked on the same Codeberg wait as
+        long-lived token, so it is blocked on the same Forgejo wait as
         that item, not merely deferred alongside it.
       - **No committed security-response window (`MAINTAINERS.md`).**
         The one gap on this list that is not awaiting a mechanism: a
@@ -436,8 +436,8 @@ Completed — archived verbatim in
 Completed items — archived verbatim in
 [`tasks-archive-2026-12.md`](tasks-archive-2026-12.md#sixteenth-release-2026-12-15).
 
-- [ ] Resolve the Codeberg mirror. Its repository and organization returned
-      404 on 2026-12-15. The main branch and 0.9.1 tag could not be pushed there.
+- [x] Resolve the Codeberg mirror, which returned 404 from 2026-12-15:
+      CodeFloe replaces it (2026-12-23, maintainer directed).
 
 ### Fifteenth release (2026-12-10)
 
@@ -679,7 +679,7 @@ Per `spec/post-quantum-cryptography/`.
 - [x] **Twenty-first release**: `hl7-2-redact` 0.2.0, joined from its own
       repository with its leaks fixed, and `hl7` 0.7.1, published and tagged
       from `54cfb70`, website deployed (2026-12-23, maintainer directed).
-- [ ] Archive the old `hl7-2-redact` repository.
+- [x] Archive the old `hl7-2-redact` repository (2026-12-23).
 - [x] **Twenty-second release**: ten crates, with `hl7` 0.8.0 and `hl7-cli`
       0.3.0, published and tagged from `853b402`; programs, tap, and website
       updated (2026-12-23, maintainer directed).

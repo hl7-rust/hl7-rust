@@ -52,7 +52,7 @@ not do with the data you hand them, is [`spec/phi/index.md`](spec/phi/index.md).
 - **A crate's archived former repository** is not the place. Those still
   carry the old `hl7-v2*` names and are kept only so their history stays
   reachable.
-- GitLab and Codeberg carry mirrors; issues live on GitHub.
+- GitLab and CodeFloe carry mirrors; issues live on GitHub.
 
 ## What a good report contains
 

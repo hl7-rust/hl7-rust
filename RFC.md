@@ -175,7 +175,7 @@ itself carries.) crates.io releases still publish with a long-lived API
 token rather than Trusted Publishing —
 [`spec/trusted-publishing/index.md`](spec/trusted-publishing/index.md)
 says why: it is available for GitHub Actions, but GitLab support is
-GitLab.com-only beta and Codeberg has none yet, so this project is waiting
+GitLab.com-only beta and CodeFloe (Forgejo) has none yet, so this project is waiting
 for all three rather than adopting it for GitHub alone.
 [`SECURITY.md`](SECURITY.md) adds a published policy but still promises
 best effort rather than a response window. Since 2026-09-02, one more fact

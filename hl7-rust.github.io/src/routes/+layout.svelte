@@ -103,7 +103,7 @@
         <p class="site-footer-column-title">Project</p>
         <a href={REPO}>GitHub</a>
         <a href="https://gitlab.com/hl7-rust">GitLab</a>
-        <a href="https://codeberg.org/hl7-rust">Codeberg</a>
+        <a href="https://codefloe.com/hl7-rust">CodeFloe</a>
         <a href="/help/">Help</a>
       </div>
     </nav>

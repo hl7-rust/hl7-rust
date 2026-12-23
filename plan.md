@@ -100,7 +100,7 @@ posture. Open items for each are in `tasks.md`.
    on push plus a weekly cron; release tags use `<crate>-v<version>` (four missing
    converter tags are tracked in [`tasks.md`](tasks.md)). Commits and tags
    are SSH-signed as of 2026-08-27, verified
-   `verification.verified: true` on GitHub, GitLab, and Codeberg alike;
+   `verification.verified: true` on GitHub and GitLab alike;
    and a CycloneDX SBOM (one document per crate) generates in CI on every
    push and pull request as of 2026-09-01, though only as a workflow
    artifact — no release carries one. CI was the keystone — every other
@@ -224,7 +224,7 @@ and examples are excluded from the denominator by path.
   2026-08-26, "no dependency audit" fell the same day (`cargo deny` in
   `security.yml`), "zero git tags" fell 2026-08-27 (70 tags, backfilled and
   ongoing), "unsigned commits" fell 2026-08-27 too (SSH signing, verified
-  on all three forges), and "no SBOM" fell 2026-09-01 (a `sbom` job in
+  on GitHub and GitLab), and "no SBOM" fell 2026-09-01 (a `sbom` job in
   `ci.yml` generates one CycloneDX document per crate on every push and
   pull request). That last one closes only the generation half, not the
   distribution half: nothing attaches these documents to a crates.io

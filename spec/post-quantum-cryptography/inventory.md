@@ -40,9 +40,9 @@ The owner on this side is the maintainer unless another is named.
 | Use | Algorithm seen | At risk | Other end |
 |---|---|---|---|
 | Message transport (MLLP, SOAP) | Whatever the caller supplies; the crates supply none | **Key exchange, now**, in each deployment | The deploying organization |
-| Git over SSH to GitHub, GitLab, and Codeberg | `mlkem768x25519-sha256` | No for key exchange. Host keys are Ed25519: later | The forge |
+| Git over SSH to GitHub and GitLab | `mlkem768x25519-sha256` | No for key exchange. Host keys are Ed25519: later | The forge |
 | Git over SSH to CodeFloe | `sntrup761x25519-sha512@openssh.com`, a hybrid, not ML-KEM | No for key exchange. Host key: later | CodeFloe |
-| HTTPS to `gitlab.com`, `codeberg.org`, `codefloe.org`, `hl7-rust.github.io`, and the crates.io hosts | Server accepts `X25519MLKEM768` | No, if the client offers it; `cargo` and macOS `curl` here do not | Each host |
+| HTTPS to `gitlab.com`, `codefloe.com`, `hl7-rust.github.io`, and the crates.io hosts | Server accepts `X25519MLKEM768` | No, if the client offers it; `cargo` and macOS `curl` here do not | Each host |
 | `cargo` and `curl` on the maintainer's macOS machine | Offer `X25519`, no hybrid | **Yes**, to any host | Each host |
 | HTTPS to `github.com` and `api.github.com` | `X25519`; the hybrid alone is refused | **Yes** | GitHub |
 | HTTPS to `registry.npmjs.org` | TLS 1.2, `X25519` | **Yes**, for public packages | npm |

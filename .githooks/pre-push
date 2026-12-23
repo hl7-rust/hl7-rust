@@ -1,5 +1,5 @@
 #!/bin/sh
-# Pre-push hook with 4-mirror deduplication for hl7-rust.
+# Pre-push hook with mirror deduplication for hl7-rust.
 #
 # Environment:
 #   CI_PRE_PUSH_MODE=smoke|changed|fast|full|off   (default: smoke)

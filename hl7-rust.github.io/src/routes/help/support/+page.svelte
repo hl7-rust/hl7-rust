@@ -19,7 +19,7 @@
   const mirrors = [
     { label: 'GitHub', href: 'https://github.com/hl7-rust', note: 'The primary home. Issues live here.' },
     { label: 'GitLab', href: 'https://gitlab.com/hl7-rust', note: 'Mirror.' },
-    { label: 'Codeberg', href: 'https://codeberg.org/hl7-rust', note: 'Mirror.' }
+    { label: 'CodeFloe', href: 'https://codefloe.com/hl7-rust', note: 'Mirror.' }
   ];
 
   const redacted = `MSH|^~\\&|LAB|ACME|EHR|CLINIC|20260814080000||ORU^R01|MSG00042|P|2.5

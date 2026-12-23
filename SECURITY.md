@@ -170,7 +170,7 @@ A security policy that lists no gaps is a security policy nobody checked.
   laptop.
 - **No release signing (of the crates.io artifact itself), no
   reproducible-build attestation.** Commits and tags are signed since
-  2026-08-27 (SSH, verified on GitHub, GitLab, and Codeberg — see
+  2026-08-27 (SSH, verified on GitHub and GitLab — see
   [`MAINTAINERS.md`](MAINTAINERS.md)); history from before that date
   stays unsigned, deliberately, rather than being rewritten. A CycloneDX
   SBOM (one document per crate) has been generated in CI on every push and

@@ -44,7 +44,7 @@ down is an inventory nobody can hand over.
 |---|---|---|---|
 | The GitHub organisation `hl7-rust` and its owner account | The repository, its issues, its settings | The maintainer's GitHub account, as sole owner | None. GitHub's account-recovery process is the only route, and it is between GitHub and the account holder. |
 | A crates.io API token | All nineteen crates | The maintainer, on his own machine — since 2026-09-02, also used there by an agentic tool he runs, within [`spec/release-process/index.md`](spec/release-process/index.md)'s bounds; never a separate credential or a CI secret | The crates.io owner list is the recovery surface, and it is the maintainer's account. |
-| An SSH key | Pushes to GitHub, GitLab, CodeFloe, and Codeberg, which `origin` fans out to on one `git push` (Codeberg mirror resolution is tracked in [`tasks.md`](tasks.md)) | The maintainer, on his own hardware | None; the key is not escrowed. A successor would use their own. |
+| An SSH key | Pushes to GitHub, GitLab, and CodeFloe, which `origin` fans out to on one `git push` | The maintainer, on his own hardware | None; the key is not escrowed. A successor would use their own. |
 | The same SSH key, via `make publish` | <https://hl7-rust.github.io> — the website, pushed by `git subtree split` into the `hl7-rust.github.io` repository, which deploys it | The maintainer | As above. Deliberately *not* a CI credential: a workflow doing this would need a token able to write another repository's workflow file, and GitHub refuses that. |
 
 **The honest reading of that table:** every publishing identity terminates
@@ -63,13 +63,13 @@ the wait is against current fact rather than an old assumption:
 crates.io's OIDC-based Trusted Publishing has been generally available
 for GitHub Actions since July 2025; GitLab CI/CD support is still
 GitLab.com-only beta (self-hosted GitLab is not supported); and
-Codeberg/Forgejo still has no support on crates.io's side (Forgejo's
+CodeFloe runs Forgejo, which still has no support on crates.io's side (Forgejo's
 tracking issue `codeberg.org/forgejo/forgejo/issues/9939` was closed
 2026-03-20 as awaiting crates.io). Since this project mirrors across
-GitHub, GitLab, CodeFloe, and Codeberg, adopting it for GitHub alone would
+GitHub, GitLab, and CodeFloe, adopting it for GitHub alone would
 mean the one credential this
 table cannot yet retire staying long-lived regardless — a partial win, not
-the one this project is holding out for. Revisit when Codeberg support
+the one this project is holding out for. Revisit when Forgejo support
 lands; `tasks.md` tracks it.
 
 **Release tags use `<crate>-v<version>`; commits and tags are signed from 2026-08-27
@@ -95,9 +95,10 @@ than it is worth. Authorship for that period rests on the GitHub account
 and the committer identity in the history, not on cryptography, and that
 is said plainly because a reviewer will check.
 
-The signing key is registered as a Signing Key on GitHub, GitLab, and
-Codeberg, and all three show signed commits as verified via their own
-APIs — not just locally.
+The signing key is registered as a Signing Key on GitHub and GitLab, and
+both show signed commits as verified via their own APIs — not just locally.
+It is not registered on CodeFloe, which shows the same commits as
+unverified (checked 2026-12-23).
 
 ## What is not here yet
 
@@ -147,7 +148,7 @@ instead:
 - **Nothing new ships.** No release, no fix, no dictionary coverage, no
   security patch.
 - **The work is not lost.** The licence is seven-way permissive-or-copyleft
-  at your option, the history is public and mirrored across code forges (GitHub, GitLab, CodeFloe, and Codeberg), every
+  at your option, the history is public and mirrored across code forges (GitHub, GitLab, and CodeFloe), every
   behavioral rule is written down in a numbered `spec/index.md`, and every
   claim the project makes about itself is in
   [`spec/conformance/index.md`](spec/conformance/index.md),
