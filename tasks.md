@@ -680,6 +680,9 @@ Per `spec/post-quantum-cryptography/`.
       repository with its leaks fixed, and `hl7` 0.7.1, published and tagged
       from `54cfb70`, website deployed (2026-12-23, maintainer directed).
 - [ ] Archive the old `hl7-2-redact` repository.
+- [x] **Twenty-second release**: ten crates, with `hl7` 0.8.0 and `hl7-cli`
+      0.3.0, published and tagged from `853b402`; programs, tap, and website
+      updated (2026-12-23, maintainer directed).
 - Next evidence needed for the audit follow-ups above includes instrumented
   CI runs, licensed v2.5 schemas from the maintainer, and an idle benchmark
   host. The [mutation record](spec/mutation-testing/index.md) distinguishes
