@@ -113,10 +113,12 @@ run_step() {
   fi
 
   printf '==> %s\n' "$label"
-  if "$@"; then
+  # Captured here: after an `if` with no `else`, $? is always 0.
+  status=0
+  "$@" || status=$?
+  if [ "$status" -eq 0 ]; then
     return 0
   fi
-  status=$?
   failed_count=$((failed_count + 1))
   if [ -z "$failed_steps" ]; then
     failed_steps="$label"

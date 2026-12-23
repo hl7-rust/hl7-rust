@@ -134,6 +134,21 @@ chmod +x "$tmpdir/shim/cargo"
 PATH="$tmpdir/shim:$PATH" CI_CHANGED_FILES="README.md" \
   "$repo_root/bin/ci-local" --changed >/dev/null
 
+echo "==> Testing that a failing step fails the run"
+# The same shim makes every Cargo step exit 99.
+for flags in "" "--keep-going"; do
+  status=0
+  # shellcheck disable=SC2086
+  failure=$(PATH="$tmpdir/shim:$PATH" CI_CHANGED_FILES="hl7-fake/src/lib.rs" \
+    "$repo_root/bin/ci-local" $flags --changed 2>&1) || status=$?
+  assert_contains "$failure" "FAILED (99): cargo fmt --check" "failing step ${flags:-(stop)} reported"
+  if [ -z "$flags" ]; then
+    assert_eq "$status" "99" "a failing step's status is the run's"
+  else
+    assert_eq "$status" "1" "--keep-going still fails at the end"
+  fi
+done
+
 echo "==> Testing isolated 4-mirror .githooks/pre-push stamp deduplication"
 for n in 1 2 3 4; do
   git init --bare -q "$tmpdir/m$n.git"
