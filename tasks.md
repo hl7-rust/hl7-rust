@@ -676,8 +676,10 @@ Per `spec/post-quantum-cryptography/`.
       maintainer allowed one exception to the age floor.
 - [x] Website for that release deployed (2026-12-23).
 - [ ] Submit `hl7` to winget after a test on Windows.
-- [ ] **`hl7-2-redact` 0.2.0** joined from its own repository, with its leaks
-      fixed (2026-12-23). Publish it, then archive the old repository.
+- [x] **Twenty-first release**: `hl7-2-redact` 0.2.0, joined from its own
+      repository with its leaks fixed, and `hl7` 0.7.1, published and tagged
+      from `54cfb70`, website deployed (2026-12-23, maintainer directed).
+- [ ] Archive the old `hl7-2-redact` repository.
 - Next evidence needed for the audit follow-ups above includes instrumented
   CI runs, licensed v2.5 schemas from the maintainer, and an idle benchmark
   host. The [mutation record](spec/mutation-testing/index.md) distinguishes
