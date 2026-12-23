@@ -41,7 +41,7 @@ into `hl7`.
 cargo add hl7
 cargo add hl7 --features derive   # the v2 derive macros; derive-v3 has v3's
 cargo add hl7 --features fake,mllp,convert
-cargo add hl7 --features full     # everything
+cargo add hl7 --features full     # everything but mllp-noncompliance
 ```
 
 `v2` and `v3` are on by default. The opt-in features are `derive`, `derive-v3`, `fake`,

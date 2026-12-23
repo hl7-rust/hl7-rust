@@ -68,7 +68,7 @@ export const CRATES: Crate[] = [
     summary:
       'A thin wrapper and nothing else. `hl7::v2` and `hl7::v3` are on by default; fake messages, MLLP, SOAP, conversions, dictionaries, and Serde are opt-in features, and `full` takes them all. The `hl7` command is the separate `hl7-cli` crate.',
     category: 'core',
-    version: '0.7.2',
+    version: '0.8.0',
     spec: false,
     features: [
       { name: 'v2', default: true, effect: '`hl7::v2`, from `hl7-core`.' },
@@ -83,7 +83,7 @@ export const CRATES: Crate[] = [
       { name: 'convert', default: false, effect: '`hl7::convert`: ER7 to and from JSON and XML.' },
       { name: 'dictionary', default: false, effect: '`hl7::dictionary`: XSD to JSON dictionary.' },
       { name: 'serde', default: false, effect: '`hl7::serde`, for the standards turned on.' },
-      { name: 'full', default: false, effect: 'All of the above.' }
+      { name: 'full', default: false, effect: 'All of the above, except `mllp-noncompliance`.' }
     ],
     dependencies: ['hl7-core'],
     related: ['hl7-core', 'hl7-cli', 'hl7-fake', 'serde-hl7']

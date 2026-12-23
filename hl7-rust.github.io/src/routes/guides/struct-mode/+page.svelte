@@ -19,7 +19,7 @@
 hl7-core = { version = "0.1", features = ["derive"] }
 
 # Or through the umbrella crate, which forwards the feature:
-hl7 = { version = "0.7", features = ["derive"] }`;
+hl7 = { version = "0.8", features = ["derive"] }`;
 
   const reading = `use hl7_core::v2::{FromHl7, Raw};
 

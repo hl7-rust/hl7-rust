@@ -47,7 +47,7 @@ let control_act = interaction.control_act;`;
   const install = `cargo add hl7
 cargo add hl7 --features derive   # the v2 derive macros
 cargo add hl7 --features fake,mllp,convert
-cargo add hl7 --features full     # everything`;
+cargo add hl7 --features full     # everything but mllp-noncompliance`;
 </script>
 
 <DocPage lede={crate.tagline} {contents}>

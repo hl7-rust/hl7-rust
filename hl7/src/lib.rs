@@ -28,7 +28,11 @@
 //! | `convert` | `hl7::convert`: ER7 to and from JSON and XML |
 //! | `dictionary` | `hl7::dictionary`: XSD to JSON dictionary |
 //! | `serde` | `hl7::serde`, for whichever of `v2` and `v3` are on |
-//! | `full` | all of the above |
+//! | `full` | all of the above, except `mllp-noncompliance` |
+//!
+//! `mllp-noncompliance` makes `hl7::mllp` read frames leniently by default,
+//! which can cut a message short without an error. Turn it on by name, or
+//! better, use `Tolerance::lenient()` for the one sender that needs it.
 //!
 //! ```
 //! # #[cfg(feature = "v2")]
@@ -56,7 +60,7 @@
 //! ```
 //!
 //! When using `#[derive(FromHl7)]` / `#[derive(ToHl7)]` through this umbrella
-//! crate (`hl7 = { version = "0.7", features = ["derive"] }`), annotate the
+//! crate (`hl7 = { version = "0.8", features = ["derive"] }`), annotate the
 //! struct with `#[hl7(crate = hl7::v2)]` so generated paths resolve through
 //! `hl7::v2` rather than a direct `::hl7_core::v2` dependency. For
 //! `#[derive(FromElement)]` (feature `derive-v3`), that is

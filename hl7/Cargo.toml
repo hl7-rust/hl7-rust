@@ -1,6 +1,6 @@
 [package]
 name = "hl7"
-version = "0.7.2"
+version = "0.8.0"
 authors = ["Joel Parker Henderson <joel@joelparkerhenderson.com>"]
 edition = "2024"
 rust-version.workspace = true
@@ -49,6 +49,7 @@ convert = [
 ]
 dictionary = ["dep:hl7-2-from-xsd-into-json-dictionary"]
 serde = ["dep:serde-hl7"]
+# Not `mllp-noncompliance`: it weakens a default instead of adding something.
 full = [
     "v2",
     "v3",
@@ -56,7 +57,6 @@ full = [
     "derive-v3",
     "fake",
     "mllp-clock",
-    "mllp-noncompliance",
     "redact",
     "soap-v2",
     "soap-v3",

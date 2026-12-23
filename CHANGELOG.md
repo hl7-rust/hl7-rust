@@ -18,9 +18,9 @@ The full release runbook — the inter-crate version-requirement check, the
 tag-and-sign step, and who may decide a release is warranted — is
 [`spec/release-process/index.md`](spec/release-process/index.md).
 
-## Unreleased
+## 2026-12-23, twenty-second release
 
-`hl7` 0.7.2, `hl7-cli` 0.3.0, `hl7-fake` 0.1.1, `hl7-2-from-json-into-er7` 0.8.5,
+`hl7` 0.8.0, `hl7-cli` 0.3.0, `hl7-fake` 0.1.1, `hl7-2-from-json-into-er7` 0.8.5,
 `hl7-2-from-xml-into-er7` 0.10.5, `hl7-2-soap` 0.3.4, `hl7-3-soap` 0.4.4,
 `hl7-2-xml-lite-helper` 0.2.5, `hl7-core` 0.1.1, and `hl7-2-derive` 0.4.1.
 
@@ -28,6 +28,10 @@ tag-and-sign step, and who may decide a release is warranted — is
 
 - **Breaking:** `hl7 fake` without `--type` takes every message type in turn,
   not only `ADT^A01`. For admissions alone, add `--type ADT^A01`.
+- **Breaking:** `hl7`'s `full` no longer includes `mllp-noncompliance`, which
+  made MLLP framing lenient by default. A stray end byte inside a message could
+  then cut it short without an error. If a sender leaves out the final carriage
+  return, use `Tolerance::lenient()` for it, or name the feature.
 - `hl7` has a feature `derive-v3`, for `#[derive(FromElement)]`; `full`
   includes it.
 

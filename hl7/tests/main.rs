@@ -67,3 +67,16 @@ fn the_v3_derive_resolves_through_the_wrapper() {
     let author = Author::from_element(&element).expect("reads");
     assert_eq!(author.class_code, "ASSIGNED");
 }
+
+/// `full` adds features and weakens nothing: MLLP framing stays strict unless
+/// `mllp-noncompliance` is named.
+#[test]
+fn full_leaves_mllp_framing_strict() {
+    let manifest = include_str!("../Cargo.toml");
+    let (_, full) = manifest
+        .split_once("\nfull = [")
+        .expect("has a full feature");
+    let (full, _) = full.split_once(']').expect("the list ends");
+    assert!(full.contains("\"mllp-clock\""), "{full}");
+    assert!(!full.contains("mllp-noncompliance"), "{full}");
+}
