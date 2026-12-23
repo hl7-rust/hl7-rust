@@ -648,6 +648,10 @@ Per `spec/post-quantum-cryptography/`.
 - [x] **Twenty-second release**: ten crates, with `hl7` 0.8.0 and `hl7-cli`
       0.3.0, published and tagged from `853b402`; programs, tap, and website
       updated (2026-12-23, maintainer directed).
+- [x] **Twenty-third release**: `hl7-core` 0.1.2, `hl7-2-from-json-into-er7`
+      0.8.6, `hl7-2-from-xsd-into-json-dictionary` 0.2.7, and `hl7-cli` 0.3.1,
+      published and tagged from `3487c80`; programs, tap, and website updated
+      (2026-12-23, maintainer directed).
 - [x] **Audit of 2026-12-22**: every finding is fixed or tracked here, so its
       file was deleted. Still open from it: the WSDL redesign, B10, the fuzz
       job, the benchmark re-measurement, a mutation run on `hl7-core`, and
