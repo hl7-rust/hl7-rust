@@ -23,7 +23,7 @@ hl7-core = { version = "0.1", features = ["derive"] }
 ```
 
 Keeping the macros in a crate of their own is what lets the default build of
-`hl7-core` keep exactly one dependency: `syn` and `quote` are compiled only
+`hl7-core` keep its two small dependencies: `syn` and `quote` are compiled only
 for callers who ask for the macros.
 
 ## Usage

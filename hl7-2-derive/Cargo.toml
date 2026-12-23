@@ -17,7 +17,7 @@ proc-macro = true
 # The three crates every derive macro is built on. They are this crate's only
 # dependencies, and they are compiled only when a caller opts in to the
 # `derive` feature of `hl7-core` — the default build of that crate still has
-# exactly one dependency.
+# two small dependencies.
 proc-macro2 = "1"
 quote = "1"
 syn = { version = "3", features = ["derive", "parsing", "printing", "proc-macro"], default-features = false }

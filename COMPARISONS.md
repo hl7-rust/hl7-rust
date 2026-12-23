@@ -141,8 +141,9 @@ replace them with a different library than this one, the goal is still met.
 
 Stated without adjectives, so each one can be checked:
 
-- **One dependency.** `hl7-core` depends on `er7`, which depends on nothing.
-  That is the whole tree, which matters where dependency trees get audited.
+- **Two small dependencies.** `hl7-core` depends on `er7` for v2 and
+  `hl7-2-xml-lite-helper` for v3, and neither depends on anything. That is the
+  whole tree, which matters where dependency trees get audited.
   Serde support is three separate crates that add `serde` only for the
   caller who asks for it.
 - **No runtime.** A static binary, no JVM, no GC pause, and a command-line

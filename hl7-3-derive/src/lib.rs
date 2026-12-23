@@ -7,11 +7,11 @@
 //! its `derive` feature, so the dependency to add is:
 //!
 //! ```toml
-//! hl7-core = { version = "0.4", features = ["derive"] }
+//! hl7-core = { version = "0.1", features = ["derive"] }
 //! ```
 //!
 //! Keeping the macro in a crate of their own is what lets the default
-//! build of `hl7-core` keep exactly one dependency: `syn` and `quote` are
+//! build of `hl7-core` keep its two small dependencies: `syn` and `quote` are
 //! compiled only for callers who ask for the macro.
 //!
 //! ```ignore

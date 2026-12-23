@@ -200,12 +200,17 @@ def check_metadata_sync():
         r'(?m)^[ \t]*(hl7(?:-[a-z0-9-]+)?|serde-hl7(?:-[a-z0-9-]+)?)\s*='
         r'\s*(?:\{\s*version\s*=\s*)?"([0-9]+\.[0-9]+(?:\.[0-9]+)?)"'
     )
+    # In Rust, only doc comments: a snippet on its own line or in backticks.
+    rustdoc_re = re.compile(dep_re.pattern.replace(r"^[ \t]*", r"^[ \t]*//[/!](?:[^\n]*`)?[ \t]*", 1))
+    for member in members:
+        for root, _, filenames in os.walk(os.path.join(member, "src")):
+            dep_files += [os.path.join(root, fn) for fn in sorted(filenames) if fn.endswith(".rs")]
     for path in dep_files:
         if not os.path.exists(path):
             continue
         with open(path, encoding="utf-8") as handle:
             dtxt = handle.read()
-        for m in dep_re.finditer(dtxt):
+        for m in (rustdoc_re if path.endswith(".rs") else dep_re).finditer(dtxt):
             crate, ver = m.group(1), m.group(2)
             if crate not in versions:
                 continue

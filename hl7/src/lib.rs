@@ -51,11 +51,11 @@
 //!
 //! ```toml
 //! [dependencies]
-//! hl7-core = "0.7"
+//! hl7-core = "0.1"
 //! ```
 //!
 //! When using `#[derive(FromHl7)]` / `#[derive(ToHl7)]` through this umbrella
-//! crate (`hl7 = { version = "0.6", features = ["derive"] }`), annotate the
+//! crate (`hl7 = { version = "0.7", features = ["derive"] }`), annotate the
 //! struct with `#[hl7(crate = hl7::v2)]` so generated paths resolve through
 //! `hl7::v2` rather than a direct `::hl7_core::v2` dependency.
 //!

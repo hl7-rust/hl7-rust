@@ -286,7 +286,7 @@ have chosen differently.
 | Byte-for-byte round trip, and the explicit null kept distinct | [`spec/conformance/index.md`](spec/conformance/index.md) |
 | No AI ships in these crates; AI is used to build them | [`AI_STATEMENT.md`](AI_STATEMENT.md) |
 | Benchmarks publish their method, including the slowest operation | [`spec/benchmark/index.md`](spec/benchmark/index.md) |
-| One dependency, no runtime, no logging, no telemetry | [`spec/phi/index.md`](spec/phi/index.md) |
+| Two small dependencies, no runtime, no logging, no telemetry | [`spec/phi/index.md`](spec/phi/index.md) |
 | English prose uses the serial comma | [`spec/serial-comma/index.md`](spec/serial-comma/index.md) |
 | CI is one root workflow over the whole workspace, running the CONTRIBUTING.md gates | [`plan.md`](plan.md) §Open decisions, decided 2026-08-26 |
 | Cross-cutting crate layering, strict/degrade, Serde split, transport, and verification choices | [`spec/architecture-decisions/index.md`](spec/architecture-decisions/index.md) |
