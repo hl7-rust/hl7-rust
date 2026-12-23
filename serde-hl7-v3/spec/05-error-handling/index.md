@@ -10,8 +10,16 @@
 - **Serde-level failure** — the *Serde* input does not match the shape in
   [§2](../02-wire-shapes/index.md): a required key is missing, an array
   was expected where a string appeared. This is reported through the
-  format's own error type via the standard `serde::de::Error`
-  constructors.
+  format's own error type.
+
+**No error quotes the input.** Serde's constructors for a wrong type, a wrong
+value, or an unknown field quote what they found, and here that can be a
+patient's name or birth date. Every type in this crate reports those three
+with what was expected and the words "value withheld" or "name withheld"
+instead, also where a format words these errors its own way. That covers what
+this crate deserializes. A container the caller chose, such as `Vec<Message>`,
+still reports its own wrong type in Serde's words, and a format may add its own
+context to any error.
 
 Unlike `serde-hl7-v2`, whose `Message` re-parses ER7 on the way in, no
 `Deserialize` here re-parses anything: every value is rebuilt field by

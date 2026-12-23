@@ -20,7 +20,7 @@ tag-and-sign step, and who may decide a release is warranted — is
 
 ## Unreleased
 
-`hl7-2-redact` 0.2.0, new to this workspace. `hl7` 0.7.0 gains a feature.
+`hl7-2-redact` 0.2.0, new to this workspace, and `hl7` 0.7.1.
 
 ### Added
 
@@ -50,6 +50,44 @@ tag-and-sign step, and who may decide a release is warranted — is
     batch may have a second header.
   - `Policy::accept_all()` with something rejected returned unreadable text
     unchanged. Now it is masked.
+
+## 2026-12-23, twentieth release
+
+New patch versions: `hl7-2-xml-lite-helper` 0.2.4, `hl7-2-soap` 0.3.3,
+`hl7-3-soap` 0.4.3, `hl7-2-from-json-into-er7` 0.8.4, and
+`hl7-2-from-xml-into-er7` 0.10.4. The other crates named here carry these
+changes in the versions listed under 2026-12-22, which were published with
+them.
+
+### Changed
+
+- **Breaking:** `hl7-core` refuses to write a `Vec<T>` where it would move a
+  value to another repetition or segment. `Vec<Option<T>>` is new and keeps
+  every position.
+- **Breaking:** `hl7-2-from-er7-into-xml`'s `xml::segment_to_node` takes a
+  padding limit and returns a `Result`; `Hl7Error` gains `TooMuchPadding`.
+- `hl7-2-from-json-into-er7` and `hl7-2-from-xml-into-er7` refuse a later
+  header segment that does not declare the message's field separator.
+- `hl7-2-xml-lite-helper` deprecates `Error::Unclosed` and
+  `Error::Mismatched`; both cases are now `Error::Malformed`.
+
+### Fixed
+
+- Converting JSON or XML back to ER7 keeps the delimiters of every `FHS`,
+  `BHS`, and `MSH`, not only the first, and no longer changes a value whose
+  literal escape character comes before a formatting sequence or spells a
+  hex escape. A formatting sequence now wins over text that resembles one.
+
+### Security
+
+- `hl7-2-mllp` examines each byte of a frame once, however small the reads.
+- `hl7-2-soap` and `hl7-3-soap` refuse anything after the envelope or
+  response, treat a `Fault` anywhere as a rejection, and accept a correlated
+  acknowledgement only when it names one message.
+- `serde-hl7-v2`, `serde-hl7-v3`, and `hl7-2-xml-lite-helper` errors no longer
+  quote the input.
+- `hl7-core`'s structure matcher uses memory in proportion to the message,
+  and `hl7-2-from-er7-into-xml` limits schema-mode padding.
 
 ## 2026-12-22 — `hl7-core`, `hl7` by feature, and `hl7 fake`
 
@@ -772,74 +810,11 @@ and `hl7-2-from-xml-into-er7` now require `er7` 0.2 (was 0.1). Dependencies
 refreshed with `cargo update`, CI actions and the site toolchain bumped
 (Dependabot #11-#21). No API changes.
 
-## 2026-09-10, seventh release
+## September 2026 and earlier
 
-Three new crates, each at its first version. Nothing already published
-changes: `hl7-2` 0.3.0 and `hl7-3` 0.2.0 are the versions the new crates
-depend on, and no other crate's manifest was touched.
-
-### Added
-
-- **`serde-hl7-v2`**: Serde support for `hl7-2`. A same-named wrapper per
-  public type — `Message` (serialized as `{"version", "er7"}`: the release
-  it was read as plus its ER7 text, re-parsed through `hl7-2` on the way
-  back so the dictionary is resolved, never shipped), `Node` (the
-  dictionary-named tree, six keys per node, `Serialize` only),
-  `Diagnostic`, `Version`, `NodeKind`, `Severity`, `DiagnosticKind` —
-  plus `Strict<T>` for fixture typos and `Message::seed(&options)` for
-  schema mode. Two runtime dependencies, `serde` and `hl7-2`; every impl
-  hand-written; `spec/` with fifteen S-numbered rules checked by
-  `cargo test` against its own coverage table.
-- **`serde-hl7-v3`**: Serde support for `hl7-3`. Wrappers for `Message`,
-  `ControlAct`, `Element`, `Ii`, `Cd`, `Ivl`, `Pq`, `Ed`, `NullFlavor`, and
-  the six RIM classes; keys are the lowerCamelCase field names, which are
-  HL7® v3's own XML names wherever a field has one; `Strict<T>` nests to
-  any depth. The fourteen object types are written by one `macro_rules!`
-  so their shapes and strictness cannot drift. Two runtime dependencies,
-  `serde` and `hl7-3`.
-- **`serde-hl7`**: the umbrella. `serde_hl7::v2` and `serde_hl7::v3`, each
-  behind a feature of the same name, both on by default — the shape of
-  the `hl7` crate, one layer up.
-- **Why these exist** — evaluated first, then built at the maintainer's
-  direction: [`serde-hl7/plan.md`](serde-hl7/plan.md). The workspace's
-  "no serialization framework" property (`spec/phi/index.md`) is
-  unchanged for the fourteen existing crates; these three are the opt-in
-  bridge, the same pattern `serde-er7` uses over `er7`.
-
-### Released
-
-`serde-hl7` 0.1.0 · `serde-hl7-v2` 0.1.0 · `serde-hl7-v3` 0.1.0
-
-## 2026-09-09, sixth release
-
-Two **patch** bumps of the `hl7` umbrella crate alone, three minutes
-apart, carrying no code change. Recorded here after the fact, on
-2026-09-10, when the accuracy sweep that followed the seventh release
-found them on crates.io with no changelog entry and no tag: the runbook
-in [`spec/release-process/index.md`](spec/release-process/index.md)
-requires both; this entry closes the first half of that gap, and the
-tags `hl7-v0.2.1` (on `8c622b2`) and `hl7-v0.2.2` (on `dc80f52`), cut
-2026-09-13 after verifying each published package's `Cargo.toml`,
-`src/lib.rs`, and `README.md` byte-identical to that commit's, close the
-second.
-
-### Changed
-
-- **`hl7`'s crates.io description wording**, from "HL7® implementation
-  using Rust" to "HL7® message tooling implementation using Rust", so
-  the umbrella's listing reads as tooling for HL7 messages rather than as
-  an implementation of HL7 itself — commit `dc80f52`, "Improve name
-  distinction", which also aligned `hl7/README.md` and the root
-  `README.md` title.
-
-### Released
-
-`hl7` 0.2.1 · `hl7` 0.2.2
-
-## August 2026 and earlier
-
-The fifth release back to the workspace's founding are in
-[`CHANGELOG-2026-08.md`](CHANGELOG-2026-08.md).
+The sixth and seventh releases are in
+[`CHANGELOG-2026-09.md`](CHANGELOG-2026-09.md), and the fifth back to the
+workspace's founding in [`CHANGELOG-2026-08.md`](CHANGELOG-2026-08.md).
 
 ---
 

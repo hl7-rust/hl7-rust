@@ -131,6 +131,7 @@ mod null_flavor;
 mod rim;
 mod strict;
 mod vocabulary;
+mod withheld;
 
 pub use element::Element;
 pub use message::{ControlAct, Message};

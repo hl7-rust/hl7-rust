@@ -68,7 +68,7 @@ export const CRATES: Crate[] = [
     summary:
       'A thin wrapper and nothing else. `hl7::v2` and `hl7::v3` are on by default; fake messages, MLLP, SOAP, conversions, dictionaries, and Serde are opt-in features, and `full` takes them all. The `hl7` command is the separate `hl7-cli` crate.',
     category: 'core',
-    version: '0.7.0',
+    version: '0.7.1',
     spec: false,
     features: [
       { name: 'v2', default: true, effect: '`hl7::v2`, from `hl7-core`.' },
@@ -133,7 +133,7 @@ export const CRATES: Crate[] = [
     summary:
       'The other v2 transport — what an estate ends up with when messages have to cross a boundary that speaks HTTP, or when the far end was built by a team who had a WSDL and no socket. The envelope, faults that carry their HTTP status, payload carriage, WSDL, and response evaluation. No HTTP client and no HTTP server.',
     category: 'transport',
-    version: '0.3.2',
+    version: '0.3.3',
     spec: true,
     dependencies: ['hl7-2-xml-lite-helper'],
     related: ['hl7-core', 'hl7-2-mllp', 'hl7-3-soap']
@@ -146,7 +146,7 @@ export const CRATES: Crate[] = [
     summary:
       'For v3, SOAP is not the alternative transport — it is the transport. v3 was designed alongside SOAP/WS-*, and real deployments carry it that way. Same shape as its `hl7-2-soap` cousin, plus the real HL7 v3 acknowledgement (`MCCI_IN000002UV01`).',
     category: 'transport',
-    version: '0.4.2',
+    version: '0.4.3',
     spec: true,
     dependencies: ['hl7-2-xml-lite-helper'],
     related: ['hl7-core', 'hl7-2-soap']
@@ -172,7 +172,7 @@ export const CRATES: Crate[] = [
     summary:
       'The inverse of the crate above, and it needs no HL7 v2.5 dictionary at all: every element name the forward crate writes already carries its own position as the number after the last dot, so reversal is a purely structural rebuild.',
     category: 'conversion',
-    version: '0.10.3',
+    version: '0.10.4',
     spec: true,
     dependencies: ['er7', 'hl7-2-xml-lite-helper'],
     related: ['hl7-2-from-er7-into-xml', 'hl7-2-from-json-into-er7', 'hl7-2-xml-lite-helper']
@@ -198,7 +198,7 @@ export const CRATES: Crate[] = [
     summary:
       'The inverse of the JSON forward crate, on the same position-carries-the-name principle as the XML reverse crate, plus a minimal dependency-free JSON reader covering the full RFC 8259 grammar.',
     category: 'conversion',
-    version: '0.8.3',
+    version: '0.8.4',
     spec: true,
     dependencies: ['er7'],
     related: ['hl7-2-from-er7-into-json', 'hl7-2-from-xml-into-er7']
@@ -250,7 +250,7 @@ export const CRATES: Crate[] = [
     summary:
       'Elements, attributes, text, and nesting, for documents whose shape you already know. It exists because three crates in this family had each written their own version of exactly this, and three copies of a parser is three places for a bug. Namespace prefixes are ignored rather than resolved — deliberately.',
     category: 'tooling',
-    version: '0.2.3',
+    version: '0.2.4',
     spec: true,
     dependencies: [],
     related: ['hl7-2-soap', 'hl7-3-soap', 'hl7-2-from-xml-into-er7', 'hl7-2-from-xsd-into-json-dictionary']

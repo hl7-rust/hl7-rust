@@ -19,7 +19,9 @@ Nineteen crates; one binary, `hl7` (from `hl7-cli`), with `hl7 v2`,
 `hl7 fake`, and `hl7 convert` subcommands. Full install notes: [`INSTALL.md`](../INSTALL.md).
 
 ```sh
-cargo install hl7-cli                    # installs `hl7`
+brew install hl7-rust/tap/hl7            # macOS and Linux
+winget install hl7                       # Windows, once Microsoft accepts it
+cargo install hl7-cli                    # anywhere, with Rust
 hl7 fake --count 10 --seed 1         # synthetic test messages, to practice on
 ```
 

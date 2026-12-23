@@ -18,8 +18,8 @@ back to MSH-12, and no error of any kind says so.
 object-shaped types this crate can deserialize. Where the ordinary
 `T::deserialize`
 ignores a key it does not recognize (S8), `Strict::<T>::deserialize`
-reports it with `serde::de::Error::unknown_field`, naming the key and the
-field names it could have been.
+reports it, listing the field names it could have been. It does not quote the
+key, because a misplaced value can be one ([§5.1](../05-error-handling/index.md)).
 
 `Version`, `NodeKind`, `Severity`, and `DiagnosticKind` are bare strings
 that already reject an unrecognized value either way, so there is no

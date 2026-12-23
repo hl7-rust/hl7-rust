@@ -18,7 +18,7 @@
 
 use crate::Hl7Error;
 use crate::json::Value;
-use er7::escape::{Escape, escape, escapes};
+use er7::escape::{Escape, decode_hex, escape};
 use er7::message::NULL;
 use er7::{Component, Field, Message, Repetition, Segment, Separators, Subcomponent};
 use std::collections::BTreeMap;
@@ -182,13 +182,10 @@ fn build_segment(
         _ => &[],
     };
     let mut fields = build_fields(entries, separators, budget)?;
-    if is_opening_header {
-        // Fields 1 and 2 of the opening header are the delimiters themselves,
-        // stored literally rather than escaped (`er7` spec §3.4) — the generic
-        // build above cannot know that, so its guesses for these two slots
-        // are replaced here.
-        for (slot, number) in [(0, 1), (1, 2)] {
-            let delimiter = literal_field(field_text(name, value, number).unwrap_or_default());
+    // A later header the sender wrote as a bare name has no fields to declare.
+    if is_header_name(name) && (is_opening_header || !fields.is_empty()) {
+        let declared = header_fields(name, value, separators)?;
+        for (slot, delimiter) in declared.into_iter().enumerate() {
             match fields.get_mut(slot) {
                 Some(field) => *field = delimiter,
                 None => fields.push(delimiter),
@@ -199,6 +196,34 @@ fn build_segment(
         name: name.to_string(),
         fields,
     })
+}
+
+/// Fields 1 and 2 of a header segment, which declare delimiters and so are
+/// stored literally rather than escaped (`er7` spec §3.4).
+///
+/// The generic field building cannot know that, so its guesses for these two
+/// slots are replaced here. `er7` reads every header segment under the
+/// *opening* header's delimiters, so a later one must declare the same field
+/// separator, and its field 2 must stay one field on one line; anything else
+/// would come back as other fields or segments, and is refused.
+fn header_fields(
+    name: &str,
+    segment: &Value,
+    separators: &Separators,
+) -> Result<[Field; 2], Hl7Error> {
+    let field_separator = field_text(name, segment, 1).unwrap_or_default();
+    let encoding = field_text(name, segment, 2).unwrap_or_default();
+    if field_separator.parse() != Ok(separators.field) {
+        return Err(Hl7Error::BadMshHeader(format!(
+            "{name}.1 must be the field separator the message opened with"
+        )));
+    }
+    if encoding.contains([separators.field, '\r', '\n']) {
+        return Err(Hl7Error::BadMshHeader(format!(
+            "{name}.2 contains a field or segment separator"
+        )));
+    }
+    Ok([literal_field(field_separator), literal_field(encoding)])
 }
 
 /// A field holding one exact, unescaped string — used only for a header's
@@ -308,7 +333,7 @@ fn build_repetition(
             components: build_components(entries, separators, budget)?,
         }),
         Value::Null => Ok(Repetition {
-            components: vec![null_component()],
+            components: vec![null_component(separators)],
         }),
         other => Ok(Repetition {
             components: vec![Component {
@@ -347,7 +372,7 @@ fn build_component(
         Value::Object(entries) => Ok(Component {
             subcomponents: build_subcomponents(entries, separators, budget)?,
         }),
-        Value::Null => Ok(null_component()),
+        Value::Null => Ok(null_component(separators)),
         other => Ok(Component {
             subcomponents: vec![leaf_subcomponent(other, separators)],
         }),
@@ -377,7 +402,7 @@ fn build_subcomponents(
 /// losing the value silently.
 fn build_subcomponent(value: &Value, separators: &Separators) -> Subcomponent {
     match value {
-        Value::Object(_) | Value::Null => Subcomponent::new(NULL),
+        Value::Object(_) | Value::Null => null(separators),
         other => leaf_subcomponent(other, separators),
     }
 }
@@ -393,9 +418,19 @@ fn first_occurrence(value: &Value) -> &Value {
     }
 }
 
-fn null_component() -> Component {
+fn null_component(separators: &Separators) -> Component {
     Component {
-        subcomponents: vec![Subcomponent::new(NULL)],
+        subcomponents: vec![null(separators)],
+    }
+}
+
+/// The explicit null, or an empty value where a quotation mark is itself a
+/// delimiter: ER7 has no null there, and writing one would add fields.
+fn null(separators: &Separators) -> Subcomponent {
+    if separators.escape == '"' || is_structural('"', separators) {
+        Subcomponent::default()
+    } else {
+        Subcomponent::new(NULL)
     }
 }
 
@@ -408,7 +443,7 @@ fn leaf_subcomponent(value: &Value, separators: &Separators) -> Subcomponent {
         Value::String(s) => Subcomponent::new(to_raw(s, separators)),
         Value::Number(raw) => Subcomponent::new(to_raw(raw, separators)),
         Value::Bool(b) => Subcomponent::new(if *b { "1" } else { "0" }),
-        Value::Object(_) | Value::Array(_) | Value::Null => Subcomponent::new(NULL),
+        Value::Object(_) | Value::Array(_) | Value::Null => null(separators),
     }
 }
 
@@ -422,19 +457,15 @@ fn trailing_index(key: &str) -> Option<usize> {
 /// `Subcomponent::value`.
 ///
 /// The forward crate's JSON string is not fully decoded — `unescape` (`er7`
-/// spec §5.2) resolves only the five delimiter sequences and `\Xdd..\`,
-/// leaving every other escape sequence (`\.br\`, `\H\`, `\Zdd..\`, …)
-/// exactly as written. So the text handed to this function is a mix of
-/// literal delimiter characters and untouched escape sequences, and
-/// re-encoding it means telling those apart rather than escaping every
-/// character blindly. Retokenizing with [`escapes`] does exactly that: a
-/// run with no escape character in it ([`Escape::Text`]) is data and gets
-/// [`escape`]d for the delimiters it contains, while every other token is
-/// already valid ER7 and is written back unchanged. The one exception is
-/// [`Escape::Unterminated`] — an escape character with nothing closing it,
-/// which is what a `\E\` in the original message decodes to — and it is
-/// re-escaped as data, because emitting it raw would produce ER7 the next
-/// reader cannot parse.
+/// spec §5.2) resolves the five delimiter sequences and `\Xdd..\`, and
+/// leaves every other escape sequence (`\.br\`, `\H\`, `\Zdd..\`, …)
+/// exactly as written. So this text mixes data with untouched sequences.
+/// [`read`] tells the two apart: a sequence is copied whole, and any other
+/// escape character is data and becomes `\E\`. Everything between is data,
+/// [`escape`]d for the delimiters it contains.
+///
+/// Whatever the text, decoding the result gives the text back
+/// (`spec/index.md` §3.5).
 fn to_raw(text: &str, separators: &Separators) -> String {
     let mut out = String::with_capacity(text.len());
     if text == NULL {
@@ -443,42 +474,137 @@ fn to_raw(text: &str, separators: &Separators) -> String {
         Escape::Hex("2222").write_er7(&mut out, separators);
         return out;
     }
-    for token in escapes(text, separators) {
-        if is_passthrough_escape(token, separators) {
-            token.write_er7(&mut out, separators);
-        } else {
-            let mut literal = String::new();
-            token.write_er7(&mut literal, separators);
-            out.push_str(&escape(&literal, separators));
+    let mut parts = text.split(separators.escape);
+    out.push_str(&escape(parts.next().unwrap_or(""), separators));
+    // What follows each escape character, up to the next one.
+    let runs: Vec<&str> = parts.collect();
+    let mut readings = runs.iter().zip(read(&runs, separators));
+    while let Some((run, reading)) = readings.next() {
+        match reading {
+            Reading::Character => {
+                Escape::EscapeCharacter.write_er7(&mut out, separators);
+                out.push_str(&escape(run, separators));
+                continue;
+            }
+            Reading::Unknown => {
+                Escape::EscapeCharacter.write_er7(&mut out, separators);
+                out.push_str(&escape(run, separators));
+                Escape::EscapeCharacter.write_er7(&mut out, separators);
+            }
+            Reading::Standard | Reading::Loose => {
+                out.push(separators.escape);
+                out.push_str(run);
+                out.push(separators.escape);
+            }
         }
+        // The closing escape character is written; what follows it is data.
+        let after = readings.next().map_or("", |(after, _)| *after);
+        out.push_str(&escape(after, separators));
     }
     out
 }
 
-/// Only allowlisted non-character HL7 escape sequences whose body carries no
-/// structural delimiter or line break pass through verbatim; everything else
-/// (including `Escape::Unknown`, delimiter escapes, and malformed bodies) is
-/// escaped as literal data so input text cannot inject fields or segments.
-fn is_passthrough_escape(token: Escape<'_>, separators: &Separators) -> bool {
-    let safe = |body: &str| {
-        !body.contains([
-            separators.field,
-            separators.component,
-            separators.repetition,
-            separators.subcomponent,
-            '\r',
-            '\n',
-        ])
-    };
-    match token {
-        Escape::Highlight | Escape::Normal => true,
-        Escape::Formatting(body)
-        | Escape::Local(body)
-        | Escape::SingleByteCharacterSet(body)
-        | Escape::MultiByteCharacterSet(body)
-        | Escape::Hex(body) => safe(body),
-        _ => false,
+/// How one escape character in decoded text is read, together with the run of
+/// text after it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Reading {
+    /// It opens a sequence HL7 defines (v2.5 chapter 2, §2.7): copied.
+    Standard,
+    /// It opens a sequence of a kind HL7 defines whose body is not one HL7
+    /// describes, such as `\Zlocal\`: copied.
+    Loose,
+    /// It opens a sequence of no known kind. Both its escape characters are
+    /// written as data, so input text cannot invent a sequence.
+    Unknown,
+    /// It is a character of the value: written as `\E\`.
+    Character,
+}
+
+/// Decide how to read each escape character, given the `runs` after them.
+///
+/// The text does not say: `\E\` decodes to the same character that opens and
+/// closes the sequences left as written. Of all the ways to pair them up, this
+/// takes the one with the most standard sequences, then the most of any other
+/// kind, then the one that pairs from the left, as an ER7 reader does. So
+/// neither a stray escape character nor a word that merely looks like a
+/// sequence can break a standard one next to it.
+fn read(runs: &[&str], separators: &Separators) -> Vec<Reading> {
+    let more = |count: usize| count.checked_add(1).unwrap_or(count);
+    // The best (standard, other) counts from the next escape character on,
+    // and from the one after it.
+    let (mut next, mut after) = ((0, 0), (0, 0));
+    let mut readings = Vec::with_capacity(runs.len());
+    for (from_end, run) in runs.iter().rev().enumerate() {
+        // The last escape character has none after it to close a sequence.
+        let reading = if from_end == 0 {
+            Reading::Character
+        } else {
+            sequence(run, separators)
+        };
+        let paired = match reading {
+            Reading::Standard => Some((more(after.0), after.1)),
+            Reading::Loose | Reading::Unknown => Some((after.0, more(after.1))),
+            Reading::Character => None,
+        };
+        let (reading, best) = match paired {
+            Some(paired) if paired >= next => (reading, paired),
+            _ => (Reading::Character, next),
+        };
+        readings.push(reading);
+        (next, after) = (best, next);
     }
+    readings.reverse();
+    readings
+}
+
+/// What `body` would be between two escape characters. It is
+/// [`Reading::Character`] when the forward crate could not have left it as
+/// written: it decodes every delimiter escape and every valid `\Xdd..\`,
+/// and a value never holds a delimiter or a line break. That also keeps
+/// input text from injecting fields or segments.
+fn sequence(body: &str, separators: &Separators) -> Reading {
+    if body.contains(|c| is_structural(c, separators)) || body.contains(['\r', '\n']) {
+        return Reading::Character;
+    }
+    let hex = |digits: &str, lengths: &[usize]| {
+        lengths.contains(&digits.len()) && digits.chars().all(|c| c.is_ascii_hexdigit())
+    };
+    let mut rest = body.chars();
+    let standard = match (rest.next(), rest.as_str()) {
+        (Some('H' | 'N'), "") => true,
+        (Some('F' | 'S' | 'T' | 'R' | 'E'), "") => return Reading::Character,
+        (Some('X'), digits) => match decode_hex(digits) {
+            Some(_) => return Reading::Character,
+            None => false,
+        },
+        (Some('C'), digits) => hex(digits, &[4]),
+        (Some('M'), digits) => hex(digits, &[4, 6]),
+        (Some('Z'), digits) => decode_hex(digits).is_some(),
+        (Some('.'), command) => matches!(
+            command
+                .trim_end_matches(|c: char| c.is_ascii_digit() || matches!(c, '+' | '-' | ' '))
+                .to_ascii_lowercase()
+                .as_str(),
+            "br" | "ce" | "fi" | "in" | "nf" | "sk" | "sp" | "ti"
+        ),
+        _ => return Reading::Unknown,
+    };
+    if standard {
+        Reading::Standard
+    } else {
+        Reading::Loose
+    }
+}
+
+/// Whether `c` is one of the delimiters that divide a segment into values.
+fn is_structural(c: char, separators: &Separators) -> bool {
+    [
+        separators.field,
+        separators.component,
+        separators.repetition,
+        separators.subcomponent,
+    ]
+    .contains(&c)
 }
 
 #[cfg(test)]
@@ -682,8 +808,132 @@ mod tests {
             "MSH":{"MSH.1":"|","MSH.2":"^~\\&"},
             "BHS":{"BHS.1":"|","BHS.2":"\rOBX|1|NM|FAKE||999"}
         }}"#;
-        let er7 = reconstruct_er7(second_header);
-        assert_eq!(er7::parse(&er7).unwrap().segments.len(), 2, "{er7:?}");
+        assert!(matches!(
+            reconstruct(&parse_document(second_header).unwrap()),
+            Err(Hl7Error::BadMshHeader(detail)) if detail.contains("BHS.2")
+        ));
+    }
+
+    #[test]
+    fn every_header_segment_keeps_its_delimiters_literally() {
+        let with = |later: &str| {
+            let json = format!(
+                r#"{{"X":{{"FHS":{{"FHS.1":"|","FHS.2":"^~\\&"}},{later},"PID":{{"PID.1":"1"}}}}}}"#
+            );
+            reconstruct(&parse_document(&json).unwrap()).map(|message| {
+                assert!(message.validate().is_ok(), "{later}");
+                message.to_er7()
+            })
+        };
+        for (later, expected) in [
+            (
+                r#""BHS":{"BHS.1":"|","BHS.2":"^~\\&","BHS.3":"LAB"}"#,
+                r"BHS|^~\&|LAB",
+            ),
+            // Read under the opening header's delimiters, so just text here.
+            (r#""MSH":{"MSH.1":"|","MSH.2":"$%*#"}"#, "MSH|$%*#"),
+            (r#""BHS":{"BHS.1":"|"}"#, "BHS|"),
+            (r#""BHS":[]"#, "BHS"),
+        ] {
+            let er7 = with(later).unwrap();
+            assert_eq!(er7, format!("FHS|^~\\&\r{expected}\rPID|1"));
+            assert_eq!(er7::parse(&er7).unwrap().to_er7(), er7);
+        }
+        for refused in [
+            r##""BHS":{"BHS.1":"#","BHS.2":"^~\\&"}"##,
+            r#""BHS":{"BHS.3":"LAB"}"#,
+            r#""BHS":{"BHS.1":"|","BHS.2":"^~|"}"#,
+        ] {
+            assert!(
+                matches!(with(refused), Err(Hl7Error::BadMshHeader(_))),
+                "{refused}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_stray_escape_character_never_swallows_the_sequence_after_it() {
+        let separators = Separators::default();
+        for (text, raw) in [
+            (r"5\10\.br\next", r"5\E\10\.br\next"),
+            (r"C:\temp \H\bold\N\", r"C:\E\temp \H\bold\N\"),
+            (r"lit \X41\ end", r"lit \E\X41\E\ end"),
+            (r"odd \X4\ end", r"odd \X4\ end"),
+            (r"\E\", r"\E\E\E\"),
+            (r"\\\", r"\E\\E\\E\"),
+            // A word that looks like a sequence yields to a real one.
+            (r"5\Cells\.br\next", r"5\E\Cells\.br\next"),
+            (r"\X-ray normal\.br\next", r"\E\X-ray normal\.br\next"),
+            (r"a\.5 mg\.br\next", r"a\E\.5 mg\.br\next"),
+            (r"a\Zinc\.sp 2\b", r"a\E\Zinc\.sp 2\b"),
+            (r"a\Mild\M1b2C\b", r"a\E\Mild\M1b2C\b"),
+            (r"a\Mild\M1b2C3d\b", r"a\E\Mild\M1b2C3d\b"),
+            (r"a\Mild\M1b2C3\b", r"a\Mild\M1b2C3\E\b"),
+            (r"a\Cold\C2842\b", r"a\E\Cold\C2842\b"),
+            (r"a\Cold\C28\b", r"a\Cold\C28\E\b"),
+            (r"a\Cold\C28zz\b", r"a\Cold\C28zz\E\b"),
+            (r"a\Zinc\Z01\b", r"a\E\Zinc\Z01\b"),
+            // A sequence of no known kind keeps its own closing character.
+            (r"\Q\Mild pain\.br\next", r"\E\Q\E\Mild pain\.br\next"),
+            (r"\Q\N\.br\next", r"\E\Q\E\N\.br\next"),
+            (r"\Q\Zinc\H\bold\N\", r"\E\Q\E\Zinc\H\bold\N\"),
+            // Alone, a loose sequence is still kept, whatever its body.
+            (r"\Zlocal\ \.x\ \Cq\ \Mq\", r"\Zlocal\ \.x\ \Cq\ \Mq\"),
+            // A decoded delimiter escape was never a sequence to keep.
+            (r"\E\Zlocal\b", r"\E\E\Zlocal\b"),
+            // Never one that holds a delimiter.
+            (r"\.a|b\", r"\E\.a\F\b\E\"),
+        ] {
+            assert_eq!(to_raw(text, &separators), raw, "{text}");
+        }
+    }
+
+    #[test]
+    fn a_selector_that_is_a_delimiter_cannot_divide_a_value() {
+        for separators in [
+            Separators {
+                field: '.',
+                ..Separators::default()
+            },
+            Separators {
+                component: '.',
+                ..Separators::default()
+            },
+        ] {
+            let raw = to_raw(r"a\.br\b", &separators);
+            assert!(!raw.contains('.'), "{raw}");
+            assert_eq!(er7::escape::unescape(&raw, &separators), r"a\.br\b");
+        }
+    }
+
+    #[test]
+    fn a_null_is_not_written_where_a_quotation_mark_is_a_delimiter() {
+        let json = r#"{"X":{"MSH":{"MSH.1":"|","MSH.2":"\"~\\&"},"PID":{"PID.1":null,"PID.2":{"CX.1":null,"CX.2":{"X.1":null,"X.2":[]}},"PID.3":"\"\""}}}"#;
+        assert_eq!(reconstruct_er7(json), "MSH|\"~\\&\rPID||\"&|\\X2222\\");
+    }
+
+    #[test]
+    fn decoding_the_raw_text_gives_the_text_back() {
+        // Every string of up to six pieces drawn from the ones that can
+        // interact: escape characters, sequence bodies, and delimiters.
+        const PIECES: [&str; 8] = ["\\", "H", ".br", "X41", "Q", "E", "|", "\r"];
+        let separators = Separators::default();
+        let mut texts = vec![String::new()];
+        let mut from = 0;
+        for _ in 0_u8..6 {
+            let to = texts.len();
+            for index in from..to {
+                for piece in PIECES {
+                    texts.push(format!("{}{piece}", texts[index]));
+                }
+            }
+            from = to;
+        }
+        for text in &texts {
+            let raw = to_raw(text, &separators);
+            assert_eq!(er7::escape::unescape(&raw, &separators), *text, "{raw}");
+            assert!(!raw.contains(['|', '\r']), "{raw}");
+        }
     }
 
     #[test]

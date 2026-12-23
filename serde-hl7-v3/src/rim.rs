@@ -265,11 +265,11 @@ mod tests {
         let json = r#"{"classCode":"OBS","moodCode":"EVN","id":[{"root":"1","extention":"x"}]}"#;
         assert!(serde_json::from_str::<Act>(json).is_ok());
         let err = serde_json::from_str::<Strict<Act>>(json).unwrap_err();
-        assert!(err.to_string().contains("extention"), "{err}");
+        assert!(err.to_string().contains("one of root, extension"), "{err}");
 
         let json = r#"{"typeCode":"AUT","functionCode":{"code":"X","display":"y"}}"#;
         let err = serde_json::from_str::<Strict<Participation>>(json).unwrap_err();
-        assert!(err.to_string().contains("display"), "{err}");
+        assert!(err.to_string().contains("one of code, codeSystem"), "{err}");
     }
 
     #[test]

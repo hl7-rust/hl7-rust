@@ -95,12 +95,12 @@ mod tests {
     fn strict_rejects_an_unknown_field_at_any_depth() {
         let top = r#"{"name":"a","extra":1}"#;
         let err = serde_json::from_str::<Strict<Element>>(top).unwrap_err();
-        assert!(err.to_string().contains("extra"), "{err}");
+        assert!(err.to_string().contains("unknown field"), "{err}");
 
         let nested = r#"{"name":"a","children":[{"name":"b","children":[{"name":"c","typo":1}]}]}"#;
         assert!(serde_json::from_str::<Element>(nested).is_ok());
         let err = serde_json::from_str::<Strict<Element>>(nested).unwrap_err();
-        assert!(err.to_string().contains("typo"), "{err}");
+        assert!(err.to_string().contains("unknown field"), "{err}");
     }
 
     #[test]

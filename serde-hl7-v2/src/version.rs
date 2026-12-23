@@ -6,6 +6,8 @@ use std::ops::Deref;
 use serde::de::{self, Visitor};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
+use crate::withheld::withhold;
+
 /// A Serde-enabled [`hl7_core::v2::Version`].
 ///
 /// Serializes as the release string exactly as MSH-12.1 spells it —
@@ -69,13 +71,15 @@ impl Serialize for Version {
     }
 }
 
+const EXPECTED: &str = "an HL7 v2 release string such as \"2.5\" or \"2.5.1\"";
+
 struct VersionVisitor;
 
 impl Visitor<'_> for VersionVisitor {
     type Value = Version;
 
     fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
-        formatter.write_str("an HL7 v2 release string such as \"2.5\" or \"2.5.1\"")
+        formatter.write_str(EXPECTED)
     }
 
     fn visit_str<E>(self, value: &str) -> Result<Version, E>
@@ -84,7 +88,11 @@ impl Visitor<'_> for VersionVisitor {
     {
         hl7_core::v2::Version::parse(value)
             .map(Version)
-            .ok_or_else(|| de::Error::invalid_value(de::Unexpected::Str(value), &self))
+            .ok_or_else(|| {
+                de::Error::custom(format_args!(
+                    "unknown release (value withheld), expected {EXPECTED}"
+                ))
+            })
     }
 }
 
@@ -93,7 +101,9 @@ impl<'de> Deserialize<'de> for Version {
     where
         D: Deserializer<'de>,
     {
-        deserializer.deserialize_str(VersionVisitor)
+        deserializer
+            .deserialize_str(VersionVisitor)
+            .map_err(|error| withhold(error, EXPECTED))
     }
 }
 
@@ -122,7 +132,10 @@ mod tests {
     #[test]
     fn rejects_an_unknown_release() {
         let err = serde_json::from_str::<Version>(r#""2.5.2""#).unwrap_err();
-        assert!(err.to_string().contains("2.5.2"), "{err}");
+        assert!(err.to_string().contains("unknown release"), "{err}");
+        assert!(!err.to_string().contains("2.5.2"), "{err}");
+        let expected: &dyn de::Expected = &VersionVisitor;
+        assert_eq!(expected.to_string(), EXPECTED);
     }
 
     #[test]

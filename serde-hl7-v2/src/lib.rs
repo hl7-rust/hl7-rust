@@ -111,6 +111,7 @@ mod message;
 mod node;
 mod strict;
 mod version;
+mod withheld;
 
 pub use diagnostic::{Diagnostic, RedactedDiagnostic};
 pub use kind::{DiagnosticKind, NodeKind, Severity};

@@ -109,9 +109,12 @@ declared version in `detail` (a caller can edit MSH-12 after parsing), so
 the safe set is "kind, severity, position", not "every kind except these
 three".
 
-`serde-hl7-v2`'s `Message` deserialization is the exception to the tables
-above: its error is a Serde string, so it is written without message text
-(`serde-hl7-v2` spec §5).
+Three crates write their errors without message text. A `serde-hl7-v2` or
+`serde-hl7-v3` error is a Serde string that a caller could not redact, so no
+type in either crate quotes the value or the key it refused (§5.1 of each
+spec); a container or a format the caller chose may still add its own words. An
+`hl7-2-xml-lite-helper` error gives a reason and a byte offset, never an
+element name, because a sender chooses those (its spec §3.6).
 
 A sender controls all three strings, so a malformed or hostile message can
 place arbitrary text in them. Every other diagnostic kind reports a location

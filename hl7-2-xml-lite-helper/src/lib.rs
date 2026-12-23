@@ -183,13 +183,18 @@ pub fn local_name(name: &str) -> &str {
 }
 
 /// Why a document could not be read.
+///
+/// No error quotes the document: a sender chooses its element names, so a name
+/// can be message text (`<SMITH^JOHN>`). The byte offset says where to look.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Error {
     /// The document has no root element.
     NoRootElement,
-    /// The input ended before an open element was closed.
+    /// No longer returned, because it carried the element's name.
+    #[deprecated(since = "0.2.4", note = "reported as `Malformed` with a byte offset")]
     Unclosed(String),
-    /// A closing tag did not match the element it was meant to close.
+    /// No longer returned, because it carried the elements' names.
+    #[deprecated(since = "0.2.4", note = "reported as `Malformed` with a byte offset")]
     Mismatched {
         /// The name the open tag gave.
         open: String,
@@ -201,17 +206,21 @@ pub enum Error {
 }
 
 impl fmt::Display for Error {
+    #[expect(deprecated, reason = "the old variants still have to be written")]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Error::NoRootElement => write!(f, "no root element found"),
-            Error::Unclosed(name) => write!(f, "element <{name}> is never closed"),
-            Error::Mismatched { open, close } => write!(f, "<{open}> is closed by </{close}>"),
+            Error::Unclosed(_) => write!(f, "{UNCLOSED}"),
+            Error::Mismatched { .. } => write!(f, "{MISMATCHED}"),
             Error::Malformed(reason, at) => write!(f, "{reason} at byte {at}"),
         }
     }
 }
 
 impl std::error::Error for Error {}
+
+const UNCLOSED: &str = "an element is never closed";
+const MISMATCHED: &str = "a closing tag does not match the open element";
 
 /// Parse a document and return its root element.
 ///
@@ -524,7 +533,7 @@ impl<'a> Cursor<'a> {
         loop {
             let before = self
                 .take_until(|c| c == '<')
-                .ok_or_else(|| Error::Unclosed(open_name.to_string()))?;
+                .ok_or_else(|| self.malformed(UNCLOSED))?;
             if !before.is_empty() {
                 text.push_str(&decode(before));
             }
@@ -535,10 +544,7 @@ impl<'a> Cursor<'a> {
                     return Err(self.malformed("unterminated close tag"));
                 }
                 if close_name != open_name {
-                    return Err(Error::Mismatched {
-                        open: open_name.to_string(),
-                        close: close_name,
-                    });
+                    return Err(self.malformed(MISMATCHED));
                 }
                 // Whitespace between child elements is layout, not content.
                 if !children.is_empty() && text.trim().is_empty() {

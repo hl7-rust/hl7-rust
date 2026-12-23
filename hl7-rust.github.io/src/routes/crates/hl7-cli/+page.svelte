@@ -15,7 +15,9 @@
     { id: 'related', label: 'Related crates' }
   ];
 
-  const install = `cargo install hl7-cli`;
+  const install = `brew install hl7-rust/tap/hl7    # macOS and Linux, with Homebrew
+winget install hl7               # Windows, with winget
+cargo install hl7-cli            # anywhere, with Rust`;
 
   const tour = `hl7 v2 message.hl7                       # the message as a tree
 hl7 v2 -q PID-5.1 message.hl7            # one value
@@ -34,6 +36,10 @@ hl7 convert er7-to-json message.hl7`;
     command line, so depending on one never compiles an argument parser.
   </p>
   <CodeSample language="sh" code={install} />
+  <p>
+    The winget package is not available yet: Microsoft has to accept it first. Until then, Windows
+    users can download the program from the <a href="https://github.com/hl7-rust/hl7-rust/releases">releases page</a>.
+  </p>
   <CodeSample language="sh" code={tour} />
 
   <h2 id="subcommands">Subcommands</h2>

@@ -191,13 +191,16 @@ fn an_unknown_entity_is_kept_rather_than_rejected() {
 fn it_says_what_is_wrong_and_where() {
     assert_eq!(parse("   "), Err(Error::NoRootElement));
     assert_eq!(parse(""), Err(Error::NoRootElement));
-    assert!(matches!(parse("<a>"), Err(Error::Unclosed(name)) if name == "a"));
+    assert_eq!(
+        parse("<a>x"),
+        Err(Error::Malformed("an element is never closed".into(), 3))
+    );
     assert_eq!(
         parse("<a></b>"),
-        Err(Error::Mismatched {
-            open: "a".into(),
-            close: "b".into()
-        })
+        Err(Error::Malformed(
+            "a closing tag does not match the open element".into(),
+            7
+        ))
     );
     assert!(matches!(parse("<a b/>"), Err(Error::Malformed(_, _))));
     assert!(matches!(parse("<a b=c/>"), Err(Error::Malformed(_, _))));
@@ -210,17 +213,42 @@ fn it_says_what_is_wrong_and_where() {
 
     assert_eq!(Error::NoRootElement.to_string(), "no root element found");
     assert_eq!(
-        Error::Mismatched {
-            open: "a".into(),
-            close: "b".into(),
-        }
-        .to_string(),
-        "<a> is closed by </b>"
-    );
-    assert_eq!(
         Error::Malformed("bad input".into(), 7).to_string(),
         "bad input at byte 7"
     );
+}
+
+#[test]
+fn no_error_quotes_the_document() {
+    for xml in [
+        "<SMITH^JOHN^19700101>",
+        "<SMITH^JOHN></b>",
+        "<a></SMITH^JOHN>",
+        "<a SMITH^JOHN/>",
+        "<a SMITH=x/>",
+        "<a SMITH=\"x/>",
+        "<a><!--SMITH",
+        "<a><![CDATA[SMITH",
+        "<a/>SMITH",
+        "SMITH",
+    ] {
+        let error = hl7_2_xml_lite_helper::parse_single(xml).unwrap_err();
+        assert!(!format!("{error} {error:?}").contains("SMITH"), "{error:?}");
+    }
+}
+
+#[test]
+#[expect(deprecated, reason = "a caller can still build one")]
+fn the_retired_variants_do_not_quote_names_either() {
+    for error in [
+        Error::Unclosed("SMITH".into()),
+        Error::Mismatched {
+            open: "SMITH".into(),
+            close: "b".into(),
+        },
+    ] {
+        assert!(!error.to_string().contains("SMITH"), "{error}");
+    }
 }
 
 #[test]

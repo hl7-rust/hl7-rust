@@ -12,6 +12,12 @@ site's own XSDs, and opt-in Serde support in three separate bridge
 crates. This is an independent project, not affiliated with or
 endorsed by Health Level Seven International.
 
+Install the `hl7` command: `brew install hl7-rust/tap/hl7` (macOS and Linux),
+`winget install hl7` (Windows, once Microsoft accepts the package; until then
+download it from https://github.com/hl7-rust/hl7-rust/releases), or
+`cargo install hl7-cli` (anywhere, with Rust). Add the library to a Rust
+project: `cargo add hl7`.
+
 ## Start here
 
 - [Documentation](https://hl7-rust.github.io/docs/): install it, run it, and learn the vocabulary the rest of this site assumes

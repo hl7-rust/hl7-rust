@@ -203,14 +203,42 @@ spec §5.2). So the text this crate reads back is a mix of literal delimiter
 characters and untouched escape sequences, and turning it back into raw ER7
 means telling those apart rather than escaping every character blindly.
 
-This crate does that by retokenizing the text with `er7::escape::escapes`,
-using the same separators: a run with no escape character in it is data and
-is re-escaped for the delimiters and control characters it contains
-(`er7::escape::escape`); every other token is already valid ER7 and is
-written back unchanged. This is not a general solution — a literal escape
-character in the original data that happens to look like a formatting
-sequence cannot be told apart from a real one, but that ambiguity is
-inherent to ER7 itself and not something this crate's reversal introduces.
+An escape character in the text is therefore either a character of the value or
+one end of a sequence. Between two of them, the text can be:
+
+- a **standard** sequence, one HL7 v2.5 chapter 2 §2.7 describes: `\H\`, `\N\`,
+  a formatting command (`br`, `ce`, `fi`, `in`, `nf`, `sk`, `sp`, `ti`, with an
+  optional number), `\Cxxyy\`, `\Mxxyy\`, `\Mxxyyzz\`, and `\Zdd..\` in hex pairs;
+- a **loose** one, which has the first letter of a kind above but another body,
+  such as `\Zlocal\`, or an `\X..\` that does not decode;
+- an **unknown** one, such as `\Q\`; or
+- **no sequence**, when the forward crate could not have left it as written:
+  a delimiter escape, an `\Xdd..\` that decodes (except as below), or anything holding a
+  delimiter (its first character included) or a line break.
+
+Two hex escapes come from the forward crate itself (its spec §4.4) and are
+kept: `\X2222\` as the whole text, and hex for characters XML cannot carry,
+which counts as standard.
+
+Of all the ways to pair the escape characters up, this crate takes the one with
+the most standard sequences, then the most of the other two kinds, then the one
+that pairs from the left. Standard and loose sequences are copied. Every other
+escape character is data and becomes `\E\`, both ends of an unknown sequence
+included. So a stray escape character, or a word that only looks like a
+sequence, cannot break a standard one beside it: `5\10\.br\next` becomes
+`5\E\10\.br\next`, and `5\Cells\.br\next` becomes `5\E\Cells\.br\next`.
+
+Everything between is data, re-escaped for the delimiters and control
+characters it contains (`er7::escape::escape`).
+
+Decoding the result always gives the text back, apart from those two hex escapes, which decode to
+their characters. What the text cannot say is
+whether a sequence in it was data: `\E\H\E\` and `\H\` reach this crate as the
+same characters, as do `\E\X01\E\` and `\X01\`, and are read as the sequence. The forward crate's output
+does not distinguish them.
+
+Where a quotation mark is itself a delimiter, ER7 has no explicit null: `""`
+would be read as empty values. The text `""` is then data and is escaped.
 
 ## 4. Segment- and field-level special cases
 
@@ -223,6 +251,13 @@ The generic field-building rule in §3.3 cannot know that on its own, so
 after building a header segment's fields generically, this crate overwrites
 positions 1 and 2 with the segment's `.1`/`.2` text taken verbatim (decoded
 from XML entities, but not escape-decoded or re-escaped).
+
+This applies to **every** header segment (`MSH`, `FHS`, and `BHS`), not only
+the first. `er7` reads the whole message under the opening header's
+delimiters, so a later header must declare the same field separator, and its
+field 2 must hold no field separator or line break; otherwise the conversion
+fails with `BadMshHeader`. Its field 2 may name other encoding characters:
+it is kept as text. A later header with no fields at all stays that way.
 
 ### 4.2 Unrecognized segments and fields
 
@@ -288,7 +323,7 @@ crate's own philosophy:
 | `Xml(xml::Error)`    | the input is not well-formed XML by `hl7-2-xml-lite-helper`'s rules |
 | `Empty`              | the document has no segment elements at all |
 | `MissingMsh`         | the first segment element is not `MSH`, `FHS`, or `BHS` |
-| `BadMshHeader(detail)` | the header's `.1`/`.2` fields don't declare a usable delimiter set |
+| `BadMshHeader(detail)` | the opening header's `.1`/`.2` fields don't declare a usable delimiter set, a later header's do not fit it (§4.1), a segment name is empty or holds a delimiter, or the message passes the slot budget |
 
 Nothing else fails: an unrecognized segment, an unparseable position, or a
 structure the forward crate never actually produces all reconstruct into

@@ -98,9 +98,12 @@ is refusing a document over a fragment nobody was going to read.
 | Error | Means |
 |---|---|
 | `NoRootElement` | nothing but prolog and whitespace |
-| `Unclosed(name)` | input ended inside an element |
-| `Mismatched { open, close }` | a closing tag names a different element |
-| `Malformed(reason, offset)` | anything else, with a byte offset |
+| `Malformed(reason, offset)` | anything else, such as an element never closed or closed by another name, with a byte offset |
+
+**No error quotes the document**, in `Display` or in `Debug`. A sender
+chooses the element names, so `<SMITH^JOHN>` can put a patient's name in one,
+and errors are what callers log. `Unclosed` and `Mismatched` carried names;
+they are deprecated and no longer returned.
 
 There is no recovery: a document that is not well-formed is an error, not a
 best guess.

@@ -62,7 +62,8 @@ fn cli_converts_the_same_sample_from_a_file_and_stdin() {
         .stderr(Stdio::piped())
         .spawn()
         .expect("failed to run the CLI with stdin");
-    child.stdin.take().unwrap().write_all(&input).unwrap();
+    // The command may refuse its arguments and exit before reading.
+    let _ = child.stdin.take().unwrap().write_all(&input);
     let from_stdin = child.wait_with_output().unwrap();
     assert!(from_stdin.status.success(), "{from_stdin:?}");
 
@@ -185,7 +186,8 @@ fn cli_options_output_and_usage_errors_are_covered() {
         .stdout(Stdio::null())
         .spawn()
         .unwrap();
-    invalid.stdin.take().unwrap().write_all(b"not xml").unwrap();
+    // The command may refuse its arguments and exit before reading.
+    let _ = invalid.stdin.take().unwrap().write_all(b"not xml");
     assert!(!invalid.wait().unwrap().success());
 
     let large_input = directory.join("large.xml");

@@ -32,11 +32,13 @@ pub struct Envelope {
 ///
 /// # Errors
 ///
-/// A `Client` fault (HTTP 400) when the input is not well-formed XML, or
-/// when its root element is not an `Envelope`. Both are the sender's to
-/// fix, which is why neither is retryable.
+/// A `Client` fault (HTTP 400) when the input is not one well-formed XML
+/// document, or when its root element is not an `Envelope`. Both are the
+/// sender's to fix, which is why neither is retryable. Anything after the
+/// envelope, such as a second envelope, is refused rather than dropped.
 pub fn parse(xml_text: &str) -> Result<Envelope, Fault> {
-    let root = xml::parse(xml_text).map_err(|_| Fault::client("Malformed SOAP XML request."))?;
+    let root =
+        xml::parse_single(xml_text).map_err(|_| Fault::client("Malformed SOAP XML request."))?;
     if root.local_name() != "Envelope" {
         return Err(Fault::client("SOAP Envelope element is missing."));
     }
@@ -236,5 +238,26 @@ mod declaration_tests {
         assert_eq!(strip_xml_declaration("<?xml?><A/>"), "<A/>");
         let styled = "<?xml-stylesheet href=\"a\"?><A/>";
         assert_eq!(strip_xml_declaration(styled), styled);
+    }
+}
+
+#[cfg(test)]
+mod single_document_tests {
+    use super::*;
+
+    #[test]
+    fn a_second_envelope_is_refused_rather_than_dropped() {
+        let one = wrap_xml("<A/>");
+        for text in [
+            format!("{one}{one}"),
+            format!("{one}<B/>"),
+            format!("{one}x"),
+        ] {
+            assert_eq!(
+                parse(&text).unwrap_err(),
+                Fault::client("Malformed SOAP XML request.")
+            );
+        }
+        assert!(parse(&format!("{one}\n<!-- end -->\n")).is_ok());
     }
 }

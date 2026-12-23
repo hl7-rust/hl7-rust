@@ -14,8 +14,17 @@ This crate sits between two error domains that must not be conflated:
   [§2](../02-wire-shapes/index.md): a required key is missing, a string
   was expected where an object appeared, a version string names no known
   release. This is reported through the format's own error type
-  (`D::Error`/`S::Error`), via the standard `serde::de::Error`
-  constructors.
+  (`D::Error`/`S::Error`).
+
+**No error quotes the input.** Serde's constructors for a wrong type, a wrong
+value, an unknown field, or an unknown variant quote what they found, and
+here that can be a whole message: a bare ER7 string where the `Message`
+object belongs, or a value written as a key. Every type in this crate reports
+those four with what was expected and the words "value withheld" or "name
+withheld" instead, also where a format words these errors its own way. That
+covers what this crate deserializes. A container the caller chose, such as
+`Vec<Message>`, still reports its own wrong type in Serde's words, and a format
+may add its own context to any error.
 
 The one place the two meet is `Message::deserialize` (S3): the ER7 text on
 the wire is parsed, and if `hl7_core::v2::parse_with_options` rejects it, that
@@ -58,10 +67,9 @@ taking one of them.
 
 ## 5.5 An unknown enum string is an error
 
-`Version` (S6) reports an unrecognized release with `invalid_value`,
-naming the string; `NodeKind`, `Severity`, and `DiagnosticKind` (S7)
-report an unrecognized variant with `unknown_variant`, naming the string
-and listing the accepted names. None of the four silently maps an unknown
+`Version` (S6) reports an unrecognized release, and `NodeKind`, `Severity`,
+and `DiagnosticKind` (S7) report an unrecognized variant and list the
+accepted names. None quotes the string (§5.1). None of the four silently maps an unknown
 string to a default.
 
 ## 5.6 No panics

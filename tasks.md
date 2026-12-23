@@ -670,8 +670,12 @@ Per `spec/post-quantum-cryptography/`.
       Coverage 12,992/12,992.
 - [x] **`hl7-2`/`hl7-3` moved into `hl7-core`; `hl7` includes every library
       by feature** (maintainer's direction, 2026-12-22).
-- [ ] **Twentieth release** (maintainer directed, 2026-12-22): publish to
-      crates.io and the website.
+- [x] **Twentieth release** (maintainer directed, 2026-12-22): 15 crates
+      published in one command on 2026-12-23 from `3111c3d` (CI and security
+      green) and tagged. Two derive crates were under two days old, so the
+      maintainer allowed one exception to the age floor.
+- [x] Website for that release deployed (2026-12-23).
+- [ ] Submit `hl7` to winget after a test on Windows.
 - [ ] **`hl7-2-redact` 0.2.0** joined from its own repository, with its leaks
       fixed (2026-12-23). Publish it, then archive the old repository.
 - Next evidence needed for the audit follow-ups above includes instrumented

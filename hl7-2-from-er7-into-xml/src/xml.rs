@@ -1,5 +1,6 @@
 //! Building the v2.xml element tree from parsed segments, and serializing it.
 
+use crate::Hl7Error;
 use er7::{Component, Field, Repetition, Segment, Separators, Subcomponent};
 use hl7_core::v2::Dictionary;
 use hl7_core::v2::dictionary::VARIABLE;
@@ -138,6 +139,15 @@ pub fn xml_name(s: &str) -> String {
     }
 }
 
+/// The most empty elements one message may be padded with in schema mode
+/// (spec §4a, rule 7).
+///
+/// The dictionary, not the message, decides how much padding an empty field
+/// needs, so a few bytes can ask for a tree of any size when a dictionary's
+/// types contain one another. The bundled types need tens of elements a
+/// field; this allows for tens of thousands of segments.
+pub const MAX_PADDING: usize = 1_000_000;
+
 /// Convert one segment into its `<SEG>` element with typed field children.
 ///
 /// `dictionary` supplies the field data types and, when `schema_shape` is
@@ -145,13 +155,20 @@ pub fn xml_name(s: &str) -> String {
 /// `separators` is the delimiter set the message declared; it is needed
 /// because `er7` stores subcomponent text exactly as it arrived and decodes
 /// escape sequences on demand, so decoding happens here, at the point the
-/// text becomes XML.
+/// text becomes XML. `padding` is how many more empty elements the message
+/// may be padded with; start each message at [`MAX_PADDING`].
+///
+/// # Errors
+///
+/// [`Hl7Error::TooMuchPadding`] when `schema_shape` is set and the segment
+/// needs more than `padding` allows.
 pub fn segment_to_node(
     seg: &Segment,
     separators: &Separators,
     dictionary: &Dictionary,
     schema_shape: bool,
-) -> Node {
+    padding: &mut usize,
+) -> Result<Node, Hl7Error> {
     let seg_name = xml_segment_name(&seg.name);
     let mut node = Node::group(&seg_name);
 
@@ -190,7 +207,7 @@ pub fn segment_to_node(
             // and it is written as the full tree its data type declares.
             if schema_shape && cardinality.required {
                 node.kids
-                    .push(declared_empty(&name, data_type, dictionary, 0));
+                    .push(declared_empty(&name, data_type, dictionary, 0, padding)?);
             }
             continue;
         };
@@ -207,7 +224,8 @@ pub fn segment_to_node(
                 separators,
                 dictionary,
                 schema_shape,
-            ));
+                padding,
+            )?);
             continue;
         }
 
@@ -225,10 +243,11 @@ pub fn segment_to_node(
                 separators,
                 dictionary,
                 schema_shape,
-            ));
+                padding,
+            )?);
         }
     }
-    node
+    Ok(node)
 }
 
 /// What the sender actually wrote in a field, for deciding whether the
@@ -286,12 +305,13 @@ fn repeat_node(
     separators: &Separators,
     dictionary: &Dictionary,
     schema_shape: bool,
-) -> Node {
+    padding: &mut usize,
+) -> Result<Node, Hl7Error> {
     // Explicit null for the whole field: the null keeps its literal text,
     // which is what distinguishes "delete this" from an empty element's
     // "nothing was sent" (§4.4).
     if rep.is_null() {
-        return Node::leaf(name, er7::message::NULL);
+        return Ok(Node::leaf(name, er7::message::NULL));
     }
     if let Some((dt, comps)) =
         dt.and_then(|dt| dictionary.composite_components(dt).map(|comps| (dt, comps)))
@@ -317,28 +337,31 @@ fn repeat_node(
                     separators,
                     dictionary,
                     schema_shape,
-                )),
+                    padding,
+                )?),
                 // A declared component the value does not reach is written
                 // as the empty tree its own type declares, because the
                 // schema requires the elements to be there.
-                _ if schema_shape => node.kids.push(declared_empty(&cname, cdt, dictionary, 0)),
+                _ if schema_shape => node
+                    .kids
+                    .push(declared_empty(&cname, cdt, dictionary, 0, padding)?),
                 _ => {}
             }
         }
-        return node;
+        return Ok(node);
     }
     if schema_shape {
         // The schema says this element has no children, so whatever the
         // sender put there is its text — separators included. Inventing
         // positional children would put elements in the document that the
         // schema has no declaration for.
-        return schema_leaf(name, &rep.components, separators);
+        return Ok(schema_leaf(name, &rep.components, separators));
     }
     if let [only] = rep.components.as_slice()
         && let [sub] = only.subcomponents.as_slice()
     {
         // Primitive (or unknown) type with a single value.
-        return Node::from_subcomponent(name, sub, separators);
+        return Ok(Node::from_subcomponent(name, sub, separators));
     }
     // Unknown structure: positional generic names SEG.n.m / SEG.n.m.k.
     let mut node = Node::group(name);
@@ -350,7 +373,7 @@ fn repeat_node(
         node.kids
             .push(generic_component_node(&cname, comp, separators));
     }
-    node
+    Ok(node)
 }
 
 fn component_node(
@@ -360,7 +383,8 @@ fn component_node(
     separators: &Separators,
     dictionary: &Dictionary,
     schema_shape: bool,
-) -> Node {
+    padding: &mut usize,
+) -> Result<Node, Hl7Error> {
     if let Some(cdt) = cdt.filter(|t| dictionary.is_composite(t)) {
         // Composite component: subcomponents named after its own components,
         // e.g. XPN.1 containing FN.1, or CX.4 containing HD.1/HD.2/HD.3.
@@ -383,16 +407,17 @@ fn component_node(
                     subtypes.get(si).map(String::as_str),
                     dictionary,
                     0,
-                )),
+                    padding,
+                )?),
                 _ => {}
             }
         }
-        return node;
+        return Ok(node);
     }
     if schema_shape {
-        return schema_leaf(cname, std::slice::from_ref(comp), separators);
+        return Ok(schema_leaf(cname, std::slice::from_ref(comp), separators));
     }
-    generic_component_node(cname, comp, separators)
+    Ok(generic_component_node(cname, comp, separators))
 }
 
 /// Write all parts of a schema-declared primitive into a single text node.
@@ -434,18 +459,27 @@ fn schema_leaf(name: &str, components: &[Component], separators: &Separators) ->
 /// `<CX.4/>`. A primitive is a childless element, which renders self-closing.
 ///
 /// `depth` guards against a dictionary whose types contain one another; a
-/// well-formed one nests only a few levels.
-fn declared_empty(name: &str, dt: Option<&str>, dictionary: &Dictionary, depth: usize) -> Node {
+/// well-formed one nests only a few levels. Depth alone does not bound the
+/// size, since every level can be as wide as its type, so each element also
+/// comes out of `padding`.
+fn declared_empty(
+    name: &str,
+    dt: Option<&str>,
+    dictionary: &Dictionary,
+    depth: usize,
+    padding: &mut usize,
+) -> Result<Node, Hl7Error> {
     const MAX_DEPTH: usize = 8;
+    *padding = padding.checked_sub(1).ok_or(Hl7Error::TooMuchPadding)?;
     let mut node = Node::group(name);
     if depth >= MAX_DEPTH {
-        return node;
+        return Ok(node);
     }
     let Some(dt) = dt else {
-        return node;
+        return Ok(node);
     };
     let Some(components) = dictionary.composite_components(dt) else {
-        return node;
+        return Ok(node);
     };
     // RCA-EXC-2: `depth < MAX_DEPTH` was checked above, so `depth + 1` is at
     // most `MAX_DEPTH`.
@@ -460,9 +494,10 @@ fn declared_empty(name: &str, dt: Option<&str>, dictionary: &Dictionary, depth: 
             Some(component),
             dictionary,
             inner,
-        ));
+            padding,
+        )?);
     }
-    node
+    Ok(node)
 }
 
 fn generic_component_node(cname: &str, comp: &Component, separators: &Separators) -> Node {
@@ -572,12 +607,14 @@ mod tests {
 
         assert!(Node::leaf("EMPTY", "").text.is_none());
         assert!(
-            declared_empty("UNKNOWN", None, &dictionary, 0)
+            declared_empty("UNKNOWN", None, &dictionary, 0, &mut 99)
+                .unwrap()
                 .kids
                 .is_empty()
         );
         assert!(
-            !declared_empty("LOOP", Some("LOOP"), &dictionary, 0)
+            !declared_empty("LOOP", Some("LOOP"), &dictionary, 0, &mut 99)
+                .unwrap()
                 .kids
                 .is_empty()
         );
@@ -596,7 +633,9 @@ mod tests {
             &separators,
             &dictionary,
             false,
-        );
+            &mut 0,
+        )
+        .unwrap();
         assert_eq!(generic.kids.len(), 1);
         assert_eq!(generic.kids[0].text.as_deref(), Some("middle"));
 
@@ -607,7 +646,9 @@ mod tests {
             &separators,
             &dictionary,
             false,
-        );
+            &mut 0,
+        )
+        .unwrap();
         assert_eq!(composite.kids.len(), 1);
 
         let positional = repeat_node(
@@ -619,7 +660,9 @@ mod tests {
             &separators,
             &dictionary,
             false,
-        );
+            &mut 0,
+        )
+        .unwrap();
         assert_eq!(positional.kids.len(), 1);
         assert_eq!(positional.kids[0].name, "ZED.1.2");
     }
@@ -629,12 +672,14 @@ mod tests {
         let separators = Separators::default();
         let dictionary = hl7_core::v2::Version::V2_5.dictionary().unwrap();
         let raw = er7::parse("MSH|^~\\&|A\rPID|1||123||\"\"&A^\"\"\rZED|a^\"\"&b").unwrap();
-        let pid = segment_to_node(&raw.segments[1], &separators, &dictionary, false);
+        let pid =
+            segment_to_node(&raw.segments[1], &separators, &dictionary, false, &mut 0).unwrap();
         let pid_xml = render_document(&pid);
         assert!(pid_xml.contains("<FN.1>\"\"</FN.1>"), "{pid_xml}");
         assert!(pid_xml.contains("<XPN.2>\"\"</XPN.2>"), "{pid_xml}");
 
-        let zed = segment_to_node(&raw.segments[2], &separators, &dictionary, false);
+        let zed =
+            segment_to_node(&raw.segments[2], &separators, &dictionary, false, &mut 0).unwrap();
         let zed_xml = render_document(&zed);
         assert!(zed_xml.contains("<ZED.1.2.1>\"\"</ZED.1.2.1>"), "{zed_xml}");
 
@@ -644,7 +689,14 @@ mod tests {
         );
 
         let obx_raw = er7::parse("MSH|^~\\&|A\rOBX|1|ce|X||C1^TEXT").unwrap();
-        let obx = segment_to_node(&obx_raw.segments[1], &separators, &dictionary, false);
+        let obx = segment_to_node(
+            &obx_raw.segments[1],
+            &separators,
+            &dictionary,
+            false,
+            &mut 0,
+        )
+        .unwrap();
         let obx_xml = render_document(&obx);
         assert!(obx_xml.contains("<CE.1>C1</CE.1>"), "{obx_xml}");
         assert!(obx_xml.contains("<CE.2>TEXT</CE.2>"), "{obx_xml}");

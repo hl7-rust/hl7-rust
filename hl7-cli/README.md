@@ -15,8 +15,14 @@ The `hl7` command: read, query, check, modify, convert, and fake HL7®
 v2 messages from a shell, over the HL7®-for-Rust libraries.
 
 ```sh
-cargo install hl7-cli
+brew install hl7-rust/tap/hl7    # macOS and Linux, with Homebrew
+winget install hl7               # Windows, with winget
+cargo install hl7-cli            # anywhere, with Rust 1.98 or later
 ```
+
+The winget package is not available yet: Microsoft has to accept it first. Until
+then, Windows users can download `hl7-<version>-x86_64-pc-windows-msvc.zip` (or `aarch64` for
+Arm) from the [releases page](https://github.com/hl7-rust/hl7-rust/releases).
 
 ```sh
 hl7 v2 message.hl7                       # the message as a tree

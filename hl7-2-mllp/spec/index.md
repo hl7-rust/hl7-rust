@@ -180,6 +180,15 @@ answer does not depend on how reads split the stream. The default is `DEFAULT_LI
 `Framer::with_limit` sets it to whatever the interface can legitimately
 send.
 
+### 4.4 Each byte is examined once
+
+`next_frame` remembers how much of an unfinished frame it has already
+searched and resumes there. The work to receive a frame is therefore
+proportional to its length, however many reads it arrives in. Searching from
+the start block on every call would let a peer that sends a long frame in
+small pieces cost the receiver time proportional to the square of its length,
+well inside the size limit (§4.3).
+
 ## 5. Acknowledgement (`src/ack.rs`, feature `ack`)
 
 MLLP has no acknowledgement of its own. The reply HL7 expects is an HL7
@@ -294,6 +303,7 @@ a rule nobody is holding.
 | 4.1 | an empty payload is a frame | `framer::tests::an_empty_payload_is_a_frame` |
 | 4.2 | an error discards the buffer | `framer::tests::a_second_start_block_is_an_unfinished_frame_not_a_payload`, `framer::tests::a_reset_discards_a_half_read_message` |
 | 4.3 | the limit bounds allocation | `framer::tests::a_peer_that_never_ends_a_frame_cannot_exhaust_memory` |
+| 4.4 | each byte is examined once, and read size changes nothing | `framer::scan_tests::bytes_already_examined_are_not_examined_again`, `framer::scan_tests::the_size_of_the_reads_never_changes_the_frames` |
 | 5.1 | the acknowledgement's shape and echo | `ack::tests::answers_a_message_with_its_own_control_id`, `ack::tests::sender_and_receiver_change_places`, `ack::tests::answers_in_the_release_the_sender_spoke` |
 | 5.1 | a framed acknowledgement preserves complete routing fields | `a_framed_acknowledgement_swaps_complete_routing_fields` |
 | 5.1 | a receiver can say why | `ack::tests::a_receiver_can_say_what_was_wrong` |

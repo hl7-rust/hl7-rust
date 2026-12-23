@@ -14,7 +14,7 @@ enforces it. A rule with no test is a bug in this table.
 | S3 | `serializes_version_and_er7_only`, `round_trips_a_full_message_through_json`, `a_forced_version_survives_the_round_trip` | `src/message.rs` |
 | S4 | `serializes_six_fields_on_every_node`, `names_paths_and_kinds_come_from_the_dictionary`, `round_trips_a_tree_as_detached_nodes`, `rejects_a_missing_node_field`, `rejects_every_duplicate_node_field`, `rejects_wrong_node_container_shapes` | `src/node.rs`, `tests/main.rs` |
 | S5 | `round_trips_a_diagnostic`, `round_trips_real_findings`, `rejects_a_missing_field` | `src/diagnostic.rs` |
-| S6 | `round_trips_every_release`, `rejects_an_unknown_release` | `src/version.rs` |
+| S6 | `round_trips_every_release`, `rejects_an_unknown_release`, `no_error_quotes_the_input` | `src/version.rs`, `src/withheld.rs` |
 | S7 | `node_kind_round_trips_every_variant`, `a_variant_is_written_as_a_string_not_an_index`, `rejects_an_unknown_variant` | `src/kind.rs` |
 | S8 | `ignores_unknown_fields`, `ignores_an_unknown_node_field_by_default` | `src/message.rs`, `src/node.rs`, `src/diagnostic.rs` |
 | S9 | `rejects_a_message_missing_er7`, `rejects_a_missing_field`, `error_messages_still_name_the_missing_field` | `src/message.rs`, `src/diagnostic.rs`, `tests/main.rs` |

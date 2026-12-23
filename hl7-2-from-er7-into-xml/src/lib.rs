@@ -68,6 +68,9 @@ pub enum Hl7Error {
     MissingMsh,
     /// The MSH header line is malformed.
     BadMshHeader(String),
+    /// The schema-mode dictionary asks for more empty elements than
+    /// [`xml::MAX_PADDING`], which means its data types contain one another.
+    TooMuchPadding,
     /// The bundled v2.5 dictionary [`convert`] and [`convert_with_options`]
     /// use did not load (see `hl7_core::v2::Version::dictionary`), which would
     /// mean `hl7-core` shipped a malformed file.
@@ -80,6 +83,11 @@ impl fmt::Display for Hl7Error {
             Hl7Error::Empty => write!(f, "input contains no HL7 segments"),
             Hl7Error::MissingMsh => write!(f, "message does not start with an MSH segment"),
             Hl7Error::BadMshHeader(detail) => write!(f, "malformed MSH header: {detail}"),
+            Hl7Error::TooMuchPadding => write!(
+                f,
+                "the dictionary needs more than {} empty elements for this message",
+                xml::MAX_PADDING
+            ),
             Hl7Error::Dictionary(error) => write!(f, "bundled dictionary: {error}"),
         }
     }
@@ -186,7 +194,8 @@ pub fn convert_with_options(er7_text: &str, options: Options) -> Result<String, 
 /// [`Hl7Error`] when the input has no usable MSH header: no segments at
 /// all, a first segment that is not MSH, or a header whose delimiters
 /// cannot be read. Everything below the header degrades rather than
-/// failing.
+/// failing, except that [`Hl7Error::TooMuchPadding`] stops a schema-mode
+/// dictionary from asking for a document of unbounded size.
 pub fn convert_with_dictionary(
     er7_text: &str,
     dictionary: &hl7_core::v2::Dictionary,
@@ -195,16 +204,16 @@ pub fn convert_with_dictionary(
     let message = er7::parse(&normalize(er7_text))?;
     let root_name = root_name(&message, dictionary);
     let separators = &message.separators;
+    let mut padding = xml::MAX_PADDING;
     let seg_nodes: Vec<(String, xml::Node)> = message
         .segments
         .iter()
         .map(|s| {
-            (
-                s.name.clone(),
-                xml::segment_to_node(s, separators, dictionary, options.schema_shape),
-            )
+            let shape = options.schema_shape;
+            xml::segment_to_node(s, separators, dictionary, shape, &mut padding)
+                .map(|node| (s.name.clone(), node))
         })
-        .collect();
+        .collect::<Result<_, _>>()?;
     let grouped = if options.flat {
         None
     } else {
@@ -291,6 +300,7 @@ mod tests {
             (Hl7Error::Empty, "no HL7 segments"),
             (Hl7Error::MissingMsh, "does not start"),
             (Hl7Error::BadMshHeader("bad".into()), "bad"),
+            (Hl7Error::TooMuchPadding, "1000000 empty elements"),
             (
                 Hl7Error::Dictionary(hl7_core::v2::Error::MissingMsh),
                 "bundled dictionary",

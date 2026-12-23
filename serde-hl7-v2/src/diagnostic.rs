@@ -7,6 +7,7 @@ use serde::de::{self, MapAccess, SeqAccess, Visitor};
 use serde::ser::SerializeStruct;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
+use crate::withheld::{Text, unknown_field, withhold};
 use crate::{DiagnosticKind, Severity, Strict};
 
 /// A Serde-enabled [`hl7_core::v2::Diagnostic`]: one finding from
@@ -177,6 +178,7 @@ impl Serialize for RedactedDiagnostic {
 }
 
 const FIELDS: &[&str] = &["severity", "kind", "path", "detail"];
+const EXPECTED: &str = "a Diagnostic object with \"severity\", \"kind\", \"path\", and \"detail\"";
 
 struct DiagnosticVisitor {
     strict: bool,
@@ -186,8 +188,7 @@ impl<'de> Visitor<'de> for DiagnosticVisitor {
     type Value = Diagnostic;
 
     fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
-        formatter
-            .write_str("a Diagnostic object with \"severity\", \"kind\", \"path\", and \"detail\"")
+        formatter.write_str(EXPECTED)
     }
 
     fn visit_map<V>(self, mut map: V) -> Result<Diagnostic, V::Error>
@@ -196,8 +197,8 @@ impl<'de> Visitor<'de> for DiagnosticVisitor {
     {
         let mut severity: Option<Severity> = None;
         let mut kind: Option<DiagnosticKind> = None;
-        let mut path: Option<String> = None;
-        let mut detail: Option<String> = None;
+        let mut path: Option<Text> = None;
+        let mut detail: Option<Text> = None;
 
         while let Some(key) = map.next_key::<MapKey<'de>>()? {
             match key.0.as_ref() {
@@ -226,7 +227,7 @@ impl<'de> Visitor<'de> for DiagnosticVisitor {
                     detail = Some(map.next_value()?);
                 }
                 _ if self.strict => {
-                    return Err(de::Error::unknown_field(key.0.as_ref(), FIELDS));
+                    return Err(unknown_field(FIELDS));
                 }
                 _ => {
                     let _ = map.next_value::<de::IgnoredAny>()?;
@@ -239,8 +240,8 @@ impl<'de> Visitor<'de> for DiagnosticVisitor {
                 .ok_or_else(|| de::Error::missing_field("severity"))?
                 .0,
             kind: kind.ok_or_else(|| de::Error::missing_field("kind"))?.0,
-            path: path.ok_or_else(|| de::Error::missing_field("path"))?,
-            detail: detail.ok_or_else(|| de::Error::missing_field("detail"))?,
+            path: path.ok_or_else(|| de::Error::missing_field("path"))?.0,
+            detail: detail.ok_or_else(|| de::Error::missing_field("detail"))?.0,
         }))
     }
 
@@ -252,13 +253,13 @@ impl<'de> Visitor<'de> for DiagnosticVisitor {
     {
         let severity: Severity = next_field(&mut sequence, 0, &self)?;
         let kind: DiagnosticKind = next_field(&mut sequence, 1, &self)?;
-        let path: String = next_field(&mut sequence, 2, &self)?;
-        let detail: String = next_field(&mut sequence, 3, &self)?;
+        let path: Text = next_field(&mut sequence, 2, &self)?;
+        let detail: Text = next_field(&mut sequence, 3, &self)?;
         Ok(Diagnostic(hl7_core::v2::Diagnostic {
             severity: severity.0,
             kind: kind.0,
-            path,
-            detail,
+            path: path.0,
+            detail: detail.0,
         }))
     }
 }
@@ -288,7 +289,9 @@ impl<'de> Deserialize<'de> for MapKey<'de> {
                 Ok(MapKey(std::borrow::Cow::Owned(value.to_owned())))
             }
         }
-        deserializer.deserialize_identifier(KeyVisitor)
+        deserializer
+            .deserialize_identifier(KeyVisitor)
+            .map_err(|error| withhold(error, "a field name"))
     }
 }
 
@@ -313,13 +316,15 @@ impl<'de> Deserialize<'de> for Diagnostic {
     where
         D: Deserializer<'de>,
     {
-        deserializer.deserialize_struct("Diagnostic", FIELDS, DiagnosticVisitor { strict: false })
+        deserializer
+            .deserialize_struct("Diagnostic", FIELDS, DiagnosticVisitor { strict: false })
+            .map_err(|error| withhold(error, EXPECTED))
     }
 }
 
 impl<'de> Deserialize<'de> for Strict<Diagnostic> {
-    /// See [`Strict`] (rule S13): an unrecognized key is a
-    /// `serde::de::Error::unknown_field` rather than being ignored.
+    /// See [`Strict`] (rule S13): an unrecognized key is an
+    /// error, which does not quote the key, rather than being ignored.
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
         D: Deserializer<'de>,
@@ -327,6 +332,7 @@ impl<'de> Deserialize<'de> for Strict<Diagnostic> {
         deserializer
             .deserialize_struct("Diagnostic", FIELDS, DiagnosticVisitor { strict: true })
             .map(Strict)
+            .map_err(|error| withhold(error, EXPECTED))
     }
 }
 
@@ -452,7 +458,8 @@ mod tests {
         let json =
             r#"{"severity":"Warning","kind":"SegmentUnknown","path":"ZZZ","detail":"x","extra":1}"#;
         let err = serde_json::from_str::<Strict<Diagnostic>>(json).unwrap_err();
-        assert!(err.to_string().contains("extra"), "{err}");
+        assert!(err.to_string().contains("unknown field"), "{err}");
+        assert!(!err.to_string().contains("extra"), "{err}");
     }
 
     #[test]

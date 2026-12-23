@@ -60,7 +60,9 @@ One attribute per field:
 Field types convert through `hl7_core::v2::FromHl7Value` / `ToHl7Value`:
 `String`, `bool`, the integer and floating-point types, and `Option<T>` and
 `Vec<T>` of those — `Option` for a value that may be absent, `Vec` for one
-that repeats. A plain type is required, and a path that names nothing is
+that repeats. Use `Vec<Option<T>>` for a repeating component such as
+`PID-3.1` that you will write back: it keeps the repetitions with no value,
+which `Vec<T>` leaves out. A plain type is required, and a path that names nothing is
 `Error::MissingField`. Implement `hl7_core::v2::FromHl7Text` for a domain type of
 your own and `Option` and `Vec` of it follow.
 

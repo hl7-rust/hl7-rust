@@ -50,10 +50,16 @@ cargo add hl7-2-mllp --no-default-features
 # Add acknowledge_now, which needs a clock
 cargo add hl7-2-mllp --features clock`;
 
-  const cli = `# One binary, hl7, with every subcommand
-cargo install hl7-cli
+  const installCli = `# macOS and Linux, with Homebrew
+brew install hl7-rust/tap/hl7
 
-hl7 v2 message.hl7                     # read, query, check, edit
+# Windows, with winget
+winget install hl7
+
+# Anywhere, with Rust
+cargo install hl7-cli`;
+
+  const cli = `hl7 v2 message.hl7                     # read, query, check, edit
 hl7 fake --count 100 --seed 42     # synthetic test messages
 hl7 convert er7-to-json message.hl7    # and the other four conversions`;
 
@@ -91,7 +97,8 @@ fn main() -> Result<(), v2::Error> {
 >
   <h2 id="requirements">Requirements</h2>
   <p>
-    A Rust toolchain, and nothing else. There is no C dependency, no build script that shells out,
+    For the libraries, a Rust toolchain and nothing else. Homebrew and winget install the
+    <a href="#cli">command-line tool</a> with no Rust at all. There is no C dependency, no build script that shells out,
     and no vendored binary anywhere in the workspace.
   </p>
   <p>
@@ -170,7 +177,13 @@ fn main() -> Result<(), v2::Error> {
     One crate, <code>hl7-cli</code>, ships the binary: <code>hl7</code>. It is useful on its own — the first thing to do with a message
     from a vendor you have never seen is look at it, and that does not need a Rust project.
   </p>
-  <CodeSample language="sh" code={cli} />
+  <CodeSample language="sh" caption="Install it one of these ways" code={installCli} />
+  <p>
+    Homebrew and winget install a prebuilt program. The winget package is not available
+    yet: Microsoft has to accept it first. Until then, Windows users can download it from the
+    <a href="https://github.com/hl7-rust/hl7-rust/releases">releases page</a>.
+  </p>
+  <CodeSample language="sh" caption="Then use it" code={cli} />
   <p>
     The libraries have no command line of their own, so adding one to a project never compiles an
     argument parser. Before <code>hl7-cli</code>, <code>cargo install hl7-core</code> installed

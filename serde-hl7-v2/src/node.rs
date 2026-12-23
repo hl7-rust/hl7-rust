@@ -9,6 +9,7 @@ use serde::ser::SerializeStruct;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::diagnostic::next_field;
+use crate::withheld::{Flag, Text, unknown_field, withhold};
 use crate::{NodeKind, Strict};
 
 /// A Serde-enabled [`hl7_core::v2::Node`]: the dictionary-named tree
@@ -96,6 +97,10 @@ const FIELDS: &[&str] = &["name", "path", "kind", "text", "null", "children"];
 /// against stack overflow on formats without a built-in recursion limit.
 const MAX_DEPTH: usize = 128;
 
+const EXPECTED: &str =
+    "a Node object with \"name\", \"path\", \"kind\", \"text\", \"null\", and \"children\"";
+const EXPECTED_CHILDREN: &str = "an array of Node objects";
+
 #[derive(Clone, Copy)]
 struct NodeSeed {
     strict: bool,
@@ -112,14 +117,16 @@ impl<'de> DeserializeSeed<'de> for NodeSeed {
         let Some(remaining) = self.depth.checked_sub(1) else {
             return Err(de::Error::custom("node nesting depth limit exceeded"));
         };
-        deserializer.deserialize_struct(
-            "Node",
-            FIELDS,
-            NodeVisitor {
-                strict: self.strict,
-                depth: remaining,
-            },
-        )
+        deserializer
+            .deserialize_struct(
+                "Node",
+                FIELDS,
+                NodeVisitor {
+                    strict: self.strict,
+                    depth: remaining,
+                },
+            )
+            .map_err(|error| withhold(error, EXPECTED))
     }
 }
 
@@ -132,20 +139,18 @@ impl<'de> Visitor<'de> for NodeVisitor {
     type Value = Node;
 
     fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
-        formatter.write_str(
-            "a Node object with \"name\", \"path\", \"kind\", \"text\", \"null\", and \"children\"",
-        )
+        formatter.write_str(EXPECTED)
     }
 
     fn visit_map<V>(self, mut map: V) -> Result<Node, V::Error>
     where
         V: MapAccess<'de>,
     {
-        let mut name: Option<String> = None;
-        let mut path: Option<String> = None;
+        let mut name: Option<Text> = None;
+        let mut path: Option<Text> = None;
         let mut kind: Option<NodeKind> = None;
-        let mut text: Option<String> = None;
-        let mut null: Option<bool> = None;
+        let mut text: Option<Text> = None;
+        let mut null: Option<Flag> = None;
         let mut children: Option<Vec<Node>> = None;
 
         while let Some(key) = map.next_key::<crate::diagnostic::MapKey<'de>>()? {
@@ -164,7 +169,7 @@ impl<'de> Visitor<'de> for NodeVisitor {
                         depth: self.depth,
                     })?);
                 }
-                _ if self.strict => return Err(de::Error::unknown_field(key.0.as_ref(), FIELDS)),
+                _ if self.strict => return Err(unknown_field(FIELDS)),
                 _ => {
                     let _ = map.next_value::<de::IgnoredAny>()?;
                 }
@@ -204,19 +209,19 @@ impl<'de> Visitor<'de> for NodeVisitor {
 
 impl NodeVisitor {
     fn finish(
-        name: String,
-        path: String,
+        name: Text,
+        path: Text,
         kind: NodeKind,
-        text: String,
-        null: bool,
+        text: Text,
+        null: Flag,
         children: Vec<Node>,
     ) -> Node {
         Node(hl7_core::v2::Node::new(
-            name,
-            path,
+            name.0,
+            path.0,
             kind.0,
-            text,
-            null,
+            text.0,
+            null.0,
             children.into_iter().map(|child| child.0).collect(),
         ))
     }
@@ -251,10 +256,12 @@ impl<'de> DeserializeSeed<'de> for ChildrenSeed {
     where
         D: Deserializer<'de>,
     {
-        deserializer.deserialize_seq(ChildrenVisitor {
-            strict: self.strict,
-            depth: self.depth,
-        })
+        deserializer
+            .deserialize_seq(ChildrenVisitor {
+                strict: self.strict,
+                depth: self.depth,
+            })
+            .map_err(|error| withhold(error, EXPECTED_CHILDREN))
     }
 }
 
@@ -267,7 +274,7 @@ impl<'de> Visitor<'de> for ChildrenVisitor {
     type Value = Vec<Node>;
 
     fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
-        formatter.write_str("an array of Node objects")
+        formatter.write_str(EXPECTED_CHILDREN)
     }
 
     fn visit_seq<A>(self, mut sequence: A) -> Result<Vec<Node>, A::Error>
@@ -497,7 +504,14 @@ mod tests {
     fn strict_node_rejects_an_unknown_field_at_any_depth() {
         let json = r#"{"name":"ROOT","path":"","kind":"Group","text":"X","null":false,"children":[{"name":"PID.5","path":"PID[1]-5[1]","kind":"Field","text":"X","null":false,"children":[],"future":1}]}"#;
         let error = serde_json::from_str::<Strict<Node>>(json).unwrap_err();
-        assert!(error.to_string().contains("future"), "{error}");
+        assert!(error.to_string().contains("unknown field"), "{error}");
+        assert!(!error.to_string().contains("future"), "{error}");
+        let visitor = ChildrenVisitor {
+            strict: true,
+            depth: 1,
+        };
+        let expected: &dyn de::Expected = &visitor;
+        assert_eq!(expected.to_string(), EXPECTED_CHILDREN);
     }
 
     #[test]
