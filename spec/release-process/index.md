@@ -59,8 +59,9 @@ each time.
 7. **Tag and sign.** One annotated `<crate>-v<version>` tag per released
    crate, SSH-signed per [`MAINTAINERS.md`](../../MAINTAINERS.md)'s signing
    section, pushed to all configured remotes. An `hl7-cli` tag also starts
-   the `release-binaries` workflow, whose archives the Homebrew tap
-   installs.
+   the `release-binaries` workflow, whose archives the Homebrew tap and the
+   winget package install. When it has finished, update the tap, and submit
+   the new winget manifest to `microsoft/winget-pkgs`.
 8. **Record it.** A `tasks.md` entry or a `CHANGELOG.md` entry alone is not
    sufficient on its own for a release this document governs — both,
    because `CHANGELOG.md` is what a downstream `Cargo.lock` reader consults
