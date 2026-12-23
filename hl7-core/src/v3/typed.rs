@@ -33,6 +33,11 @@
 //! *present but malformed* (a number that is not a number, one out of the
 //! type's range, a boolean that is not a boolean) is not replaced: it is
 //! [`crate::v3::Error::InvalidValue`], naming the field.
+//!
+//! `<value nullFlavor="UNK"/>` has no `value` attribute, so a plain number
+//! reads it as 0. Where a sender may mark a value unknown, use an `Option`,
+//! which reads as `None`, and [`NullFlavor::of`](crate::v3::vocabulary::NullFlavor::of)
+//! for the reason.
 
 use crate::v3::Error;
 use crate::v3::xml::Element;

@@ -411,3 +411,35 @@ endorsement by HL7.
       `spec/architecture-decisions/` (ADR-001–009), `spec/benchmark/record.json`,
       and full `bin/check-trademarks` + `bin/check-docs` Rules 4–7 (`13,018/13,018`
       lines, 100.00%).
+
+## Audit of 2026-11-30, finished items
+
+Moved verbatim from `tasks.md` on 2026-12-23.
+
+- [x] **B1. Segment names are not checked.** Fixed 2026-12-05 (maintainer
+      approved the break): `append_segment` returns `Result`, and new segment
+      names are checked. A further `MSH` stays allowed, being how a stream of
+      messages is built (spec §7.3); refusing it is a separate decision. `Segment::name` is still writable through the returned
+      reference. Release `hl7-2` as a minor bump.
+- [x] **B2. SOAP `response::evaluate` accepts an envelope with two `Body` elements.** Fixed 2026-12-04.
+- [x] **B3. SOAP 403 faults echoed the accepted assigning authorities.**
+      Fixed 2026-12-05 (maintainer): the sender's own value stays, the list
+      is gone, structure and interaction faults still list theirs. (The other
+      half, `serde-hl7-v2` errors quoting message text, was fixed 2026-12-04.)
+- [x] **B4. CI actions use moving tags.** Fixed 2026-12-04: actions pinned to
+      commit hashes, tools to versions. CI passed in run `48540944942`.
+- [x] **B5. An empty segment converted to JSON `null`.** Fixed 2026-12-05
+      (maintainer chose `[]`); the reverse converter reads `[]` back. Release
+      the reverse converter first or together.
+- [x] **B6. `v2.5.json` structures named 13 segments it did not define.**
+      Added 2026-12-05 from `fernandojsg/hl7-dictionary` (maintainer's
+      decision), not checked against HL7's schemas: see B10. Shipped in the fourteenth release.
+      Privacy review of `6d8b4cd` approved by the maintainer, 2026-12-05; it
+      covers that commit only, and is not approval to publish.
+- [x] **B7. SOAP details.** Fixed 2026-12-05 (maintainer): `faultcode` is
+      written `soapenv:…`; `hl7-3-soap` gains `success_with_root` and
+      `control_id_root`. `success` still writes no `root`.
+- [x] **B8. Stale text.** Fixed 2026-12-04 (CDA® was missing on five site
+      pages, not two). `bin/check-trademarks` widened to per-route site pages
+      and `llms.txt` on 2026-12-15.
+- [x] **B9. `--require-order` parses each message twice.** Fixed 2026-12-04.

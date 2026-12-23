@@ -18,6 +18,26 @@ The full release runbook — the inter-crate version-requirement check, the
 tag-and-sign step, and who may decide a release is warranted — is
 [`spec/release-process/index.md`](spec/release-process/index.md).
 
+## 2026-12-23, twenty-third release
+
+`hl7-core` 0.1.2, `hl7-2-from-json-into-er7` 0.8.6,
+`hl7-2-from-xsd-into-json-dictionary` 0.2.7, and `hl7-cli` 0.3.1.
+
+### Fixed
+
+- Converting JSON to ER7 is an error when a list or object stands where one
+  value belongs, such as `"PID.10": [["a", "b"], "c"]`. Before, the values
+  were lost, and `""` in their place told the receiver to delete the field.
+- A dictionary made from HL7® XML schemas keeps the segments of an
+  `xsd:choice` or a nested `xsd:sequence`. Before, they were left out, so a
+  valid order did not match its structure.
+- A dictionary that states a name twice is an error naming it. Before, one of
+  the two was used without a warning.
+
+### Changed
+
+- `er7` 0.5.4. The website uses TypeScript 7.1 and Svelte 5.63.
+
 ## 2026-12-23, twenty-second release
 
 `hl7` 0.8.0, `hl7-cli` 0.3.0, `hl7-fake` 0.1.1, `hl7-2-from-json-into-er7` 0.8.5,

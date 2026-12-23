@@ -96,7 +96,7 @@ export const CRATES: Crate[] = [
     summary:
       'The code behind `hl7`. `v2` covers releases 2.1 through 2.9 in three modes — generic, schema-based, and struct-based — with validation and editing. `v3` is a foundation: the Reference Information Model classes, their data types, and the three-level message envelope. It replaces the earlier `hl7-2` and `hl7-3` crates.',
     category: 'core',
-    version: '0.1.1',
+    version: '0.1.2',
     spec: true,
     features: [
       { name: 'v2', default: true, effect: '`hl7_core::v2`; pulls in `er7`.' },
@@ -199,7 +199,7 @@ export const CRATES: Crate[] = [
     summary:
       'The inverse of the JSON forward crate, on the same position-carries-the-name principle as the XML reverse crate, plus a minimal dependency-free JSON reader covering the full RFC 8259 grammar.',
     category: 'conversion',
-    version: '0.8.5',
+    version: '0.8.6',
     spec: true,
     dependencies: ['er7'],
     related: ['hl7-2-from-er7-into-json', 'hl7-2-from-xml-into-er7']
@@ -238,7 +238,7 @@ export const CRATES: Crate[] = [
     summary:
       'HL7 publishes v2.xml as schemas; `hl7-core` reads a dictionary, because one dictionary format serves every release and every local dialect from one build. This crate is the bridge, and the dictionary it writes carries cardinality as well as data types — which is what lets schema mode emit a document that validates against the schemas it came from.',
     category: 'tooling',
-    version: '0.2.6',
+    version: '0.2.7',
     spec: true,
     dependencies: ['hl7-2-xml-lite-helper'],
     related: ['hl7-core', 'hl7-2-from-er7-into-xml', 'hl7-2-xml-lite-helper']
@@ -307,7 +307,7 @@ export const CRATES: Crate[] = [
     summary:
       'The one binary in the workspace. `hl7 v2` reads, queries, checks, and edits messages; `hl7 convert` runs the five conversions; `hl7 fake` writes synthetic test messages. The libraries have no command line, so depending on one never compiles an argument parser.',
     category: 'tooling',
-    version: '0.3.0',
+    version: '0.3.1',
     spec: true,
     binary: 'hl7',
     dependencies: [

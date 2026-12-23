@@ -89,6 +89,62 @@ fn occurrences(value: &Value) -> Vec<&Value> {
     }
 }
 
+/// The first list or object standing where one value belongs, if any: a list
+/// inside a field's list of repetitions, a list of several values at a
+/// component or subcomponent, or an object below a subcomponent. Building
+/// would write the explicit null for it, or keep only its first value
+/// (spec §3.3). An empty one holds nothing to lose.
+pub fn misplaced(document: &Value) -> Option<&Value> {
+    let mut flat = Vec::new();
+    for entries in objects(children(std::iter::once(document))) {
+        flatten_segments(entries, &mut flat);
+    }
+    children(flat.into_iter().map(|(_, segment)| segment))
+        .flat_map(occurrences)
+        .find_map(|repetition| match repetition {
+            Value::Object(components) => components
+                .iter()
+                .find_map(|(_, component)| misplaced_component(component)),
+            leaf => misplaced_leaf(leaf),
+        })
+}
+
+/// The entries of each object among `values`.
+fn objects<'a>(
+    values: impl Iterator<Item = &'a Value>,
+) -> impl Iterator<Item = &'a Vec<(String, Value)>> {
+    values.filter_map(|value| match value {
+        Value::Object(entries) => Some(entries),
+        _ => None,
+    })
+}
+
+/// Every value held by the objects among `parents`.
+fn children<'a>(parents: impl Iterator<Item = &'a Value>) -> impl Iterator<Item = &'a Value> {
+    objects(parents).flatten().map(|(_, value)| value)
+}
+
+fn misplaced_component(value: &Value) -> Option<&Value> {
+    match value {
+        Value::Array(items) if items.len() > 1 => Some(value),
+        _ => match first_occurrence(value) {
+            Value::Object(subcomponents) => subcomponents.iter().find_map(|(_, sub)| match sub {
+                Value::Array(items) if items.len() > 1 => Some(sub),
+                _ => misplaced_leaf(first_occurrence(sub)),
+            }),
+            leaf => misplaced_leaf(leaf),
+        },
+    }
+}
+
+fn misplaced_leaf(value: &Value) -> Option<&Value> {
+    match value {
+        Value::Array(items) if !items.is_empty() => Some(value),
+        Value::Object(entries) if !entries.is_empty() => Some(value),
+        _ => None,
+    }
+}
+
 /// Walk `entries`, collecting the segment occurrences in document order and
 /// descending into (but not keeping) group entries.
 ///
@@ -354,7 +410,8 @@ fn build_repetition(
 /// Every component of one field repetition, 1-based, positioned the same
 /// way as [`build_fields`] positions fields — but a component number never
 /// repeats within one repetition, so an array here (which should not arise
-/// from this crate's intended input) is read as its first item only.
+/// from this crate's intended input) is read as its first item; one with
+/// more is refused by [`misplaced`].
 fn build_components(
     entries: &[(String, Value)],
     separators: &Separators,
@@ -406,8 +463,8 @@ fn build_subcomponents(
 }
 
 /// A subcomponent is always a leaf; an object this deep is outside what the
-/// forward crate ever emits, and reads as the explicit null rather than
-/// losing the value silently.
+/// forward crate ever emits. An empty one reads as the explicit null; one
+/// that holds anything is refused by [`misplaced`].
 fn build_subcomponent(value: &Value, separators: &Separators) -> Subcomponent {
     match value {
         Value::Object(_) | Value::Null => null(separators),

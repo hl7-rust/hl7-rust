@@ -191,6 +191,9 @@ cannot. A real dictionary nests a handful of levels.
   `required` and `repeats` (both default false); a bare string is the
   shorthand for an optional, non-repeating segment.
 
+An object that states a name twice is a `dictionary::Error` naming the path,
+for example `segments.PID`: which of the two was meant cannot be known.
+
 ### 3.2 Two forms for a type list
 
 A **list** (`["SI", "CX"]`) states the whole thing and replaces what was

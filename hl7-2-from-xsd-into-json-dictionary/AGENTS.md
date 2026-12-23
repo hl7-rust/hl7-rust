@@ -111,7 +111,7 @@ and not worth a dependency, per spec/index.md §5–§6.
 - **Validating a document against a schema.** This crate reads schemas to
   write a dictionary; it does not validate ER7 or XML instances against
   anything (spec/index.md §1).
-- **General XML Schema support** — `xsd:restriction` facets, `xsd:choice`,
+- **General XML Schema support** — `xsd:restriction` facets,
   `xsd:any`, imports, redefines. Out of scope by spec/index.md §1.
 - **Resolving `<xsd:include>`** beyond reading the base-file prefix out of
   it (spec/index.md §1).

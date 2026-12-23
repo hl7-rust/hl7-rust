@@ -307,6 +307,9 @@ six RIM backbone types (`Act`, `Entity`, `Role`, `Participation`,
 `from_element` — so a struct field typed as one of them nests without
 writing a wrapper impl.
 
+An element that carries only a `nullFlavor` has no `value` attribute, so a
+plain number reads it as `0`; `Option` keeps it apart from a real zero.
+
 ### 8.2 The derive macro (`hl7-3-derive`, feature `derive`)
 
 `#[derive(FromElement)]` generates the `FromElement` impl the §8.1 traits

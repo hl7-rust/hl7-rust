@@ -35,6 +35,36 @@ pub enum Value {
     Null,
 }
 
+/// The byte offset in `text` where `target`, a list or object inside
+/// `root`, opens. `root` is what [`parse_document`] read from `text`, so the
+/// `n`th list or object in document order opens at the `n`th bracket that is
+/// not inside a string.
+pub(crate) fn offset_of(text: &str, root: &Value, target: &Value) -> usize {
+    let mut open = vec![root];
+    let mut containers = std::iter::from_fn(|| {
+        loop {
+            let value = open.pop()?;
+            match value {
+                Value::Object(entries) => open.extend(entries.iter().rev().map(|(_, v)| v)),
+                Value::Array(items) => open.extend(items.iter().rev()),
+                _ => continue,
+            }
+            return Some(value);
+        }
+    });
+    let (mut in_string, mut escaped) = (false, false);
+    let mut brackets = text.char_indices().filter(|&(_, c)| {
+        let quote = c == '"' && !escaped;
+        escaped = in_string && c == '\\' && !escaped;
+        in_string ^= quote;
+        !in_string && matches!(c, '[' | '{')
+    });
+    containers
+        .position(|value| std::ptr::eq(value, target))
+        .and_then(|n| brackets.nth(n))
+        .map_or(0, |(at, _)| at)
+}
+
 /// What can go wrong reading the JSON itself (as opposed to what it means
 /// as HL7®, which is [`crate::Hl7Error`]).
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -43,22 +43,48 @@ fn qname_local(name: &str) -> &str {
     name.rsplit_once(':').map_or(name, |(_, local)| local)
 }
 
-/// The `ref`s of a complexType's sequence, with their cardinality.
+/// The `ref`s of a complexType's sequence or choice, with their cardinality,
+/// in document order.
+///
+/// The dictionary format has no way to say "one of these", so each
+/// alternative of a choice is optional, and repeats when the choice does. The
+/// same holds for a sequence or choice nested inside another.
 #[must_use]
 pub fn sequence_references(complex_type: &Element) -> Vec<Reference> {
-    let Some(sequence) = complex_type.child("sequence") else {
-        return Vec::new();
+    let mut references = Vec::new();
+    for child in &complex_type.children {
+        collect_references(child, true, false, &mut references);
+    }
+    references
+}
+
+/// Add what one part of a content model refers to. `required` and `repeats`
+/// are what the parts around it allow. The XML reader's nesting limit bounds
+/// the recursion.
+fn collect_references(
+    particle: &Element,
+    required: bool,
+    repeated: bool,
+    references: &mut Vec<Reference>,
+) {
+    let required = required && is_required(particle);
+    let repeated = repeated || repeats(particle);
+    let alternatives = match particle.local_name() {
+        "element" => {
+            references.extend(particle.attribute("ref").map(|name| Reference {
+                name: qname_local(name).to_string(),
+                required,
+                repeats: repeated,
+            }));
+            return;
+        }
+        "sequence" => false,
+        "choice" => true,
+        _ => return,
     };
-    sequence
-        .children_named("element")
-        .filter_map(|element| {
-            Some(Reference {
-                name: qname_local(element.attribute("ref")?).to_string(),
-                required: is_required(element),
-                repeats: repeats(element),
-            })
-        })
-        .collect()
+    for child in &particle.children {
+        collect_references(child, required && !alternatives, repeated, references);
+    }
 }
 
 fn is_required(element: &Element) -> bool {
@@ -535,6 +561,46 @@ mod tests {
                     && items.len() == 2
                     && matches!(&items[0], Item::Segment { name, .. } if name == "PR1")
         ));
+    }
+
+    #[test]
+    fn a_choice_and_a_nested_sequence_keep_every_segment() {
+        let root = parse(
+            r#"<schema>
+                <complexType name="ORM_O01.CONTENT"><sequence>
+                    <element ref="MSH"/>
+                    <choice maxOccurs="unbounded"><element ref="OBR"/><element ref="RXO"/></choice>
+                    <sequence minOccurs="0"><element ref="NTE"/><element ref="ORM_O01.DETAIL"/></sequence>
+                    <sequence><element ref="BLG"/></sequence>
+                    <any/>
+                </sequence></complexType>
+                <complexType name="ORM_O01.DETAIL.CONTENT">
+                    <choice><element ref="RQD"/><sequence><element ref="ODS"/></sequence></choice>
+                </complexType>
+            </schema>"#,
+        )
+        .unwrap();
+        let segment = |name: &str, required, repeats| Item::Segment {
+            name: name.to_string(),
+            required,
+            repeats,
+        };
+        assert_eq!(
+            structure(&root, "ORM_O01").unwrap(),
+            vec![
+                segment("MSH", true, false),
+                segment("OBR", false, true),
+                segment("RXO", false, true),
+                segment("NTE", false, false),
+                Item::Group {
+                    name: "DETAIL".to_string(),
+                    required: false,
+                    repeats: false,
+                    items: vec![segment("RQD", false, false), segment("ODS", false, false)],
+                },
+                segment("BLG", true, false),
+            ]
+        );
     }
 
     #[test]

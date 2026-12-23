@@ -53,7 +53,7 @@
   </div>
 </Header>
 
-<div class="site-shell" class:site-shell-wide={!section}>
+<div class={['site-shell', { 'site-shell-wide': !section }]}>
   {#if section}
     <Sidebar label={`${section.title} navigation`} class="site-sidebar">
       <p class="site-sidebar-heading">

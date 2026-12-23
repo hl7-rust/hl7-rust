@@ -361,11 +361,8 @@ The audit's findings are fixed and released in the twelfth release. Left:
 - [ ] Re-measure `BENCHMARKS.md` on an idle machine. The 2026-12-03
       `make test-benchmarks` run passed, but under load, so no figure moved.
 - [ ] Four converter versions published 2026-11-15 have no tags.
-- [ ] Move to TypeScript 7 on the site once `svelte-check` supports it
-      without experimental opt-in (re-checked 2026-12-20: `svelte-check`
-      4.8.1 still reports TypeScript 7.1.2 support as experimental and
-      requires `@sveltejs/ts-content-mapper` + `contentMappers` in
-      `tsconfig.json`; pinned `typescript` at `6.0.3`).
+- [x] TypeScript 7 on the site (2026-12-23): `svelte-check` still calls it
+      experimental, but the check and build pass, as on the `er7` site.
 
 ### Twelfth release (2026-12-03)
 
@@ -575,38 +572,13 @@ there were diagnostic redaction, message structure injection, missed date
 validation, unbounded memory and recursion, SOAP acknowledgement spoofing,
 XML parser disagreement, and MLLP framing.
 
+B1 to B9 are done, archived verbatim in
+[`tasks-archive-2026-12.md`](tasks-archive-2026-12.md#audit-of-2026-11-30-finished-items).
+
 **Advice.** Do B1 to B3 with the A-series high items. This file is public
 once pushed, and B1 to B3 are in released crates: decide on the advisory
 first, or hold these lines back.
 
-High:
-
-- [x] **B1. Segment names are not checked.** Fixed 2026-12-05 (maintainer
-      approved the break): `append_segment` returns `Result`, and new segment
-      names are checked. A further `MSH` stays allowed, being how a stream of
-      messages is built (spec §7.3); refusing it is a separate decision. `Segment::name` is still writable through the returned
-      reference. Release `hl7-2` as a minor bump.
-- [x] **B2. SOAP `response::evaluate` accepts an envelope with two `Body` elements.** Fixed 2026-12-04.
-
-Medium:
-
-- [x] **B3. SOAP 403 faults echoed the accepted assigning authorities.**
-      Fixed 2026-12-05 (maintainer): the sender's own value stays, the list
-      is gone, structure and interaction faults still list theirs. (The other
-      half, `serde-hl7-v2` errors quoting message text, was fixed 2026-12-04.)
-- [x] **B4. CI actions use moving tags.** Fixed 2026-12-04: actions pinned to
-      commit hashes, tools to versions. CI passed in run `48540944942`.
-
-Low:
-
-- [x] **B5. An empty segment converted to JSON `null`.** Fixed 2026-12-05
-      (maintainer chose `[]`); the reverse converter reads `[]` back. Release
-      the reverse converter first or together.
-- [x] **B6. `v2.5.json` structures named 13 segments it did not define.**
-      Added 2026-12-05 from `fernandojsg/hl7-dictionary` (maintainer's
-      decision), not checked against HL7's schemas: see B10. Shipped in the fourteenth release.
-      Privacy review of `6d8b4cd` approved by the maintainer, 2026-12-05; it
-      covers that commit only, and is not approval to publish.
 - [ ] **B10. Check the v2.5 types against HL7's v2.5 XML schemas** (maintainer
       downloads them, after reading the license terms). Check the 13 added
       segments and 11 composites, and these differences from hl7-dictionary,
@@ -625,13 +597,6 @@ Low:
       Composite components differ: AD, CNN, PL, SPS, XCN, XON.
       (MRG-6 `CX` and MRG-7 `XPN` verified against HL7® v2.5 Chapter 3 and
       corrected 2026-12-07.)
-- [x] **B7. SOAP details.** Fixed 2026-12-05 (maintainer): `faultcode` is
-      written `soapenv:…`; `hl7-3-soap` gains `success_with_root` and
-      `control_id_root`. `success` still writes no `root`.
-- [x] **B8. Stale text.** Fixed 2026-12-04 (CDA® was missing on five site
-      pages, not two). `bin/check-trademarks` widened to per-route site pages
-      and `llms.txt` on 2026-12-15.
-- [x] **B9. `--require-order` parses each message twice.** Fixed 2026-12-04.
 
 Already tracked elsewhere here: the WSDL redesign, clinical sample review,
 fuzz targets, and benchmark re-measurement.
@@ -683,6 +648,12 @@ Per `spec/post-quantum-cryptography/`.
 - [x] **Twenty-second release**: ten crates, with `hl7` 0.8.0 and `hl7-cli`
       0.3.0, published and tagged from `853b402`; programs, tap, and website
       updated (2026-12-23, maintainer directed).
+- [x] **Audit of 2026-12-22**: every finding is fixed or tracked here, so its
+      file was deleted. Still open from it: the WSDL redesign, B10, the fuzz
+      job, the benchmark re-measurement, a mutation run on `hl7-core`, and
+      small gaps: misspelled dictionary members and duplicate v3 derive keys
+      are ignored, `""` is null even where `"` is a delimiter, and
+      `split_messages` returns text that is not a message.
 - Next evidence needed for the audit follow-ups above includes instrumented
   CI runs, licensed v2.5 schemas from the maintainer, and an idle benchmark
   host. The [mutation record](spec/mutation-testing/index.md) distinguishes

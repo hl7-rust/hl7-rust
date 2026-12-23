@@ -391,6 +391,13 @@ impl Dictionary {
         if value.as_object().is_none() {
             return Err(Error::field("<document>", "an object", value));
         }
+        if let Some(path) = repeated_key(value, "") {
+            return Err(Error::Field {
+                path,
+                expected: "one entry for each name".to_string(),
+                found: "a second one".to_string(),
+            });
+        }
         if let Some(version) = value.get("version") {
             match version.as_str() {
                 Some(text) => self.version = Some(text.to_string()),
@@ -478,6 +485,30 @@ impl Dictionary {
         }
         Ok(())
     }
+}
+
+/// The path of the first name an object states twice, if any. Which of the two
+/// the author meant cannot be known, so neither is taken.
+fn repeated_key(value: &Value, path: &str) -> Option<String> {
+    if let Some(items) = value.as_array() {
+        return items
+            .iter()
+            .enumerate()
+            .find_map(|(index, item)| repeated_key(item, &format!("{path}[{index}]")));
+    }
+    let mut seen = std::collections::BTreeSet::new();
+    value.as_object()?.iter().find_map(|(key, entry)| {
+        let path = if path.is_empty() {
+            key.clone()
+        } else {
+            format!("{path}.{key}")
+        };
+        if seen.insert(key) {
+            repeated_key(entry, &path)
+        } else {
+            Some(path)
+        }
+    })
 }
 
 /// Read a list of data types in either of the two forms a dictionary may
@@ -1033,6 +1064,36 @@ mod tests {
             over.field_type("PID", 5),
             None,
             "2.5 must not have been pulled in"
+        );
+    }
+
+    #[test]
+    fn a_name_stated_twice_is_an_error_naming_it() {
+        for (json, path) in [
+            (
+                r#"{"segments":{"ZPD":["ST"],"ZPD":["NM"]}}"#,
+                "segments.ZPD",
+            ),
+            (r#"{"version":"1","version":"2"}"#, "version"),
+            (
+                r#"{"segments":{"ZPD":{"1":"ST","1":"NM"}}}"#,
+                "segments.ZPD.1",
+            ),
+            (
+                r#"{"structures":{"X":["MSH",{"segment":"PID","repeats":true,"repeats":false}]}}"#,
+                "structures.X[1].repeats",
+            ),
+        ] {
+            let error = Dictionary::from_json(json, "twice").unwrap_err();
+            assert!(
+                matches!(&error, Error::Field { path: at, .. } if at == path),
+                "{json}: {error}"
+            );
+        }
+        // The same name in different objects is not a repeat.
+        assert!(
+            Dictionary::from_json(r#"{"types":{"A":["ST"]},"segments":{"A":["ST"]}}"#, "ok")
+                .is_ok()
         );
     }
 

@@ -82,7 +82,7 @@ Input may hold one message, several, or a batch; each is handled
 separately (`hl7-core` §9).
 
 Output — the first one given wins, and the default is `--tree`; giving the
-same option twice keeps its last value:
+same option twice keeps its last value and its last place in that order:
 
 | option | prints |
 |---|---|

@@ -79,6 +79,12 @@ fn the_cli_queries_sets_and_checks() {
     assert_eq!(status, 0);
     assert!(out.contains("|19620320|M\r"), "{out}");
 
+    // The first output wins, and one given twice counts where it came last.
+    let (_, out) = cli(&["-e", "-q", "OBX-5"], ORU);
+    assert!(out.starts_with("MSH|"), "{out}");
+    let (_, out) = cli(&["-e", "-q", "OBX-5", "-e"], ORU);
+    assert!(out.starts_with("187\n"), "{out}");
+
     let (status, out) = cli(&["--check"], ORU);
     assert_eq!((status, out.as_str()), (0, "ok\n"));
 

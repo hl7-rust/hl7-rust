@@ -72,7 +72,8 @@ coerced:
 | string     | its text, re-escaped (§4) |
 | number     | its literal source text (`"3.5e2"`, not a parsed value) |
 | `true` / `false` | `"1"` / `"0"` |
-| object, array, `null` | the explicit HL7 null (§3.4) |
+| `null`, empty object, empty array | the explicit HL7 null (§3.4) |
+| any other object or array | an error (§3.3) |
 
 That table is for field values and below. A segment key (no `.`) whose
 value is an empty array, or an empty array among its occurrences, is one
@@ -158,8 +159,14 @@ This crate reads that back through one small rule, applied wherever it
 needs "every occurrence of this key": an array's items are the occurrences,
 in order; anything else is the sole occurrence. A component or
 subcomponent position never legitimately repeats (HL7 has no such thing),
-so if one somehow arrives as an array — not something the forward crate
-produces — only its first item is used.
+so an array there — not something the forward crate produces — may hold one
+item, which is used.
+
+A non-empty list or object where one value belongs is `Hl7Error::Json`, with
+its byte offset: a list inside a field's list (`"PID.10": [["a", "b"], "c"]`),
+several values at one component or subcomponent, or an object below a
+subcomponent. ER7 has no place for those values, and writing `""` for them
+would tell the receiver to delete what it holds.
 
 ### 3.4 Fields, repetitions, components, subcomponents
 

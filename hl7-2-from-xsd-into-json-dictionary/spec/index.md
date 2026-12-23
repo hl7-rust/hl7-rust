@@ -37,7 +37,7 @@ field lists with cardinality, and abstract message structures with their
 segment groups.
 
 **Out of scope:** validating a document against a schema, general XML Schema
-(`xsd:restriction` facets, `xsd:choice`, `xsd:any`, imports, redefines),
+(`xsd:restriction` facets, `xsd:any`, imports, redefines),
 resolving `<xsd:include>` beyond reading the base-file prefix out of it, and
 anything about ER7. A construct not listed in §3 is skipped, never an error:
 a schema that carries more than this crate models still converts, and what
@@ -80,7 +80,7 @@ in any real schema.
 
 ### 3.1 Cardinality
 
-Two booleans, from every `<xsd:element>` in a sequence:
+Two booleans, from every `<xsd:element>` in a sequence or choice:
 
 - `required` is `minOccurs >= 1`. **An absent `minOccurs` is 1**, per XML
   Schema, which is what makes `<xsd:element ref="MSH"/>` required.
@@ -89,6 +89,14 @@ Two booleans, from every `<xsd:element>` in a sequence:
 
 An unparseable `minOccurs` reads as required and an unparseable `maxOccurs`
 as non-repeating — the stricter reading in both cases.
+
+An `<xsd:choice>` becomes its alternatives in document order, each optional,
+because the dictionary format cannot say "one of these". A sequence or choice
+nested in another is read in place: what it holds is required only if it is,
+and repeats if it does. So a dictionary accepts every message with one
+alternative, and also accepts one with none or several; alternatives of a
+repeating choice that arrive mixed (`OBR`, `RXO`, `OBR`) are reported as out
+of order.
 
 The exact upper bound is dropped: nothing downstream distinguishes "at most
 10" from "unbounded", so both are `repeats: true`.

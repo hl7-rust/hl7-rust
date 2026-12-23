@@ -100,9 +100,18 @@ impl From<json::JsonError> for Hl7Error {
 ///
 /// [`Hl7Error`] when the text is not valid JSON, or when what it contains
 /// is not an HL7 message: no segments, or a first segment that is not MSH.
+/// Also when a list or object stands where one value belongs, such as
+/// `"PID.10": [["a", "b"]]`: its values have no place in ER7 (spec §3.3).
 pub fn parse(json_text: &str) -> Result<er7::Message, Hl7Error> {
     let document = json::parse_document(json_text)?;
-    reconstruct::reconstruct(&document)
+    let message = reconstruct::reconstruct(&document)?;
+    if let Some(misplaced) = reconstruct::misplaced(&document) {
+        return Err(Hl7Error::Json(json::JsonError::Malformed(
+            "a list or object where one value belongs".to_string(),
+            json::offset_of(json_text, &document, misplaced),
+        )));
+    }
+    Ok(message)
 }
 
 /// Convert one JSON document to ER7 text, with default rendering:
@@ -143,6 +152,40 @@ mod tests {
             (Hl7Error::BadMshHeader("bad".into()), "bad"),
         ] {
             assert!(error.to_string().contains(fragment), "{error}");
+        }
+    }
+
+    #[test]
+    fn a_list_or_object_where_one_value_belongs_is_an_error_at_its_offset() {
+        let convert_pid = |field: &str| {
+            let text = format!(
+                r#"{{"X":{{"MSH":{{"MSH.1":"|","MSH.2":"^~\\&"}},"PID":{{"PID.1":"[{{\"","PID.5":{field}}}}}}}"#
+            );
+            convert(&text).map_err(|error| (error, text))
+        };
+        for (field, misplaced) in [
+            (r#"[["a","b"],"c"]"#, r#"["a","b"]"#),
+            (r#"["c",[["a"]]]"#, r#"[["a"]]"#),
+            (r#"{"XPN.1":["a","b"]}"#, r#"["a","b"]"#),
+            (r#"{"XPN.1":[["a"]]}"#, r#"["a"]"#),
+            (r#"{"XPN.1":{"FN.1":["a","b"]}}"#, r#"["a","b"]"#),
+            (r#"{"XPN.1":{"FN.1":{"Z.1":"a"}}}"#, r#"{"Z.1":"a"}"#),
+        ] {
+            let (error, text) = convert_pid(field).unwrap_err();
+            assert!(
+                matches!(&error, Hl7Error::Json(json::JsonError::Malformed(_, at))
+                    if text.get(*at..).is_some_and(|rest| rest.starts_with(misplaced))),
+                "{field}: {error}"
+            );
+        }
+        // Nothing is lost here: one value in a list, or no value at all.
+        for (field, written) in [
+            (r#"["a","b"]"#, "a~b"),
+            (r#"{"XPN.1":["a"],"XPN.2":{"X.1":["b"]}}"#, "a^b"),
+            (r#"{"XPN.1":[],"XPN.2":{"X.1":{}}}"#, r#"""^"""#),
+        ] {
+            let er7 = convert_pid(field).unwrap();
+            assert!(er7.ends_with(&format!("||||{written}")), "{field}: {er7}");
         }
     }
 

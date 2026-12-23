@@ -52,9 +52,9 @@ checksum = "37b2a672a2cb129a2e41c10b1224bb368f9f37a2b16b612598138befd7b37eb5"
 
 [[package]]
 name = "cc"
-version = "1.14.0"
+version = "1.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e2c83b047f9bcb5587644e37662f4d130495e397921920a78a9f7508bb9f9fc9"
+checksum = "6bcc41d6ea6a5a81790848dd0b869637a838ca83a3947105d9d9e415cb25f915"
 dependencies = [
  "find-msvc-tools",
  "shlex",
@@ -232,9 +232,9 @@ checksum = "edd0f118536f44f5ccd48bcb8b111bdc3de888b58c74639dfb034a357d0f206d"
 
 [[package]]
 name = "er7"
-version = "0.5.3"
+version = "0.5.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "18b986fa55ba3e0a6243394e324a1bbfeb9098d786f2d0dc9a87f161c76f5e41"
+checksum = "a79bba49360c33cfee20439e8322fe218e817c45d16fb36f88f63d8128c05275"
 
 [[package]]
 name = "fake"
@@ -329,7 +329,7 @@ dependencies = [
 
 [[package]]
 name = "hl7-2-from-json-into-er7"
-version = "0.8.5"
+version = "0.8.6"
 dependencies = [
  "criterion",
  "er7",
@@ -346,7 +346,7 @@ dependencies = [
 
 [[package]]
 name = "hl7-2-from-xsd-into-json-dictionary"
-version = "0.2.6"
+version = "0.2.7"
 dependencies = [
  "hl7-2-xml-lite-helper",
  "hl7-core",
@@ -401,7 +401,7 @@ dependencies = [
 
 [[package]]
 name = "hl7-cli"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "clap",
  "er7",
@@ -416,7 +416,7 @@ dependencies = [
 
 [[package]]
 name = "hl7-core"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "criterion",
  "er7",
@@ -488,9 +488,9 @@ dependencies = [
 
 [[package]]
 name = "libc"
-version = "0.2.191"
+version = "0.2.192"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a"
+checksum = "8cccbe505377e09edd634cc071be482879f2a2c6e8503a71693da34dba924308"
 
 [[package]]
 name = "log"
