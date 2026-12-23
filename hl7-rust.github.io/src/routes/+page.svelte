@@ -313,7 +313,8 @@ hl7-cli                                the one binary, hl7: hl7 v2,
   }
 
   .hero-button {
-    display: inline-block;
+    display: inline-flex;
+    align-items: center;
     padding: 0.625rem 1.25rem;
     border-radius: var(--radius-field, 0.25rem);
     border: 1px solid currentColor;
