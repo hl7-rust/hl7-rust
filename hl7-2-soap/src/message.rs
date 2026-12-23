@@ -18,6 +18,7 @@
 
 use crate::fault::{Fault, SOAP_NS};
 use crate::xml::{self, Element};
+use std::fmt::Write;
 
 /// The element name the ER7 carriage wraps a message in.
 pub const OPERATION: &str = "SendHL7Message";
@@ -84,7 +85,9 @@ pub fn er7(payload: &Element) -> Option<&str> {
 /// Wrap an ER7 message in a request envelope.
 ///
 /// The message is escaped, because ER7 uses `&` as its subcomponent
-/// separator and would otherwise close the document early.
+/// separator and would otherwise close the document early. A character XML
+/// cannot carry, such as a form feed, is written as the message's own hex
+/// escape (`\X0C\`), which an ER7 reader turns back into the character.
 ///
 /// ```
 /// let envelope = hl7_2_soap::message::wrap_er7("MSH|^~\\&|APP||||1||ADT^A01|9|P|2.5");
@@ -111,10 +114,45 @@ pub fn wrap_er7(er7_text: &str) -> String {
         SOAP_NS,
         OPERATION,
         ER7_ELEMENT,
-        xml::escape(er7_text).replace('\r', "&#xD;"),
+        xml::escape(&hex_escaped(er7_text)).replace('\r', "&#xD;"),
         ER7_ELEMENT,
         OPERATION,
     )
+}
+
+/// `er7_text` with each character XML cannot carry as an HL7 hex escape of its
+/// UTF-8 bytes. Text with no header to declare an escape character is left
+/// as it is, and `xml::escape` replaces such characters.
+fn hex_escaped(er7_text: &str) -> String {
+    let header = ["MSH", "FHS", "BHS"]
+        .iter()
+        .find_map(|name| er7_text.strip_prefix(name))
+        .unwrap_or_default();
+    // The field separator, then the component, repetition, and escape
+    // characters: a header may stop before the last.
+    let escape = header
+        .chars()
+        .nth(3)
+        .filter(|escape| !escape.is_alphanumeric() && !header.starts_with(*escape));
+    let Some(escape) = escape else {
+        return er7_text.to_string();
+    };
+    let mut out = String::with_capacity(er7_text.len());
+    for character in er7_text.chars() {
+        if matches!(character, '\0'..='\u{8}' | '\u{B}' | '\u{C}' | '\u{E}'..='\u{1F}' | '\u{FFFE}' | '\u{FFFF}')
+        {
+            out.push(escape);
+            out.push('X');
+            for byte in character.to_string().bytes() {
+                // Writing to a `String` cannot fail.
+                let _ = write!(out, "{byte:02X}");
+            }
+            out.push(escape);
+        } else {
+            out.push(character);
+        }
+    }
+    out
 }
 
 /// Check a v2.xml payload against what this interface accepts.
@@ -170,6 +208,25 @@ mod tests {
 
     fn payload_of(xml_text: &str) -> Element {
         parse(xml_text).unwrap().payload().unwrap().clone()
+    }
+
+    #[test]
+    fn a_character_xml_cannot_carry_is_hex_escaped_in_er7() {
+        let sent = "MSH|^~\\&|A\rNTE|1||page\u{C}two\u{FFFE}\tend";
+        let payload = payload_of(&wrap_er7(sent));
+        assert_eq!(
+            er7(&payload),
+            Some("MSH|^~\\&|A\rNTE|1||page\\X0C\\two\\XEFBFBE\\\tend")
+        );
+        // The message's own escape character, not always a backslash.
+        let payload = payload_of(&wrap_er7("MSH|^~!&|A\u{1}"));
+        assert_eq!(er7(&payload), Some("MSH|^~!&|A!X01!"));
+        // With no escape character declared, the document is still XML.
+        for sent in ["MSH|^~|A\u{1}", "note\u{1}"] {
+            let envelope = wrap_er7(sent);
+            assert!(!envelope.contains('\u{1}'), "{envelope}");
+            assert!(envelope.contains('\u{FFFD}'), "{envelope}");
+        }
     }
 
     #[test]

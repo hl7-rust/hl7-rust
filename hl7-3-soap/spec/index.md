@@ -140,7 +140,8 @@ On the wire `faultcode` is a qualified name, as SOAP 1.1 §4.4 asks:
 written unchanged. `Fault::code` holds the unprefixed code.
 
 Code and reason are escaped into the envelope, so neither can break the
-document however they were built.
+document however they were built. A character XML cannot carry, such as a
+form feed, becomes U+FFFD.
 
 ## 6. Responses (`src/response.rs`)
 

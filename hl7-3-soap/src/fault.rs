@@ -167,6 +167,12 @@ mod tests {
     }
 
     #[test]
+    fn a_character_xml_cannot_carry_is_replaced() {
+        let envelope = Fault::client("bad byte \u{1}").to_envelope();
+        assert!(envelope.contains("bad byte \u{FFFD}<"), "{envelope}");
+    }
+
+    #[test]
     fn reads_back_as_the_fault_it_describes() {
         let envelope = Fault::validation("no good").to_envelope();
         let root = xml::parse(&envelope).unwrap();

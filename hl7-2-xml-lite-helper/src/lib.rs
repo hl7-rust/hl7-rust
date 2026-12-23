@@ -270,6 +270,8 @@ pub fn parse_single(xml: &str) -> Result<Element, Error> {
 ///
 /// All five predefined entities, because a value may be quoted into either
 /// position and this crate does not get to choose the reader at the far end.
+/// A character XML 1.0 cannot carry at all, such as a form feed, becomes
+/// U+FFFD, the replacement character.
 #[must_use]
 pub fn escape(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
@@ -280,6 +282,10 @@ pub fn escape(text: &str) -> String {
             '>' => out.push_str("&gt;"),
             '"' => out.push_str("&quot;"),
             '\'' => out.push_str("&apos;"),
+            // XML 1.0 cannot carry these, not even as `&#...;`.
+            '\0'..='\u{8}' | '\u{B}' | '\u{C}' | '\u{E}'..='\u{1F}' | '\u{FFFE}' | '\u{FFFF}' => {
+                out.push(char::REPLACEMENT_CHARACTER);
+            }
             c => out.push(c),
         }
     }

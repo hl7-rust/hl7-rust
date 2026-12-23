@@ -386,3 +386,11 @@ fn stray_ampersands_and_illegal_numeric_char_refs_are_handled_safely() {
     let illegal = parse("<a>&#0;&#x0B;&#+65;&#xFFFF;&#x41;</a>").unwrap();
     assert_eq!(illegal.text, "&#0;&#x0B;&#+65;&#xFFFF;A");
 }
+
+#[test]
+fn escape_replaces_what_xml_cannot_carry() {
+    let text = "\0\u{8}\u{B}\u{C}\u{E}\u{1F}\u{FFFE}\u{FFFF}";
+    assert_eq!(escape(text), "\u{FFFD}".repeat(8));
+    let kept = "\t\n\r \u{7F}\u{D7FF}\u{E000}\u{FFFD}\u{10FFFF}";
+    assert_eq!(escape(kept), kept);
+}

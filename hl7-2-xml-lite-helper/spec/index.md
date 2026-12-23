@@ -128,7 +128,9 @@ threatens the stack.
 
 `escape` replaces all five of `& < > " '`. All five, not the three that
 element content strictly needs, because a value may be quoted into an
-attribute instead and this crate does not get to choose.
+attribute instead and this crate does not get to choose. A character XML 1.0
+cannot carry in any form (most control characters, U+FFFE, and U+FFFF) becomes
+U+FFFD, so the result is always well-formed content.
 
 ## 5. Dependencies
 

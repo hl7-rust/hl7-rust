@@ -95,6 +95,9 @@ Two carriages, and an interface picks one:
 Escaping is not optional on the second: ER7 uses `&` as its subcomponent
 separator, and an unescaped message closes the document early.
 
+A character XML cannot carry, such as a form feed, is written as the
+message's own hex escape (`\X0C\`), which says the same thing in ER7.
+
 **ER7 text is returned trimmed.** XML does not preserve the difference
 between a sender's trailing segment terminator and a serializer's
 indentation — both are whitespace in a text node — so a reader cannot honour
@@ -148,7 +151,8 @@ On the wire `faultcode` is a qualified name, as SOAP 1.1 §4.4 asks:
 written unchanged. `Fault::code` holds the unprefixed code.
 
 Code and reason are escaped into the envelope, so neither can break the
-document however they were built.
+document however they were built. A character XML cannot carry, such as a
+form feed, becomes U+FFFD.
 
 ## 6. Responses (`src/response.rs`)
 

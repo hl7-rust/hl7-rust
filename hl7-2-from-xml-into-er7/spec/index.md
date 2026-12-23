@@ -294,6 +294,9 @@ crate's own philosophy:
   fields, and a larger number for more memory than the machine has. Real
   segments run to tens of fields, so the cap is far above anything HL7
   defines and far below anything that hurts.
+- **The gaps in one message may cost at most 1,000,000 empty slots.** Past
+  that, conversion fails with `BadMshHeader`. Slots with a value do not count,
+  so a message is never refused for its length alone.
 - **A subcomponent-level element with children** (deeper nesting than the
   forward crate ever produces) is read as empty rather than guessing at a
   value for it.
@@ -323,7 +326,7 @@ crate's own philosophy:
 | `Xml(xml::Error)`    | the input is not well-formed XML by `hl7-2-xml-lite-helper`'s rules |
 | `Empty`              | the document has no segment elements at all |
 | `MissingMsh`         | the first segment element is not `MSH`, `FHS`, or `BHS` |
-| `BadMshHeader(detail)` | the opening header's `.1`/`.2` fields don't declare a usable delimiter set, a later header's do not fit it (§4.1), a segment name is empty or holds a delimiter, or the message passes the slot budget |
+| `BadMshHeader(detail)` | the opening header's `.1`/`.2` fields don't declare a usable delimiter set, a later header's do not fit it (§4.1), a segment name is empty or holds a delimiter, or the gaps in the message pass the padding limit (§5) |
 
 Nothing else fails: an unrecognized segment, an unparseable position, or a
 structure the forward crate never actually produces all reconstruct into

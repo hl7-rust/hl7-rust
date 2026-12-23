@@ -53,7 +53,7 @@ pub fn reconstruct(root: &Element) -> Result<Message, Hl7Error> {
             ));
         }
     }
-    let mut budget = MAX_TOTAL_SLOTS;
+    let mut budget = MAX_PADDING;
     let segments = flat
         .into_iter()
         .enumerate()
@@ -318,14 +318,22 @@ fn leaf_text(node: &Element) -> Option<&str> {
 /// past it is treated like a name with no position at all (below).
 const MAX_POSITION: usize = 10_000;
 
-/// Cumulative slot budget across all dense field, component, and subcomponent
-/// vectors reconstructed for a single message.
-const MAX_TOTAL_SLOTS: usize = 500_000;
+/// How many empty slots one message's gaps may cost, across every field,
+/// component, and subcomponent list. Only the empty slots count: a slot that
+/// holds a value was paid for by the input, so a long message is never
+/// refused for its length, while a short one cannot ask for much memory.
+const MAX_PADDING: usize = 1_000_000;
 
-fn reserve_slots(budget: &mut usize, count: usize) -> Result<(), Hl7Error> {
-    *budget = budget.checked_sub(count).ok_or_else(|| {
-        Hl7Error::BadMshHeader("message exceeds maximum reconstructed slot budget".to_string())
-    })?;
+/// Take the empty slots of a list of `len`, `occupied` of them with a value,
+/// out of `budget`.
+fn reserve_padding(budget: &mut usize, len: usize, occupied: usize) -> Result<(), Hl7Error> {
+    *budget = budget
+        .checked_sub(len.saturating_sub(occupied))
+        .ok_or_else(|| {
+            Hl7Error::BadMshHeader(format!(
+                "the gaps between positions need more than {MAX_PADDING} empty values"
+            ))
+        })?;
     Ok(())
 }
 
@@ -367,7 +375,7 @@ fn pad<'a, T: Default>(
     mut build: impl FnMut((&'a Element, &[&'a Element]), &mut usize) -> Result<T, Hl7Error>,
 ) -> Result<Vec<T>, Hl7Error> {
     let len = groups.keys().max().copied().unwrap_or(0);
-    reserve_slots(budget, len)?;
+    reserve_padding(budget, len, groups.len())?;
     let mut by_index: BTreeMap<usize, T> = groups
         .into_iter()
         .map(|(index, (first, rest))| Ok((index, build((first, &rest), budget)?)))
@@ -876,20 +884,30 @@ mod tests {
     }
 
     #[test]
-    fn cumulative_slot_budget_blocks_sparse_amplification() {
-        let segs = "<PID><PID.10000>x</PID.10000></PID>".repeat(51);
+    fn a_long_message_is_not_refused_for_its_length() {
+        // 1,002,000 values, more than the padding limit, with two gaps each.
+        let segments =
+            "<OBX><OBX.1>1</OBX.1><OBX.2>NM</OBX.2><OBX.5>7</OBX.5></OBX>".repeat(334_000);
+        let xml = format!(r#"<X><MSH><MSH.1>|</MSH.1><MSH.2>^~\&amp;</MSH.2></MSH>{segments}</X>"#);
+        let message = reconstruct(&parse(&xml).unwrap()).unwrap();
+        assert_eq!(message.segments.len(), 334_001);
+    }
+
+    #[test]
+    fn the_padding_limit_blocks_sparse_amplification() {
+        let segs = "<PID><PID.10000>x</PID.10000></PID>".repeat(101);
         let xml = format!(r#"<X><MSH><MSH.1>|</MSH.1><MSH.2>^~\&amp;</MSH.2></MSH>{segs}</X>"#);
         let err = reconstruct(&parse(&xml).unwrap()).unwrap_err();
         assert!(matches!(err, Hl7Error::BadMshHeader(_)), "{err:?}");
 
-        let reps = "<PID.5><XPN.10000>x</XPN.10000></PID.5>".repeat(51);
+        let reps = "<PID.5><XPN.10000>x</XPN.10000></PID.5>".repeat(101);
         let nested = format!(
             r#"<X><MSH><MSH.1>|</MSH.1><MSH.2>^~\&amp;</MSH.2></MSH><PID>{reps}</PID></X>"#
         );
         let err = reconstruct(&parse(&nested).unwrap()).unwrap_err();
         assert!(matches!(err, Hl7Error::BadMshHeader(_)), "{err:?}");
 
-        let sub_reps = "<PID.5><XPN.1><FN.10000>x</FN.10000></XPN.1></PID.5>".repeat(51);
+        let sub_reps = "<PID.5><XPN.1><FN.10000>x</FN.10000></XPN.1></PID.5>".repeat(101);
         let sub_nested = format!(
             r#"<X><MSH><MSH.1>|</MSH.1><MSH.2>^~\&amp;</MSH.2></MSH><PID>{sub_reps}</PID></X>"#
         );

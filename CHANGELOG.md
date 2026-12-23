@@ -20,7 +20,9 @@ tag-and-sign step, and who may decide a release is warranted — is
 
 ## Unreleased
 
-`hl7-cli` 0.3.0 and `hl7-fake` 0.1.1.
+`hl7-cli` 0.3.0, `hl7-fake` 0.1.1, `hl7-2-from-json-into-er7` 0.8.5,
+`hl7-2-from-xml-into-er7` 0.10.5, `hl7-2-soap` 0.3.4, `hl7-3-soap` 0.4.4, and
+`hl7-2-xml-lite-helper` 0.2.5.
 
 ### Changed
 
@@ -33,6 +35,12 @@ tag-and-sign step, and who may decide a release is warranted — is
   message's last segment in a terminal, because the carriage returns made the
   segments overwrite each other. A terminal now gets one segment per line;
   files and pipes get ER7 as before.
+- Converting JSON or XML back to ER7 no longer refuses a long message, such as
+  one of 40,000 observations. Only the empty values that fill gaps count
+  toward the limit, now 1,000,000.
+- SOAP faults and `hl7_2_soap::message::wrap_er7` always write well-formed XML.
+  A character XML cannot carry becomes U+FFFD in a fault, and an HL7® hex escape
+  in a wrapped message.
 - `hl7 convert er7-to-json` and `er7-to-xml` accept `-d`, which `--help`
   already showed.
 - `hl7-fake` writes ZIP codes with all five digits.

@@ -64,7 +64,7 @@ pub fn reconstruct(document: &Value) -> Result<Message, Hl7Error> {
             ));
         }
     }
-    let mut budget = MAX_TOTAL_SLOTS;
+    let mut budget = MAX_PADDING;
     let segments = flat
         .into_iter()
         .enumerate()
@@ -264,14 +264,22 @@ fn build_fields(
 /// past it is treated like a name with no position at all (below).
 const MAX_POSITION: usize = 10_000;
 
-/// Cumulative slot budget across all dense field, component, and subcomponent
-/// vectors reconstructed for a single message.
-const MAX_TOTAL_SLOTS: usize = 500_000;
+/// How many empty slots one message's gaps may cost, across every field,
+/// component, and subcomponent list. Only the empty slots count: a slot that
+/// holds a value was paid for by the input, so a long message is never
+/// refused for its length, while a short one cannot ask for much memory.
+const MAX_PADDING: usize = 1_000_000;
 
-fn reserve_slots(budget: &mut usize, count: usize) -> Result<(), Hl7Error> {
-    *budget = budget.checked_sub(count).ok_or_else(|| {
-        Hl7Error::BadMshHeader("message exceeds maximum reconstructed slot budget".to_string())
-    })?;
+/// Take the empty slots of a list of `len`, `occupied` of them with a value,
+/// out of `budget`.
+fn reserve_padding(budget: &mut usize, len: usize, occupied: usize) -> Result<(), Hl7Error> {
+    *budget = budget
+        .checked_sub(len.saturating_sub(occupied))
+        .ok_or_else(|| {
+            Hl7Error::BadMshHeader(format!(
+                "the gaps between positions need more than {MAX_PADDING} empty values"
+            ))
+        })?;
     Ok(())
 }
 
@@ -281,7 +289,7 @@ fn pad_fields(
     budget: &mut usize,
 ) -> Result<Vec<Field>, Hl7Error> {
     let len = indexed.keys().max().copied().unwrap_or(0);
-    reserve_slots(budget, len)?;
+    reserve_padding(budget, len, indexed.len())?;
     (1..=len)
         .map(|n| match indexed.get(&n) {
             Some(value) => Ok(Field {
@@ -354,7 +362,7 @@ fn build_components(
 ) -> Result<Vec<Component>, Hl7Error> {
     let indexed = index_entries(entries);
     let len = indexed.keys().max().copied().unwrap_or(0);
-    reserve_slots(budget, len)?;
+    reserve_padding(budget, len, indexed.len())?;
     (1..=len)
         .map(|n| match indexed.get(&n) {
             Some(value) => build_component(first_occurrence(value), separators, budget),
@@ -388,7 +396,7 @@ fn build_subcomponents(
 ) -> Result<Vec<Subcomponent>, Hl7Error> {
     let indexed = index_entries(entries);
     let len = indexed.keys().max().copied().unwrap_or(0);
-    reserve_slots(budget, len)?;
+    reserve_padding(budget, len, indexed.len())?;
     Ok((1..=len)
         .map(|n| match indexed.get(&n) {
             Some(value) => build_subcomponent(first_occurrence(value), separators),
@@ -937,20 +945,31 @@ mod tests {
     }
 
     #[test]
-    fn cumulative_slot_budget_blocks_sparse_amplification() {
-        let reps = vec![r#"{"PID.10000":"x"}"#; 51].join(",");
+    fn a_long_message_is_not_refused_for_its_length() {
+        // 1,002,000 values, more than the padding limit, with two gaps each.
+        let segment = r#"{"OBX.1":"1","OBX.2":"NM","OBX.5":"7"}"#;
+        let segments = vec![segment; 334_000].join(",");
+        let json =
+            format!(r#"{{"X":{{"MSH":{{"MSH.1":"|","MSH.2":"^~\\&"}},"OBX":[{segments}]}}}}"#);
+        let message = reconstruct(&parse_document(&json).unwrap()).unwrap();
+        assert_eq!(message.segments.len(), 334_001);
+    }
+
+    #[test]
+    fn the_padding_limit_blocks_sparse_amplification() {
+        let reps = vec![r#"{"PID.10000":"x"}"#; 101].join(",");
         let json = format!(r#"{{"X":{{"MSH":{{"MSH.1":"|","MSH.2":"^~\\&"}},"PID":[{reps}]}}}}"#);
         let err = reconstruct(&parse_document(&json).unwrap()).unwrap_err();
         assert!(matches!(err, Hl7Error::BadMshHeader(_)), "{err:?}");
 
-        let comp_reps = vec![r#"{"XPN.10000":"x"}"#; 51].join(",");
+        let comp_reps = vec![r#"{"XPN.10000":"x"}"#; 101].join(",");
         let nested = format!(
             r#"{{"X":{{"MSH":{{"MSH.1":"|","MSH.2":"^~\\&"}},"PID":{{"PID.5":[{comp_reps}]}}}}}}"#
         );
         let err = reconstruct(&parse_document(&nested).unwrap()).unwrap_err();
         assert!(matches!(err, Hl7Error::BadMshHeader(_)), "{err:?}");
 
-        let sub_reps = vec![r#"{"XPN.1":{"FN.10000":"x"}}"#; 51].join(",");
+        let sub_reps = vec![r#"{"XPN.1":{"FN.10000":"x"}}"#; 101].join(",");
         let sub_nested = format!(
             r#"{{"X":{{"MSH":{{"MSH.1":"|","MSH.2":"^~\\&"}},"PID":{{"PID.5":[{sub_reps}]}}}}}}"#
         );
