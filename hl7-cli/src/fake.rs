@@ -44,7 +44,7 @@ fn parse_kind(text: &str) -> Result<Kind, String> {
 /// Run `hl7 fake`: write `count` messages, each as soon as it is made.
 pub(crate) fn run(arguments: &Args) -> Result<ExitCode, String> {
     let on_terminal = crate::terminal::is_destination(arguments.output.as_deref());
-    let sink: Box<dyn Write> = match &arguments.output {
+    let sink: Box<dyn Write> = match crate::terminal::named(arguments.output.as_deref()) {
         Some(path) => Box::new(
             std::fs::File::create(path).map_err(|error| format!("cannot write {path}: {error}"))?,
         ),

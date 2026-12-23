@@ -42,13 +42,14 @@ mod terminal;
 mod v2;
 
 use clap::{CommandFactory, FromArgMatches};
+use std::io::Write;
 use std::process::ExitCode;
 
 /// Printed after the subcommand list by `--help`.
 pub(crate) const AFTER_HELP: &str = "\
 Exit status is 0 on success; 1 when reading, parsing, converting, or
 writing fails; and 2 on a usage error, or when `hl7 v2 --check` (without
---strict) finds a problem.
+--strict) finds an error.
 
 HL7®, and FHIR® are the registered trademarks of Health Level Seven
 International and their use of these trademarks does not constitute an
@@ -209,7 +210,8 @@ fn main() -> ExitCode {
     match result {
         Ok(code) => code,
         Err(message) => {
-            eprintln!("hl7: error: {message}");
+            // Not `eprintln!`, which panics when standard error is a closed pipe.
+            let _ = writeln!(std::io::stderr(), "hl7: error: {message}");
             ExitCode::from(1)
         }
     }

@@ -36,6 +36,10 @@ tag-and-sign step, and who may decide a release is warranted — is
 - `hl7 convert er7-to-json` and `er7-to-xml` accept `-d`, which `--help`
   already showed.
 - `hl7-fake` writes ZIP codes with all five digits.
+- `hl7 … -o -` writes to standard output, not to a file named `-`, and a
+  failure exits 1 even when standard error is closed.
+- The Rust documentation shows the current crate versions; `bin/check-docs`
+  now checks them.
 - `bin/ci-local`, and so the pre-push hook, fails when a step fails.
 
 ## 2026-12-23, twenty-first release

@@ -8,10 +8,16 @@
 
 use std::io::IsTerminal;
 
+/// The file `--output` names. `-` is standard output, as it is standard input
+/// for the operand (spec §1).
+pub(crate) fn named(output: Option<&str>) -> Option<&str> {
+    output.filter(|path| *path != "-")
+}
+
 /// Whether output goes to a terminal: no `--output` file, and standard
 /// output is one.
 pub(crate) fn is_destination(output: Option<&str>) -> bool {
-    output.is_none() && std::io::stdout().is_terminal()
+    named(output).is_none() && std::io::stdout().is_terminal()
 }
 
 /// ER7 with one segment per line, and a blank line at the end.

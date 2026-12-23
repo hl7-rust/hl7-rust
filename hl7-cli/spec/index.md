@@ -43,7 +43,7 @@ subcommand prints its help and is a usage error. `-h, --help` and
 operand, read as a file, or standard input when it is absent or `-`; a
 second operand, `-` included, is a usage error, failing before any input is
 read or output file is opened. `-o, --output FILE` writes to FILE instead of
-standard output. Nothing else is read or written: no config file, no
+standard output; `-` is standard output. Nothing else is read or written: no config file, no
 history, no temporary file (see [`spec/phi/index.md`](../../spec/phi/index.md)).
 
 **ER7 on a terminal.** HL7 ends a segment with `\r`, which on a terminal
@@ -59,7 +59,7 @@ pipe gets exactly what the rest of this document says.
 |---|---|
 | 0 | success, including `--help` and `--version` |
 | 1 | reading, parsing, converting, editing, or writing fails, with a message on standard error prefixed `hl7: error:` |
-| 2 | a usage error — an unknown subcommand or option, a missing or malformed option value, a second input — reported by `clap` on standard error with nothing on standard output; also `hl7 v2 --check` (without `--strict`) finding a problem (§2) |
+| 2 | a usage error — an unknown subcommand or option, a missing or malformed option value, a second input — reported by `clap` on standard error with nothing on standard output; also `hl7 v2 --check` (without `--strict`) finding an error (§2) |
 
 2 is `clap`'s own usage-error status, kept rather than remapped. A script
 that must tell a usage error from a failed `--check` looks at standard
@@ -103,8 +103,8 @@ are not, so they can be piped into another tool.
 
 Exit status as §1: 1 for a parse error, including a `--strict` validation
 failure, since strict mode turns a validation problem into a parse error;
-2 when `--check` (without `--strict`) finds a problem while still parsing
-and rendering successfully.
+2 when `--check` (without `--strict`) finds an error, not only warnings,
+while still parsing and rendering successfully.
 
 ## 3. `hl7 fake` (`src/fake.rs`)
 
@@ -205,6 +205,8 @@ written to the output file when conversion fails.
 
 | § | rule | test |
 |---|---|---|
+| 1 | `-o -` is standard output | `top_level::a_dash_is_standard_output` |
+| 1 | a failure is status 1 even when standard error is closed | `top_level::a_closed_standard_error_keeps_the_exit_status` |
 | 1 | a terminal gets one segment per line; a file or pipe gets ER7 | `terminal::tests` (in `src/terminal.rs`) |
 | 1 | every command in `--help`, `EXAMPLES.md`, and `README.md` is accepted | `tests::every_documented_command_is_accepted` (in `src/main.rs`) |
 | 1 | subcommands, help, version, and usage errors at the top level | `top_level::the_command_lists_its_subcommands_and_needs_one` |

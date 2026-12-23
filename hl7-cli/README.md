@@ -56,7 +56,7 @@ short form. [`EXAMPLES.md`](EXAMPLES.md) is a longer cookbook.
 ## Exit status
 
 0 on success; 1 when reading, parsing, converting, or writing fails; 2 on a
-usage error (clap's own status), or when `hl7 v2 --check` finds a problem.
+usage error (clap's own status), or when `hl7 v2 --check` finds an error.
 
 ## Where the old commands went
 

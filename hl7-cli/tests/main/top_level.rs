@@ -76,3 +76,39 @@ fn every_help_page_has_examples_and_the_trademark_notice() {
         assert!(!short.contains("Examples:"), "{subcommand:?}: {short}");
     }
 }
+
+#[test]
+fn a_dash_is_standard_output() {
+    let directory = std::env::temp_dir().join(format!("hl7-dash-{}", std::process::id()));
+    std::fs::create_dir_all(&directory).unwrap();
+    let run = |arguments: &[&str]| {
+        let output = crate::hl7(arguments)
+            .current_dir(&directory)
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{arguments:?}");
+        output.stdout
+    };
+    std::fs::write(directory.join("m.hl7"), run(&["fake"])).unwrap();
+    for arguments in [
+        &["fake"][..],
+        &["v2", "--er7", "m.hl7"][..],
+        &["convert", "er7-to-json", "m.hl7"][..],
+    ] {
+        let dashed = [arguments, &["-o", "-"][..]].concat();
+        assert_eq!(run(&dashed), run(arguments), "{arguments:?}");
+    }
+    assert!(!directory.join("-").exists());
+    std::fs::remove_dir_all(directory).unwrap();
+}
+
+#[test]
+fn a_closed_standard_error_keeps_the_exit_status() {
+    let (reader, writer) = std::io::pipe().unwrap();
+    drop(reader);
+    let status = crate::hl7(&["v2", "no-such-file.hl7"])
+        .stderr(writer)
+        .status()
+        .unwrap();
+    assert_eq!(status.code(), Some(1));
+}
