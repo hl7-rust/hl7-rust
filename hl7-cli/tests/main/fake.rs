@@ -31,6 +31,29 @@ fn the_cli_fakes_the_same_messages_for_the_same_seed() {
 }
 
 #[test]
+fn the_cli_fakes_every_type_in_turn_unless_told_which() {
+    let (status, out, _) = fake(&["fake", "--count", "10"]);
+    assert_eq!(status, 0);
+    let messages = hl7_core::v2::split_messages(&out);
+    let triggers: Vec<(String, String)> = messages
+        .iter()
+        .map(|text| {
+            let message = hl7_core::v2::parse(text).unwrap();
+            let part = |path| message.get(path).unwrap().unwrap();
+            (part("MSH-9.1"), part("MSH-9.2"))
+        })
+        .collect();
+    let kinds = hl7_fake::Kind::ALL.map(|kind| {
+        let (code, trigger) = kind.code_and_trigger();
+        (code.to_string(), trigger.to_string())
+    });
+    assert_eq!(triggers, [kinds.clone(), kinds].concat());
+    // One type is still one type.
+    let (_, out, _) = fake(&["fake", "--count", "4", "--type", "ADT^A04"]);
+    assert_eq!(out.matches("|ADT^A04^ADT_A01|").count(), 4);
+}
+
+#[test]
 fn the_cli_fakes_test_messages_that_read_back() {
     let (status, out, _) = fake(&[
         "fake", "--count", "6", "--seed", "9", "--type", "ADT^A01", "--type", "ORM_O01", "--type",

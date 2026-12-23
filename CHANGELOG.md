@@ -18,6 +18,21 @@ The full release runbook — the inter-crate version-requirement check, the
 tag-and-sign step, and who may decide a release is warranted — is
 [`spec/release-process/index.md`](spec/release-process/index.md).
 
+## Unreleased
+
+`hl7-cli` 0.3.0.
+
+### Changed
+
+- **Breaking:** `hl7 fake` without `--type` takes every message type in turn,
+  not only `ADT^A01`. For admissions alone, add `--type ADT^A01`.
+
+### Fixed
+
+- `hl7 fake` in a terminal showed only each message's last segment, because
+  the carriage returns made the segments overwrite each other. A terminal now
+  gets one segment per line; files and pipes get ER7 as before.
+
 ## 2026-12-23, twenty-first release
 
 `hl7-2-redact` 0.2.0, new to this workspace, and `hl7` 0.7.1.

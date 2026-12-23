@@ -35,7 +35,7 @@ hl7 convert er7-to-json | er7-to-xml | json-to-er7 | xml-to-er7 | xsd-to-diction
 ```
 
 Arguments are parsed by `clap`, with its default features off: no colour,
-no terminal detection, and no environment variable is read. `hl7` with no
+no terminal detection (only `hl7 fake` has any, §3), and no environment variable is read. `hl7` with no
 subcommand prints its help and is a usage error. `-h, --help` and
 `-V, --version` work at every level and print to standard output.
 
@@ -109,18 +109,21 @@ Writes synthetic test messages made by `hl7-fake`, whose specification
 is normative for what is in them: deterministic for a seed, marked as test
 traffic (MSH-11 `T`), and with made-up names and identifiers.
 
-- `--type TYPE` is `ADT^A01` (the default), `ADT^A04`, `ADT^A08`,
-  `ORM^O01`, or `ORU^R01`, also accepted with `_` for `^` and in any case.
-  It may be repeated; successive messages take the given types in turn.
+- `--type TYPE` is `ADT^A01`, `ADT^A04`, `ADT^A08`, `ORM^O01`, or
+  `ORU^R01`, also accepted with `_` for `^` and in any case. It may be
+  repeated; successive messages take the given types in turn. The default
+  is all five, in that order.
 - `--count N` writes N messages, at least 1; the default is 1.
 - `--seed SEED` is an unsigned 64-bit number; the default is 0, so a run
   with no seed is as repeatable as one with.
 - `-v, --hl7-version VER` writes messages for that release; the default
   is 2.5.
 
-Output is what `hl7 v2 --er7` prints: each message's ER7, `\r` between
-segments, followed by `\n`, so `hl7 fake --count 100 | hl7 v2 --check`
-reads it straight back. Messages are written as they are made, so a large
+Output to a file or a pipe is what `hl7 v2 --er7` prints: each message's
+ER7, `\r` between segments, followed by `\n`, so `hl7 fake --count 100 | hl7 v2 --check`
+reads it straight back. When standard output is a terminal, where `\r`
+would make each segment overwrite the one before it, each segment is on its
+own line and a blank line follows each message. Messages are written as they are made, so a large
 count does not have to fit in memory. The same arguments give the same
 bytes from the same build.
 
@@ -204,7 +207,9 @@ written to the output file when conversion fails.
 | 2 | strict mode checks edits and header release changes | `v2::strict_mode_also_checks_what_the_edits_wrote`, `v2::strict_mode_revalidates_header_and_release_edits`, `v2::edits_are_only_validated_in_strict_mode` |
 | 2 | `--redact` keeps message text out of check output and errors | `v2::redact_keeps_message_text_out_of_check_output_and_errors` |
 | 3 | the same seed gives the same output; the default seed is fixed | `fake::the_cli_fakes_the_same_messages_for_the_same_seed` |
+| 3 | without `--type`, every type is taken in turn | `fake::the_cli_fakes_every_type_in_turn_unless_told_which` |
 | 3 | generated messages take the types in turn and read back | `fake::the_cli_fakes_test_messages_that_read_back` |
+| 3 | a terminal gets one segment per line; a file or pipe gets ER7 | `fake::tests::a_terminal_gets_one_segment_per_line` (in `src/fake.rs`) |
 | 3 | fake's usage errors and output file | `fake::the_cli_fake_rejects_bad_usage_and_writes_files` |
 | 3 | a failed write, inside the loop or at the final flush, exits 1 | `fake::the_cli_fake_reports_a_failed_write_while_generating_or_at_the_end` |
 | 4.1 | er7-to-json options, files, and errors | `er7_to_json::cli_contract_covers_success_and_argument_errors`, `er7_to_json::cli_reads_and_writes_named_files`, `er7_to_json::the_cli_takes_a_file_name_without_a_separator`, `er7_to_json::converts_against_a_supplied_dictionary_and_cli_flag` |

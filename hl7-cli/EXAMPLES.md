@@ -10,17 +10,19 @@ this workspace (`hl7-core/samples/` and the converters' `samples/`), or ones
 ## Start with test data
 
 ```sh
-# 1000 admissions, the same 1000 every time for seed 42.
-hl7 fake --count 1000 --seed 42 > adt.hl7
+# 1000 messages, every type in turn, the same 1000 every time for seed 42.
+hl7 fake --count 1000 --seed 42 > feed.hl7
 
-# A mixed feed: the --type values are taken in turn.
-hl7 fake --type ADT^A01 --type ORM^O01 --type ORU^R01 --count 300 -o feed.hl7
+# Choose the types: admissions only, or orders and results in turn.
+hl7 fake --type ADT^A01 --count 1000 > adt.hl7
+hl7 fake --type ORM^O01 --type ORU^R01 --count 300 -o lab.hl7
 
 # For an older interface: messages for release 2.3. Use _ for ^ if your
 # shell treats ^ specially.
 hl7 fake --type oru_r01 -v 2.3 --count 50 > results-23.hl7
 ```
 
+On a terminal, each segment is on its own line; a file or a pipe gets ER7.
 Every generated message has MSH-11 `T` (test traffic), facilities called
 `SYNTHETIC`, control IDs `SYN00000001` and on, and made-up names and
 numbers — see [`hl7-fake`](../hl7-fake/README.md).

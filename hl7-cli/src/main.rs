@@ -77,8 +77,9 @@ const V2_EXAMPLES: &str =
 
 /// `hl7 fake --help`'s examples.
 const FAKE_EXAMPLES: &str = "  hl7 fake                                One ADT^A01 from seed 0
-  hl7 fake --count 1000 --seed 42 > adt.hl7
-                                              A thousand admissions, repeatably
+  hl7 fake --count 1000 --seed 42 > feed.hl7
+                                              A thousand, of every type, repeatably
+  hl7 fake --type ADT^A01 --count 10      Admissions only
   hl7 fake --type ORM^O01 --type ORU^R01 --count 10
                                               Orders and results, in turn
   hl7 fake --type oru_r01 -v 2.3          Results for release 2.3 (_ for ^)
