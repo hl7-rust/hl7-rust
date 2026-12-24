@@ -283,7 +283,7 @@ checksum = "2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea"
 
 [[package]]
 name = "hl7"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "hl7-2-from-er7-into-json",
  "hl7-2-from-er7-into-xml",
@@ -370,7 +370,7 @@ dependencies = [
 
 [[package]]
 name = "hl7-2-soap"
-version = "0.3.4"
+version = "0.4.0"
 dependencies = [
  "hl7-2-xml-lite-helper",
 ]
@@ -394,7 +394,7 @@ dependencies = [
 
 [[package]]
 name = "hl7-3-soap"
-version = "0.4.4"
+version = "0.5.0"
 dependencies = [
  "hl7-2-xml-lite-helper",
 ]

@@ -18,10 +18,10 @@ The full release runbook — the inter-crate version-requirement check, the
 tag-and-sign step, and who may decide a release is warranted — is
 [`spec/release-process/index.md`](spec/release-process/index.md).
 
-## Unreleased
+## 2026-12-24, twenty-fourth release
 
-For `hl7-2-soap` 0.4.0, `hl7-3-soap` 0.5.0, and `hl7` 0.9.0, which
-re-exports them.
+`hl7-2-soap` 0.4.0, `hl7-3-soap` 0.5.0, and `hl7` 0.9.0, which re-exports
+them.
 
 ### Changed
 

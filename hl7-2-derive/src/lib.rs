@@ -47,7 +47,7 @@
 //! The generated code names the crate absolutely, as `::hl7_core::v2`, so that it
 //! works wherever the type is defined without the caller importing
 //! anything. A caller who reaches `hl7-core` through the `hl7` umbrella crate
-//! (`hl7 = { version = "0.8", features = ["derive"] }`) or renames the
+//! (`hl7 = { version = "0.9", features = ["derive"] }`) or renames the
 //! dependency (`hl7 = { package = "hl7-core" }`) has no `::hl7_core::v2` for the macro
 //! to reach, and the generated code stops compiling. Say where it is
 //! instead, once, on the struct:

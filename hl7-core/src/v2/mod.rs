@@ -13,7 +13,7 @@
 //!
 //! ```toml
 //! [dependencies]
-//! hl7 = "0.8"
+//! hl7 = "0.9"
 //! ```
 //!
 //! # Trademarks

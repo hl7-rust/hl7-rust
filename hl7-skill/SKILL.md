@@ -27,7 +27,7 @@ hl7 fake --count 10 --seed 1         # synthetic test messages, to practice on
 
 ```toml
 [dependencies]
-hl7 = "0.8"          # umbrella: hl7::v2 + hl7::v3 (both live in hl7-core 0.1.x)
+hl7 = "0.9"          # umbrella: hl7::v2 + hl7::v3 (both live in hl7-core 0.1.x)
 # hl7-2-mllp, hl7-2-soap, hl7-2-redact, serde-hl7 are separate opt-in crates
 ```
 
