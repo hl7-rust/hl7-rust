@@ -655,6 +655,9 @@ Per `spec/post-quantum-cryptography/`.
 - [x] **Twenty-fourth release**: `hl7-2-soap` 0.4.0, `hl7-3-soap` 0.5.0, and
       `hl7` 0.9.0, published and tagged from `2dedfab`, website deployed
       (2026-12-24, maintainer directed, with one exception to the age floor).
+- [x] **Twenty-fifth release**: `hl7-cli` 0.4.0, published and tagged from
+      `cae9516`; programs, tap, and website updated (2026-12-24, maintainer
+      directed, with one exception to the age floor).
 - [x] **Audit of 2026-12-22**: every finding is fixed or tracked here, so its
       file was deleted. Still open from it: B10, the fuzz job, the benchmark re-measurement, a mutation run on `hl7-core`, and
       small gaps: misspelled dictionary members and duplicate v3 derive keys
