@@ -80,16 +80,22 @@ impl Envelope {
     ///
     /// A body with no children, or with more than one, is a fault: a
     /// receiver that picked the first would process something the sender
-    /// did not necessarily mean to send.
+    /// did not necessarily mean to send. So is a payload in neither of the
+    /// two forms in [`crate::message`], such as a v2.xml message inside the
+    /// ER7 operation element.
     ///
     /// # Errors
     ///
-    /// A `Client` fault when there is no `Body`, or when the body holds
-    /// anything other than exactly one element.
+    /// A `Client` fault when there is no `Body`, when the body holds
+    /// anything other than exactly one element, or when that element is in
+    /// neither form.
     pub fn payload(&self) -> Result<&Element, Fault> {
         let body = self.body()?;
         match body.children.as_slice() {
-            [only] => Ok(only),
+            [only] => {
+                crate::message::check_form(only)?;
+                Ok(only)
+            }
             _ => Err(Fault::client(
                 "SOAP Body must contain exactly one business payload element.",
             )),

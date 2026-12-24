@@ -13,7 +13,7 @@
     { id: 'does', label: 'What it does, and what it does not' },
     { id: 'receiving', label: 'Receiving' },
     { id: 'sending', label: 'Sending' },
-    { id: 'opinions', label: 'Three things it is opinionated about' },
+    { id: 'opinions', label: 'Four things it is opinionated about' },
     { id: 'responses', label: 'Reading a response' },
     { id: 'dependencies', label: 'Dependencies' },
     { id: 'related', label: 'Related crates' }
@@ -96,7 +96,14 @@ Server                  500   retry — the far side had a bad moment`;
     v2.xml can still go over SOAP, with the message carried inside the envelope.
   </p>
 
-  <h2 id="opinions">Three things it is opinionated about</h2>
+  <h2 id="opinions">Four things it is opinionated about</h2>
+  <h3>One form for each carriage</h3>
+  <p>
+    A v2.xml message goes directly in the <code>Body</code>; ER7 text goes in
+    <code>SendHL7Message/hl7Message</code>. Anything else is a fault that says where the message
+    belongs. The <a href="/guides/soap/#wsdl">WSDL</a> describes these forms and no other.
+  </p>
+
   <h3>One payload per body</h3>
   <p>
     SOAP permits several; no HL7 interface means several. A body with none or many is a fault rather

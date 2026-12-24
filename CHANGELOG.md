@@ -18,6 +18,37 @@ The full release runbook — the inter-crate version-requirement check, the
 tag-and-sign step, and who may decide a release is warranted — is
 [`spec/release-process/index.md`](spec/release-process/index.md).
 
+## Unreleased
+
+For `hl7-2-soap` 0.4.0, `hl7-3-soap` 0.5.0, and `hl7` 0.9.0, which
+re-exports them.
+
+### Changed
+
+- **Breaking:** both SOAP crates accept each message in one form, the one their
+  WSDL describes. A v2.xml or v3 message goes directly in the `Body`; ER7 text
+  goes in `SendHL7Message/hl7Message`. `Envelope::payload` refuses anything
+  else with a 400 that says where the message belongs. Before, a v3 or v2.xml
+  message in the wrapper the WSDL asked for was refused with an unclear
+  reason, or acknowledged without being read. **To move over:** a client
+  generated from the old WSDL to send ER7 text keeps working; generate any
+  other again.
+- **Breaking:** `wsdl::for_address` and `for_address_in` take what the interface
+  accepts: `Carriage::Er7` or `Carriage::V2Xml(&structures)` for v2, and the
+  list of interactions for v3. They return a `Result`: an empty list is an
+  error.
+- **Breaking:** `message::er7` no longer reads ER7 text in any other element,
+  and `hl7_3_soap::wsdl::OPERATION` is gone.
+- `message::wrap_er7` writes the namespace the WSDL names, and the new
+  `wrap_er7_in` takes your own.
+
+### Fixed
+
+- Client generators can use both WSDLs. The v3 one named an acknowledgement it
+  never declared, so .NET's `dotnet-svcutil` made no client from it. The v2 one
+  put the reply's `Status` in the wrong namespace, so a .NET client read it as
+  empty.
+
 ## 2026-12-23, twenty-third release
 
 `hl7-core` 0.1.2, `hl7-2-from-json-into-er7` 0.8.6,

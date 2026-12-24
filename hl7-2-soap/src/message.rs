@@ -11,6 +11,9 @@
 //!   (`<SendHL7Message><hl7Message>MSH|^~\&amp;|...</hl7Message></SendHL7Message>`).
 //!   Nothing inside is addressable; the receiver parses the text.
 //!
+//! Each has exactly this one form, which is the one [`crate::wsdl`] describes;
+//! [`crate::Envelope::payload`] refuses any other.
+//!
 //! This module reads both, and writes the second. It deliberately does not
 //! convert between v2.xml and ER7 — that is what
 //! `hl7-2-from-xml-into-er7` and its sibling are for, and a transport
@@ -56,9 +59,8 @@ pub fn assigning_authority(payload: &Element) -> Option<&str> {
 
 /// The ER7 text a payload carries, when the interface uses that carriage.
 ///
-/// Accepts the wrapper element with its `hl7Message` child, and also a bare
-/// element whose own text is the message, because senders differ on
-/// whether they nest it.
+/// Only [`OPERATION`] holding one [`ER7_ELEMENT`] with text, and nothing else,
+/// is that carriage. Anything else is `None`.
 ///
 /// The text is trimmed. XML does not preserve the difference between a
 /// sender's trailing segment terminator and a serializer's indentation —
@@ -68,21 +70,37 @@ pub fn assigning_authority(payload: &Element) -> Option<&str> {
 /// not do is see a stray newline as the start of a segment.
 #[must_use]
 pub fn er7(payload: &Element) -> Option<&str> {
-    if let Some(element) = payload.child(ER7_ELEMENT) {
-        let text = element.text.trim();
-        if !text.is_empty() {
-            return Some(text);
-        }
-    }
-    let text = payload.text.trim();
-    if text.starts_with("MSH") {
-        Some(text)
-    } else {
-        None
-    }
+    let [message] = payload.children.as_slice() else {
+        return None;
+    };
+    let text = message.text.trim();
+    let one_form = payload.local_name() == OPERATION
+        && payload.text.trim().is_empty()
+        && message.local_name() == ER7_ELEMENT
+        && message.children.is_empty()
+        && !text.is_empty();
+    one_form.then_some(text)
 }
 
-/// Wrap an ER7 message in a request envelope.
+/// Refuse a payload in neither of the two forms, before anything reads it as
+/// one of them. The reasons are fixed, so they never quote the message.
+pub(crate) fn check_form(payload: &Element) -> Result<(), Fault> {
+    if payload.local_name() == OPERATION {
+        if er7(payload).is_none() {
+            return Err(Fault::client(format!(
+                "{OPERATION} must hold one {ER7_ELEMENT} element with the ER7 text. A v2.xml message goes directly in the SOAP Body."
+            )));
+        }
+    } else if payload.child(ER7_ELEMENT).is_some() || !payload.text.trim().is_empty() {
+        return Err(Fault::client(format!(
+            "ER7 text must be in {ER7_ELEMENT} inside {OPERATION}."
+        )));
+    }
+    Ok(())
+}
+
+/// Wrap an ER7 message in a request envelope, in the default target namespace
+/// ([`crate::wsdl::TARGET_NS`]).
 ///
 /// The message is escaped, because ER7 uses `&` as its subcomponent
 /// separator and would otherwise close the document early. A character XML
@@ -101,18 +119,31 @@ pub fn er7(payload: &Element) -> Option<&str> {
 /// ```
 #[must_use]
 pub fn wrap_er7(er7_text: &str) -> String {
+    wrap_er7_in(er7_text, crate::wsdl::TARGET_NS)
+}
+
+/// [`wrap_er7`] in the target namespace the receiver's WSDL names, which a
+/// strict receiver matches on.
+///
+/// ```
+/// let envelope = hl7_2_soap::message::wrap_er7_in("MSH|^~\\&|APP", "urn:example:hl7");
+/// assert!(envelope.contains(r#"<SendHL7Message xmlns="urn:example:hl7">"#));
+/// ```
+#[must_use]
+pub fn wrap_er7_in(er7_text: &str, target_namespace: &str) -> String {
     format!(
         concat!(
             "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n",
             r#"<soapenv:Envelope xmlns:soapenv="{}">"#,
             "<soapenv:Header/>",
             "<soapenv:Body>",
-            "<{}><{}>{}</{}></{}>",
+            r#"<{} xmlns="{}"><{}>{}</{}></{}>"#,
             "</soapenv:Body>",
             "</soapenv:Envelope>",
         ),
         SOAP_NS,
         OPERATION,
+        xml::escape(target_namespace),
         ER7_ELEMENT,
         xml::escape(&hex_escaped(er7_text)).replace('\r', "&#xD;"),
         ER7_ELEMENT,
@@ -275,21 +306,59 @@ mod tests {
     }
 
     #[test]
-    fn reads_er7_carriage_in_both_shapes() {
+    fn er7_has_one_form_and_any_other_is_refused() {
         let wrapped = payload_of(&wrap_er7("MSH|^~\\&|A|B"));
         assert_eq!(er7(&wrapped), Some("MSH|^~\\&|A|B"));
-
-        let bare =
-            payload_of("<Envelope><Body><Anything>MSH|^~\\&amp;|A|B</Anything></Body></Envelope>");
-        assert_eq!(er7(&bare), Some("MSH|^~\\&|A|B"));
-
-        let empty_wrapper = payload_of(
-            "<Envelope><Body><sendMessage><hl7Message/>MSH|^~\\&amp;|A|B</sendMessage></Body></Envelope>",
-        );
-        assert_eq!(er7(&empty_wrapper), Some("MSH|^~\\&|A|B"));
-
-        // A v2.xml payload is not ER7 carriage.
+        // A v2.xml payload is not ER7 carriage, and is not refused.
         assert_eq!(er7(&payload_of(V2XML)), None);
+
+        for (body, reason) in [
+            // A v2.xml message in the ER7 operation, alone or in its element.
+            ("<SendHL7Message><ADT_A05/></SendHL7Message>", "directly"),
+            (
+                "<SendHL7Message><hl7Message>MSH|<ADT_A05/></hl7Message></SendHL7Message>",
+                "directly",
+            ),
+            // No message, two messages, or text beside the message.
+            ("<SendHL7Message/>", "must hold one"),
+            (
+                "<SendHL7Message><hl7Message> </hl7Message></SendHL7Message>",
+                "must hold one",
+            ),
+            (
+                "<SendHL7Message><hl7Message>MSH|1</hl7Message><hl7Message>MSH|2</hl7Message></SendHL7Message>",
+                "must hold one",
+            ),
+            (
+                "<SendHL7Message>MSH|1<hl7Message>MSH|2</hl7Message></SendHL7Message>",
+                "must hold one",
+            ),
+            ("<SendHL7Message>MSH|1</SendHL7Message>", "must hold one"),
+            // The right text under the wrong element.
+            ("<Anything>MSH|1</Anything>", "inside SendHL7Message"),
+            (
+                "<sendMessage><hl7Message>MSH|1</hl7Message></sendMessage>",
+                "inside SendHL7Message",
+            ),
+        ] {
+            let envelope = parse(&format!("<Envelope><Body>{body}</Body></Envelope>")).unwrap();
+            assert_eq!(er7(&envelope.body().unwrap().children[0]), None, "{body}");
+            let fault = envelope.payload().unwrap_err();
+            assert_eq!(fault.status, 400, "{body}");
+            assert!(fault.reason.contains(reason), "{body}: {}", fault.reason);
+            assert!(!fault.reason.contains("MSH"), "{}", fault.reason);
+        }
+    }
+
+    #[test]
+    fn the_wrapper_is_in_the_namespace_the_wsdl_names() {
+        assert!(wrap_er7("MSH|").contains(&format!(
+            r#"<SendHL7Message xmlns="{}"><hl7Message>"#,
+            crate::wsdl::TARGET_NS
+        )));
+        let hostile = wrap_er7_in("MSH|", r#"urn:x"><evil/>"#);
+        assert!(!hostile.contains("<evil/>"), "{hostile}");
+        assert_eq!(er7(&payload_of(&hostile)), Some("MSH|"));
     }
 
     #[test]

@@ -33,7 +33,8 @@ protocol and nothing else.
   accepts
 - Build the real HL7 v3 acknowledgement (`MCCI_IN000002UV01`,
   `acknowledgement/typeCode`), and read one as accepted or rejected
-- Serve a WSDL that describes the endpoint at the address it was reached on
+- Serve a WSDL that describes the endpoint at the address it was reached on,
+  and exactly the requests it accepts
 
 ## What it does not do
 
@@ -76,7 +77,22 @@ match response::evaluate(status, &reply) {
 }
 ```
 
-## Three things it is opinionated about
+## Describing the endpoint
+
+```rust
+use hl7_3_soap::wsdl;
+
+// The list this interface gives to `message::check`.
+let interactions = ["PRPA_IN201305UV02".to_string()];
+let document = wsdl::for_address("https://hub.example.nhs.uk/soap", &interactions)?;
+# Ok::<(), hl7_3_soap::Fault>(())
+```
+
+## Four things it is opinionated about
+
+**The message goes directly in the `Body`.** Releases before 0.5.0 published a
+WSDL that asked for a `SendHl7V3Message` element around it. That element is now
+a fault that says where the message belongs.
 
 **One payload per body.** SOAP permits several; no HL7 interface means
 several. A body with none or many is a fault rather than a silent choice of

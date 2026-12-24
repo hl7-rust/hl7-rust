@@ -12,6 +12,11 @@
 use crate::fault::{Fault, SOAP_NS};
 use crate::xml::{self, Element};
 
+/// The operation element that WSDLs from releases before 0.5.0 told clients to
+/// put around the message. It is refused by name, because reading it as the
+/// message would acknowledge a message nobody read.
+const FORMER_OPERATION: &str = "SendHl7V3Message";
+
 /// A parsed SOAP envelope.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Envelope {
@@ -90,11 +95,16 @@ impl Envelope {
     ///
     /// # Errors
     ///
-    /// A `Client` fault when there is no `Body`, or when the body holds
-    /// anything other than exactly one element.
+    /// A `Client` fault when there is no `Body`, when the body holds
+    /// anything other than exactly one element, or when that element is
+    /// `SendHl7V3Message`, which earlier releases' WSDLs put around the
+    /// message.
     pub fn payload(&self) -> Result<&Element, Fault> {
         let body = self.body()?;
         match body.children.as_slice() {
+            [only] if only.local_name() == FORMER_OPERATION => Err(Fault::client(format!(
+                "{FORMER_OPERATION} is not an HL7 v3 message. The message goes directly in the SOAP Body."
+            ))),
             [only] => Ok(only),
             _ => Err(Fault::client(
                 "SOAP Body must contain exactly one business payload element.",
@@ -186,6 +196,21 @@ mod tests {
         );
         let without = parse(r#"<Envelope><Body><X/></Body></Envelope>"#).unwrap();
         assert!(without.header().is_none());
+    }
+
+    #[test]
+    fn the_former_operation_element_is_refused_by_name() {
+        let wrapped = wrap_xml(
+            r#"<SendHl7V3Message xmlns="urn:hl7-3-soap:service"><PRPA_IN201305UV02><id root="1.2" extension="9"/></PRPA_IN201305UV02></SendHl7V3Message>"#,
+        );
+        let envelope = parse(&wrapped).unwrap();
+        let fault = envelope.payload().unwrap_err();
+        assert_eq!(fault.status, 400);
+        assert!(
+            fault.reason.contains("directly in the SOAP Body"),
+            "{}",
+            fault.reason
+        );
     }
 
     #[test]

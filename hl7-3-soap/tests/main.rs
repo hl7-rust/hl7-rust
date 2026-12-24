@@ -69,6 +69,23 @@ fn a_request_that_is_not_a_soap_envelope_is_a_400() {
 }
 
 #[test]
+fn a_message_inside_the_former_operation_is_a_400_and_is_not_acknowledged() {
+    // With no lists configured, nothing after `payload` would refuse it.
+    let wrapped = REQUEST
+        .replace(
+            "<PRPA_IN201305UV02 xmlns",
+            "<SendHl7V3Message><PRPA_IN201305UV02 xmlns",
+        )
+        .replace(
+            "</PRPA_IN201305UV02>",
+            "</PRPA_IN201305UV02></SendHl7V3Message>",
+        );
+    let (status, body) = receive(&wrapped, &[], &[]);
+    assert_eq!(status, 400);
+    assert!(body.contains("directly in the SOAP Body"), "{body}");
+}
+
+#[test]
 fn the_sender_side_round_trips_a_wrapped_message() {
     let message = r#"<PRPA_IN201305UV02><id root="2.16.840.1.113883.19.5" extension="CTRL1"/></PRPA_IN201305UV02>"#;
     let body = hl7_3_soap::wrap_xml(message);
@@ -95,7 +112,7 @@ fn a_sender_believes_a_fault_over_the_http_status() {
 
 #[test]
 fn the_wsdl_describes_the_endpoint_that_served_it() {
-    let document = wsdl::for_address("https://hub.example.nhs.uk/soap");
+    let document = wsdl::for_address("https://hub.example.nhs.uk/soap", &allowed()).unwrap();
     assert!(document.contains(r#"location="https://hub.example.nhs.uk/soap""#));
     // It parses, which is the least a client tool needs of it.
     assert!(hl7_3_soap::xml::parse(&document).is_ok());
@@ -115,7 +132,8 @@ fn a_deployment_can_serve_its_own_target_namespace() {
     // Clients are generated against whatever namespace the WSDL advertised,
     // so a service with existing clients has to keep serving that one.
     let namespace = "urn:example:hl7-v3-soap-server";
-    let wsdl = wsdl::for_address_in("https://hub.example.nhs.uk/soap", namespace);
+    let wsdl =
+        wsdl::for_address_in("https://hub.example.nhs.uk/soap", namespace, &allowed()).unwrap();
     assert!(
         wsdl.contains(&format!(r#"targetNamespace="{namespace}""#)),
         "{wsdl}"

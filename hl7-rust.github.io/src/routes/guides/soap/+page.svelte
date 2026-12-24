@@ -8,7 +8,7 @@
     { id: 'scope', label: 'What they do, and what they leave to you' },
     { id: 'receiving', label: 'Receiving' },
     { id: 'sending', label: 'Sending' },
-    { id: 'opinions', label: 'Three things they are opinionated about' },
+    { id: 'opinions', label: 'Four things they are opinionated about' },
     { id: 'responses', label: 'Reading a response' },
     { id: 'wsdl', label: 'WSDL' },
     { id: 'v3-differences', label: 'Where the v3 crate differs' }
@@ -62,6 +62,15 @@ match response::evaluate(status, &reply) {
     Outcome::Accepted => {}
     Outcome::Rejected(reason) => eprintln!("not delivered: {reason}"),
 }`;
+
+  const describing = `use hl7_2_soap::wsdl::{self, Carriage};
+
+let structures = ["ADT_A05".to_string()];
+let v2 = wsdl::for_address(address, Carriage::V2Xml(&structures))?;
+let er7 = wsdl::for_address(address, Carriage::Er7)?;
+
+let interactions = ["PRPA_IN201305UV02".to_string()];
+let v3 = hl7_3_soap::wsdl::for_address(address, &interactions)?;`;
 
   const faults = `Client                  400   do not retry — the request is wrong
 Client.Authorization    403   do not retry — the caller is not allowed
@@ -144,7 +153,15 @@ Server                  500   retry — the far side had a bad moment`;
     v2.xml can still go over SOAP, with the pipe-delimited message carried inside the envelope.
   </p>
 
-  <h2 id="opinions">Three things they are opinionated about</h2>
+  <h2 id="opinions">Four things they are opinionated about</h2>
+  <h3>One form for each message</h3>
+  <p>
+    A v2.xml or v3 message goes directly in the <code>Body</code>. ER7 text goes in
+    <code>SendHL7Message/hl7Message</code>. Anything else, such as v2.xml inside
+    <code>SendHL7Message</code>, is a fault that says where the message belongs, because a message
+    that was never understood must not be acknowledged.
+  </p>
+
   <h3>One payload per body</h3>
   <p>
     SOAP permits several; no HL7 interface means several. A body with none or many is a fault
@@ -209,6 +226,12 @@ Server                  500   retry — the far side had a bad moment`;
     where the address a client used is not the address the process is bound to — a WSDL that
     advertises the wrong host sends the next client somewhere it cannot reach.
   </p>
+  <p>
+    You give it the list of messages the interface accepts, the same one you give to
+    <code>message::check</code>, and it describes one operation for each. In the v2 crate you also
+    say whether the interface takes v2.xml or ER7 text.
+  </p>
+  <CodeSample language="rust" code={describing} />
 
   <h2 id="v3-differences">Where the v3 crate differs</h2>
   <ul>

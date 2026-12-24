@@ -13,7 +13,7 @@
     { id: 'does', label: 'What it does, and what it does not' },
     { id: 'receiving', label: 'Receiving' },
     { id: 'sending', label: 'Sending' },
-    { id: 'opinions', label: 'Three things it is opinionated about' },
+    { id: 'opinions', label: 'Four things it is opinionated about' },
     { id: 'responses', label: 'Reading a response' },
     { id: 'dependencies', label: 'Dependencies' },
     { id: 'related', label: 'Related crates' }
@@ -95,9 +95,11 @@ match response::evaluate(status, &reply) {
   <h2 id="sending">Sending</h2>
   <CodeSample language="rust" code={sending} />
 
-  <h2 id="opinions">Three things it is opinionated about</h2>
+  <h2 id="opinions">Four things it is opinionated about</h2>
   <p>
-    The same three as its v2 cousin, for the same reasons.
+    The same four as its v2 cousin, for the same reasons.
+    <strong>One form</strong> — the message goes directly in the <code>Body</code>, with no operation
+    element around it, and the <a href="/guides/soap/#wsdl">WSDL</a> says so.
     <strong>One payload per body</strong> — SOAP permits several, no HL7 interface means several, and
     a body with none or many is a fault rather than a silent choice of the first child.
     <strong>Prefixes do not matter</strong> — <code>soapenv:</code>, <code>soap:</code>,

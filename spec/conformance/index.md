@@ -248,8 +248,9 @@ transport takes any byte stream), async runtimes, connection pooling, retry
 and backoff, and message persistence. It opens no sockets itself.
 
 **SOAP** (`hl7-2-soap`, `hl7-3-soap`) implements the **SOAP 1.1** envelope,
-faults and their HTTP statuses, the two ways HL7 v2 is carried in a body,
-the response a receiver returns, and a WSDL describing the endpoint. Out of
+faults and their HTTP statuses, the two ways HL7 v2 is carried in a body
+(each in one form only), the response a receiver returns, and a WSDL
+describing exactly the requests the endpoint accepts. Out of
 scope, and stated as a deliberate choice rather than an omission: HTTP
 itself — no client, no server, no TLS, no retries — plus SOAP 1.2,
 WS-Security, WS-Addressing, MTOM, and attachments, none of which appeared

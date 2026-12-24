@@ -346,7 +346,8 @@ exist). Items not already covered above or elsewhere in this file:
 
 The audit's findings are fixed and released in the twelfth release. Left:
 
-- [ ] Redesign the SOAP WSDL wire contracts (maintainer sign-off).
+- [x] SOAP WSDL redesign (2026-12-24, maintainer chose one strict form); not
+      released.
 - [ ] Clinical review of `oru_r01` samples and
       `request-prpa-in201305uv02.xml`.
 - [x] Fuzz targets for the MLLP framer, `hl7_2::parse`/`validate`, both SOAP
@@ -598,8 +599,8 @@ first, or hold these lines back.
       (MRG-6 `CX` and MRG-7 `XPN` verified against HL7® v2.5 Chapter 3 and
       corrected 2026-12-07.)
 
-Already tracked elsewhere here: the WSDL redesign, clinical sample review,
-fuzz targets, and benchmark re-measurement.
+Already tracked elsewhere here: clinical sample review and benchmark
+re-measurement.
 
 ### Post-quantum cryptography
 
@@ -653,8 +654,7 @@ Per `spec/post-quantum-cryptography/`.
       published and tagged from `3487c80`; programs, tap, and website updated
       (2026-12-23, maintainer directed).
 - [x] **Audit of 2026-12-22**: every finding is fixed or tracked here, so its
-      file was deleted. Still open from it: the WSDL redesign, B10, the fuzz
-      job, the benchmark re-measurement, a mutation run on `hl7-core`, and
+      file was deleted. Still open from it: B10, the fuzz job, the benchmark re-measurement, a mutation run on `hl7-core`, and
       small gaps: misspelled dictionary members and duplicate v3 derive keys
       are ignored, `""` is null even where `"` is a delimiter, and
       `split_messages` returns text that is not a message.

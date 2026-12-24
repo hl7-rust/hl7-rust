@@ -29,7 +29,8 @@ protocol and nothing else.
 - Read a v2.xml payload, or ER7 wrapped in one, and check a payload against
   what the interface accepts
 - Build the reply, and read one as accepted or rejected
-- Serve a WSDL that describes the endpoint at the address it was reached on
+- Serve a WSDL that describes the endpoint at the address it was reached on,
+  and exactly the requests it accepts
 
 ## What it does not do
 
@@ -73,7 +74,28 @@ match response::evaluate(status, &reply) {
 }
 ```
 
-## Three things it is opinionated about
+## Describing the endpoint
+
+```rust
+use hl7_2_soap::wsdl::{self, Carriage};
+
+// An interface that takes v2.xml, with the list it gives to `message::check`.
+let structures = ["ADT_A05".to_string()];
+let document = wsdl::for_address(
+    "https://hub.example.nhs.uk/soap",
+    Carriage::V2Xml(&structures),
+)?;
+// An interface that takes ER7 text.
+let document = wsdl::for_address("https://hub.example.nhs.uk/soap", Carriage::Er7)?;
+# Ok::<(), hl7_2_soap::Fault>(())
+```
+
+## Four things it is opinionated about
+
+**One form for each carriage.** A v2.xml message goes directly in the `Body`;
+ER7 text goes in `SendHL7Message/hl7Message`. Anything else, such as v2.xml
+inside `SendHL7Message`, is a fault that says where the message belongs. The
+WSDL describes these forms and no other.
 
 **One payload per body.** SOAP permits several; no HL7 interface means
 several. A body with none or many is a fault rather than a silent choice of

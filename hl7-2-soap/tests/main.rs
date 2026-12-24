@@ -2,6 +2,7 @@
 //! sender reading the answer.
 
 use hl7_2_soap::response::Outcome;
+use hl7_2_soap::wsdl::Carriage;
 use hl7_2_soap::{Fault, message, response, wsdl};
 
 const REQUEST: &str = include_str!("../samples/request-v2xml.xml");
@@ -69,6 +70,17 @@ fn a_request_that_is_not_a_soap_envelope_is_a_400() {
 }
 
 #[test]
+fn a_v2xml_message_inside_the_er7_operation_is_a_400_and_is_not_acknowledged() {
+    // With no lists configured, nothing after `payload` would refuse it.
+    let wrapped = REQUEST
+        .replace("<ADT_A05 xmlns", "<SendHL7Message><ADT_A05 xmlns")
+        .replace("</ADT_A05>", "</ADT_A05></SendHL7Message>");
+    let (status, body) = receive(&wrapped, &[], &[]);
+    assert_eq!(status, 400);
+    assert!(body.contains("directly in the SOAP Body"), "{body}");
+}
+
+#[test]
 fn the_sender_side_round_trips_an_er7_message() {
     let er7 = "MSH|^~\\&|APP|FAC|RECV|RECVFAC|20250101||ADT^A01|CTRL1|P|2.5\rPID|||123^^^NHS^NH\r";
     let body = message::wrap_er7(er7);
@@ -97,7 +109,12 @@ fn a_sender_believes_a_fault_over_the_http_status() {
 
 #[test]
 fn the_wsdl_describes_the_endpoint_that_served_it() {
-    let document = wsdl::for_address("https://hub.example.nhs.uk/soap");
+    let structures = allowed();
+    let document = wsdl::for_address(
+        "https://hub.example.nhs.uk/soap",
+        Carriage::V2Xml(&structures),
+    )
+    .unwrap();
     assert!(document.contains(r#"location="https://hub.example.nhs.uk/soap""#));
     // It parses, which is the least a client tool needs of it.
     assert!(hl7_2_soap::xml::parse(&document).is_ok());
@@ -118,7 +135,8 @@ fn a_deployment_can_serve_its_own_target_namespace() {
     // so a service with existing clients has to keep serving that one — and
     // the success response has to agree with it.
     let namespace = "urn:example:hl7-soap-server";
-    let wsdl = wsdl::for_address_in("https://hub.example.nhs.uk/soap", namespace);
+    let wsdl =
+        wsdl::for_address_in("https://hub.example.nhs.uk/soap", namespace, Carriage::Er7).unwrap();
     assert!(
         wsdl.contains(&format!(r#"targetNamespace="{namespace}""#)),
         "{wsdl}"

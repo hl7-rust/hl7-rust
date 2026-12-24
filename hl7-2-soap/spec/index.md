@@ -80,17 +80,31 @@ returned as it is.
 receiver that took the first would process something the sender did not
 necessarily mean to send on its own.
 
+`payload` also refuses, as a `Client` fault, a payload in neither of the two
+forms of §4. Its reasons are fixed strings, so they never quote the message.
+
 ## 4. What the body carries (`src/message.rs`)
 
-Two carriages, and an interface picks one:
+Two carriages, each with exactly one form, and an interface picks one:
 
 - **v2.xml.** The payload element is the message structure
-  (`<ADT_A05>...`), and its contents are addressable as XML. This is the
-  shape a receiver can validate against the published HL7 schemas.
-- **ER7 in a wrapper.** The payload is an operation element
-  (`SendHL7Message`) with a text child (`hl7Message`) carrying the escaped
-  pipe-delimited message. A bare element whose own text begins `MSH` is also
-  accepted, because senders differ on whether they nest it.
+  (`<ADT_A05>...`), directly in the `Body`, and its contents are addressable
+  as XML. This is the shape a receiver can validate against the published HL7
+  schemas.
+- **ER7 in a wrapper.** The payload is the operation element
+  `SendHL7Message`, holding one `hl7Message` element and nothing else, whose
+  text is the escaped pipe-delimited message.
+
+Every other form is refused (§3): a v2.xml message inside `SendHL7Message`,
+an empty or repeated `hl7Message`, an `hl7Message` under another element, and
+an element whose own text is the message. The WSDL (§7) describes these two
+forms and no other, so what it promises is what is accepted. Reading a further
+form would mean guessing, and a wrong guess acknowledges a message that was
+never understood.
+
+`wrap_er7` writes the second form in the default target namespace, and
+`wrap_er7_in` in the namespace the receiver's WSDL names. A strict receiver
+matches on it; this crate, when it reads, does not (§2).
 
 Escaping is not optional on the second: ER7 uses `&` as its subcomponent
 separator, and an unescaped message closes the document early.
@@ -126,6 +140,9 @@ unaccepted structure is a `Client.Validation` fault (400); an unaccepted
 authority is `Client.Authorization` (403); a payload naming no authority at
 all, when authorities are restricted, is `Client.Validation`, because the
 message cannot be attributed to a system.
+
+`check` reads v2.xml. A receiver of ER7 parses the text from `er7` and applies
+its own lists to that.
 
 A rejected structure or interaction fault lists the accepted ones. A 403
 names only the authority the sender claimed, never the accepted list, which
@@ -217,15 +234,38 @@ address given. Serving it from the endpoint, with the address rebuilt from
 the request that asked for it, means the document is always right for the
 environment it came from — no hand-edited copy per environment.
 
-**The payload is declared `xsd:anyType`**, not by importing the HL7 schemas.
+The caller says which carriage (§4) the interface takes, and the document
+describes that one only:
+
+- **`Carriage::Er7`** has one operation, `SendHL7Message`. Its `hl7Message` is
+  a required `xsd:string`, in the target namespace.
+- **`Carriage::V2Xml(structures)`** has one operation per message structure,
+  named `Send` and the structure (`SendADT_A05`). Its request is the structure
+  element itself, in `urn:hl7-org:v2xml`. The list is the one given to
+  `check`. A repeated name counts once.
+
+A list that is empty, or that holds a name that cannot be an element name, is
+a `Server.Configuration` fault. An empty list tells `check` to accept
+everything, but a WSDL cannot describe everything, and one with no operations
+is no use to a client.
+
+**A structure is declared with any content**, not by importing the HL7 schemas.
+It is written as any elements and any attributes rather than `xsd:anyType`,
+which means the same but gives some client generators no place to put the
+message.
 Those schemas use relative `xsd:include` paths, which break as soon as the
 WSDL is saved elsewhere — which is exactly what happens when someone imports
 it into a client tool. The structural check belongs on the server; the
 WSDL's job is to describe the contract.
 
+The response is `AckResponse` in the target namespace. Its `Status` and
+`MessageControlId` are declared unqualified, because `success` writes them in
+no namespace.
+
 The operation and response element names in the WSDL come from the same
-constants the rest of the crate uses, so the published contract cannot drift
-from what the code accepts.
+constants the rest of the crate uses, and a test sends the request each
+operation describes to the code that reads it, so the published contract
+cannot drift from what the code accepts.
 
 ## 8. References
 

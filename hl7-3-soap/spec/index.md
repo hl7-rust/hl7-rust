@@ -47,7 +47,7 @@ RIM decoding and domain-payload interpretation, which belong to `hl7-core`.
 SOAP 1.2, WS-Security, WS-Addressing, MTOM, and attachments: none of them
 appear in the HL7 v3 interfaces this was built from, and guessing at them
 would be worse than not having them. Validating a payload against HL7 v3's
-published schemas — the WSDL declares the payload `xsd:anyType` on
+published schemas — the WSDL declares each interaction with any content on
 purpose; see §7.
 
 ## 2. Reading XML (`hl7-2-xml-lite-helper`)
@@ -92,6 +92,14 @@ payload is always a complete v3 message — the same transport wrapper,
 control act wrapper, and domain payload `hl7-core::message::parse` reads,
 root element named for the interaction (`PRPA_IN201305UV02` and so on).
 There is no ER7-in-a-wrapper carriage to read; v3 has no ER7 form to wrap.
+
+The message is directly in the `Body`, with no operation element around it.
+Releases before 0.5.0 published a WSDL that asked for one, `SendHl7V3Message`,
+which this crate then took for the message itself: a client built from that
+WSDL was refused, or, with no list of accepted interactions, acknowledged
+without its control ID being read. `payload` now refuses
+that element by name, as a `Client` fault whose reason says where the message
+goes.
 
 ### 4.1 Reading a v3 payload
 
@@ -210,19 +218,34 @@ the address given. Serving it from the endpoint, with the address rebuilt
 from the request that asked for it, means the document is always right
 for the environment it came from — no hand-edited copy per environment.
 
-**The payload is declared `xsd:anyType`**, not by importing HL7's own v3
-schemas. Those schemas are large and cross-reference each other by
+The caller gives the interactions the interface takes, the list it gives to
+`check`, and the document has one operation for each, named `Send` and the
+interaction (`SendPRPA_IN201305UV02`). Its request is the interaction element
+itself, in `urn:hl7-org:v3` (§4). A repeated name counts once. A list that is
+empty, or that holds a name that cannot be an element name, is a
+`Server.Configuration` fault: an empty list tells `check` to accept
+everything, but a WSDL cannot describe everything, and one with no operations
+is no use to a client.
+
+**An interaction is declared with any content**, not by importing HL7's own v3
+schemas. It is written as any elements and any attributes rather than
+`xsd:anyType`, which means the same but gives some client generators no place
+to put the message. Those schemas are large and cross-reference each other by
 relative path, which breaks as soon as the WSDL is saved elsewhere — which
 is exactly what happens when someone imports it into a client tool. The
 structural check belongs on the server; the WSDL's job is to describe the
-contract. The response message, unlike the request, references the real
-`MCCI_IN000002UV01` element in the `urn:hl7-org:v3` namespace rather than
-an `xsd:anyType` placeholder, since that shape is fixed by this crate, not
-by the deployment.
+contract.
 
-The operation name and acknowledgement interaction name in the WSDL come
-from the same constants the rest of the crate uses, so the published
-contract cannot drift from what the code accepts.
+The response is the real `MCCI_IN000002UV01` element, declared in the document
+with the parts `success_with_root` writes, since that shape is fixed by this
+crate, not by the deployment. When the interface also takes
+`MCCI_IN000002UV01` as a request, the one declaration allows any content,
+because a sender's acknowledgement may hold more than those parts.
+
+The acknowledgement interaction name in the WSDL comes from the same constant
+the rest of the crate uses, and a test sends the request each operation
+describes to the code that reads it, so the published contract cannot drift
+from what the code accepts.
 
 ## 8. References
 

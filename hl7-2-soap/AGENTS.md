@@ -73,6 +73,9 @@ anything crossing module boundaries goes in `tests/main.rs`.
   chosen by whichever stack serialized the envelope.
 - **One payload per body.** Zero or more than one business payload in a
   `Body` is a `Client` fault — never silently take the first.
+- **One form per carriage** (`spec/index.md` §4). `payload()` refuses any
+  other, and the WSDL describes only these. A change to one needs the same
+  change to the other, or generated clients send what the crate refuses.
 - **A fault carries its HTTP status, and the pairing is the point.**
   `Client` (400) and `Client.Authorization` (403) must not be retried;
   `Server` (500) and `Server.Configuration` (500) should be. Getting this
@@ -111,8 +114,8 @@ anything crossing module boundaries goes in `tests/main.rs`.
 - **SOAP 1.2, WS-Security, WS-Addressing, MTOM, and attachments.** None of
   them appear in the HL7 v2 interfaces this crate was built from, and
   guessing at them would be worse than not having them.
-- **Importing the HL7 schemas into the WSDL.** The payload is declared
-  `xsd:anyType` on purpose — the published HL7 schemas use relative
+- **Importing the HL7 schemas into the WSDL.** A structure is declared with any
+  content on purpose — the published HL7 schemas use relative
   `xsd:include` paths that break as soon as the WSDL is saved elsewhere.
   The structural check belongs on the server.
 
