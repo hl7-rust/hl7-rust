@@ -49,7 +49,7 @@ implements against.
 
 ## Why this crate exists
 
-`hl7-core` has one runtime dependency, `er7`, and no Serde support of its
+`hl7-core` has one runtime dependency, `er7-core`, and no Serde support of its
 own, on purpose — in a domain where dependency trees get audited, adding
 `serde` there would cost every user of `hl7-core` a dependency they may not
 want. This crate is the bridge instead: two dependencies, `serde` and

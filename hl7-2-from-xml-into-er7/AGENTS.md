@@ -66,7 +66,7 @@ CLI contract) is covered in `tests/main.rs` instead.
 
 ## Working conventions
 
-- **Rust edition 2024**, two runtime dependencies: [`er7`](https://crates.io/crates/er7)
+- **Rust edition 2024**, two runtime dependencies: [`er7-core`](https://crates.io/crates/er7-core)
   for the ER7 encoding layer, and, since 0.5.0, `hl7-2-xml-lite-helper`
   (re-exported as `xml`) for reading v2.xml. This crate used to carry its
   own hand-written XML reader (`src/xml.rs`); it now shares a reader with

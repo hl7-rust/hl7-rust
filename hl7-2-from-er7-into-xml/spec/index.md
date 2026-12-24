@@ -26,7 +26,10 @@ contains, well-formed XML comes out, with best-effort typed element names.
 
 ## 2. ER7 parsing (the [`er7`] crate)
 
-[`er7`]: https://crates.io/crates/er7
+[`er7`]: https://crates.io/crates/er7-core
+
+The dependency is `er7-core`, named `er7` in `Cargo.toml` and in code; see
+[`hl7-core`'s spec](../../hl7-core/spec/v2/index.md) §2.
 
 Since 0.2.0 this crate does not parse ER7 itself. The encoding layer —
 delimiters, the six-level value tree, escape sequences, batch splitting — is
@@ -375,7 +378,7 @@ These are intentional scope boundaries, not defects:
 
 ## 7. References
 
-- [`er7`](https://crates.io/crates/er7) — the ER7 encoding layer this crate
+- [`er7-core`](https://crates.io/crates/er7-core) — the ER7 encoding layer this crate
   is built on; its `spec/index.md` is normative for everything in §2
 - [HL7 v2.xml encoding](https://www.hl7.eu/refactored/encoding02xml.html)
 - [XML schemas for HL7 v2.5 and earlier (Australian Digital Health Agency)](https://implementer.digitalhealth.gov.au/standards/v2-xml-xml-schemas-for-hl7-version-2-5-and-earlier)

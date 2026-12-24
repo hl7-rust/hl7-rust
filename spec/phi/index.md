@@ -63,7 +63,7 @@ Verifiable by reading the manifests and grepping the sources:
 | No global or ambient state | Nothing is cached across calls except the lazily parsed bundled dictionaries, which contain no message data |
 | No serialization framework | No `serde` in any of the fifteen parsing, transport, conversion, redaction, and helper crates; the JSON reader is hand-written and reads only dictionaries. The one exception is opt-in and separate: the three `serde-hl7` bridge crates (`serde-hl7`, `serde-hl7-v2`, `serde-hl7-v3`) depend on `serde` and nothing else beyond the crate each wraps, so a caller who never adds them never carries it |
 
-The whole runtime dependency surface of the workspace is `er7`, plus
+The whole runtime dependency surface of the workspace is `er7-core`, plus
 `jiff` in `hl7-2-mllp` — optional, off by default, and used only to stamp
 a generated acknowledgement with the wall clock — and `serde` in the three
 `serde-hl7` bridge crates, which nothing else here depends on. `hl7-2-redact`
@@ -274,7 +274,7 @@ removed, and the history rewritten if it landed in one.
 
 The five things a review usually wants, with where to check each:
 
-1. **Dependency surface.** `cargo tree -p hl7-core` — one crate, `er7`, itself
+1. **Dependency surface.** `cargo tree -p hl7-core` — one crate, `er7-core`, itself
    dependency-free. Add `--all-features` to see what `derive` pulls in at
    compile time. `cargo tree -p serde-hl7` shows the one crate the opt-in
    Serde bridges add, `serde`.

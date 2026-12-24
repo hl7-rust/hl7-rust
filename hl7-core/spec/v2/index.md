@@ -96,7 +96,13 @@ alone.
 
 ## 2. The ER7 layer (the [`er7`] crate)
 
-[`er7`]: https://crates.io/crates/er7
+[`er7`]: https://crates.io/crates/er7-core
+
+The dependency is `er7-core`, named `er7` in `Cargo.toml` and in code. The crate
+published as `er7` is the same code plus optional features (a command line,
+redaction, Serde), and takes a breaking release whenever one of those does.
+Depending on `er7-core` keeps those out of this crate's public API, and its types
+are the same ones that `er7` 0.6 and later, `serde-er7`, and `er7-redact` use.
 
 This crate does not parse ER7. It reads and writes messages through `er7`,
 and inherits its guarantees:
@@ -717,7 +723,7 @@ test it names exists.
 ## 14. References
 
 - HL7 v2 standards: <https://www.hl7.org/implement/standards/>
-- `er7` crate (the encoding layer): <https://crates.io/crates/er7>
+- `er7-core` crate (the encoding layer): <https://crates.io/crates/er7-core>
 - `hl7-2-derive` (the macros): <https://github.com/hl7-rust/hl7-rust/tree/main/hl7-2-derive>
 - `hl7-2-mllp` (MLLP transport): <https://github.com/hl7-rust/hl7-rust/tree/main/hl7-2-mllp>
 - Sibling conversion crates: <https://github.com/hl7-rust>

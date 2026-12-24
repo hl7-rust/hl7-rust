@@ -8,7 +8,7 @@
 //! dictionary-named tree as structured JSON, returning validation results
 //! from a web API, or testing against a literal.
 //!
-//! [`hl7_core::v2`] has one runtime dependency, `er7`, and no Serde support of its
+//! [`hl7_core::v2`] has one runtime dependency, `er7-core`, and no Serde support of its
 //! own, deliberately: adding `serde` there would cost every user of `hl7-core`
 //! a dependency they may not want. This crate is the bridge instead — two
 //! dependencies, `serde` and `hl7-core`, and nothing else. Every impl is

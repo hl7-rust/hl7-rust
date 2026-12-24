@@ -1,6 +1,6 @@
 [package]
 name = "hl7-cli"
-version = "0.4.0"
+version = "0.4.1"
 authors = ["Joel Parker Henderson <joel@joelparkerhenderson.com>"]
 edition = "2024"
 rust-version.workspace = true
@@ -20,14 +20,14 @@ path = "src/main.rs"
 # no environment variables read.
 clap = { version = "4.6", default-features = false, features = ["std", "help", "usage", "error-context", "suggestions", "derive"] }
 # The ER7 encoding layer, for the conversions' terminator options.
-er7 = "0.5.3"
+er7 = { package = "er7-core", version = "0.1.0" }
 # The libraries the subcommands run.
-hl7-core = { version = "0.1.0", path = "../hl7-core", default-features = false, features = ["v2"] }
-hl7-fake = { version = "0.1.0", path = "../hl7-fake" }
-hl7-2-from-er7-into-json = { version = "0.10.0", path = "../hl7-2-from-er7-into-json" }
-hl7-2-from-er7-into-xml = { version = "0.12.0", path = "../hl7-2-from-er7-into-xml" }
-hl7-2-from-json-into-er7 = { version = "0.8.2", path = "../hl7-2-from-json-into-er7" }
-hl7-2-from-xml-into-er7 = { version = "0.10.2", path = "../hl7-2-from-xml-into-er7" }
+hl7-core = { version = "0.2.0", path = "../hl7-core", default-features = false, features = ["v2"] }
+hl7-fake = { version = "0.2.0", path = "../hl7-fake" }
+hl7-2-from-er7-into-json = { version = "0.11.0", path = "../hl7-2-from-er7-into-json" }
+hl7-2-from-er7-into-xml = { version = "0.13.0", path = "../hl7-2-from-er7-into-xml" }
+hl7-2-from-json-into-er7 = { version = "0.9.0", path = "../hl7-2-from-json-into-er7" }
+hl7-2-from-xml-into-er7 = { version = "0.11.0", path = "../hl7-2-from-xml-into-er7" }
 hl7-2-from-xsd-into-json-dictionary = { version = "0.2.5", path = "../hl7-2-from-xsd-into-json-dictionary" }
 
 # RCA-ENF-1: the workspace's checked-arithmetic lint set (root Cargo.toml).

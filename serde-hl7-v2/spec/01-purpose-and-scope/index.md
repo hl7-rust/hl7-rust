@@ -18,7 +18,7 @@ as `hl7::v2`.
 
 ## 1.2 Why a wrapper crate rather than an added dependency
 
-`hl7-core` has exactly one runtime dependency, `er7`, by its own rule, and
+`hl7-core` has exactly one runtime dependency, `er7-core`, by its own rule, and
 its `AGENTS.md` lists pulling in `serde` under *don't*: it sits near the
 bottom of a stack of HL7® crates in a domain where dependency trees are
 audited (`spec/phi/index.md` at the workspace root records "no

@@ -15,7 +15,7 @@ cargo-fuzz = true
 
 [dependencies]
 libfuzzer-sys = "0.4"
-hl7-core = { version = "0.1.0", path = "..", default-features = false, features = ["v2"] }
+hl7-core = { version = "0.2.0", path = "..", default-features = false, features = ["v2"] }
 
 [[bin]]
 name = "dictionary"

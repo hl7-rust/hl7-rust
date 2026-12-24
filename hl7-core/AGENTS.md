@@ -94,7 +94,8 @@ round trips, the CLI contract — goes in `tests/main.rs` instead.
 ## Working conventions
 
 - **Rust edition 2024**, exactly one runtime dependency by default:
-  [`er7`](https://crates.io/crates/er7), which itself has none. Keep it that
+  [`er7-core`](https://crates.io/crates/er7-core), which itself has none, named
+  `er7` in `Cargo.toml` and in code. Keep it that
   way unless the user asks otherwise; a two-crate tree is part of this
   crate's value proposition in a domain where dependencies get audited. The
   `derive` feature is the one sanctioned exception, and it is opt-in.

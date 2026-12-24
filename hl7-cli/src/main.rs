@@ -214,6 +214,8 @@ fn main() -> ExitCode {
         Ok(code) => code,
         Err(message) => {
             // Not `eprintln!`, which panics when standard error is a closed pipe.
+            // The message can quote what was read, so it is made safe to show.
+            let message = terminal::text(&message);
             let _ = writeln!(std::io::stderr(), "hl7: error: {message}");
             ExitCode::from(1)
         }

@@ -54,7 +54,8 @@ pub(crate) struct Args {
     /// Fail on any validation error
     #[arg(short = 'S', long)]
     strict: bool,
-    /// Keep message text out of diagnostics and parse errors
+    /// Keep message text out of --check and error messages; the other outputs
+    /// still show it
     #[arg(short = 'R', long)]
     redact: bool,
     /// Write to FILE instead of standard output
@@ -311,7 +312,7 @@ fn render(
                 .get_all(path)
                 .map_err(|error| format!("{path}: {error}"))?;
             for value in values {
-                text.push_str(&value);
+                text.push_str(&crate::terminal::value(&value, on_terminal));
                 text.push('\n');
             }
             Ok(false)
@@ -325,11 +326,12 @@ fn render(
                 text.push_str("ok\n");
             }
             for diagnostic in diagnostics {
-                if redact {
-                    text.push_str(&diagnostic.redacted());
+                let line = if redact {
+                    diagnostic.redacted()
                 } else {
-                    text.push_str(&diagnostic.to_string());
-                }
+                    diagnostic.to_string()
+                };
+                text.push_str(&crate::terminal::line(&line));
                 text.push('\n');
             }
             Ok(failed)
@@ -339,17 +341,19 @@ fn render(
 
 /// One node and everything under it, two spaces per level.
 /// `indent` is the text before this node's name; each level of children
-/// adds two spaces to it, so no depth is counted.
+/// adds two spaces to it, so no depth is counted. The tree is for reading, so
+/// whatever the message holds is made safe to show, wherever it goes.
 fn write_node(node: &Node, indent: &str, show_paths: bool, text: &mut String) {
     text.push_str(indent);
-    text.push_str(node.name());
+    text.push_str(&crate::terminal::line(node.name()));
     if node.is_leaf() {
         text.push_str(" = ");
-        text.push_str(if node.is_null() { "\"\"" } else { node.text() });
+        let value = if node.is_null() { "\"\"" } else { node.text() };
+        text.push_str(&crate::terminal::line(value));
     }
     if show_paths && !node.path().is_empty() {
         text.push_str("  [");
-        text.push_str(node.path());
+        text.push_str(&crate::terminal::line(node.path()));
         text.push(']');
     }
     text.push('\n');

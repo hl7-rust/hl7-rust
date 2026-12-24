@@ -138,8 +138,8 @@ Each one is checkable in a few minutes, which is the point:
   entire purpose — see `spec/phi/index.md` for the full carve-out.
 - **No logging, telemetry, or analytics**, and no dependency that could
   provide any.
-- **One runtime dependency.** `hl7-core` depends on `er7`, which depends on
-  nothing. `cargo tree` is short enough to read. Serde support is three
+- **One runtime dependency.** `hl7-core` depends on `er7-core`, which depends
+  on nothing. `cargo tree` is short enough to read. Serde support is three
   separate opt-in crates (`serde-hl7`, `serde-hl7-v2`, `serde-hl7-v3`)
   whose only addition is `serde` itself; no parsing, transport, or
   conversion crate depends on them, or on it.
@@ -158,7 +158,7 @@ Each one is checkable in a few minutes, which is the point:
 A security policy that lists no gaps is a security policy nobody checked.
 
 - **Fuzzing covers 10 of 19 crates, in short runs.** The ER7 parsing surface
-  in `er7` itself — a dependency, not a crate this repository publishes — is
+  in `er7-core` itself — a dependency, not a crate this repository publishes — is
   reached only through `hl7-core`.
 - **CI is new, and narrow.** Since 2026-08-26,
   `.github/workflows/ci.yml` runs the [`CONTRIBUTING.md`](CONTRIBUTING.md)

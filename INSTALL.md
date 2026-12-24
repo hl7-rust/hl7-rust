@@ -90,8 +90,8 @@ cargo add hl7-core                                  # the HL7 v3 foundation
 cargo add serde-hl7                              # Serde for v2 and v3, opt-in
 ```
 
-Nothing forces you to take the whole workspace. `hl7-core` depends on `er7`,
-which depends on nothing — that is the entire tree, which matters where
+Nothing forces you to take the whole workspace. `hl7-core` depends on
+`er7-core`, which depends on nothing — that is the entire tree, which matters where
 dependency trees get audited. `serde` enters only through the three
 `serde-hl7` crates, and only for the caller who adds them.
 

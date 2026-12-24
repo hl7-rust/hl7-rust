@@ -19,7 +19,7 @@ You do not depend on this crate directly. `hl7-core` re-exports both macros
 behind its `derive` feature:
 
 ```toml
-hl7-core = { version = "0.1", features = ["derive"] }
+hl7-core = { version = "0.2", features = ["derive"] }
 ```
 
 Keeping the macros in a crate of their own is what lets the default build of

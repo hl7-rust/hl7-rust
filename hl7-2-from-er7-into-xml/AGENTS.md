@@ -65,7 +65,7 @@ contract) is covered in `tests/main.rs` instead.
 ## Working conventions
 
 - **Rust edition 2024**, two runtime dependencies: the
-  [`er7`](https://crates.io/crates/er7) crate for the ER7 encoding layer,
+  [`er7-core`](https://crates.io/crates/er7-core) crate for the ER7 encoding layer,
   and, since 0.5.0, `hl7-core` (with `default-features = false`, which is a
   no-op — `hl7-core` has no default features, so this drops nothing; MLLP has
   always lived in the separate `hl7-2-mllp` crate) for the HL7 v2.5

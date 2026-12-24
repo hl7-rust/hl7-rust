@@ -238,7 +238,7 @@ cargo install hl7-cli                  # command-line tool: hl7 v2`;
 
   <h2 id="dependencies">Dependencies</h2>
   <p>
-    For v2, one: <a href="https://crates.io/crates/er7"><code>er7</code></a>, which has none of its own. The
+    For v2, one: <a href="https://crates.io/crates/er7-core"><code>er7-core</code></a>, which has none of its own. The
     JSON reader that loads dictionaries is hand-written here for the same reason the sibling crates
     hand-write their writers — in a domain where dependency trees get audited, a two-crate tree is
     worth a few hundred lines. Enabling the <code>derive</code> feature adds

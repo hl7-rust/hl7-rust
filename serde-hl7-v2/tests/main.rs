@@ -222,7 +222,7 @@ fn the_crate_has_exactly_two_runtime_dependencies() {
         manifest_dependencies("[dependencies]"),
         [
             r#"serde = "1""#,
-            r#"hl7-core = { version = "0.1.0", path = "../hl7-core", default-features = false, features = ["v2"] }"#
+            r#"hl7-core = { version = "0.2.0", path = "../hl7-core", default-features = false, features = ["v2"] }"#
         ]
     );
 }

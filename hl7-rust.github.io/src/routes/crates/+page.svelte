@@ -50,7 +50,9 @@ assert_eq!(message.query("PID-5.1")?.as_deref(), Some("SMITH"));`;
   </p>
   <CodeSample language="rust" code={er7} />
   <p>
-    You rarely add it directly. <code>hl7-core</code> and the conversion crates re-export what you
+    You rarely add it directly. The crates here depend on its core,
+    <a href="https://crates.io/crates/er7-core"><code>er7-core</code></a>, which leaves out its optional
+    command line, redaction, and Serde support. <code>hl7-core</code> and the conversion crates re-export what you
     need, and <code>hl7-core</code>'s byte-for-byte round-trip guarantee is really
     <code>er7</code>'s guarantee, kept intact.
   </p>

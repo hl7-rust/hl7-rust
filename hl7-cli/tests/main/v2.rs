@@ -491,3 +491,35 @@ fn the_cli_rejects_a_second_input_when_one_is_stdin() {
     }
     std::fs::remove_dir_all(directory).unwrap();
 }
+
+#[test]
+fn a_message_cannot_control_the_terminal() {
+    // A screen-clearing sequence and a right-to-left override, sent as they
+    // are and as ER7 hexadecimal, and a segment name holding a color.
+    let input = "MSH|^~\\&|A||||1||ADT^A01|1|P|2.5\r\
+        PID|1||9||DOE\u{202e}X^A\x1b[2JB||\\X0A1B\\\rZ\x1b[1|q\r";
+    let shown = |text: &str| !text.contains(['\x1b', '\u{202e}']);
+
+    let (status, tree) = cli(&["--paths"], input);
+    assert_eq!(status, 0);
+    assert!(shown(&tree), "{tree:?}");
+    assert!(tree.contains("= DOE\\u{202e}X"), "{tree}");
+    assert!(tree.contains("= A\\u{1b}[2JB"), "{tree}");
+    // A line break inside a value does not start a line of the tree.
+    assert!(tree.contains("= \\n\\u{1b}"), "{tree}");
+    assert!(tree.contains("Z\\u{1b}[1.1 = q"), "{tree}");
+
+    let (_, checked) = cli(&["--check"], input);
+    assert!(shown(&checked), "{checked:?}");
+    assert!(checked.contains("segment Z\\u{1b}[1"), "{checked}");
+
+    // A pipe is for programs, and gets the value itself.
+    let (_, value) = cli(&["--query", "PID-5.2"], input);
+    assert_eq!(value, "A\x1b[2JB\n");
+
+    // An error quotes what it could not read.
+    let output = crate::hl7(&["v2", "no\x1b[31mfile"]).output().unwrap();
+    assert_eq!(output.status.code(), Some(1));
+    let error = String::from_utf8(output.stderr).unwrap();
+    assert!(error.contains("no\\u{1b}[31mfile"), "{error:?}");
+}

@@ -1,6 +1,6 @@
 [package]
 name = "hl7-2-from-xml-into-er7"
-version = "0.10.5"
+version = "0.11.0"
 authors = ["Joel Parker Henderson <joel@joelparkerhenderson.com>"]
 edition = "2024"
 rust-version.workspace = true
@@ -13,7 +13,7 @@ categories = ["parser-implementations"]
 [dependencies]
 # The ER7 encoding layer: the value tree, escape sequences, and writing
 # back out to the wire format. See spec/index.md §2.
-er7 = "0.5.3"
+er7 = { package = "er7-core", version = "0.1.0" }
 # The XML reader, which this crate used to carry its own copy of. It has no
 # dependencies of its own, so the audit surface is unchanged and there is
 # one parser to read instead of three.

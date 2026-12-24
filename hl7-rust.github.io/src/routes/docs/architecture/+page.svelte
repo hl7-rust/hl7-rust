@@ -140,7 +140,7 @@ pub use hl7_core::v3;`;
 
   <h2 id="dependencies">Why the dependency counts are so small</h2>
   <p>
-    <code>hl7-core</code> has one dependency for each half it builds: <code>er7</code> for v2, the XML reader
+    <code>hl7-core</code> has one dependency for each half it builds: <code>er7-core</code> for v2, the XML reader
     for v3.
     <code>hl7-2-soap</code> has one. <code>hl7-2-xml-lite-helper</code> and
     <code>hl7-2-redact</code> have none, and intend to keep it that way. <code>hl7-2-mllp</code> with <code>--no-default-features</code> has none.

@@ -231,10 +231,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "edd0f118536f44f5ccd48bcb8b111bdc3de888b58c74639dfb034a357d0f206d"
 
 [[package]]
-name = "er7"
-version = "0.5.4"
+name = "er7-core"
+version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a79bba49360c33cfee20439e8322fe218e817c45d16fb36f88f63d8128c05275"
+checksum = "b778b39ed0792e05f02789f53c7539368ba8007de4b3a998e8ec7c9431a76e59"
 
 [[package]]
 name = "fake"
@@ -283,7 +283,7 @@ checksum = "2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea"
 
 [[package]]
 name = "hl7"
-version = "0.9.0"
+version = "0.10.0"
 dependencies = [
  "hl7-2-from-er7-into-json",
  "hl7-2-from-er7-into-xml",
@@ -301,7 +301,7 @@ dependencies = [
 
 [[package]]
 name = "hl7-2-derive"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "hl7-core",
  "proc-macro2",
@@ -311,36 +311,36 @@ dependencies = [
 
 [[package]]
 name = "hl7-2-from-er7-into-json"
-version = "0.10.0"
+version = "0.11.0"
 dependencies = [
  "criterion",
- "er7",
+ "er7-core",
  "hl7-core",
 ]
 
 [[package]]
 name = "hl7-2-from-er7-into-xml"
-version = "0.12.0"
+version = "0.13.0"
 dependencies = [
  "criterion",
- "er7",
+ "er7-core",
  "hl7-core",
 ]
 
 [[package]]
 name = "hl7-2-from-json-into-er7"
-version = "0.8.6"
+version = "0.9.0"
 dependencies = [
  "criterion",
- "er7",
+ "er7-core",
 ]
 
 [[package]]
 name = "hl7-2-from-xml-into-er7"
-version = "0.10.5"
+version = "0.11.0"
 dependencies = [
  "criterion",
- "er7",
+ "er7-core",
  "hl7-2-xml-lite-helper",
 ]
 
@@ -354,7 +354,7 @@ dependencies = [
 
 [[package]]
 name = "hl7-2-mllp"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "hl7-core",
  "jiff",
@@ -384,7 +384,7 @@ dependencies = [
 
 [[package]]
 name = "hl7-3-derive"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "hl7-core",
  "proc-macro2",
@@ -401,10 +401,10 @@ dependencies = [
 
 [[package]]
 name = "hl7-cli"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "clap",
- "er7",
+ "er7-core",
  "hl7-2-from-er7-into-json",
  "hl7-2-from-er7-into-xml",
  "hl7-2-from-json-into-er7",
@@ -416,10 +416,10 @@ dependencies = [
 
 [[package]]
 name = "hl7-core"
-version = "0.1.2"
+version = "0.2.0"
 dependencies = [
  "criterion",
- "er7",
+ "er7-core",
  "hl7-2-derive",
  "hl7-2-xml-lite-helper",
  "hl7-3-derive",
@@ -428,7 +428,7 @@ dependencies = [
 
 [[package]]
 name = "hl7-fake"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "fake",
  "hl7-core",
@@ -672,7 +672,7 @@ dependencies = [
 
 [[package]]
 name = "serde-hl7"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "serde-hl7-v2",
  "serde-hl7-v3",
@@ -681,7 +681,7 @@ dependencies = [
 
 [[package]]
 name = "serde-hl7-v2"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "hl7-core",
  "postcard",
@@ -691,7 +691,7 @@ dependencies = [
 
 [[package]]
 name = "serde-hl7-v3"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "hl7-core",
  "postcard",

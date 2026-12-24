@@ -62,6 +62,15 @@ conversions to ER7 print each segment on its own line, whatever terminator
 was asked for, and a blank line after each message or document. A file or a
 pipe gets exactly what the rest of this document says.
 
+**A message cannot control the terminal.** Control characters, other than a
+tab, and the characters that reorder text (U+202A to U+202E, U+2066 to U+2069)
+are shown escaped, such as `\u{1b}`, so that a value can neither send the
+terminal a command nor appear as something else. The tree, `--check`, and
+messages on standard error always do this, line breaks inside a value included,
+so one value is one line. Everything else does it only on a terminal; a file or
+a pipe gets the characters themselves. The marks U+200E and U+200F are not
+escaped, because ordinary right-to-left text uses them.
+
 **Exit status.**
 
 | status | when |
@@ -225,6 +234,7 @@ written to the output file when conversion fails.
 | 1 | an existing output file is replaced whole or not at all | `output::tests` (in `src/output.rs`), `v2::a_file_can_be_edited_in_place` |
 | 1 | a failure is status 1 even when standard error is closed | `top_level::a_closed_standard_error_keeps_the_exit_status` |
 | 1 | a terminal gets one segment per line; a file or pipe gets ER7 | `terminal::tests` (in `src/terminal.rs`) |
+| 1 | a message cannot control the terminal | `terminal::tests` (in `src/terminal.rs`), `v2::a_message_cannot_control_the_terminal` |
 | 1 | every command in `--help`, `EXAMPLES.md`, and `README.md` is accepted | `tests::every_documented_command_is_accepted` (in `src/main.rs`) |
 | 1 | subcommands, help, version, and usage errors at the top level | `top_level::the_command_lists_its_subcommands_and_needs_one` |
 | 1, 2 | usage errors exit 2 with nothing on standard output; run-time failures exit 1 | `v2::the_cli_reports_bad_usage_without_a_stack_trace`, `v2::the_cli_rejects_missing_or_invalid_option_values`, `v2::the_cli_reports_an_unknown_option_and_hides_paths_unless_asked` |

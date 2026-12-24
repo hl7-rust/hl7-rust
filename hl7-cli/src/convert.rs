@@ -303,8 +303,11 @@ fn write_er7(path: Option<&str>, er7: String) -> Result<ExitCode, String> {
     write_output(path, &crate::terminal::document(er7, on_terminal))
 }
 
-/// Write `text` to the named file, or to standard output.
+/// Write `text` to the named file, or to standard output, made safe to show
+/// when that is a terminal (spec §1).
 fn write_output(path: Option<&str>, text: &str) -> Result<ExitCode, String> {
+    let shown = crate::terminal::is_destination(path).then(|| crate::terminal::text(text));
+    let text = shown.as_deref().unwrap_or(text);
     match crate::terminal::named(path) {
         Some(path) => {
             crate::output::write(path, text).map_err(|e| format!("writing {path}: {e}"))?

@@ -18,6 +18,40 @@ The full release runbook — the inter-crate version-requirement check, the
 tag-and-sign step, and who may decide a release is warranted — is
 [`spec/release-process/index.md`](spec/release-process/index.md).
 
+## 2026-12-24, twenty-sixth release
+
+`hl7-core` 0.2.0, `hl7-fake` 0.2.0, `hl7-2-mllp` 0.8.0, `serde-hl7-v2` 0.7.0,
+`serde-hl7-v3` 0.5.0, `serde-hl7` 0.7.0, `hl7-2-from-er7-into-json` 0.11.0,
+`hl7-2-from-er7-into-xml` 0.13.0, `hl7-2-from-json-into-er7` 0.9.0,
+`hl7-2-from-xml-into-er7` 0.11.0, `hl7` 0.10.0, `hl7-cli` 0.4.1,
+`hl7-2-derive` 0.4.2, and `hl7-3-derive` 0.4.1.
+
+### Changed
+
+- **Breaking:** the ER7 layer is now [`er7-core`](https://crates.io/crates/er7-core)
+  0.1 instead of `er7` 0.5. It is the same code, still re-exported as `er7`, and
+  no function, message, or output changed. **To move over:** raise the versions.
+  If you also depend on `er7` directly and pass its types to these crates, use
+  `er7` 0.6 or later, or `er7-core` 0.1. The types are now also the ones that
+  `er7-redact` 0.8 and `serde-er7` 0.7 and later use.
+- Crates that expose `hl7-core` or `er7` types take a minor version for that
+  reason alone. The two derive crates only name the new version in their
+  documentation.
+
+### Security
+
+- `hl7`: a message can no longer control the terminal it is shown on. Control
+  characters, and the Unicode characters that reorder text, are escaped, such as
+  `\u{1b}`, in the tree, in `--check`, in error messages, and in everything else
+  that goes to a terminal. Before, a crafted value could clear the screen, change
+  its colors, or be shown as a different value. Files and pipes still get the
+  exact text from `--query`, `--er7`, and `hl7 convert`.
+
+### Fixed
+
+- `hl7 v2 --redact`: the help says that it covers `--check` and error messages
+  only. The tree, `--query`, and `--er7` still show message text.
+
 ## 2026-12-24, twenty-fifth release
 
 `hl7-cli` 0.4.0.

@@ -66,7 +66,7 @@ round trips, the CLI contract) is covered in `tests/main.rs` instead.
 ## Working conventions
 
 - **Rust edition 2024**, exactly one runtime dependency: the
-  [`er7`](https://crates.io/crates/er7) crate. Keep it that way unless the
+  [`er7-core`](https://crates.io/crates/er7-core) crate. Keep it that way unless the
   user asks for another — this crate's whole value proposition is reversing
   the typed JSON mapping with nothing beyond the ER7 encoding layer itself,
   not even a JSON parsing dependency (`src/json.rs` is hand-written for

@@ -141,7 +141,7 @@ replace them with a different library than this one, the goal is still met.
 
 Stated without adjectives, so each one can be checked:
 
-- **Two small dependencies.** `hl7-core` depends on `er7` for v2 and
+- **Two small dependencies.** `hl7-core` depends on `er7-core` for v2 and
   `hl7-2-xml-lite-helper` for v3, and neither depends on anything. That is the
   whole tree, which matters where dependency trees get audited.
   Serde support is three separate crates that add `serde` only for the

@@ -1,6 +1,6 @@
 [package]
 name = "hl7-core"
-version = "0.1.2"
+version = "0.2.0"
 authors = ["Joel Parker Henderson <joel@joelparkerhenderson.com>"]
 edition = "2024"
 rust-version.workspace = true
@@ -14,7 +14,7 @@ categories = ["parser-implementations"]
 # The ER7 encoding layer: parsing, delimiters, escape sequences, paths,
 # rendering, batch splitting. This crate supplies the HL7 v2 dictionary on
 # top of it — see spec/index.md §2.
-er7 = { version = "0.5.3", optional = true }
+er7 = { package = "er7-core", version = "0.1.0", optional = true }
 # The XML reader `v3` reads messages through.
 hl7-2-xml-lite-helper = { version = "0.2.3", path = "../hl7-2-xml-lite-helper", optional = true }
 # The `#[derive(FromHl7)]` / `#[derive(ToHl7)]` macros for struct mode. Off

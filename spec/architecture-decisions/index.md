@@ -33,7 +33,7 @@ consequences. Per-crate `spec/index.md` files and workspace policy specs under
   [`hl7`](../../hl7/Cargo.toml) and [`serde-hl7`](../../serde-hl7/Cargo.toml)
   as thin re-export umbrellas with separate `v2` and `v3` modules.
 - **Consequences.** Consumers pull only the layer they ask for (`hl7-core` depends
-  only on `er7`, and `hl7-2-mllp` with `--no-default-features` has zero
+  only on `er7-core`, and `hl7-2-mllp` with `--no-default-features` has zero
   dependencies). Bumping the MSRV updates one line in the root `Cargo.toml` and
   the CI `msrv` job, while per-crate releases remain independent. See
   [`spec/rust-msrv-n-minus-2/index.md`](../rust-msrv-n-minus-2/index.md) and
@@ -84,7 +84,8 @@ consequences. Per-crate `spec/index.md` files and workspace policy specs under
 - **Context.** HL7® v2 distinguishes an absent field (`||`, meaning "not sent")
   from an explicit null (`""`, meaning "delete the value on file"), and real
   feeds vary in trailing whitespace, BOMs, and line endings (`\r`, `\n`, `\r\n`).
-- **Decision.** `hl7-core` delegates ER7 encoding to [`er7`](https://crates.io/crates/er7),
+- **Decision.** `hl7-core` delegates ER7 encoding to
+  [`er7-core`](https://crates.io/crates/er7-core), named `er7` in code,
   which retains segment bytes as sent and decodes escape sequences on demand so
   unmodified messages round-trip byte for byte and `Repetition::is_null` stays
   distinct from empty fields and literal `\X2222\` data. Before parsing, `hl7-core`
@@ -94,7 +95,7 @@ consequences. Per-crate `spec/index.md` files and workspace policy specs under
 - **Consequences.** Rendering an unmodified message is largely a byte copy, the
   explicit null survives every parser, builder, and converter boundary, and
   indented or `\n`-separated inputs parse cleanly. Callers that need exact
-  leading or trailing segment-line whitespace preserved can call `er7` directly.
+  leading or trailing segment-line whitespace preserved can call `er7-core` directly.
   See [`hl7-core/spec/v2/index.md`](../../hl7-core/spec/v2/index.md) §2.1 and
   [`spec/conformance/index.md`](../conformance/index.md#hl7-v2-encoding).
 

@@ -7,14 +7,14 @@
 ```toml
 [dependencies]
 serde = "1"
-hl7-core = { version = "0.1", path = "../hl7-core", default-features = false }
+hl7-core = { version = "0.2", path = "../hl7-core", default-features = false }
 ```
 
 Both are the point of the crate: `serde` is the trait vocabulary being
 implemented against, and `hl7-core` is the value tree being wrapped. Neither
 can be dropped without dropping the crate's purpose. `default-features =
 false` keeps `hl7-core`'s opt-in `derive` feature off, so no proc-macro crate
-enters the tree through this one; `hl7-core`'s own single dependency, `er7`,
+enters the tree through this one; `hl7-core`'s own single dependency, `er7-core`,
 is the whole transitive surface. No third runtime dependency should be
 added without updating this section and explaining, here, what it buys
 that these two do not.

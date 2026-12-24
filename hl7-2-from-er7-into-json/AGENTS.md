@@ -64,7 +64,7 @@ splitting, the CLI contract) is covered in `tests/main.rs` instead.
 ## Working conventions
 
 - **Rust edition 2024**, two runtime dependencies:
-  [`er7`](https://crates.io/crates/er7) for the ER7 encoding layer (which has
+  [`er7-core`](https://crates.io/crates/er7-core) for the ER7 encoding layer (which has
   no dependencies) and `hl7-core` (`default-features = false`) for `Dictionary`
   and message structures. Neither pulls in `serde` or `serde_json`. Keep
   the dependency surface minimal unless the user asks for more; a small tree
