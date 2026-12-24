@@ -346,8 +346,7 @@ exist). Items not already covered above or elsewhere in this file:
 
 The audit's findings are fixed and released in the twelfth release. Left:
 
-- [x] SOAP WSDL redesign (2026-12-24, maintainer chose one strict form); not
-      released.
+- [x] SOAP WSDL redesign (2026-12-24, maintainer chose one strict form).
 - [ ] Clinical review of `oru_r01` samples and
       `request-prpa-in201305uv02.xml`.
 - [x] Fuzz targets for the MLLP framer, `hl7_2::parse`/`validate`, both SOAP
@@ -653,6 +652,9 @@ Per `spec/post-quantum-cryptography/`.
       0.8.6, `hl7-2-from-xsd-into-json-dictionary` 0.2.7, and `hl7-cli` 0.3.1,
       published and tagged from `3487c80`; programs, tap, and website updated
       (2026-12-23, maintainer directed).
+- [x] **Twenty-fourth release**: `hl7-2-soap` 0.4.0, `hl7-3-soap` 0.5.0, and
+      `hl7` 0.9.0, published and tagged from `2dedfab`, website deployed
+      (2026-12-24, maintainer directed, with one exception to the age floor).
 - [x] **Audit of 2026-12-22**: every finding is fixed or tracked here, so its
       file was deleted. Still open from it: B10, the fuzz job, the benchmark re-measurement, a mutation run on `hl7-core`, and
       small gaps: misspelled dictionary members and duplicate v3 derive keys
