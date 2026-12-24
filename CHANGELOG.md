@@ -18,9 +18,9 @@ The full release runbook — the inter-crate version-requirement check, the
 tag-and-sign step, and who may decide a release is warranted — is
 [`spec/release-process/index.md`](spec/release-process/index.md).
 
-## Unreleased
+## 2026-12-24, twenty-fifth release
 
-For `hl7-cli` 0.4.0.
+`hl7-cli` 0.4.0.
 
 ### Changed
 
