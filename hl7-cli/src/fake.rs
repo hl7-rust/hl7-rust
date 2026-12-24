@@ -11,6 +11,7 @@
 
 use hl7_core::v2::Version;
 use hl7_fake::{Generator, Kind};
+use std::hash::{BuildHasher, Hasher};
 use std::io::Write;
 use std::process::ExitCode;
 
@@ -25,9 +26,10 @@ pub(crate) struct Args {
     /// How many messages to write
     #[arg(long, value_name = "N", default_value_t = 1, value_parser = clap::value_parser!(u64).range(1..))]
     count: u64,
-    /// Seed for the generator: the same seed gives the same messages
-    #[arg(long, value_name = "SEED", default_value_t = 0)]
-    seed: u64,
+    /// Repeat a run exactly: the same seed and options give the same messages.
+    /// Without it, each run takes a random seed and names it on standard error
+    #[arg(long, value_name = "SEED")]
+    seed: Option<u64>,
     /// Write messages for this HL7® release (2.1 ... 2.9)
     #[arg(short = 'v', long = "hl7-version", value_name = "VER", default_value = "2.5", value_parser = crate::v2::parse_version)]
     hl7_version: Version,
@@ -39,6 +41,14 @@ pub(crate) struct Args {
 /// A message type, as `Kind`'s `FromStr` reads it.
 fn parse_kind(text: &str) -> Result<Kind, String> {
     text.parse().map_err(|error| format!("{error}"))
+}
+
+/// A seed no earlier run is likely to have had. The standard library keys its
+/// hash maps from the operating system's random source, and hashing nothing
+/// under such a key gives a random number with no dependency added. It only
+/// has to differ between runs, not be hard to guess.
+fn random_seed() -> u64 {
+    std::hash::RandomState::new().build_hasher().finish()
 }
 
 /// Run `hl7 fake`: write `count` messages, each as soon as it is made.
@@ -53,7 +63,18 @@ pub(crate) fn run(arguments: &Args) -> Result<ExitCode, String> {
     // Buffered, and each message written as soon as it is made, so
     // `--count 1000000` needs no more memory than `--count 1`.
     let mut sink = std::io::BufWriter::new(sink);
-    let mut generator = Generator::new(arguments.seed, arguments.hl7_version);
+    let seed = arguments.seed.unwrap_or_else(|| {
+        let seed = random_seed();
+        // Before the first message, so that a run that is stopped, or whose
+        // reader fails, can still be repeated. A closed standard error is no
+        // reason to stop.
+        let _ = writeln!(
+            std::io::stderr(),
+            "hl7: seed {seed}; add --seed {seed} to repeat this run"
+        );
+        seed
+    });
+    let mut generator = Generator::new(seed, arguments.hl7_version);
     // The --type values in turn, as `Generator::messages` takes them: the
     // same seed and the same --type list, in the same order, give the same
     // file. clap's default means the list is never empty.

@@ -43,7 +43,8 @@ hl7 fake --count 100 | hl7 v2 --check`;
   <p>
     The same seed gives the same messages from the same build, so a failing test can be reproduced
     from its seed. Nothing reads the clock, the environment, or the operating system's random
-    source: the generator is ChaCha8, whose output for a seed is fixed.
+    source: the generator is ChaCha8, whose output for a seed is fixed. The <code>hl7 fake</code>
+    command picks a random seed for you, and prints it, unless you give <code>--seed</code>.
   </p>
 
   <h2 id="made-up">Never mistakable for real data</h2>

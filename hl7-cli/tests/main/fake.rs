@@ -26,8 +26,40 @@ fn the_cli_fakes_the_same_messages_for_the_same_seed() {
     assert_eq!(first, second);
     let (_, other, _) = fake(&["fake", "--count", "20", "--seed", "43", "--type", "ORU^R01"]);
     assert_ne!(first, other);
-    // The defaults are a fixed seed too, never the clock.
-    assert_eq!(fake(&["fake"]).1, fake(&["fake", "--seed", "0"]).1);
+    // A run that was told its seed has nothing to say about it.
+    assert_eq!(fake(&arguments).2, "");
+}
+
+#[test]
+fn a_run_without_a_seed_is_new_and_names_the_seed_that_repeats_it() {
+    let arguments = ["fake", "--count", "3", "-v", "2.3"];
+    let (status, first, named) = fake(&arguments);
+    assert_eq!(status, 0);
+    let (_, second, named_second) = fake(&arguments);
+    assert_ne!(first, second);
+    assert_ne!(named, named_second);
+
+    // The seed is in the note twice, and is all that is needed to repeat it.
+    let seed = named
+        .strip_prefix("hl7: seed ")
+        .and_then(|rest| rest.split_once(';'))
+        .map(|(seed, _)| seed)
+        .unwrap();
+    assert_eq!(
+        named,
+        format!("hl7: seed {seed}; add --seed {seed} to repeat this run\n")
+    );
+    let again = [&arguments[..], &["--seed", seed]].concat();
+    assert_eq!(fake(&again), (0, first, String::new()));
+}
+
+#[test]
+fn a_closed_standard_error_does_not_stop_a_run_without_a_seed() {
+    let (reader, writer) = std::io::pipe().unwrap();
+    drop(reader);
+    let output = crate::hl7(&["fake"]).stderr(writer).output().unwrap();
+    assert!(output.status.success());
+    assert!(output.stdout.starts_with(b"MSH|"));
 }
 
 #[test]
@@ -114,10 +146,11 @@ fn the_cli_fake_rejects_bad_usage_and_writes_files() {
     let directory = std::env::temp_dir().join(format!("hl7-fake-{}", std::process::id()));
     std::fs::create_dir_all(&directory).unwrap();
     let path = directory.join("generated.hl7");
-    let (status, out, _) = fake(&["fake", "--count", "3", "-o", path.to_str().unwrap()]);
+    let seeded = ["fake", "--count", "3", "--seed", "5"];
+    let (status, out, _) = fake(&[&seeded[..], &["-o", path.to_str().unwrap()]].concat());
     assert_eq!((status, out.as_str()), (0, ""));
     let written = std::fs::read_to_string(&path).unwrap();
-    assert_eq!(written, fake(&["fake", "--count", "3"]).1);
+    assert_eq!(written, fake(&seeded).1);
     let unwritable = directory.join("missing").join("generated.hl7");
     assert_eq!(fake(&["fake", "-o", unwritable.to_str().unwrap()]).0, 1);
     std::fs::remove_dir_all(directory).unwrap();

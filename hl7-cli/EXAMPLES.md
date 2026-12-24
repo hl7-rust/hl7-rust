@@ -10,7 +10,10 @@ this workspace (`hl7-core/samples/` and the converters' `samples/`), or ones
 ## Start with test data
 
 ```sh
-# 1000 messages, every type in turn, the same 1000 every time for seed 42.
+# 1000 messages, every type in turn, new ones each run.
+hl7 fake --count 1000 > feed.hl7
+
+# The same 1000 every time.
 hl7 fake --count 1000 --seed 42 > feed.hl7
 
 # Choose the types: admissions only, or orders and results in turn.
@@ -21,6 +24,9 @@ hl7 fake --type ORM^O01 --type ORU^R01 --count 300 -o lab.hl7
 # shell treats ^ specially.
 hl7 fake --type oru_r01 -v 2.3 --count 50 > results-23.hl7
 ```
+
+Without `--seed`, the seed is printed on standard error, so any run can be
+repeated by adding it: `hl7: seed 7; add --seed 7 to repeat this run`.
 
 On a terminal, each segment is on its own line; a file or a pipe gets ER7.
 Every generated message has MSH-11 `T` (test traffic), facilities called
@@ -55,7 +61,8 @@ hl7 v2 --check message.hl7         # diagnostics, or "ok"; exit status 2 on an e
 hl7 v2 --check --redact feed.hl7   # the same, with no message text in the output
 
 # In a script: fail the build if a generated feed would not validate.
-hl7 fake --count 1000 --seed "$RANDOM" | hl7 v2 --check --redact > /dev/null \
+# The seed on standard error says how to make the same feed again.
+hl7 fake --count 1000 | hl7 v2 --check --redact > /dev/null \
   || echo "a generated message failed validation"
 ```
 

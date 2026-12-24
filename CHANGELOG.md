@@ -18,6 +18,17 @@ The full release runbook — the inter-crate version-requirement check, the
 tag-and-sign step, and who may decide a release is warranted — is
 [`spec/release-process/index.md`](spec/release-process/index.md).
 
+## Unreleased
+
+For `hl7-cli` 0.4.0.
+
+### Changed
+
+- **Breaking:** `hl7 fake` makes new messages each run. Before, every run
+  without `--seed` used seed 0 and gave the same ones. It now takes a random
+  seed and prints it on standard error; add `--seed` with that number, and the
+  same options, to repeat the run exactly. For the old output, use `--seed 0`.
+
 ## 2026-12-24, twenty-fourth release
 
 `hl7-2-soap` 0.4.0, `hl7-3-soap` 0.5.0, and `hl7` 0.9.0, which re-exports

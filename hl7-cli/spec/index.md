@@ -126,7 +126,7 @@ hl7 fake [--type TYPE]... [--count N] [--seed SEED] [-v VER] [-o FILE]
 ```
 
 Writes synthetic test messages made by `hl7-fake`, whose specification
-is normative for what is in them: deterministic for a seed, marked as test
+is normative for what is in them: fixed by the seed, marked as test
 traffic (MSH-11 `T`), and with made-up names and identifiers.
 
 - `--type TYPE` is `ADT^A01`, `ADT^A04`, `ADT^A08`, `ORM^O01`, or
@@ -134,16 +134,19 @@ traffic (MSH-11 `T`), and with made-up names and identifiers.
   repeated; successive messages take the given types in turn. The default
   is all five, in that order.
 - `--count N` writes N messages, at least 1; the default is 1.
-- `--seed SEED` is an unsigned 64-bit number; the default is 0, so a run
-  with no seed is as repeatable as one with.
+- `--seed SEED` is an unsigned 64-bit number. The same seed and the same
+  other options give the same bytes from the same build. Without it, every run
+  takes a new random seed and names it on standard error, before the first
+  message: `hl7: seed N; add --seed N to repeat this run`. Standard output and
+  FILE hold only messages, and with `--seed` nothing is written to standard
+  error. A closed standard error does not stop the run.
 - `-v, --hl7-version VER` writes messages for that release; the default
   is 2.5.
 
 Output to a file or a pipe is what `hl7 v2 --er7` prints: each message's
 ER7, `\r` between segments, followed by `\n`, so `hl7 fake --count 100 | hl7 v2 --check`
 reads it straight back; on a terminal, see §1. Messages are written as they are made, so a large
-count does not have to fit in memory. The same arguments give the same
-bytes from the same build.
+count does not have to fit in memory.
 
 ## 4. `hl7 convert` (`src/convert.rs`)
 
@@ -230,7 +233,8 @@ written to the output file when conversion fails.
 | 2 | strict mode checks edits and header release changes | `v2::strict_mode_also_checks_what_the_edits_wrote`, `v2::strict_mode_revalidates_header_and_release_edits`, `v2::edits_are_only_validated_in_strict_mode` |
 | 2 | `--er7` warns when it leaves out batch segments | `v2::er7_output_warns_when_batch_segments_are_left_out` |
 | 2 | `--redact` keeps message text out of check output and errors | `v2::redact_keeps_message_text_out_of_check_output_and_errors` |
-| 3 | the same seed gives the same output; the default seed is fixed | `fake::the_cli_fakes_the_same_messages_for_the_same_seed` |
+| 3 | the same seed gives the same output | `fake::the_cli_fakes_the_same_messages_for_the_same_seed` |
+| 3 | without `--seed`, runs differ, and the seed each one names repeats it | `fake::a_run_without_a_seed_is_new_and_names_the_seed_that_repeats_it`, `fake::a_closed_standard_error_does_not_stop_a_run_without_a_seed` |
 | 3 | without `--type`, every type is taken in turn | `fake::the_cli_fakes_every_type_in_turn_unless_told_which` |
 | 3 | generated messages take the types in turn and read back | `fake::the_cli_fakes_test_messages_that_read_back` |
 | 3 | fake's usage errors and output file | `fake::the_cli_fake_rejects_bad_usage_and_writes_files` |

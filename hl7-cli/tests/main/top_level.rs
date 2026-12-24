@@ -91,7 +91,7 @@ fn a_dash_is_standard_output() {
     };
     std::fs::write(directory.join("m.hl7"), run(&["fake"])).unwrap();
     for arguments in [
-        &["fake"][..],
+        &["fake", "--seed", "1"][..],
         &["v2", "--er7", "m.hl7"][..],
         &["convert", "er7-to-json", "m.hl7"][..],
     ] {

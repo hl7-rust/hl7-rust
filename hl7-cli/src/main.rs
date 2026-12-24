@@ -25,7 +25,8 @@
 //! - `v2` is given its `ArgMatches` as well as its parsed arguments,
 //!   because the order options appeared in decides its output and edits.
 //! - No module reads a config file or the environment, so the same command
-//!   line always does the same thing (spec §1).
+//!   line always does the same thing (spec §1), except `hl7 fake` without
+//!   `--seed`, which makes new messages each time (spec §3).
 
 // No `unsafe` anywhere in this crate, enforced rather than merely true:
 // `forbid` cannot be lifted by an `allow` further down, so this is a
@@ -79,9 +80,10 @@ const V2_EXAMPLES: &str =
   cat feed.hl7 | hl7 v2 -q PID-3.1            Read standard input";
 
 /// `hl7 fake --help`'s examples.
-const FAKE_EXAMPLES: &str = "  hl7 fake                                One ADT^A01 from seed 0
-  hl7 fake --count 1000 --seed 42 > feed.hl7
-                                              A thousand, of every type, repeatably
+const FAKE_EXAMPLES: &str =
+    "  hl7 fake                                    One ADT^A01, new each time
+  hl7 fake --count 1000 > feed.hl7            A thousand, of every type
+  hl7 fake --count 1000 --seed 42 > feed.hl7  The same thousand every time
   hl7 fake --type ADT^A01 --count 10          Admissions only
   hl7 fake --type ORM^O01 --type ORU^R01 --count 10
                                               Orders and results, in turn

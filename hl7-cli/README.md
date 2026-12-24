@@ -43,7 +43,7 @@ hl7 convert xsd-to-dictionary --inherits 2.5 schemas/ -o site.json
 | subcommand | library | what it does |
 |---|---|---|
 | `hl7 v2` | `hl7-core` | tree, query, check, and edit; batches; vendor dictionaries; `--strict`; `--redact` |
-| `hl7 fake` | `hl7-fake` | synthetic, seeded test messages, marked as test traffic |
+| `hl7 fake` | `hl7-fake` | synthetic test messages, marked as test traffic; new each run, or repeated with `--seed` |
 | `hl7 convert er7-to-json` | `hl7-2-from-er7-into-json` | ER7 to typed JSON |
 | `hl7 convert er7-to-xml` | `hl7-2-from-er7-into-xml` | ER7 to HL7 v2.xml |
 | `hl7 convert json-to-er7` | `hl7-2-from-json-into-er7` | typed JSON back to ER7 |

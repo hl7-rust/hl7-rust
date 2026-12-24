@@ -34,6 +34,9 @@ hl7 fake --type ADT^A01 --type ORU^R01 --count 1000 --seed 42 > test.hl7
 hl7 fake --count 100 | hl7 v2 --check
 ```
 
+Without `--seed`, `hl7 fake` picks a random seed and prints it on standard
+error. This library never does: it always takes the seed from you.
+
 ## Many messages, and reproducing a failure
 
 `Generator::messages` takes a list of kinds in turn for as long as you

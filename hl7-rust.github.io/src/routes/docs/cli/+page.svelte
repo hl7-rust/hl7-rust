@@ -15,7 +15,10 @@
 
   const usage = `hl7 v2 [OPTIONS] [FILE]`;
 
-  const fake = `# 1000 messages, every type in turn, the same 1000 for seed 42 every time
+  const fake = `# 1000 messages, every type in turn, new ones each run
+hl7 fake --count 1000 > feed.hl7
+
+# The same 1000 every time
 hl7 fake --count 1000 --seed 42 > feed.hl7
 
 # Admissions only
@@ -179,8 +182,9 @@ hl7 convert er7-to-xml in.hl7 | hl7 convert xml-to-er7 | diff - in.hl7`;
   <h2 id="fake">hl7 fake — synthetic test messages</h2>
   <CodeSample language="sh" code={fake} />
   <p>
-    Without <code>--type</code>, the five message types are taken in turn. The same seed and the same <code>--type</code> list give the same messages, so a failure found
-    with generated data can be reproduced from the command line that made it. Every message has
+    Without <code>--type</code>, the five message types are taken in turn. Each run takes a random
+    seed and prints it on standard error, so a failure found with generated data can be reproduced:
+    add <code>--seed</code> with that number, and the same options give exactly the same messages. Every message has
     MSH-11 <code>T</code>, facilities named <code>SYNTHETIC</code>, and made-up names and numbers;
     see <a href="/crates/hl7-fake/"><code>hl7-fake</code></a>.
   </p>
