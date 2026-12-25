@@ -91,6 +91,13 @@ $ echo $?
       <tbody>
         <tr><td><code>Header</code></td><td><code>MSH-9.1</code> or <code>MSH-10</code> is empty.</td></tr>
         <tr>
+          <td><code>SegmentUnknown</code></td>
+          <td>
+            The segment ID fails the syntax check, even without a structure grammar. It must
+            start with an uppercase ASCII letter followed by two uppercase ASCII letters or digits.
+          </td>
+        </tr>
+        <tr>
           <td><code>SegmentMissing</code></td>
           <td>A segment or group the structure requires is absent.</td>
         </tr>
@@ -123,14 +130,14 @@ $ echo $?
       <tbody>
         <tr>
           <td><code>Header</code></td>
-          <td><code>MSH-12</code> is empty or names an unmodelled release.</td>
+          <td><code>MSH-12</code> was cleared after parsing or names an unmodelled release.</td>
         </tr>
         <tr><td><code>StructureUnknown</code></td><td>No grammar for this structure id.</td></tr>
         <tr>
           <td><code>StructureMismatch</code></td>
           <td>The standard segments fit on their own, but local Z-segments do not.</td>
         </tr>
-        <tr><td><code>SegmentUnknown</code></td><td>A segment the dictionary does not define.</td></tr>
+        <tr><td><code>SegmentUnknown</code></td><td>A well-formed non-local segment ID that the dictionary does not define.</td></tr>
         <tr>
           <td><code>FieldUnknown</code></td>
           <td>A field past the end of the segment's definition.</td>
@@ -150,7 +157,7 @@ $ echo $?
 
   <h2 id="z-segments">Z-segments do not fail a message</h2>
   <p>
-    A segment whose name begins with <code>Z</code> is a local extension the standard says nothing
+    A well-formed segment ID that begins with <code>Z</code> is a local extension the standard says nothing
     about — so neither does this crate. No <code>SegmentUnknown</code> is raised for one.
   </p>
   <p>

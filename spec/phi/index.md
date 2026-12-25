@@ -89,7 +89,7 @@ a well-behaved system is a log line.
 |---|---|
 | `Error::BadValue { path, expected, found }` | `found` is the offending text from the message, verbatim |
 | `Error::BadMshHeader(String)` | The detail can quote part of the malformed header |
-| `Error::BadVersion(String)` | The rejected MSH-12.1 value, including any nonnumeric text |
+| `Error::BadVersion(String)` | The rejected MSH-12.1 value, including any nonnumeric text, also when `build_valid` or `hl7 v2 --check` reads an edited header |
 | `Error::Path(String)`, `Error::UnwritablePath(String)` | The path, which names a location rather than a value |
 | `Error::Invalid(Vec<Diagnostic>)` | Every `Severity::Error` diagnostic, with the caveat below |
 | `hl7_core::v3::Error::InvalidValue { name, value, expected }` | `value` is the offending attribute or child text from the HL7® v3 element, verbatim |
@@ -101,7 +101,7 @@ taken from the message:
 |---|---|
 | `Kind::ValueFormat` | `detail` is `"{value:?} is not a valid {data_type} value"` — the value itself |
 | `Kind::StructureUnknown` | `detail` names the message structure ID derived from MSH-9 (`{id}`) |
-| `Kind::SegmentUnknown` | `path` is built from the input segment name (`{name}[{n}]`), and `detail` repeats the name |
+| `Kind::SegmentUnknown` | `path` is built from the input segment name (`{name}[{n}]`), even for malformed IDs in strict errors. Only the warning for an unknown well-formed ID repeats the name in `detail` |
 
 `Diagnostic::redacted()` (`hl7-core` spec §8.0) is the form that is safe to
 log. The MSH-12 `Header` warning for an unmodelled release also quotes the

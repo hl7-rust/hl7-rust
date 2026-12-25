@@ -18,6 +18,30 @@ The full release runbook — the inter-crate version-requirement check, the
 tag-and-sign step, and who may decide a release is warranted — is
 [`spec/release-process/index.md`](spec/release-process/index.md).
 
+## 2026-12-25, twenty-eighth release
+
+`hl7-core` 0.2.1 and `hl7-cli` 0.6.0.
+
+### Changed
+
+- **Breaking:** `hl7 v2 --check` reads the edited message again. Scripts that
+  edit MSH-12 should handle exit 1 for a missing or unreadable release and
+  exit 2 for validation errors under the edited release. Warnings alone
+  still exit 0. Use `--hl7-version` to force a particular release.
+
+### Fixed
+
+- `Builder::build_valid` checks the final MSH-12 and uses its dictionary
+  unless the caller supplied an override. Previously an edit could leave
+  the builder validating against the original release.
+- Validation reports malformed segment IDs as errors even without a
+  structure grammar. Well-formed local Z-segments remain valid.
+- Typed reads traverse repeated fields once. The CLI avoids copying the
+  whole batch when selecting messages.
+- Local CI includes binary tests, skips Cargo for documentation and site
+  changes, and reports invalid comparisons. Mirror tests in a linked
+  worktree leave the parent repository's Git settings alone.
+
 ## 2026-12-25, twenty-seventh release
 
 `hl7-cli` 0.5.0.

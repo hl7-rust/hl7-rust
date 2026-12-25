@@ -97,13 +97,14 @@ hl7 convert xsd-to-dictionary schemas/paris --inherits 2.5 -o paris.json`;
 
   const shell = `#!/bin/sh
 # Reject anything that does not conform before it reaches the interface engine.
+exec 3>> checks.log || exit 1
 for message in inbox/*.hl7; do
-    if hl7 v2 --check "$message" >/dev/null; then
-        mv "$message" accepted/
-    else
-        hl7 v2 --check "$message" >> rejected.log
-        mv "$message" rejected/
-    fi
+    hl7 v2 --check --redact "$message" >&3 2>&1
+    case $? in
+        0) mv "$message" accepted/ ;;
+        1) mv "$message" unreadable/ ;;
+        2) mv "$message" rejected/ ;;
+    esac
 done`;
 
   const recipes = `# Every patient identifier in a directory of messages
@@ -298,16 +299,21 @@ hl7 convert er7-to-xml in.hl7 | hl7 convert xml-to-er7 | diff - in.hl7`;
   <h2 id="exit-status">Exit status, and using it in a shell</h2>
   <p>Every <code>hl7</code> subcommand exits:</p>
   <ul>
-    <li><strong>0</strong> — success.</li>
+    <li><strong>0</strong> — success, including warnings alone.</li>
     <li>
       <strong>1</strong> — reading, parsing, converting, or writing failed: the input was not a
       message at all, or <code>--strict</code> refused one. The reason is on standard error.
     </li>
     <li>
-      <strong>2</strong> — <code>hl7 v2 --check</code> found something wrong with the message, or the
+      <strong>2</strong> — a non-strict <code>hl7 v2 --check</code> found a validation error, or the
       command line itself was wrong (clap's usage error, with nothing on standard output).
     </li>
   </ul>
+  <p>
+    <code>hl7 v2 --set MSH-12=2.6 --check message.hl7</code> checks the edited message
+    against 2.6. An explicit version or dictionary still takes precedence. Clearing
+    <code>MSH-12</code> or setting it to an unreadable value causes a parse failure (exit 1).
+  </p>
   <p>
     “This file is not HL7” and “this file is HL7 and it is wrong” are distinct on purpose: they need
     different handling, and a script that conflates them will quarantine the wrong things. A usage

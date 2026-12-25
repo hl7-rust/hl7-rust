@@ -96,7 +96,7 @@ export const CRATES: Crate[] = [
     summary:
       'The code behind `hl7`. `v2` covers releases 2.1 through 2.9 in three modes — generic, schema-based, and struct-based — with validation and editing. `v3` is a foundation: the Reference Information Model classes, their data types, and the three-level message envelope. It replaces the earlier `hl7-2` and `hl7-3` crates.',
     category: 'core',
-    version: '0.2.0',
+    version: '0.2.1',
     spec: true,
     features: [
       { name: 'v2', default: true, effect: '`hl7_core::v2`; pulls in `er7-core`.' },
@@ -307,7 +307,7 @@ export const CRATES: Crate[] = [
     summary:
       'The one binary in the workspace. `hl7 v2` reads, queries, checks, and edits messages; `hl7 convert` runs the five conversions; `hl7 fake` writes synthetic test messages. The libraries have no command line, so depending on one never compiles an argument parser.',
     category: 'tooling',
-    version: '0.5.0',
+    version: '0.6.0',
     spec: true,
     binary: 'hl7',
     dependencies: [

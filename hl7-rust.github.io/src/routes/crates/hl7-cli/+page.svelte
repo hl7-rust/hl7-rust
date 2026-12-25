@@ -56,8 +56,10 @@ hl7 convert er7-to-json message.hl7`;
 
   <h2 id="exit">Exit status</h2>
   <p>
-    0 on success; 1 when reading, parsing, converting, or writing fails; 2 on a usage error (clap's
-    own status), or when <code>hl7 v2 --check</code> finds a problem.
+    Success, including warnings alone, exits 0. Runtime failures and strict rejection exit 1.
+    Usage errors and validation errors from a non-strict <code>hl7 v2 --check</code> exit 2.
+    After edits, <code>--check</code> reads the edited message again. A missing or unreadable
+    <code>MSH-12</code> exits 1.
   </p>
 
   <h2 id="old">Where the old commands went</h2>

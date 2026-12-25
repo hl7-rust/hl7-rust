@@ -198,6 +198,15 @@ cargo install hl7-cli                  # command-line tool: hl7 v2`;
     Strict mode rejects the first and allows the second:
   </p>
   <CodeSample language="rust" code={strict} />
+  <p>
+    After an edit, <code>Builder::build_valid</code> reads the final <code>MSH-12</code> and
+    checks the message against that release. An explicit version or dictionary still takes
+    precedence. The header must name a readable release even with an override.
+  </p>
+  <p>
+    A malformed segment ID is an error even when the dictionary has no grammar for the message.
+    A well-formed but unknown standard segment earns a warning.
+  </p>
   <Callout heading="A Z-segment does not make a conformant message fail">
     <p>
       Most real interfaces carry one, and a strict mode that rejected them all would be turned off.
