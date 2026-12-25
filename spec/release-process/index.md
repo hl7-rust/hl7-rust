@@ -55,14 +55,16 @@ each time.
    the published `Cargo.toml`. Verify this *before* uploading to crates.io.
 6. **`cargo publish` each affected crate**, in dependency order (a
    dependent cannot publish against a version its dependency has not
-   published yet).
+   published yet). After a short burst, crates.io accepts about one a minute and
+   answers `429` with the time to try again; wait for that time.
 7. **Tag and sign.** One annotated `<crate>-v<version>` tag per released
    crate, SSH-signed per [`MAINTAINERS.md`](../../MAINTAINERS.md)'s signing
    section, pushed to all configured remotes. An `hl7-cli` tag also starts
    the `release-binaries` workflow, unless more than three tags are pushed at
    once, when GitHub reports none of them: then start it with `gh workflow run
    release-binaries -f tag=<tag>`. The Homebrew tap and the winget package
-   install its archives. When it has finished, update the tap, and submit
+   install its archives. When it has finished, update the tap (publish
+   its bottles before the formula; its README has the steps), and submit
    the new winget manifest to `microsoft/winget-pkgs`.
 8. **Record it.** A `tasks.md` entry or a `CHANGELOG.md` entry alone is not
    sufficient on its own for a release this document governs — both,
