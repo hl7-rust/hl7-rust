@@ -666,6 +666,13 @@ Per `spec/post-quantum-cryptography/`.
       output), published and tagged from `311e85a`; programs, tap, and website
       updated (2026-12-25, maintainer directed, with one exception to the age
       floor).
+- [x] **Twenty-eighth release**: `hl7-core` 0.2.1 and `hl7-cli` 0.6.0
+      fix edited-release and segment ID validation. Published and tagged from
+      `68db553` after CI and security passed. Six archives, the Homebrew tap
+      and the website are live. Winget manifests prepared for Windows testing.
+      Maintainer directed on 2026-12-25 after review of diagnostic privacy
+      and the command-only age exception. Both packaged lockfiles matched
+      the tested versions.
 - [x] **Audit of 2026-12-22**: every finding is fixed or tracked here, so its
       file was deleted. Still open from it: B10, the fuzz job, the benchmark re-measurement, a mutation run on `hl7-core`, and
       small gaps: misspelled dictionary members and duplicate v3 derive keys
