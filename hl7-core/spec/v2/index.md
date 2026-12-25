@@ -563,7 +563,11 @@ without it is not a message.
 `Builder::new(version)` starts from a well-formed MSH for that release
 (standard delimiters, processing ID `P`, MSH-12 set) and everything else
 empty. Failures are collected and reported by `build`, so a chain of calls
-stays a chain; `build_valid` additionally refuses a message that fails §8.
+stays a chain. `build_valid` additionally requires a readable final MSH-12
+(§3.5), resolves the release again, and refuses a message that fails §8 under that release.
+An explicit `Options::version` on the source message still forces the
+release. A supplied dictionary still takes precedence over the bundled
+one. Neither override makes an empty or unreadable MSH-12 acceptable.
 
 After `Builder::segment`, `set` and `set_er7` write to the appended segment
 when its name matches and the path omits the occurrence. An explicit index
@@ -597,6 +601,7 @@ diagnostics. It never fails and never changes the message.
 | kind | when |
 |---|---|
 | `Header` | MSH-9.1 or MSH-10 is empty |
+| `SegmentUnknown` | a segment name fails the ID syntax in §8.1, even without a grammar |
 | `SegmentMissing` | a segment or group the structure requires is absent |
 | `StructureMismatch` | the segments do not fit the structure |
 | `ValueFormat` | an `SI`, `NM`, `DT`, `TM`, or `DTM` value is not one |
@@ -608,7 +613,7 @@ diagnostics. It never fails and never changes the message.
 | `Header` | MSH-12 names an unmodelled release, or was emptied by hand after parsing (parsing itself rejects an empty MSH-12) |
 | `StructureUnknown` | no grammar for this structure ID |
 | `StructureMismatch` | setting aside only Z-segments and segment IDs the dictionary does not define gives a match (§8.1) |
-| `SegmentUnknown` | a segment the dictionary does not define |
+| `SegmentUnknown` | a well-formed non-local segment ID the dictionary does not define |
 | `FieldUnknown` | a field past the end of the segment's definition |
 | `ComponentUnknown` | a component past the end of the data type's definition |
 
@@ -653,7 +658,7 @@ The same holds for a segment the dictionary does not define, such as `RXO`
 in a v2.5 `ORM_O01`: it earns `SegmentUnknown`, and a mismatch that it alone
 causes is a warning, because the gap is in the dictionary (§3.4). A name that
 is not a segment ID (an uppercase letter, then two uppercase letters or
-digits) is still an error: it is damage, not a gap.
+digits) is an error even when the dictionary has no grammar for the structure.
 
 ### 8.2 Strict mode
 

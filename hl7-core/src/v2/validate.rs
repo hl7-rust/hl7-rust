@@ -55,7 +55,7 @@ pub enum Kind {
     StructureMismatch,
     /// A segment the structure requires is absent.
     SegmentMissing,
-    /// A segment the dictionary does not define.
+    /// A malformed segment ID, or a segment the dictionary does not define.
     SegmentUnknown,
     /// A field beyond the end of the segment's definition.
     FieldUnknown,
@@ -368,6 +368,14 @@ fn check_segment(
     found: &mut Vec<Diagnostic>,
 ) {
     let base = format!("{}[{occurrence}]", segment.name);
+    if !is_segment_id(&segment.name) {
+        found.push(Diagnostic::error(
+            Kind::SegmentUnknown,
+            &base,
+            "a segment ID must be an uppercase ASCII letter followed by two uppercase ASCII letters or digits",
+        ));
+        return;
+    }
     let Some(fields) = dictionary.segment_fields(&segment.name) else {
         // A Z-segment is a local extension by definition — the standard
         // says nothing about it, so neither does this.
@@ -800,6 +808,23 @@ mod tests {
     }
 
     #[test]
+    fn segment_id_syntax_is_independent_of_the_grammar() {
+        let strict = crate::v2::Options::new().strict();
+        for kind in ["ACK^A01", "ZAA^Z01"] {
+            for name in ["BADNAME", "XYZ", "ZXY"] {
+                let text = format!("MSH|^~\\&|A||||20260101||{kind}|1|T|2.5\rMSA|AA|1\r{name}|1");
+                let result = crate::v2::parse_with_options(&text, &strict);
+                if name == "BADNAME" {
+                    assert!(matches!(result, Err(crate::v2::Error::Invalid(errors))
+                        if errors.iter().any(|d| d.redacted() == "error segment-unknown ?[1]")));
+                } else {
+                    assert!(result.is_ok(), "{kind} {name}");
+                }
+            }
+        }
+    }
+
+    #[test]
     fn unknown_segments_and_fields_are_warnings_not_errors() {
         let found = diagnostics(&format!("{ACK}\rZPD|anything"));
         // A Z-segment is a local extension; nothing to say about it.
@@ -928,7 +953,7 @@ mod tests {
             .iter()
             .find(|d| d.kind == Kind::SegmentUnknown)
             .unwrap();
-        assert_eq!(unknown.redacted(), "warning segment-unknown ?[1]");
+        assert_eq!(unknown.redacted(), "error segment-unknown ?[1]");
         let whole = Diagnostic::error(Kind::StructureMismatch, "", "x");
         assert_eq!(whole.redacted(), "error structure-mismatch");
         let kinds = [

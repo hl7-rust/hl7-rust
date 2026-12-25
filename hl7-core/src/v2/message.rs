@@ -34,6 +34,9 @@ pub struct Message {
     raw: er7::Message,
     version: Version,
     dictionary: Arc<Dictionary>,
+    // Only explicit choices survive a change to MSH-12.
+    forced_version: Option<Version>,
+    custom_dictionary: bool,
 }
 
 impl Message {
@@ -41,6 +44,11 @@ impl Message {
     /// which is the same call under the name callers reach for.
     pub(crate) fn parse(text: &str, options: &Options) -> Result<Message, Error> {
         let raw = er7::parse(&crate::v2::normalize(text))?;
+        Self::from_raw(raw, options)
+    }
+
+    /// Resolve the current header without rendering or trimming edited fields.
+    pub(crate) fn from_raw(raw: er7::Message, options: &Options) -> Result<Message, Error> {
         if raw.segments.first().is_none_or(|s| s.name != "MSH") {
             return Err(Error::MissingMsh);
         }
@@ -61,6 +69,8 @@ impl Message {
             raw,
             version,
             dictionary,
+            forced_version: options.version,
+            custom_dictionary: options.dictionary.is_some(),
         };
         if options.strict {
             let failures: Vec<Diagnostic> = message
@@ -88,8 +98,12 @@ impl Message {
         &self.dictionary
     }
 
-    pub(crate) fn shared_dictionary(&self) -> Arc<Dictionary> {
-        Arc::clone(&self.dictionary)
+    pub(crate) fn overrides(&self) -> Options {
+        Options {
+            version: self.forced_version,
+            dictionary: self.custom_dictionary.then(|| Arc::clone(&self.dictionary)),
+            strict: false,
+        }
     }
 
     /// The message structure ID: MSH-9.3 when the sender supplied one,

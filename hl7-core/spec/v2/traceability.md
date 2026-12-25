@@ -33,7 +33,7 @@ shrink to a minimal failing case) in `tests/main/properties.rs`; derive tests in
 | 5 | schema mode end to end | `integration::schema_mode_teaches_the_parser_one_vendors_dialect` |
 | 6 | the four attributes | `derive::reads_each_annotated_field_from_its_path`, `derive::nests_structs_and_keeps_the_raw_message` |
 | 6.1 | required, optional, repeating, bad values | `typed::tests::reads_scalars_repetitions_and_absences`, `typed::tests::a_required_field_that_is_absent_is_an_error`, `typed::tests::a_value_of_the_wrong_shape_names_the_path`, `typed::tests::booleans_read_the_spellings_senders_use` |
-| 6.1 | a write never turns parts into one escaped value | `typed::tests::an_unedited_value_with_parts_is_written_back_as_it_was`, `typed::tests::an_edit_cannot_turn_parts_into_one_escaped_value` |
+| 6.1 | a write never turns parts into one escaped value | `typed::tests::an_unedited_value_with_parts_is_written_back_as_it_was`, `typed::tests::an_edit_cannot_turn_parts_into_one_escaped_value`, `typed::tests::a_list_of_literal_delimiters_round_trips` |
 | 6.1 | custom scalar conversion on derived fields | `integration::derived_fields_use_custom_scalar_conversions` |
 | 6.1 | vector writes preflight positions and replace existing values at the selected path | `integration::writing_a_shorter_vector_replaces_existing_repetitions`, `integration::writing_a_component_vector_preserves_sibling_values`, `integration::a_rejected_vector_write_leaves_every_byte_alone`, `typed::tests::vector_writes_require_a_field_with_an_open_repetition` |
 | 6.1 | vector writes never move a value to another repetition or segment | `integration::a_component_vector_never_moves_a_value_to_another_repetition`, `integration::a_vector_gathered_from_several_segments_is_not_written_into_the_first` |
@@ -45,11 +45,13 @@ shrink to a minimal failing case) in `tests/main/properties.rs`; derive tests in
 | 7.2 | empty, null, and literal quotes | `message::tests::distinguishes_clearing_from_nulling`, `integration::two_quotation_marks_round_trip_as_text` |
 | 7.1, 7.2 | replacing, nulling, and clearing repeating fields | `integration::whole_field_edits_replace_all_repetitions`, `integration::encoded_field_edits_use_the_declared_separators` |
 | 7.3 | segment edits and header delimiters | `message::tests::adds_and_removes_segments`, `integration::new_headers_declare_the_active_delimiters` |
+| 7.4 | validate the edited release and respect overrides | `builder::tests::build_valid_resolves_the_final_release` |
 | 7.4 | building, and `acknowledge` | `builder::tests::*`, `integration::building_a_reply_to_a_message`, `integration::a_builder_makes_a_message_from_nothing_that_parses_back` |
 | 7.4 | builder write selection | `integration::builder_setters_fill_the_appended_segment`, `integration::whole_message_encoding_ends_the_builders_segment_selection` |
 | 7.4 | reply routing, processing ID, and dictionary | `builder::tests::swaps_complete_routing_fields`, `integration::acknowledgements_copy_the_complete_processing_id`, `integration::acknowledgements_use_the_received_messages_dictionary` |
 | 8 | every diagnostic kind | `validate::tests::*` |
 | 8.1 | a segment the dictionary lacks is a warning | `validate::tests::a_segment_the_dictionary_lacks_is_not_the_senders_error` |
+| 8.1 | malformed IDs with and without a grammar | `validate::tests::segment_id_syntax_is_independent_of_the_grammar` |
 | 8.1 | Z-segment leniency | `validate::tests::unknown_segments_and_fields_are_warnings_not_errors`, `integration::the_samples_parse_and_report_what_they_should`, `integration::strict_mode_checks_z_segments_named_in_the_structure` |
 | 8.2 | strict mode | `tests::strict_mode_turns_diagnostics_into_a_failure`, `integration::strict_mode_is_the_difference_between_reporting_and_refusing` |
 | 9 | batch splitting | `tests::splits_batches_into_messages`, `integration::a_batch_file_becomes_one_message_each` |

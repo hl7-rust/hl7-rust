@@ -237,6 +237,10 @@ enters this crate's dependency tree.
 
 ## Validate
 
+`Builder::build_valid()` checks the final MSH-12 and uses the edited release
+unless you forced a version. A custom dictionary stays in effect. A malformed
+segment ID is an error even if the message structure is unknown.
+
 Parsing stays lenient: unknown segments, unknown types, and structure
 mismatches are never errors. Checking is a separate question with a
 separate answer.

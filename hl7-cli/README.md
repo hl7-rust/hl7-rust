@@ -58,6 +58,8 @@ short form. [`EXAMPLES.md`](EXAMPLES.md) is a longer cookbook.
 
 0 on success; 1 when reading, parsing, converting, or writing fails; 2 on a
 usage error (clap's own status), or when `hl7 v2 --check` finds an error.
+After edits, `--check` validates the rendered message with the same release
+and dictionary options. An unreadable MSH-12 fails parsing with status 1.
 
 ## Where the old commands went
 

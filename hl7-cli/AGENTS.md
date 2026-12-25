@@ -49,7 +49,8 @@ spec/index.md       The command's contract (source of truth).
 - **Exit status is part of the contract** (spec §1): 0 success, 1 a
   run-time failure (`hl7: error: …` on standard error), 2 clap's usage
   error and `hl7 v2 --check` finding a problem. Keep clap's status; do not
-  remap it.
+  remap it. After edits, both strict mode and check mode re-read the
+  edited message with the original overrides before validating it.
 - **`clap` default features stay off**: no colour, no terminal detection,
   no `env` feature. The workspace's `PHI.md` promises the command reads no
   environment variable and no config file; keep that true.

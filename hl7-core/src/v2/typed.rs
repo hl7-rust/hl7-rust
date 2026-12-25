@@ -286,7 +286,9 @@ impl<T: ToHl7Text> ToHl7Value for T {
                 separators.component,
                 separators.subcomponent,
             ];
-            check_not_flattened(message, &target, &text, &levels, path)?;
+            check_not_flattened(message, &text, path, || {
+                has_parts(message, &target, &levels)
+            })?;
         }
         message.set(path, &text)
     }
@@ -308,10 +310,9 @@ fn has_parts(message: &Message, target: &er7::Path, levels: &[char]) -> bool {
 /// delimiters, which would turn the parts into one value.
 fn check_not_flattened(
     message: &Message,
-    target: &er7::Path,
     text: &str,
-    levels: &[char],
     path: &str,
+    divided: impl FnOnce() -> bool,
 ) -> Result<(), Error> {
     let separators = message.separators();
     let delimiters = [
@@ -319,7 +320,7 @@ fn check_not_flattened(
         separators.component,
         separators.subcomponent,
     ];
-    if text.contains(delimiters) && has_parts(message, target, levels) {
+    if text.contains(delimiters) && divided() {
         return Err(Error::UnwritablePath(format!(
             "{path}: the value there has parts, and this text would replace them with one \
              escaped value; name each part in its own path, or use `Message::set_er7`"
@@ -467,10 +468,12 @@ fn write_list<T: ToHl7Text>(
         message.separators().component,
         message.separators().subcomponent,
     ];
+    // Every edit checks the same open repetition path before any writes.
+    let divided = has_parts(message, &target, &parts);
     // The list as it was read, without the repetitions that have no value.
     // Closing those gaps would put a value with parts in another's place.
     if positions == Positions::Unknown
-        && has_parts(message, &target, &parts)
+        && divided
         && texts
             .iter()
             .flatten()
@@ -486,7 +489,7 @@ fn write_list<T: ToHl7Text>(
         if let Some(new) = text
             && !unchanged(existing.get(index), text)
         {
-            check_not_flattened(message, &target, new, &parts, path)?;
+            check_not_flattened(message, new, path, || divided)?;
         }
     }
     for (index, text) in texts.iter().enumerate() {
@@ -710,6 +713,15 @@ mod tests {
             rewrite::<String>("A^B&C~D^E&F", "PID-1.2", same).unwrap(),
             "A^B&C~D^E&F"
         );
+    }
+
+    #[test]
+    fn a_list_of_literal_delimiters_round_trips() {
+        let mut message = crate::v2::parse(TEXT).unwrap();
+        let values = vec!["n^w".to_string(); 128];
+        values.to_hl7_value(&mut message, "PID-3").unwrap();
+        let reread = crate::v2::parse(&message.to_er7()).unwrap();
+        assert_eq!(reread.repetitions("PID-3").unwrap(), values);
     }
 
     #[test]

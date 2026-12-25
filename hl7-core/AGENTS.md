@@ -109,6 +109,9 @@ round trips, the CLI contract — goes in `tests/main.rs` instead.
   degrade to positional names and a flat tree, and are *reported* by
   `validate()` rather than raised. Preserve that; don't turn a "use generic
   names" case into an error.
+- **Outbound validation** resolves the final MSH-12, preserving explicit
+  release and dictionary overrides. Check segment ID syntax even when
+  there is no structure grammar.
 - **Dictionary knowledge goes in `schemas/`, not in code.** Structure
   aliases, per-release differences, and vendor dialects are data. If you
   find yourself writing a `match` on a segment name in Rust, ask whether it

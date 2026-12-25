@@ -61,7 +61,7 @@ impl Builder {
     /// release. Either would mean the crate shipped a defect; it is
     /// reported, never a panic.
     pub fn new(version: Version) -> Result<Builder, Error> {
-        Self::with_dictionary(version, version.dictionary()?)
+        Self::start(version, &Options::new())
     }
 
     /// Start a message for `version`, read through `dictionary` — the
@@ -74,11 +74,12 @@ impl Builder {
         version: Version,
         dictionary: Arc<crate::v2::Dictionary>,
     ) -> Result<Builder, Error> {
+        Self::start(version, &Options::new().with_dictionary(dictionary))
+    }
+
+    fn start(version: Version, options: &Options) -> Result<Builder, Error> {
         let header = format!("MSH|^~\\&|||||||||P|{version}");
-        let options = Options::new()
-            .with_version(version)
-            .with_dictionary(dictionary);
-        let message = crate::v2::parse_with_options(&header, &options)?;
+        let message = crate::v2::parse_with_options(&header, options)?;
         Ok(Builder::from_message(message))
     }
 
@@ -217,20 +218,13 @@ impl Builder {
     /// more than noticing here.
     /// # Errors
     ///
-    /// As [`Builder::build`], and additionally when the built message does
-    /// not validate against its dictionary.
+    /// As [`Builder::build`], and additionally when the final MSH-12 is
+    /// missing or unreadable, its dictionary cannot load, or validation
+    /// fails. Explicit version and dictionary overrides still apply.
     pub fn build_valid(self) -> Result<Message, Error> {
         let message = self.build()?;
-        let failures: Vec<crate::v2::Diagnostic> = message
-            .validate()
-            .into_iter()
-            .filter(|diagnostic| diagnostic.severity == crate::v2::Severity::Error)
-            .collect();
-        if failures.is_empty() {
-            Ok(message)
-        } else {
-            Err(Error::Invalid(failures))
-        }
+        let options = message.overrides().strict();
+        Message::from_raw(message.into_raw(), &options)
     }
 }
 
@@ -264,7 +258,7 @@ pub fn acknowledge(
     let value = |path: &str| message.get(path).ok().flatten().unwrap_or_default();
     let version = message.version();
     let received = message.raw().header().ok_or(Error::MissingMsh)?;
-    let mut builder = Builder::with_dictionary(version, message.shared_dictionary())?;
+    let mut builder = Builder::start(version, &message.overrides())?;
     let reply = builder.message.raw_mut();
     reply.separators = *message.separators();
     // Copy the parsed fields so that routing identities and the processing
@@ -447,6 +441,59 @@ mod tests {
                 .build()
                 .is_err()
         );
+    }
+
+    #[test]
+    fn build_valid_resolves_the_final_release() {
+        let ack = |builder: Builder| {
+            builder
+                .message_type("ACK", "A01")
+                .control_id("1")
+                .set_er7("MSH-7", "20260101^D")
+                .segment("MSA")
+                .set("MSA-1", "AA")
+                .set("MSA-2", "1")
+        };
+        let start = || ack(Builder::new(Version::V2_5).unwrap());
+        let original = start().build_valid().unwrap();
+        assert_eq!(original.version(), Version::V2_5);
+        assert!(matches!(
+            start().set("MSH-12", "").build_valid(),
+            Err(Error::MissingVersion)
+        ));
+        assert!(matches!(
+            start().set("MSH-12", "bad").build_valid(),
+            Err(Error::BadVersion(_))
+        ));
+        assert!(matches!(start().set("MSH-12", "2.6").build_valid(),
+            Err(Error::Invalid(errors)) if errors.iter().any(|d| d.path == "MSH[1]-7[1]")));
+        let updated = start()
+            .set("MSH-12", "2.6")
+            .timestamp("20260101")
+            .build_valid()
+            .unwrap();
+        assert_eq!(updated.version(), Version::V2_6);
+        assert!(crate::v2::parse_with_options(&updated.to_er7(), &Options::new().strict()).is_ok());
+
+        let forced = Options::new().with_version(Version::V2_5);
+        let source = crate::v2::parse_with_options(&original.to_er7(), &forced).unwrap();
+        let kept = Builder::from_message(source)
+            .set("MSH-12", "2.6")
+            .build_valid()
+            .unwrap();
+        assert_eq!(kept.version(), Version::V2_5);
+        assert!(matches!(
+            Builder::from_message(kept).set("MSH-12", "").build_valid(),
+            Err(Error::MissingVersion)
+        ));
+
+        let dictionary = Version::V2_5.dictionary().unwrap();
+        let custom = ack(Builder::with_dictionary(Version::V2_5, Arc::clone(&dictionary)).unwrap())
+            .set("MSH-12", "2.6")
+            .build_valid()
+            .unwrap();
+        assert_eq!(custom.version(), Version::V2_6);
+        assert!(std::ptr::eq(custom.dictionary(), dictionary.as_ref()));
     }
 
     #[test]

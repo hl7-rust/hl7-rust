@@ -328,7 +328,7 @@ fn redact_keeps_message_text_out_of_check_output_and_errors() {
     let (code, out, err) = run(&["--check", "--redact"], unknown);
     assert_eq!(code, 2);
     assert!(!out.contains("MARK") && !err.contains("MARK"), "{out}{err}");
-    assert!(out.contains("warning segment-unknown ?[1]"), "{out}");
+    assert!(out.contains("error segment-unknown ?[1]"), "{out}");
     assert!(out.contains("error value-format OBX[1]-5[1]"), "{out}");
 
     let strict = "MSH|^~\\&|A||||20240101||ORU^R01|1|P|2.5\rOBX|1|NM|X||MARKVALUE\r";
@@ -439,10 +439,27 @@ fn strict_mode_revalidates_header_and_release_edits() {
     assert!(tree.contains("MSH.7 = 20261207"), "{tree}");
     assert!(!tree.contains("TS.1"), "{tree}");
 
-    // Non-strict edits are not rejected even when MSH-12 is cleared.
-    let (status, check_out) = cli(&["--null", "MSH-12", "--check"], input);
-    assert_eq!(status, 0);
-    assert!(check_out.contains("warning: MSH-12:"), "{check_out}");
+    // The permissive writer still allows an incomplete edit.
+    assert_eq!(cli(&["--null", "MSH-12", "--er7"], input).0, 0);
+}
+
+#[test]
+fn check_uses_the_edited_release() {
+    let input = "MSH|^~\\&|A||||20260101^D||ACK^A01|1|T|2.5\rMSA|AA|1";
+    let (status, output) = cli(&["--set", "MSH-12=2.6", "--check"], input);
+    assert_eq!(status, 2);
+    assert!(output.contains("MSH[1]-7[1]"), "{output}");
+    let (_, edited) = cli(&["--set", "MSH-12=2.6", "--er7"], input);
+    assert_eq!(cli(&["--check"], &edited), (status, output));
+    assert_eq!(
+        cli(&["--set", "MSH-12=2.6", "-v", "2.5", "--check"], input).0,
+        0
+    );
+    assert_eq!(cli(&["--null", "MSH-12", "--check"], input).0, 1);
+    assert_eq!(
+        cli(&["--set", "MSH-12=bad", "--check", "--redact"], input).0,
+        1
+    );
 }
 
 #[test]
@@ -603,7 +620,10 @@ fn a_message_cannot_control_the_terminal() {
 
     let (_, checked) = cli(&["--check"], input);
     assert!(shown(&checked), "{checked:?}");
-    assert!(checked.contains("segment Z\\u{1b}[1"), "{checked}");
+    assert!(
+        checked.contains("error: Z\\u{1b}[1[1]: a segment ID"),
+        "{checked}"
+    );
 
     // A pipe is for programs, and gets the value itself.
     let (_, value) = cli(&["--query", "PID-5.2"], input);

@@ -137,7 +137,7 @@ fn ordered_edits(arguments: &Args, matches: &ArgMatches) -> Vec<Edit> {
 }
 
 /// Run `hl7 v2`: read the input, then for each message parse, edit,
-/// re-check under `--strict`, and render; write everything at the end.
+/// re-check for `--strict` or `--check`, and render; write everything at the end.
 ///
 /// `matches` is the subcommand's own `ArgMatches`, which says where on the
 /// command line each option appeared — what "the first output wins" and
@@ -196,9 +196,8 @@ pub(crate) fn run(arguments: Args, matches: &ArgMatches) -> Result<ExitCode, Str
             }
             .map_err(|error| format!("message {number}: {error}"))?;
         }
-        // Parsing checked the input; strict mode also has to check what the
-        // edits made of it (including MSH-12 release changes) before printing.
-        if options.strict && !edits.is_empty() {
+        // Resolve MSH-12 again before checking what the edits produced.
+        if (options.strict || output == Output::Check) && !edits.is_empty() {
             message =
                 hl7_core::v2::parse_with_options(&message.to_er7(), &options).map_err(|error| {
                     if redact {
@@ -260,7 +259,7 @@ pub(crate) fn run(arguments: Args, matches: &ArgMatches) -> Result<ExitCode, Str
 /// True when `input` has batch segments that none of `messages` has, which
 /// writing the messages back out would lose.
 fn drops_envelope(input: &str, messages: &[String]) -> bool {
-    let envelopes = |text: &str| {
+    fn envelopes(text: &str) -> impl Iterator<Item = &str> {
         text.split(['\r', '\n'])
             .map(|line| line.trim_start_matches('\u{feff}').trim_start())
             .filter(|line| {
@@ -268,9 +267,14 @@ fn drops_envelope(input: &str, messages: &[String]) -> bool {
                     .iter()
                     .any(|name| line.starts_with(name))
             })
-            .count()
-    };
-    envelopes(input) > envelopes(&messages.join("\r"))
+    }
+    let sent = envelopes(input).count();
+    sent != 0
+        && sent
+            > messages
+                .iter()
+                .flat_map(|message| envelopes(message))
+                .count()
 }
 
 /// A parse error that carries no text from the message: a strict-mode

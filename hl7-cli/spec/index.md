@@ -123,7 +123,9 @@ failed (`message N: cannot parse (details withheld by --redact)`).
 `--strict` validates the input and, when there are edits, re-parses and
 validates the edited message under the same options (including any edited
 `MSH-12` release or `--hl7-version` / `--dictionary` override) before
-printing.
+printing. After edits, non-strict `--check` also reads the edited ER7
+under the same options. An unreadable or missing release fails parsing
+(status 1). Validation errors in a readable message give status 2.
 
 The batch segments `FHS`, `BHS`, `BTS`, and `FTS` belong to no message, so
 `--er7` leaves them out. It then says so on standard error, with a line
@@ -249,6 +251,7 @@ written to the output file when conversion fails.
 | 1, 2 | usage errors exit 2 with nothing on standard output; run-time failures exit 1 | `v2::the_cli_reports_bad_usage_without_a_stack_trace`, `v2::the_cli_rejects_missing_or_invalid_option_values`, `v2::the_cli_reports_an_unknown_option_and_hides_paths_unless_asked` |
 | 1 | a second input is refused before anything is read or written | `v2::the_cli_rejects_a_second_input_when_one_is_stdin`, `xml_to_er7::a_second_input_is_an_error_even_when_it_is_a_dash` |
 | 2 | tree, query, check, ER7, edits, batches, dictionaries | `v2::the_cli_prints_a_tree_by_default`, `v2::the_cli_queries_sets_and_checks`, `v2::the_cli_reads_a_batch_and_a_dictionary`, `v2::the_cli_renders_a_v26_acknowledgement`, `v2::the_cli_exercises_remaining_options_and_file_io`, `v2::the_cli_takes_a_file_name_without_a_separator` |
+| 2 | check uses the edited release | `v2::check_uses_the_edited_release` |
 | 2 | strict mode checks edits and header release changes | `v2::strict_mode_also_checks_what_the_edits_wrote`, `v2::strict_mode_revalidates_header_and_release_edits`, `v2::edits_are_only_validated_in_strict_mode` |
 | 2 | `--er7` warns when it leaves out batch segments | `v2::er7_output_warns_when_batch_segments_are_left_out` |
 | 2 | `--redact` keeps message text out of check output and errors | `v2::redact_keeps_message_text_out_of_check_output_and_errors` |
