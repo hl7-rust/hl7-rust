@@ -156,7 +156,9 @@ match message.get("PID-5.1") {
 [`hl7-2-redact`](../../hl7-2-redact/spec/index.md). By default it keeps the
 segment names HL7® defines, which fields were filled in, and the routing fields
 of `MSH`. It replaces everything else, and masks the whole message if its header
-is damaged. Its §8 lists what can still get through.
+is damaged. Its §8 lists what can still get through. `hl7 v2 --redact` prints a
+message this way in the tree, `--query`, and `--er7`, and prints nothing if the
+header is damaged (`hl7-cli/spec/index.md` §2).
 
 The same applies to `Message::validate`: filter on `severity` and `kind`,
 log `path`, and treat `detail` as message content.

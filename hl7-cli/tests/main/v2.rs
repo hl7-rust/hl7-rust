@@ -493,6 +493,98 @@ fn the_cli_rejects_a_second_input_when_one_is_stdin() {
 }
 
 #[test]
+fn redact_masks_the_tree_queries_and_er7() {
+    let input = "MSH|^~\\&|LAB|ACME|EHR|CLINIC|20260101|KEY|ADT^A01|MRN42|P|2.5\r\
+        EVN|A01|20260101\r\
+        PID|1||241900^^^ACME~777^^^OTHER||SMITH^JOHN||19700101|M\r\
+        PV1|1|I\rNTE|1||a note\nLEE, John DOB 01/01/1970\r";
+    let hidden = |text: &str| {
+        for value in [
+            "SMITH", "JOHN", "John", "241900", "777", "1970", "KEY", "MRN42", "note", "LEE",
+        ] {
+            assert!(!text.contains(value), "{value} in {text}");
+        }
+    };
+
+    let (status, er7) = cli(&["--redact", "--er7"], input);
+    assert_eq!(status, 0);
+    assert_eq!(
+        er7,
+        "MSH|^~\\&|LAB|ACME|EHR|CLINIC|20260101|***|ADT^A01|***|P|2.5\r\
+         EVN|***|***\rPID|***||***||***||***|***\rPV1|***|***\rNTE|***||***\r***\n"
+    );
+
+    for layout in [&[][..], &["--flat"], &["--paths"]] {
+        let (status, tree) = cli(&[&["--redact"], layout].concat(), input);
+        assert_eq!(status, 0);
+        hidden(&tree);
+        assert!(tree.contains("= ACME") && tree.contains("= ***"), "{tree}");
+    }
+
+    // One line for each value, as without --redact, and kept values as sent.
+    for (path, expected) in [
+        ("PID-3.1", "***\n***\n"),
+        ("PID-5", "***\n"),
+        ("PID-5.2", "***\n"),
+        ("MSH-10", "***\n"),
+        ("MSH-4", "ACME\n"),
+        ("MSH-9.2", "A01\n"),
+    ] {
+        let lines = cli(&["--query", path], input).1.lines().count();
+        let (status, value) = cli(&["--redact", "--query", path], input);
+        assert_eq!((status, value.as_str()), (0, expected), "{path}");
+        assert_eq!(value.lines().count(), lines, "{path}");
+    }
+    let absent = cli(&["--query", "PID-19"], input);
+    assert_eq!(cli(&["--redact", "--query", "PID-19"], input), absent);
+
+    // An empty value among hidden ones still shows as empty.
+    let gap = "MSH|^~\\&|A||||20260101||ADT^A01|1|P|2.5\rPID|1||9~~8^SMITH";
+    let plain = cli(&["--query", "PID-3.1"], gap).1;
+    assert_eq!(plain, "9\n\n8\n");
+    let redacted = cli(&["--redact", "--query", "PID-3.1"], gap).1;
+    assert_eq!(redacted, "***\n\n***\n");
+
+    // An edit is a value too, and strict mode judges the message, not the mask.
+    let valid = "MSH|^~\\&|A||||20260101||ACK^A01|1|P|2.5\rMSA|AA|1";
+    let edited = ["--strict", "--redact", "--set", "MSA-3=SMITH", "--er7"];
+    let (status, er7) = cli(&edited, valid);
+    assert_eq!(status, 0);
+    assert_eq!(
+        er7,
+        "MSH|^~\\&|A||||20260101||ACK^A01|***|P|2.5\rMSA|***|***|***\n"
+    );
+
+    // A mask is never read as a delimiter.
+    let star = "MSH|^*\\&|A||||20260101||ACK^A01|1|P|2.5\rPID|1||9||SMITH^JOHN";
+    let (status, er7) = cli(&["--redact", "--er7"], star);
+    assert_eq!(status, 0);
+    assert!(er7.ends_with("\rPID|XXX||XXX||XXX\n"), "{er7}");
+}
+
+#[test]
+fn redact_refuses_what_it_cannot_mask() {
+    // A space as the field separator: a message can be read that way, but a
+    // stray one would cut text in the wrong places, so nothing is shown.
+    let input = "MSH ^~\\& A    20260101  ACK^A01 1 P 2.5\rPID 1  SMITH";
+    assert_eq!(
+        cli(&["--query", "PID-3"], input),
+        (0, "SMITH\n".to_string())
+    );
+    for output in [&["--tree"][..], &["--er7"], &["--query", "PID-3"]] {
+        let arguments = [&["--redact"], output].concat();
+        assert_eq!(cli(&arguments, input), (1, String::new()), "{output:?}");
+    }
+
+    // An edit that leaves a header no reader accepts.
+    let input = "MSH|^~\\&|A||||20260101||ACK^A01|1|P|2.5\rMSA|AA|1";
+    let edit = ["--set", "MSH-12=bad", "--er7"];
+    assert_eq!(cli(&edit, input).0, 0);
+    let redacted = [&["--redact"], &edit[..]].concat();
+    assert_eq!(cli(&redacted, input), (1, String::new()));
+}
+
+#[test]
 fn a_message_cannot_control_the_terminal() {
     // A screen-clearing sequence and a right-to-left override, sent as they
     // are and as ER7 hexadecimal, and a segment name holding a color.

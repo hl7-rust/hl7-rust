@@ -17,7 +17,7 @@ normative and this one only says how the command reaches it.
 
 ```
 hl7-cli (the `hl7` binary, clap)
-  |-- hl7 v2         -> hl7-core
+  |-- hl7 v2         -> hl7-core, and hl7-2-redact for --redact
   |-- hl7 fake   -> hl7-fake
   +-- hl7 convert    -> hl7-2-from-er7-into-json, hl7-2-from-er7-into-xml,
                         hl7-2-from-json-into-er7, hl7-2-from-xml-into-er7,
@@ -107,7 +107,16 @@ before printing, in the order given on the command line; `--set` without
 a schema (`hl7-core` §5), and a dictionary that cannot be read or loaded is a
 failure (1); `-f, --flat` suppresses grouping; `-p, --paths` shows each
 node's path; `-S, --strict` fails on a validation error; `-R, --redact`
-keeps message text out of what is printed: `--check` prints
+keeps message text out of whatever is printed. The tree and `--er7` show the
+message as `hl7-2-redact`'s `routing_metadata` policy masks it: the sender,
+receiver, date, type, processing ID, and version in `MSH` are kept, and every
+other value is `***` (`XXX` when `*` is one of the message's delimiters).
+`--query` prints a kept value as it is, `***` for each hidden one, and an empty
+one as empty, so the number of lines is unchanged. A message whose header that
+crate cannot read safely is an error, and none of it is printed. Masking is not
+de-identification: a kept field shows whatever the sender put there, and the
+shape of the message still shows. The masked message is for reading, not for
+sending. `--check` prints
 `Diagnostic::redacted()` lines (`hl7-core` §8.0), a `--strict` failure lists
 its errors the same way, and any other parse error says only that parsing
 failed (`message N: cannot parse (details withheld by --redact)`).
@@ -243,6 +252,7 @@ written to the output file when conversion fails.
 | 2 | strict mode checks edits and header release changes | `v2::strict_mode_also_checks_what_the_edits_wrote`, `v2::strict_mode_revalidates_header_and_release_edits`, `v2::edits_are_only_validated_in_strict_mode` |
 | 2 | `--er7` warns when it leaves out batch segments | `v2::er7_output_warns_when_batch_segments_are_left_out` |
 | 2 | `--redact` keeps message text out of check output and errors | `v2::redact_keeps_message_text_out_of_check_output_and_errors` |
+| 2 | `--redact` masks the tree, `--query`, and `--er7`, or prints nothing | `v2::redact_masks_the_tree_queries_and_er7`, `v2::redact_refuses_what_it_cannot_mask` |
 | 3 | the same seed gives the same output | `fake::the_cli_fakes_the_same_messages_for_the_same_seed` |
 | 3 | without `--seed`, runs differ, and the seed each one names repeats it | `fake::a_run_without_a_seed_is_new_and_names_the_seed_that_repeats_it`, `fake::a_closed_standard_error_does_not_stop_a_run_without_a_seed` |
 | 3 | without `--type`, every type is taken in turn | `fake::the_cli_fakes_every_type_in_turn_unless_told_which` |

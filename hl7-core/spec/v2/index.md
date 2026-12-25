@@ -638,7 +638,7 @@ numeric position, with a `SegmentUnknown` segment name replaced by `?`
 (`warning segment-unknown ?[1]`). It never contains message text, so an
 operator can count and locate failures from it. Callers that log diagnostics
 should use it, or log `severity`, `kind` and a numeric position themselves;
-see `spec/phi/index.md`. The `hl7 v2 --redact` command-line option (§12) uses it. Test:
+see `spec/phi/index.md`. The `hl7 v2 --redact` command-line option (§12) uses it for diagnostics. Test:
 `validate::tests::redacted_diagnostics_never_carry_message_text`, and for the CLI
 `integration::redact_keeps_message_text_out_of_check_output_and_errors`.
 

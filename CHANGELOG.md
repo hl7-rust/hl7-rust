@@ -18,6 +18,20 @@ The full release runbook — the inter-crate version-requirement check, the
 tag-and-sign step, and who may decide a release is warranted — is
 [`spec/release-process/index.md`](spec/release-process/index.md).
 
+## 2026-12-25, twenty-seventh release
+
+`hl7-cli` 0.5.0.
+
+### Security
+
+- **Breaking:** `hl7 v2 --redact` hides patient data in every output. Before, the
+  tree, `--query`, and `--er7` still printed it, and only `--check` and error
+  messages were redacted. They now show the message as `hl7-2-redact` masks it:
+  the header's sender, receiver, date, type, processing ID, and version are kept,
+  and every other value is `***`. A message that cannot be masked safely is an
+  error, and none of it is printed. **To move over:** a script that needs the
+  values must drop `--redact`.
+
 ## 2026-12-24, twenty-sixth release
 
 `hl7-core` 0.2.0, `hl7-fake` 0.2.0, `hl7-2-mllp` 0.8.0, `serde-hl7-v2` 0.7.0,

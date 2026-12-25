@@ -28,6 +28,7 @@ Arm) from the [releases page](https://github.com/hl7-rust/hl7-rust/releases).
 hl7 v2 message.hl7                       # the message as a tree
 hl7 v2 -q PID-5.1 message.hl7            # one value
 hl7 v2 --check --redact message.hl7      # validation, with no message text printed
+hl7 v2 --redact message.hl7              # the tree, with *** instead of patient data
 hl7 v2 -s PID-8=F -e message.hl7         # edit, then write ER7 back out
 
 hl7 fake --type ORU^R01 --count 1000 --seed 42 > test.hl7

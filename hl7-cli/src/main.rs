@@ -73,6 +73,7 @@ const V2_EXAMPLES: &str =
   hl7 v2 -q MSH-10 batch.hl7                  Each message's control ID
   hl7 v2 --check batch.hl7                    Validate; exit status 2 if any error
   hl7 v2 --check --redact batch.hl7           ... printing no message text
+  hl7 v2 --redact message.hl7                 Show the shape, with *** for patient data
   hl7 v2 --strict -e message.hl7              Refuse an invalid message, else echo it
   hl7 v2 -s PID-8=F -n PID-13 -e msg.hl7      Edit, then write the ER7 back out
   hl7 v2 -v 2.4 message.hl7                   Read as release 2.4, whatever MSH-12 says

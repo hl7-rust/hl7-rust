@@ -401,7 +401,7 @@ dependencies = [
 
 [[package]]
 name = "hl7-cli"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "clap",
  "er7-core",
@@ -410,6 +410,7 @@ dependencies = [
  "hl7-2-from-json-into-er7",
  "hl7-2-from-xml-into-er7",
  "hl7-2-from-xsd-into-json-dictionary",
+ "hl7-2-redact",
  "hl7-core",
  "hl7-fake",
 ]

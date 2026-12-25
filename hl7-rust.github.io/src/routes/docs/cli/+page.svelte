@@ -237,6 +237,13 @@ hl7 convert er7-to-xml in.hl7 | hl7 convert xml-to-er7 | diff - in.hl7`;
         <tr><td><code>-f, --flat</code></td><td>Suppress message-structure grouping.</td></tr>
         <tr><td><code>-p, --paths</code></td><td>Show each node's path beside it.</td></tr>
         <tr><td><code>-S, --strict</code></td><td>Fail on a validation error.</td></tr>
+        <tr>
+          <td><code>-R, --redact</code></td>
+          <td>
+            Show <code>***</code> instead of patient data, in every output and error. Only the
+            header's routing fields are kept.
+          </td>
+        </tr>
         <tr><td><code>-o, --output FILE</code></td><td>Write to a file instead of stdout.</td></tr>
       </tbody>
     </table>

@@ -114,16 +114,16 @@ fn cli_contract_covers_conversion_and_argument_errors() {
         .unwrap();
     assert!(!output.status.success(), "writing to a directory must fail");
 
-    let mut child = crate::hl7(&["convert", "xsd-to-dictionary"])
+    // Closed before the command starts: this output is small enough to be
+    // written whole before a test could close the pipe afterwards.
+    let (reader, writer) = std::io::pipe().unwrap();
+    drop(reader);
+    let status = crate::hl7(&["convert", "xsd-to-dictionary"])
         .arg(&samples)
-        .stdout(Stdio::piped())
-        .spawn()
+        .stdout(writer)
+        .status()
         .unwrap();
-    drop(child.stdout.take());
-    assert!(
-        !child.wait().unwrap().success(),
-        "a closed stdout must fail"
-    );
+    assert!(!status.success(), "a closed stdout must fail");
 
     std::fs::remove_dir_all(directory).unwrap();
 }

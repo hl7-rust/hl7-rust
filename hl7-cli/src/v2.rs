@@ -7,6 +7,7 @@
 //! writing a program.
 
 use clap::ArgMatches;
+use hl7_2_redact::{Policy, Unrecognised};
 use hl7_core::v2::generic::Node;
 use hl7_core::v2::{Dictionary, Message, Options, Severity, Version};
 use std::io::{Read, Write};
@@ -54,8 +55,8 @@ pub(crate) struct Args {
     /// Fail on any validation error
     #[arg(short = 'S', long)]
     strict: bool,
-    /// Keep message text out of --check and error messages; the other outputs
-    /// still show it
+    /// Show *** instead of patient data, in every output and error message;
+    /// only the header's routing fields are kept
     #[arg(short = 'R', long)]
     redact: bool,
     /// Write to FILE instead of standard output
@@ -153,10 +154,10 @@ pub(crate) fn run(arguments: Args, matches: &ArgMatches) -> Result<ExitCode, Str
     let redact = arguments.redact;
     let on_terminal = crate::terminal::is_destination(arguments.output.as_deref());
 
-    if let Some(path) = arguments.dictionary {
-        let text = std::fs::read_to_string(&path)
+    if let Some(path) = &arguments.dictionary {
+        let text = std::fs::read_to_string(path)
             .map_err(|error| format!("cannot read dictionary {path}: {error}"))?;
-        let dictionary = Dictionary::from_json(&text, &path)
+        let dictionary = Dictionary::from_json(&text, path)
             .map_err(|error| format!("cannot load dictionary {path}: {error}"))?;
         options.dictionary = Some(Arc::new(dictionary));
     }
@@ -207,6 +208,12 @@ pub(crate) fn run(arguments: Args, matches: &ArgMatches) -> Result<ExitCode, Str
                     }
                 })?;
         }
+        // `--check` redacts its own lines, and shows no message.
+        let masked = if redact && output != Output::Check {
+            Some(mask(&message, &options).map_err(|error| format!("message {number}: {error}"))?)
+        } else {
+            None
+        };
         // A blank line keeps successive trees apart; the line-per-value
         // and ER7 outputs are already self-delimiting, and a caller piping
         // them into another tool does not want blank lines in the stream.
@@ -215,10 +222,9 @@ pub(crate) fn run(arguments: Args, matches: &ArgMatches) -> Result<ExitCode, Str
         }
         found_problems |= render(
             &message,
+            masked.as_ref(),
             &output,
-            arguments.flat,
-            arguments.paths,
-            redact,
+            &arguments,
             on_terminal,
             &mut text,
         )?;
@@ -287,30 +293,68 @@ fn redacted_error(number: usize, error: &hl7_core::v2::Error) -> String {
     }
 }
 
+/// What `--redact` shows in place of a hidden value.
+const MASK: &str = "***";
+
+/// `message` with everything but its routing fields masked, read again so that
+/// the tree and queries work on the masked text and cannot reach the original.
+/// A message that cannot be masked is an error that quotes none of it.
+fn mask(message: &Message, options: &Options) -> Result<Message, String> {
+    let er7 = message.to_er7();
+    // MSH-1 and MSH-2 declare the delimiters. A mask made of one of them would
+    // be read as empty fields; a letter cannot be a delimiter here.
+    let mut header = er7.chars().skip(3);
+    let separator = header.next();
+    let mut delimiters = header.take_while(|c| Some(*c) != separator);
+    let star = separator == Some('*') || delimiters.any(|c| c == '*');
+    let masked = Policy::routing_metadata()
+        .mask_with(if star { "XXX" } else { MASK })
+        .on_unrecognised(Unrecognised::Refuse)
+        .try_redact(&er7)
+        .map_err(|refused| format!("cannot redact, so nothing is shown: {refused}"))?;
+    // Masks are not valid values, so strict mode does not apply to them.
+    let mut options = options.clone();
+    options.strict = false;
+    hl7_core::v2::parse_with_options(&masked, &options)
+        .map_err(|_| "cannot redact, so nothing is shown: its header is not valid".to_string())
+}
+
 /// Append one message's output to `text`, reporting whether `--check`
-/// found an error in it.
+/// found an error in it. `masked` is what `--redact` allows to be shown.
 fn render(
     message: &Message,
+    masked: Option<&Message>,
     output: &Output,
-    flat: bool,
-    show_paths: bool,
-    redact: bool,
+    arguments: &Args,
     on_terminal: bool,
     text: &mut String,
 ) -> Result<bool, String> {
+    let shown = masked.unwrap_or(message);
     match output {
         Output::Tree => {
-            write_node(&message.tree_with_options(!flat), "", show_paths, text);
+            let tree = shown.tree_with_options(!arguments.flat);
+            write_node(&tree, "", arguments.paths, text);
             Ok(false)
         }
         Output::Er7 => {
-            text.push_str(&crate::terminal::message(&message.to_er7(), on_terminal));
+            text.push_str(&crate::terminal::message(&shown.to_er7(), on_terminal));
             Ok(false)
         }
         Output::Query(path) => {
-            let values = message
-                .get_all(path)
-                .map_err(|error| format!("{path}: {error}"))?;
+            let read = |message: &Message| {
+                let values = message.get_all(path);
+                values.map_err(|error| format!("{path}: {error}"))
+            };
+            let mut values = read(message)?;
+            // A kept field reads the same from both. A hidden one is masked
+            // whole, so what it holds is counted here, and never shown.
+            if let Some(masked) = masked
+                && read(masked)? != values
+            {
+                for value in values.iter_mut().filter(|value| !value.is_empty()) {
+                    *value = MASK.to_string();
+                }
+            }
             for value in values {
                 text.push_str(&crate::terminal::value(&value, on_terminal));
                 text.push('\n');
@@ -326,7 +370,7 @@ fn render(
                 text.push_str("ok\n");
             }
             for diagnostic in diagnostics {
-                let line = if redact {
+                let line = if arguments.redact {
                     diagnostic.redacted()
                 } else {
                     diagnostic.to_string()

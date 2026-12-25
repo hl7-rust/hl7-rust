@@ -42,6 +42,15 @@ hl7 v2 --flat message.hl7          # segments in file order, no groups
 hl7 fake | hl7 v2              # standard input works everywhere
 ```
 
+Show a message to someone without showing the patient. The sender, receiver,
+date, type, and version stay; every other value is `***`, in the tree, `-q`,
+and `-e`. This masks by position, and is not de-identification.
+
+```sh
+hl7 v2 --redact message.hl7
+hl7 v2 --redact -e feed.hl7 > shape.txt
+```
+
 ## Pull values out
 
 ```sh

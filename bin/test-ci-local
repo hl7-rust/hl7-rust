@@ -67,7 +67,7 @@ check_changes() {
 
 echo "==> Testing bin/ci-changes"
 check_changes "hl7-2-mllp/src/lib.rs" "true" "crates" "hl7 hl7-2-mllp" "true" "false" "hl7-2-mllp + umbrella"
-check_changes "hl7-2-redact/src/lib.rs" "true" "crates" "hl7 hl7-2-redact" "true" "false" "hl7-2-redact + umbrella"
+check_changes "hl7-2-redact/src/lib.rs" "true" "crates" "hl7 hl7-2-redact hl7-cli" "true" "false" "hl7-2-redact + umbrella and command"
 check_changes "hl7-2-soap/src/lib.rs" "true" "crates" "hl7 hl7-2-soap" "true" "false" "hl7-2-soap + umbrella"
 check_changes "hl7-3-soap/src/lib.rs" "true" "crates" "hl7 hl7-3-soap" "true" "false" "hl7-3-soap + umbrella"
 check_changes "hl7/src/lib.rs" "true" "crates" "hl7" "true" "false" "leaf hl7"

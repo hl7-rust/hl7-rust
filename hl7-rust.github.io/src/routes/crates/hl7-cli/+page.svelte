@@ -22,6 +22,7 @@ cargo install hl7-cli            # anywhere, with Rust`;
   const tour = `hl7 v2 message.hl7                       # the message as a tree
 hl7 v2 -q PID-5.1 message.hl7            # one value
 hl7 v2 --check --redact message.hl7      # validation, no message text printed
+hl7 v2 --redact message.hl7              # the tree, *** instead of patient data
 hl7 fake --type ORU^R01 --count 1000 --seed 42 > test.hl7
 hl7 convert er7-to-json message.hl7`;
 </script>
