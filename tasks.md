@@ -662,6 +662,10 @@ Per `spec/post-quantum-cryptography/`.
       `hl7-cli` 0.4.1, published and tagged from `9128642`; programs, tap, and
       website updated (2026-12-25, maintainer directed, with one exception to the
       age floor).
+- [x] **Twenty-seventh release**: `hl7-cli` 0.5.0 (`--redact` masks every
+      output), published and tagged from `311e85a`; programs, tap, and website
+      updated (2026-12-25, maintainer directed, with one exception to the age
+      floor).
 - [x] **Audit of 2026-12-22**: every finding is fixed or tracked here, so its
       file was deleted. Still open from it: B10, the fuzz job, the benchmark re-measurement, a mutation run on `hl7-core`, and
       small gaps: misspelled dictionary members and duplicate v3 derive keys
