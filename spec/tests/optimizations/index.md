@@ -2,7 +2,7 @@
 
 # Testing and local CI optimizations
 
-This specification defines the tiered local verification workflow, dependency-aware change selection, and four-mirror pre-push deduplication for the HL7® for Rust workspace.
+This specification defines the tiered local verification workflow, dependency-aware change selection, and three-mirror pre-push deduplication for the HL7® for Rust workspace.
 
 ## 1. Goals and invariants
 
@@ -22,10 +22,20 @@ This specification defines the tiered local verification workflow, dependency-aw
 
 [`bin/ci-changes`](../../../bin/ci-changes) inspects changed paths (uncommitted worktree edits, upstream divergence, `HEAD~1..HEAD`, an explicit `[BASE]` ref, or `CI_CHANGED_FILES`) and resolves the reverse transitive dependency closure across the 19 workspace members via `cargo metadata --no-deps --format-version=1`:
 
-- **Leaf crates** (such as `hl7-2-mllp`, `hl7-2-redact`, `hl7-2-soap`, `hl7-3-soap`, `hl7-2-from-er7-into-json`, `hl7-2-from-er7-into-xml`, `hl7-2-from-json-into-er7`, `hl7-2-from-xml-into-er7`, `hl7-2-from-xsd-into-json-dictionary`, `hl7`, and `serde-hl7`) select only that crate (`-p <crate>`).
-- **Bridge and shared crates** fan out to their reverse dependents: `serde-hl7-v2` and `serde-hl7-v3` include `serde-hl7`; `hl7-core`, `hl7-2-derive`, `hl7-core`, `hl7-3-derive`, and `hl7-2-xml-lite-helper` expand to all direct and transitive workspace dependents.
+- **Comparison errors** fail the run. Resolve the requested base and merge
+  base, and check every Git read before deduplicating paths. A valid empty
+  comparison succeeds with no steps.
+- **Crate changes** select the crate and its reverse dependents. The
+  umbrella `hl7` is a leaf. A change to `hl7-2-redact` selects that crate,
+  `hl7-cli`, and `hl7`. See the exact sets in
+  [`bin/test-ci-local`](../../../bin/test-ci-local).
 - **Root manifests and test config** (`Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`, `.config/nextest.toml`, `.cargo/mutants.toml`) select the entire workspace (`--workspace`).
-- **Docs-only and website-only changes** (`README.md`, `spec/**`, `llms.txt`, `llms.json`, `hl7-rust.github.io/**`, and non-Rust crate docs) set `rust=false` so Cargo is not invoked.
+- **Documentation and website changes** skip Cargo, including metadata
+  and nextest detection. The exception is a crate specification read
+  by Rust tests. Changes to `hl7-core/spec/v2/index.md`, its
+  `traceability.md`, or the `serde-hl7-v2` or `serde-hl7-v3` specifications
+  run the owning package's integration test binary without selecting
+  reverse dependents.
 
 ## 4. Tiered runner (`bin/ci-local`) and `Makefile` targets
 
@@ -33,14 +43,23 @@ This specification defines the tiered local verification workflow, dependency-aw
 
 | Mode / Make target | What runs | What stays deferred |
 |---|---|---|
-| `--smoke` (`make smoke`, default) | `bin/check-docs`, `bin/check-trademarks`, `bin/check-crypto`, `bin/test-ci-local`, `cargo fmt --check`, single-pass `cargo clippy --locked --workspace -- -D warnings` (default features), `cargo nextest run --locked --profile smoke --workspace --lib` (fallback `cargo test --locked --workspace --lib`) | Integration tests (`tests/`), doctests, `--all-features`, `--all-targets`, `compare_fields` example, rustdoc, website build, MSRV/N-1, coverage, mutation testing, benchmarks, SBOM |
-| `--changed [BASE]` (`make test-changed`) | Only the docs, trademark, crypto, self-test, site, and `--smoke`-level Rust checks matching `bin/ci-changes` (zero Cargo calls for docs-only or site-only diffs) | Unaffected crates, integration tests, doctests, `--all-features`, rustdoc, MSRV/N-1, coverage, mutation testing, benchmarks |
+| `--smoke` (`make smoke`, default) | `bin/check-docs`, `bin/check-trademarks`, `bin/check-crypto`, `bin/test-ci-local`, `cargo fmt --check`, single-pass `cargo clippy --locked --workspace -- -D warnings` (default features), `cargo nextest run --locked --profile smoke --workspace --lib` (fallback `cargo test --locked --workspace --lib`), and a separate `-p hl7-cli --bins` run | Integration tests (`tests/`), doctests, `--all-features`, `--all-targets`, `compare_fields` example, rustdoc, website build, MSRV/N-1, coverage, mutation testing, benchmarks, SBOM |
+| `--changed [BASE]` (`make test-changed`) | Only the docs, trademark, crypto, self-test, site, and `--smoke`-level Rust checks matching `bin/ci-changes` (see §3 for specifications read by tests) | Unaffected crates, integration tests, doctests, `--all-features`, rustdoc, MSRV/N-1, coverage, mutation testing, benchmarks |
 | `--fast` (`make ci-fast`) | Repo checks, `cargo fmt --check`, `cargo clippy --locked --workspace --all-targets --all-features -- -D warnings`, `cargo nextest run --locked --profile ci --workspace --all-features`, `cargo test --locked --doc --workspace --all-features`, `compare_fields` example, `RUSTDOCFLAGS="-D missing-docs -D warnings" cargo doc --locked --workspace --lib --all-features --no-deps`, and `hl7-rust.github.io` `pnpm run check && pnpm run build` when installed | MSRV (1.98) and N-1 (`1.99`) checks, 100% `cargo-llvm-cov` coverage, `cargo-mutants`, Criterion benchmarks, `cargo-deny`, CycloneDX SBOM, cross-OS interoperability |
 | `--full` | Everything in `--fast`, plus [`bin/make-ci-minimum-supported-rust-version`](../../../bin/make-ci-minimum-supported-rust-version) and [`bin/test-coverage`](../../../bin/test-coverage) | `cargo-mutants` (`make test-mutants`), Criterion benchmarks (`make test-benchmarks`), `cargo-deny` (`security.yml`), CycloneDX SBOM, and macOS/Windows matrix runs in [`.github/workflows/ci.yml`](../../../.github/workflows/ci.yml) |
+
+In changed mode, run binary unit tests when the CLI is selected. Omit
+`--lib` entirely for a CLI-only selection. Test both runners with CLI-only,
+library-only, and mixed selections.
 
 ## 5. Mirror pre-push deduplication
 
 `origin` pushes to three mirrors (`github.com`, `gitlab.com`, and `codefloe.com`), so Git invokes [`.githooks/pre-push`](../../../.githooks/pre-push) three times per `git push origin main`. [`bin/install-hooks`](../../../bin/install-hooks) (`make install-hooks`) sets `core.hooksPath = .githooks`. On the first mirror push, the hook runs `bin/ci-local --$CI_PRE_PUSH_MODE` (default `smoke`; allowed values `smoke`, `changed`, `fast`, `full`, `off`) and records `mode=<mode>;refs=<sorted local_ref=local_oid>` in `$(git rev-parse --git-dir)/ci-local-pre-push.stamp`. Later mirrors match that stamp and skip re-running. `CI_PRE_PUSH_NO_CACHE=1` bypasses stamp lookup, and `CI_PRE_PUSH_DRY_RUN=1` prints the planned invocation without running or stamping. [`bin/test-ci-local`](../../../bin/test-ci-local) (`make test-ci-local`) verifies change selection, `--list`, docs-only zero-Cargo skips, and isolated four-mirror stamp deduplication.
+
+The mirror test clears repository-local Git variables before creating its
+temporary repositories. A linked worktree's absolute Git directory must
+never reach those commands. Verify the parent configuration, refs, and
+index are unchanged.
 
 ## 6. Measured timings (2026-12-19, Apple Silicon warm target)
 

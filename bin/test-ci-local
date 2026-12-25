@@ -65,6 +65,8 @@ check_changes() {
   assert_eq "$site" "$want_site" "$label (site)"
 }
 
+# Real comparisons below must not inherit a caller's simulated diff.
+unset CI_CHANGED_FILES
 echo "==> Testing bin/ci-changes"
 check_changes "hl7-2-mllp/src/lib.rs" "true" "crates" "hl7 hl7-2-mllp" "true" "false" "hl7-2-mllp + umbrella"
 check_changes "hl7-2-redact/src/lib.rs" "true" "crates" "hl7 hl7-2-redact hl7-cli" "true" "false" "hl7-2-redact + umbrella and command"
@@ -116,6 +118,10 @@ docs_plan=$(CI_CHANGED_FILES="README.md" "$repo_root/bin/ci-local" --changed --l
 assert_contains "$docs_plan" "bin/check-docs" "changed docs-only includes check-docs"
 assert_not_contains "$docs_plan" "[plan] cargo" "changed docs-only skips cargo"
 
+spec_plan=$(CI_CHANGED_FILES="hl7-core/spec/v2/index.md" "$repo_root/bin/ci-local" --changed --list)
+assert_contains "$spec_plan" "cargo test --locked -p hl7-core --test main" "spec traceability"
+assert_not_contains "$spec_plan" "clippy" "spec skips reverse dependents"
+
 echo "==> Testing docs-only zero-Cargo skip execution"
 # Prefer the toolchain's own Cargo: a caching wrapper earlier on PATH would
 # find this test's shim as "cargo" and recurse into it.
@@ -123,7 +129,11 @@ real_cargo=$(rustup which cargo 2>/dev/null || command -v cargo)
 mkdir -p "$tmpdir/shim"
 cat > "$tmpdir/shim/cargo" <<EOF
 #!/bin/sh
-if [ "\${1:-}" = "metadata" ]; then
+echo "\$*" >> "$tmpdir/cargo.log"
+if [ "\$1" = nextest ] && [ "\$2" = --version ]; then
+  exit 0
+fi
+if [ "\$1" = metadata ]; then
   exec "$real_cargo" "\$@"
 fi
 echo "ERROR: unexpected cargo invocation during docs-only check: cargo \$*" >&2
@@ -133,6 +143,32 @@ chmod +x "$tmpdir/shim/cargo"
 
 PATH="$tmpdir/shim:$PATH" CI_CHANGED_FILES="README.md" \
   "$repo_root/bin/ci-local" --changed >/dev/null
+
+PATH="$tmpdir/shim:$PATH" CI_CHANGED_FILES="hl7-rust.github.io/src/routes/+page.svelte" \
+  "$repo_root/bin/ci-local" --changed --list >/dev/null
+[ ! -s "$tmpdir/cargo.log" ] || fail "docs or site invoked Cargo: $(cat "$tmpdir/cargo.log")"
+
+echo "==> Testing smoke targets with both runners"
+for runner in 0 1; do
+  plan() {
+    PATH="$tmpdir/shim:$PATH" CI_CHANGED_FILES="$1" CARGO_NEXTEST="$runner" \
+      "$repo_root/bin/ci-local" --changed --list
+  }
+  cli_plan=$(plan hl7-cli/src/main.rs)
+  library_plan=$(plan hl7/src/lib.rs)
+  mixed_plan=$(plan hl7-2-redact/src/lib.rs)
+  if [ "$runner" = 1 ]; then
+    assert_contains "$cli_plan" "cargo nextest run --locked --profile smoke" "nextest CLI"
+  else
+    assert_contains "$cli_plan" "cargo test --locked" "Cargo CLI"
+  fi
+  assert_contains "$cli_plan" "-p hl7-cli --bins" "CLI binary"
+  assert_not_contains "$cli_plan" "--lib" "CLI has no library"
+  assert_contains "$library_plan" "-p hl7 --lib" "library target"
+  assert_not_contains "$library_plan" "--bins" "library has no binary"
+  assert_contains "$mixed_plan" "--lib" "mixed libraries"
+  assert_contains "$mixed_plan" "-p hl7-cli --bins" "mixed CLI"
+done
 
 echo "==> Testing that a failing step fails the run"
 # The same shim makes every Cargo step exit 99.
@@ -150,6 +186,40 @@ for flags in "" "--keep-going"; do
 done
 
 echo "==> Testing isolated 4-mirror .githooks/pre-push stamp deduplication"
+# A linked worktree exports an absolute GIT_DIR in a pre-push hook.
+# Changing directories alone would reinitialize the caller's repository.
+clear_git_env() {
+  git_vars=$(git rev-parse --local-env-vars)
+  # shellcheck disable=SC2086
+  unset $git_vars
+}
+
+clear_git_env
+# Give the mirror test the environment of a linked worktree's hook
+# without ever using the real checkout as its parent.
+parent="$tmpdir/parent"
+git init -q -b main "$parent"
+git -C "$parent" -c user.name=Test -c user.email=test@example.com \
+  commit -q --no-gpg-sign --allow-empty -m initial
+git -C "$parent" worktree add -q --detach "$tmpdir/linked" HEAD
+linked_git=$(git -C "$tmpdir/linked" rev-parse --absolute-git-dir)
+cp "$parent/.git/config" "$tmpdir/config.before"
+git -C "$parent" show-ref > "$tmpdir/refs.before"
+
+# Test both a valid empty comparison and a missing base on a clean tree.
+mkdir "$tmpdir/linked/bin"
+cp bin/ci-changes bin/ci-local "$tmpdir/linked/bin/"
+printf '/bin/\n' >> "$parent/.git/info/exclude"
+empty=$("$tmpdir/linked/bin/ci-local" --changed HEAD)
+assert_contains "$empty" "No changed files detected" "valid empty comparison"
+if "$tmpdir/linked/bin/ci-local" --changed no-such-audit-base >"$tmpdir/bad-base" 2>&1; then
+  fail "invalid base passed"
+fi
+assert_not_contains "$(cat "$tmpdir/bad-base")" "No changed files" "invalid comparison"
+
+cp "$linked_git/index" "$tmpdir/index.before"
+export GIT_DIR="$linked_git" GIT_WORK_TREE="$tmpdir/linked"
+clear_git_env
 for n in 1 2 3 4; do
   git init --bare -q "$tmpdir/m$n.git"
 done
@@ -157,6 +227,7 @@ done
 git init -q -b main "$tmpdir/work"
 (
   cd "$tmpdir/work"
+  git config commit.gpgsign false
   git config user.email "ci-test@example.com"
   git config user.name "CI Test"
   mkdir -p .githooks bin
@@ -231,5 +302,10 @@ EOF
   assert_eq "$last_run" "--fast" "CI_PRE_PUSH_MODE=fast passes --fast"
   assert_eq "$(cat "$stamp_file")" "mode=fast;refs=refs/heads/main=$sha4" "fast stamp recorded"
 )
+
+cmp "$parent/.git/config" "$tmpdir/config.before"
+cmp "$linked_git/index" "$tmpdir/index.before"
+git -C "$parent" show-ref > "$tmpdir/refs.after"
+cmp "$tmpdir/refs.before" "$tmpdir/refs.after"
 
 echo "ci-local self-test passed."

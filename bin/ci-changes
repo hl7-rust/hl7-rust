@@ -10,6 +10,7 @@
 #   rust=true|false
 #   scope=none|crates|all
 #   crates='...'
+#   spec_tests='...'
 #   packages='...'
 #   docs=true|false
 #   trademarks=true|false
@@ -57,25 +58,20 @@ while [ "$#" -gt 0 ]; do
 done
 
 collect_git_changes() {
+  # Check each Git read before filtering. A successful awk pipeline
+  # must never conceal a comparison that failed.
   if [ -n "$base" ]; then
-    merge_base=$(git merge-base "$base" HEAD 2>/dev/null || printf '%s' "$base")
-    {
-      git diff --name-only "$merge_base"..HEAD
-      git diff --name-only
-      git diff --cached --name-only
-      git ls-files --others --exclude-standard
-    } | awk 'NF && !seen[$0]++'
-    return
+    base_oid=$(git rev-parse --verify --end-of-options "$base^{commit}") || return 1
+    merge_base=$(git merge-base "$base_oid" HEAD) || return 1
+    git diff --name-only "$merge_base"..HEAD -- || return 1
   fi
 
   worktree=$(
-    {
-      git diff --name-only
-      git diff --cached --name-only
-      git ls-files --others --exclude-standard
-    } | awk 'NF && !seen[$0]++'
-  )
-  if [ -n "$worktree" ]; then
+    git diff --name-only || exit 1
+    git diff --cached --name-only || exit 1
+    git ls-files --others --exclude-standard || exit 1
+  ) || return 1
+  if [ -n "$base" ] || [ -n "$worktree" ]; then
     printf '%s\n' "$worktree"
     return
   fi
@@ -84,7 +80,7 @@ collect_git_changes() {
     up_oid=$(git rev-parse "$upstream")
     head_oid=$(git rev-parse HEAD)
     if [ "$up_oid" != "$head_oid" ]; then
-      merge_base=$(git merge-base "$upstream" HEAD 2>/dev/null || printf '%s' "$upstream")
+      merge_base=$(git merge-base "$upstream" HEAD) || return 1
       git diff --name-only "$merge_base"..HEAD
       return
     fi
@@ -98,10 +94,11 @@ collect_git_changes() {
 }
 
 if [ "${CI_CHANGED_FILES+set}" = set ]; then
-  changed_files=$(printf '%s\n' "$CI_CHANGED_FILES" | awk 'NF && !seen[$0]++')
+  changed_files=$CI_CHANGED_FILES
 else
-  changed_files=$(collect_git_changes)
+  changed_files=$(collect_git_changes) || exit 1
 fi
+changed_files=$(printf '%s\n' "$changed_files" | awk 'NF && !seen[$0]++')
 
 if [ "$verbose" -eq 1 ] && [ -n "$changed_files" ]; then
   printf '%s\n' "$changed_files" | sed 's/^/# changed: /' >&2
@@ -120,38 +117,44 @@ files = [
     if line.strip()
 ]
 
-meta = json.loads(
-    subprocess.check_output(
-        ["cargo", "metadata", "--no-deps", "--format-version=1"],
-        text=True,
+def workspace():
+    meta = json.loads(
+        subprocess.check_output(
+            ["cargo", "metadata", "--no-deps", "--format-version=1"],
+            text=True,
+        )
     )
-)
-ws_root = os.path.realpath(meta["workspace_root"])
-ws_members = set(meta["workspace_members"])
+    ws_root = os.path.realpath(meta["workspace_root"])
+    ws_members = set(meta["workspace_members"])
 
-pkg_by_dir = {}
-ws_names = set()
-rev_deps = {}
+    pkg_by_dir = {}
+    ws_names = set()
+    rev_deps = {}
 
-for pkg in meta["packages"]:
-    if pkg["id"] not in ws_members:
-        continue
-    name = pkg["name"]
-    ws_names.add(name)
-    rev_deps.setdefault(name, set())
-    manifest_dir = os.path.dirname(os.path.realpath(pkg["manifest_path"]))
-    rel_dir = os.path.relpath(manifest_dir, ws_root).replace("\\", "/")
-    pkg_by_dir[rel_dir] = name
+    for pkg in meta["packages"]:
+        if pkg["id"] not in ws_members:
+            continue
+        name = pkg["name"]
+        ws_names.add(name)
+        rev_deps.setdefault(name, set())
+        manifest_dir = os.path.dirname(os.path.realpath(pkg["manifest_path"]))
+        rel_dir = os.path.relpath(manifest_dir, ws_root).replace("\\", "/")
+        pkg_by_dir[rel_dir] = name
 
-for pkg in meta["packages"]:
-    if pkg["id"] not in ws_members:
-        continue
-    name = pkg["name"]
-    for dep in pkg.get("dependencies", []):
-        dep_name = dep["name"]
-        if dep_name in ws_names:
-            rev_deps.setdefault(dep_name, set()).add(name)
+    for pkg in meta["packages"]:
+        if pkg["id"] not in ws_members:
+            continue
+        name = pkg["name"]
+        for dep in pkg.get("dependencies", []):
+            dep_name = dep["name"]
+            if dep_name in ws_names:
+                rev_deps.setdefault(dep_name, set()).add(name)
 
+    return pkg_by_dir, ws_names, rev_deps
+
+
+pkg_by_dir = None
+spec_tests = set()
 rust = False
 scope_all = False
 seed_crates = set()
@@ -160,14 +163,6 @@ trademarks = False
 crypto = False
 site = False
 ci = False
-
-doc_only_in_crate = {
-    "README.md",
-    "AGENTS.md",
-    "CLAUDE.md",
-    "LICENSE.md",
-    "CHANGELOG.md",
-}
 
 for path in files:
     parts = path.split("/", 1)
@@ -196,28 +191,6 @@ for path in files:
             crypto = True
         continue
 
-    if top in pkg_by_dir:
-        crate = pkg_by_dir[top]
-        if rest.startswith("fuzz/"):
-            if path.endswith(".md"):
-                docs = True
-                trademarks = True
-            elif path.endswith((".rs", ".toml")):
-                trademarks = True
-            continue
-        if rest in doc_only_in_crate:
-            docs = True
-            trademarks = True
-            continue
-        rust = True
-        seed_crates.add(crate)
-        if path.endswith((".md", ".rs", ".toml", ".json", ".txt")):
-            docs = True
-            trademarks = True
-        if rest == "Cargo.toml":
-            crypto = True
-        continue
-
     if top in ("bin", ".githooks", ".github") or path == "Makefile":
         ci = True
         if path == "bin/check-docs" or path.endswith((".md", ".yml", ".sh")):
@@ -227,6 +200,13 @@ for path in files:
         if path == "bin/check-crypto":
             crypto = True
         continue
+
+    if path.endswith(".md") and rest.startswith("spec/"):
+        if (
+            path in ("hl7-core/spec/v2/index.md", "hl7-core/spec/v2/traceability.md")
+            or top in ("serde-hl7-v2", "serde-hl7-v3")
+        ):
+            spec_tests.add(top)
 
     if (
         path.endswith(".md")
@@ -239,12 +219,31 @@ for path in files:
             crypto = True
         continue
 
+    if pkg_by_dir is None:
+        pkg_by_dir, ws_names, rev_deps = workspace()
+    if top in pkg_by_dir:
+        crate = pkg_by_dir[top]
+        if rest.startswith("fuzz/"):
+            if path.endswith((".rs", ".toml")):
+                trademarks = True
+            continue
+        rust = True
+        seed_crates.add(crate)
+        if path.endswith((".rs", ".toml", ".json", ".txt")):
+            docs = True
+            trademarks = True
+        if rest == "Cargo.toml":
+            crypto = True
+        continue
+
     docs = True
     trademarks = True
     crypto = True
 
 selected = set()
 if rust:
+    if pkg_by_dir is None:
+        pkg_by_dir, ws_names, rev_deps = workspace()
     if scope_all:
         selected = set(ws_names)
     else:
@@ -278,6 +277,7 @@ else:
 def b(val):
     return "true" if val else "false"
 
+print("spec_tests=" + shlex.quote(" ".join(sorted(spec_tests))))
 print(f"rust={b(rust)}")
 print(f"scope={scope}")
 print(f"crates={shlex.quote(crates_str)}")

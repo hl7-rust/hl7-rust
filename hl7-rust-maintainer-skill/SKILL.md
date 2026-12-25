@@ -134,7 +134,7 @@ clippy, test, and rustdoc in one job; `coverage`, `msrv`, `trademarks`,
 `docs`, and `crypto` each match one local check; `site` matches the site pair.
 For faster local loops, use `bin/ci-local` (`--smoke` default via `make smoke`,
 `--changed [BASE]` via `make test-changed`, `--fast` via `make ci-fast`,
-`--full`) backed by `bin/ci-changes` and the four-mirror pre-push hook
+`--full`) backed by `bin/ci-changes` and the three-mirror pre-push hook
 (`make install-hooks`; see [`spec/tests/optimizations/index.md`](../spec/tests/optimizations/index.md)).
 The other two CI jobs — `interoperability` (cross-platform macOS/Windows
 regressions) and `sbom` (CycloneDX SBOM via `cargo-cyclonedx`) — run in

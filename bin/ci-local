@@ -86,12 +86,9 @@ sanitize_env() {
   done
 }
 
-use_nextest=0
-if [ "${CARGO_NEXTEST:-1}" != "0" ] && command -v cargo >/dev/null 2>&1; then
-  if cargo nextest --version >/dev/null 2>&1; then
-    use_nextest=1
-  fi
-fi
+use_nextest() {
+  [ "${CARGO_NEXTEST:-1}" != "0" ] && cargo nextest --version >/dev/null 2>&1
+}
 
 sanitize_env
 
@@ -151,15 +148,20 @@ run_smoke_crates() {
   # shellcheck disable=SC2086
   run_step "cargo clippy ($pkg_args)" \
     cargo clippy --locked $pkg_args -- -D warnings
-  if [ "$use_nextest" -eq 1 ]; then
-    # shellcheck disable=SC2086
-    run_step "cargo nextest smoke ($pkg_args)" \
-      cargo nextest run --locked --profile smoke $pkg_args --lib
+  # A binary-only package has no --lib target, even with --bins.
+  if use_nextest; then
+    set -- cargo nextest run --locked --profile smoke
   else
-    # shellcheck disable=SC2086
-    run_step "cargo test --lib ($pkg_args)" \
-      cargo test --locked $pkg_args --lib
+    set -- cargo test --locked
   fi
+  if [ "$pkg_args" != "-p hl7-cli" ]; then
+    # shellcheck disable=SC2086
+    run_step "$1 $2 --lib ($pkg_args)" "$@" $pkg_args --lib
+  fi
+  case " $pkg_args " in
+    *" --workspace "*|*" -p hl7-cli "*)
+      run_step "$1 $2 --bins (hl7-cli)" "$@" -p hl7-cli --bins ;;
+  esac
 }
 
 case "$mode" in
@@ -179,7 +181,12 @@ case "$mode" in
     else
       changes_out=$(bin/ci-changes)
     fi
+    # The selector supplies all of these, including empty lists. Refuse
+    # incomplete output before deciding that there is nothing to check.
+    unset files rust scope crates packages spec_tests docs trademarks crypto site ci
     eval "$changes_out"
+    : "${files?}" "${rust?}" "${scope?}" "${crates?}" "${packages?}" "${spec_tests?}"
+    : "${docs?}" "${trademarks?}" "${crypto?}" "${site?}" "${ci?}"
 
     if [ "$list_only" -eq 1 ]; then
       printf '# changes: files=%s rust=%s scope=%s crates="%s" docs=%s trademarks=%s crypto=%s site=%s ci=%s\n' \
@@ -210,6 +217,9 @@ case "$mode" in
         printf 'Note: skipping site check (hl7-rust.github.io/node_modules or pnpm missing)\n'
       fi
     fi
+    for crate in $spec_tests; do
+      run_step "spec tests ($crate)" cargo test --locked -p "$crate" --test main
+    done
     if [ "$rust" = "true" ]; then
       run_smoke_crates "$packages"
     fi
@@ -225,7 +235,7 @@ case "$mode" in
     run_step "cargo fmt --check" cargo fmt --check
     run_step "cargo clippy (--all-targets --all-features)" \
       cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
-    if [ "$use_nextest" -eq 1 ]; then
+    if use_nextest; then
       run_step "cargo nextest ci (--all-features)" \
         cargo nextest run --locked --profile ci --workspace --all-features
       run_step "cargo test --doc (--all-features)" \
@@ -252,7 +262,7 @@ case "$mode" in
     run_step "cargo fmt --check" cargo fmt --check
     run_step "cargo clippy (--all-targets --all-features)" \
       cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
-    if [ "$use_nextest" -eq 1 ]; then
+    if use_nextest; then
       run_step "cargo nextest ci (--all-features)" \
         cargo nextest run --locked --profile ci --workspace --all-features
       run_step "cargo test --doc (--all-features)" \
