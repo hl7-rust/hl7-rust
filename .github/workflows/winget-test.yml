@@ -1,0 +1,82 @@
+# Install the winget package from its generated manifest, run it, and remove it.
+# Run it after an hl7-cli release and before submitting the manifest to
+# Microsoft. It publishes nothing.
+
+name: winget package
+
+on:
+  workflow_dispatch:
+  push:
+    # Branches only: GitHub ignores a paths filter for tags, and an hl7-cli tag
+    # is pushed before its archives exist.
+    branches: ["**"]
+    paths:
+      - .github/workflows/winget-test.yml
+      - bin/winget-manifest
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    name: install, run, and uninstall
+    # x64 only: GitHub keeps winget off its arm64 images, where setting it up
+    # is unreliable (actions/runner-images issue 14083).
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: write the manifest from the release's archives
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(tr -d '\r' < hl7-cli/Cargo.toml | sed -n 's/^version = "\(.*\)"$/\1/p')
+          gh release download "hl7-cli-v$version" --pattern '*.zip' --dir dist
+          bin/winget-manifest dist winget
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - name: update winget
+        # Windows PowerShell, because Add-AppxPackage is its own module.
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The image's winget can be too old to know the manifest's schema, and
+          # Repair-WinGetPackageManager cannot replace it there.
+          $ErrorActionPreference = 'Stop'
+          $ProgressPreference = 'SilentlyContinue'
+          gh release download --repo microsoft/winget-cli --dir client --pattern '*.msixbundle' --pattern DesktopAppInstaller_Dependencies.zip
+          if ($LASTEXITCODE -ne 0) { throw 'cannot download winget' }
+          Expand-Archive client/DesktopAppInstaller_Dependencies.zip client/dependencies
+          Add-AppxPackage -Path (Get-Item client/*.msixbundle).FullName `
+            -DependencyPath (Get-ChildItem client/dependencies/x64/*.appx).FullName `
+            -ForceApplicationShutdown
+          winget --version
+      - name: validate the manifest
+        shell: pwsh
+        run: winget validate --manifest winget --disable-interactivity
+      - name: install, run, and uninstall
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          winget settings --enable LocalManifestFiles
+          winget install --manifest winget --disable-interactivity --accept-package-agreements --accept-source-agreements
+
+          # A new terminal would read the PATH that winget changed.
+          $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' +
+            [Environment]::GetEnvironmentVariable('Path', 'User')
+          $command = (Get-Command hl7).Source
+          Write-Output "installed as $command"
+
+          $reported = hl7 --version
+          if ($reported -ne "hl7 $env:VERSION") { throw "hl7 --version printed: $reported" }
+          hl7 fake --seed 1 -o fake.hl7
+          $type = hl7 v2 --query MSH-9 fake.hl7
+          if ($type -ne 'ADT^A01^ADT_A01') { throw "hl7 read MSH-9 as: $type" }
+
+          winget uninstall --manifest winget --disable-interactivity --accept-source-agreements
+          if (Test-Path $command) { throw "still installed: $command" }
