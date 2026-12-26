@@ -647,6 +647,17 @@ Per `spec/post-quantum-cryptography/`.
       Maintainer directed on 2026-12-25 after review of diagnostic privacy
       and the command-only age exception. Both packaged lockfiles matched
       the tested versions.
+- [x] **Twenty-ninth release**: `hl7-cli` 0.6.1 documents rootless Podman
+      `FROM scratch` OCI container builds and execution in the packaged
+      README and website. Published and tagged (`hl7-cli-v0.6.1`) from
+      `86b1788` after `ci` (`51947463835`), `container` (`51947463777`),
+      `security` (`51947463846`), and GitHub Pages (`51947566193`) passed.
+      Verified literal `rust-version = "1.98"` and exact `Cargo.lock`
+      parity (`32` packages) in the packaged crate; maintainer directed
+      `cargo publish` on 2026-12-26 with the command-only age exception.
+      Six release archives (`51959566832`), the Homebrew tap (`hl7-0.6.1`
+      bottles and formula), and the website are live; winget `0.6.1`
+      manifests prepared for Windows testing.
 - [x] **Audit of 2026-12-22**: every finding is fixed or tracked here, so its
       file was deleted. Still open from it: B10, the fuzz job, the benchmark re-measurement, a mutation run on `hl7-core`, and
       small gaps: misspelled dictionary members and duplicate v3 derive keys
