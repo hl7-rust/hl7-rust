@@ -4,6 +4,12 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
+# Clean-room environment so Cargo shims/wrappers (e.g. kache) do not break
+# toolchain dispatch or runner invocations.
+unset RUSTC_WRAPPER RUSTC_WORKSPACE_WRAPPER CARGO_BUILD_RUSTDOC
+unset CARGO_TARGET_AARCH64_APPLE_DARWIN_RUNNER
+export CARGO_BUILD_RUSTC_WRAPPER=
+
 msrv=$(sed -nE 's/^rust-version[[:space:]]*=[[:space:]]*"([0-9]+\.[0-9]+)".*/\1/p' Cargo.toml)
 if [[ -z "$msrv" ]]; then
   echo "error: no literal rust-version found in the workspace Cargo.toml" >&2
@@ -34,12 +40,12 @@ for version in "$msrv" "$n_minus_1"; do
     exit 1
   fi
   echo "==> $toolchain: workspace"
-  cargo "+$toolchain" check --locked --workspace --all-targets
-  cargo "+$toolchain" test --locked --workspace
+  rustup run "$toolchain" cargo check --locked --workspace --all-targets
+  rustup run "$toolchain" cargo test --locked --workspace
 
   for manifest in */fuzz/Cargo.toml; do
     echo "==> $toolchain: ${manifest%/Cargo.toml}"
-    (cd "${manifest%/Cargo.toml}" && cargo "+$toolchain" check --all-targets)
+    (cd "${manifest%/Cargo.toml}" && rustup run "$toolchain" cargo check --all-targets)
   done
 done
 echo "OK: MSRV $msrv and N-1 $n_minus_1 pass"

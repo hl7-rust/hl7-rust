@@ -205,6 +205,19 @@ def git_revision() -> str:
     return "unknown"
 
 
+def source_date_epoch() -> str:
+    raw = os.environ.get("SOURCE_DATE_EPOCH", "").strip()
+    if raw.isdigit():
+        return raw
+    env = {"GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null"}
+    res = run_cmd(["git", "log", "-1", "--format=%ct"], env=env, capture=True, check=False)
+    if res.returncode == 0:
+        val = res.stdout.decode("utf-8").strip()
+        if val.isdigit():
+            return val
+    return "0"
+
+
 def parse_containerfile_pins() -> dict[str, str]:
     text = CONTAINERFILE.read_text(encoding="utf-8")
     m_base = re.search(rf"{re.escape(ALMA_IMAGE_PREFIX)}([0-9a-f]{{64}})", text)
@@ -453,6 +466,7 @@ def attest_archive(archive_path: pathlib.Path, output_dir: pathlib.Path, version
                     "architecture": arch,
                     "rustVersion": pins["rust_version"],
                     "sourceRevision": git_revision(),
+                    "sourceDateEpoch": int(source_date_epoch()),
                 },
                 "resolvedDependencies": [
                     {
@@ -645,7 +659,17 @@ def build_image(
     paths = artifact_paths(output_dir, version, arch)
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    cmd = ["podman", "build", "--format", "oci", "--platform", f"linux/{arch}", "-f", str(CONTAINERFILE)]
+    cmd = [
+        "podman",
+        "build",
+        "--format",
+        "oci",
+        "--platform",
+        f"linux/{arch}",
+        f"--timestamp={source_date_epoch()}",
+        "-f",
+        str(CONTAINERFILE),
+    ]
     env: dict[str, str] = {}
     tmp_dir: tempfile.TemporaryDirectory[str] | None = None
     try:
@@ -853,7 +877,10 @@ def run_smoke_tests(arch: str, tag: str | None = None) -> dict[str, str]:
         stderr_txt = proc.stderr.read().decode("utf-8", errors="replace") if proc.stderr else ""
         if "panicked" in stderr_txt.lower():
             raise ContainerError(f"hl7 panicked on broken pipe: {stderr_txt}")
-        if rc not in (0, 1, 141, -13):
+        # Native Linux Podman may exit 126 when its own attach loop hits EPIPE
+        # forwarding stdout after the reader closes the pipe.
+        podman_epipe = rc == 126 and "broken pipe" in stderr_txt.lower()
+        if rc not in (0, 1, 141, -13) and not podman_epipe:
             raise ContainerError(f"unexpected exit status on broken pipe: {rc} ({stderr_txt})")
     finally:
         if proc.poll() is None:
@@ -1262,6 +1289,7 @@ def run_independence_test(arch: str, output_dir: pathlib.Path) -> dict:
             }
 
         # Step 4: Record report.
+        report["reproducible_digest_match"] = s1_build["digest"] == s2_build["digest"]
         report["steps"]["step_4_record"] = {"status": "passed"}
         report["skipped"].append(
             "Cross-host network isolation is simulated in an isolated transfer directory on local Podman; "

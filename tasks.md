@@ -101,21 +101,22 @@ Grouped by `plan.md` workstream. Order within a group is priority order.
         section).
 - [x] Implement Docker- and Google-free rootless Podman containerization per
       [`spec/containerization-with-podman/index.md`](spec/containerization-with-podman/index.md)
-      (2026-12-25): added [`Containerfile`](Containerfile) (`FROM scratch`,
-      static musl `hl7` `0.6.0`, UID:GID `65532:65532`, exec-form entrypoint,
-      CA certs, `zoneinfo`, `/etc/passwd`, `/etc/group`, `/etc/nsswitch.conf`,
+      (2026-12-25; pushed `21051be`, refined 2026-12-26): added
+      [`Containerfile`](Containerfile) (`FROM scratch`, static musl `hl7`
+      `0.6.0`, UID:GID `65532:65532`, exec-form entrypoint, CA certs,
+      `zoneinfo`, `/etc/passwd`, `/etc/group`, `/etc/nsswitch.conf`,
       `LICENSE.md`, embedded CycloneDX 1.5 SBOM), `.containerignore`,
       [`bin/check-container`](bin/check-container),
       [`bin/container`](bin/container),
       [`.github/workflows/container.yml`](.github/workflows/container.yml),
       [`exceptions.json`](spec/containerization-with-podman/exceptions.json),
       and [`inventory.md`](spec/containerization-with-podman/inventory.md).
-      Verified locally on rootless Podman `6.2.1`: `./bin/check-container`,
-      `./bin/container check-digests`, 4-step `test-independence` on `arm64`,
-      and hardened smoke tests plus offline Trivy `0.77.0` (`ghcr.io` DB
-      override) and `cargo-deny` scans on `arm64` (`2` AlmaLinux RPMs + `30`
-      Cargo crates) and `amd64` (`2` AlmaLinux RPMs + `31` Cargo crates), all
-      with `0` violations.
+      Follow-ups (2026-12-26): deterministic `--timestamp` /
+      `SOURCE_DATE_EPOCH` builds, `--remap-path-prefix=/src=.`, `LC_ALL=C
+      sort`, native Linux Podman `EPIPE` exit `126` handling on broken pipe,
+      and `rustup run` clean-room dispatch in
+      `bin/make-ci-minimum-supported-rust-version` (MSRV `1.98` and N-1 `1.99`
+      passed across workspace and all 10 fuzz crates).
 
 ### Governance
 
@@ -402,26 +403,8 @@ The audit's findings are fixed and released in the twelfth release. Left:
 
 ### Nineteenth release (2026-12-21)
 
-- [x] Eight crates published from `486890a` in one `cargo publish --locked`
-      (`hl7-cli` 0.1.0 and `hl7-random` 0.1.0, first releases, directed by the
-      maintainer in session; `hl7-2` 0.7.3 and the five conversion crates as
-      patches) after local gates (`12,978/12,978` coverage, MSRV `1.98`,
-      literal `rust-version = "1.98"` packaged manifests, no `src/main.rs` in
-      the six libraries, dry run),
-      [CI](https://github.com/hl7-rust/hl7-rust/actions/runs/50878025646), and
-      [security](https://github.com/hl7-rust/hl7-rust/actions/runs/50878025662)
-      passed; versions in `CHANGELOG.md`.
-- [x] Pushed eight SSH-signed `<crate>-v<version>` tags (`486890a`) to GitHub,
-      GitLab, and CodeFloe (Codeberg still returns `Cannot find repository`).
-- [x] [GitHub Pages deployed](https://github.com/hl7-rust/hl7-rust.github.io/actions/runs/50879009340)
-      subtree `9f985d0` via `make github-pages`; `/crates/hl7-cli/` and the
-      news post verified live.
-- [ ] `bin/test-ci-local` inside the pre-push hook fails on this machine
-      when `kache`'s Cargo shim recurses through the test's own shim; it
-      passes with `KACHE_REAL_CARGO` set. Not a code fault; fix the hook or
-      the shim lookup.
-- [ ] Decide whether `hl7-cli` and `hl7-random` join the mutation-testing
-      crate lists (`bin/test-mutants`, `.github/workflows/mutation.yml`).
+Completed — archived verbatim in
+[`tasks-archive-2026-12.md`](tasks-archive-2026-12.md#nineteenth-release-2026-12-21).
 
 ### Eighteenth release (2026-12-20)
 

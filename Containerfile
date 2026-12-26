@@ -90,7 +90,7 @@ RUN set -eux; \
             cargo_args="--offline --locked"; \
         fi; \
     fi; \
-    RUSTFLAGS="-C target-feature=+crt-static" \
+    RUSTFLAGS="-C target-feature=+crt-static --remap-path-prefix=/src=." \
         cargo build $cargo_args --release -p hl7-cli --target "${musl_target}"; \
     bin="/src/target/${musl_target}/release/hl7"; \
     if readelf -l "$bin" | grep -q 'INTERP'; then \
@@ -128,7 +128,7 @@ RUN set -eux; \
     rpm -q --qf '%{NAME}\t%{EPOCHNUM}\t%{VERSION}\t%{RELEASE}\t%{ARCH}\n' ca-certificates tzdata > /tmp/os-pkgs.tsv; \
     cargo tree $cargo_args -p hl7-cli --prefix none > /tmp/cargo-tree.txt; \
     awk -F' ' '{v=$2; sub(/^v/, "", v); print $1 "\t" v}' /tmp/cargo-tree.txt \
-        | sort -u > /tmp/cargo-pkgs.tsv; \
+        | LC_ALL=C sort -u > /tmp/cargo-pkgs.tsv; \
     rm -f /tmp/cargo-tree.txt; \
     awk -v os_ver="$os_ver" -v hl7_ver="$hl7_ver" ' \
         function esc(s) { gsub(/\\/, "\\\\", s); gsub(/"/, "\\\"", s); return s } \

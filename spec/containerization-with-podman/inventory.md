@@ -22,7 +22,7 @@ generates the embedded CycloneDX 1.5 SBOM), and `FROM scratch AS runtime`.
 
 | Architecture | Rust target | Static binary bytes | Linkage check | OCI archive size |
 | --- | --- | ---: | --- | ---: |
-| `arm64` | `aarch64-unknown-linux-musl` | `3,427,160` | Static ELF64 (no `PT_INTERP`, no `DT_NEEDED`) | `1,742,848` B (~1.7 MB) |
+| `arm64` | `aarch64-unknown-linux-musl` | `3,427,160` | Static ELF64 (no `PT_INTERP`, no `DT_NEEDED`) | `1,742,336` B (~1.7 MB) |
 | `amd64` | `x86_64-unknown-linux-musl` | `3,586,184` | Static ELF64 (no `PT_INTERP`, no `DT_NEEDED`) | `1,797,120` B (~1.7 MB) |
 
 Static linkage is enforced twice: inside the `builder` stage (`readelf -l`
@@ -221,27 +221,32 @@ podman run -d --name hl7-zot -p 127.0.0.1:5000:5000 \
   digest (`./bin/container check-digests --fail-on-outdated`) and rebuild and
   rescan `amd64` against fresh advisory databases.
 
-## 5. Measured independence test record (2026-12-25)
+## 5. Measured independence test record (2026-12-26)
 
-Measured locally on `macOS-27.2.1-arm64` with rootless `podman version 6.2.1`
-at source revision `4c5254ec15e2b03bf52c232e8fa7ab04a9c85e7c` for `hl7`
-`0.6.0` (from `dist/container/independence-report.json` and the `amd64` build,
-smoke-test, and scan runs).
+`arm64` measured locally on `macOS-27.2.1-arm64` with rootless
+`podman version 6.2.1` at source revision
+`21051be7084a3a4a8fd49c55c16c6f99807903ef` for `hl7` `0.6.0` (from
+`dist/container/independence-report.json`), with deterministic
+`podman build --timestamp=<SOURCE_DATE_EPOCH>`,
+`RUSTFLAGS="-C target-feature=+crt-static --remap-path-prefix=/src=."`, and
+`LC_ALL=C sort -u` enabled in [`Containerfile`](../../Containerfile) and
+[`bin/container`](../../bin/container). `amd64` figures below are from the
+2026-12-25 local run (`4c5254ec15e2b03bf52c232e8fa7ab04a9c85e7c`).
 
 ### Step-by-step results (`arm64` 4-step independence test)
 
 | Step | Result | Measured artifact / digest | Notes |
 | --- | --- | --- | --- |
-| 1. Blocked Docker/Google build and test | Passed | `sha256:cafa996106caeb743fcdf089183403255fb3570499017c82a18a5f2c89345eba` | Built with Docker and Google hosts mapped to `127.0.0.1` and registries blocked. `3,427,160` B static ELF64 (no `PT_INTERP`). All 5 hardened smoke tests passed (`startup_readiness`, `normal_operation`, `privilege_and_no_shell`, `tmpfs_and_persistent_volume`, `graceful_shutdown_broken_pipe`). |
-| 2. Offline cached rebuild (`--network=none`) | Passed | `sha256:6d268c19767fdf850a583cfb3e084144b44f57efb1311a9a8b90d9be1fbb8f8e` | Rebuilt from `localhost/hl7-rust-toolchain:arm64-cached` with `--network=none --no-cache --pull=never`. `3,427,160` B static ELF64 (no `PT_INTERP`). |
-| 3. Transfer, verify, load, and smoke-test | Passed | `sha256:6d268c19767fdf850a583cfb3e084144b44f57efb1311a9a8b90d9be1fbb8f8e` | Verified OpenSSH Ed25519 signature, archive/SBOM/provenance SHA-256s, OCI blobs, and SLSA v1.0 provenance; loaded via `podman load` without any registry; all 5 hardened smoke tests passed. |
-| 4. Record results | Passed | `dist/container/independence-report.json` | Recorded passed checks, local skip note, and remaining providers. |
+| 1. Blocked Docker/Google build and test | Passed | `sha256:f109d5f93c75ee8e1fecbe2dd19b2908ccb0bce227ec57b30d827237fa15138b` | Built with Docker and Google hosts mapped to `127.0.0.1` and registries blocked. `3,427,160` B static ELF64 (no `PT_INTERP`). All 5 hardened smoke tests passed (`startup_readiness`, `normal_operation`, `privilege_and_no_shell`, `tmpfs_and_persistent_volume`, `graceful_shutdown_broken_pipe`). |
+| 2. Offline cached rebuild (`--network=none`) | Passed | `sha256:f109d5f93c75ee8e1fecbe2dd19b2908ccb0bce227ec57b30d827237fa15138b` | Rebuilt from `localhost/hl7-rust-toolchain:arm64-cached` with `--network=none --no-cache --pull=never`. Exact same OCI manifest digest as Step 1 (`reproducible_digest_match: true`). `3,427,160` B static ELF64 (no `PT_INTERP`). |
+| 3. Transfer, verify, load, and smoke-test | Passed | `sha256:f109d5f93c75ee8e1fecbe2dd19b2908ccb0bce227ec57b30d827237fa15138b` | Verified OpenSSH Ed25519 signature, archive/SBOM/provenance SHA-256s, OCI blobs, and SLSA v1.0 provenance; loaded via `podman load` without any registry; all 5 hardened smoke tests passed. |
+| 4. Record results | Passed | `dist/container/independence-report.json` | Recorded passed checks, `reproducible_digest_match: true`, local skip note, and remaining providers. |
 
 ### Architecture verification summary
 
 | Check | `arm64` | `amd64` |
 | --- | --- | --- |
-| Final tested OCI manifest digest | `sha256:6d268c19767fdf850a583cfb3e084144b44f57efb1311a9a8b90d9be1fbb8f8e` | `sha256:3ca3c36d0c911afeaf6994cd9637b1610235a7172df50de0173d6671e0831e2c` |
+| Final tested OCI manifest digest | `sha256:f109d5f93c75ee8e1fecbe2dd19b2908ccb0bce227ec57b30d827237fa15138b` | `sha256:3ca3c36d0c911afeaf6994cd9637b1610235a7172df50de0173d6671e0831e2c` |
 | Static musl binary bytes | `3,427,160` | `3,586,184` |
 | Hardened smoke tests (5/5) | Passed | Passed |
 | Trivy image scan (embedded SBOM + secrets) | Passed (`30` Cargo pkgs, `0` violations) | Passed (`31` Cargo pkgs, `0` violations) |
@@ -257,10 +262,14 @@ smoke-test, and scan runs).
   [`.github/workflows/container.yml`](../../.github/workflows/container.yml)
   runs step 3 on a separate clean runner host with `quay.io`, `ghcr.io`,
   `docker.io`, `gcr.io`, and `pkg.dev` blocked.
-- **Note on `arm64` Step 1 vs. Step 2 manifest digests**: both builds produced
-  identical `3,427,160`-byte static binaries; the OCI manifest digest differs
-  between the two runs because layer metadata/timestamps are not normalized
-  for bit-for-bit image reproducibility.
+- **Deterministic OCI manifest digests**: `SOURCE_DATE_EPOCH` (defaulting to
+  the latest git commit timestamp) is passed to `podman build --timestamp`,
+  matching Steps 1 and 2 bit-for-bit on `arm64`
+  (`reproducible_digest_match: true`). On hosted Ubuntu Linux (`21051be`),
+  `amd64` passed build, 4-step independence, smoke tests, and Trivy scan;
+  `arm64` exposed a native-Linux Podman `EPIPE` exit `126` during smoke test 5
+  (`graceful_shutdown_broken_pipe`), now handled in
+  [`bin/container`](../../bin/container).
 
 ### Remaining provider dependencies
 

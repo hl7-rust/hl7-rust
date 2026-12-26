@@ -1,6 +1,6 @@
 # Tasks archive, December 2026
 
-Completed entries moved verbatim out of [`tasks.md`](tasks.md) on 2026-12-04, 2026-12-07, 2026-12-10, 2026-12-15, 2026-12-20, 2026-12-21, and 2026-12-25 to keep it inside its size budget. Earlier entries are in [`tasks-archive.md`](tasks-archive.md) and [`tasks-archive-2026-11.md`](tasks-archive-2026-11.md).
+Completed entries moved verbatim out of [`tasks.md`](tasks.md) on 2026-12-04, 2026-12-07, 2026-12-10, 2026-12-15, 2026-12-20, 2026-12-21, 2026-12-25, and 2026-12-26 to keep it inside its size budget. Earlier entries are in [`tasks-archive.md`](tasks-archive.md) and [`tasks-archive-2026-11.md`](tasks-archive-2026-11.md).
 
 ### Fourteenth release (2026-12-06)
 
@@ -359,6 +359,29 @@ Not covered by the audit: live TCP (its sandbox refused the bind).
       `f84738e` with `--precise` pins. Lesson: a manifest edit re-resolves
       under the two-day publish-age floor and can silently roll a lockfile
       update back, so check `Cargo.lock` after editing a manifest.
+
+### Nineteenth release (2026-12-21)
+
+- [x] Eight crates published from `486890a` in one `cargo publish --locked`
+      (`hl7-cli` 0.1.0 and `hl7-random` 0.1.0, first releases, directed by the
+      maintainer in session; `hl7-2` 0.7.3 and the five conversion crates as
+      patches) after local gates (`12,978/12,978` coverage, MSRV `1.98`,
+      literal `rust-version = "1.98"` packaged manifests, no `src/main.rs` in
+      the six libraries, dry run),
+      [CI](https://github.com/hl7-rust/hl7-rust/actions/runs/50878025646), and
+      [security](https://github.com/hl7-rust/hl7-rust/actions/runs/50878025662)
+      passed; versions in `CHANGELOG.md`.
+- [x] Pushed eight SSH-signed `<crate>-v<version>` tags (`486890a`) to GitHub,
+      GitLab, and CodeFloe (Codeberg still returns `Cannot find repository`).
+- [x] [GitHub Pages deployed](https://github.com/hl7-rust/hl7-rust.github.io/actions/runs/50879009340)
+      subtree `9f985d0` via `make github-pages`; `/crates/hl7-cli/` and the
+      news post verified live.
+- [x] `bin/test-ci-local` inside the pre-push hook under `kache`'s Cargo shim:
+      verified fixed (passes in `.githooks/pre-push` during `git push origin
+      main` and standalone `./bin/test-ci-local`; checked 2026-12-26).
+- [x] `hl7-cli` and `hl7-fake` (formerly `hl7-random`) added to
+      `bin/test-mutants` and `.github/workflows/mutation.yml` (verified
+      2026-12-26).
 
 ### Eighteenth release (2026-12-20)
 
