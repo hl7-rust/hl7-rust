@@ -6,13 +6,13 @@
 # - Ships a `FROM scratch` runtime with no shell, compiler, or package manager.
 # - Runs as explicit non-root UID:GID 65532:65532 with an exec-form entrypoint.
 #
-# Builder base: quay.io/almalinuxorg/10-minimal 10.1 (multi-arch manifest list:
+# Builder base: quay.io/almalinuxorg/10-minimal 10.3 (multi-arch manifest list:
 # amd64, arm64, ppc64le, s390x; GPG-signed RPM packages; Trivy [alma] scanner support).
 # Override BUILDER_BASE with a locally cached toolchain image during `--network=none`
 # offline rebuilds (`bin/container build --offline`).
 ARG BUILDER_BASE=toolchain
 
-FROM quay.io/almalinuxorg/10-minimal:10.1@sha256:4bd49a0d1882d84e9f5009e67d235cbfd8da473c4285c2fc833a440a28409633 AS toolchain
+FROM quay.io/almalinuxorg/10-minimal:10.3@sha256:37494fde965664316a6ce8579baec3bd9830ce150278ac1d39a94a06fbd35243 AS toolchain
 
 ARG TARGETARCH
 ENV RUSTUP_HOME=/usr/local/rustup \

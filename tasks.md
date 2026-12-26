@@ -116,7 +116,13 @@ Grouped by `plan.md` workstream. Order within a group is priority order.
       sort`, native Linux Podman `EPIPE` exit `126` handling on broken pipe,
       and `rustup run` clean-room dispatch in
       `bin/make-ci-minimum-supported-rust-version` (MSRV `1.98` and N-1 `1.99`
-      passed across workspace and all 10 fuzz crates).
+      passed across workspace and all 10 fuzz crates). Hosted `container`
+      (`51932447429`), `ci` (`51932447407`), and `security` (`51932447565`)
+      passed on `69f9056` (`amd64` and `arm64` build, 4-step independence,
+      Trivy scan, and cross-host archive restore). Updated AlmaLinux base to
+      `10.3` (`#52`) with dynamic minor-tag parsing in `bin/container` (`6/6`
+      self-tests), and bumped website `@sveltejs/adapter-static` `4.0.2`
+      (`#50`) and `@sveltejs/kit` `3.7.0` (`#51`).
 
 ### Governance
 

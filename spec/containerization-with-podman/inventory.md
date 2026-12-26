@@ -2,9 +2,10 @@
 
 # Containerization inventory and independence record
 
-[`index.md`](index.md) applied to this repository. Measured 2026-12-25 against
-`hl7` `0.6.0` ([`hl7-cli`](../../hl7-cli/README.md)), the workspace's sole
-executable, with rootless Podman `6.2.1` on `macOS-27.2.1-arm64`.
+[`index.md`](index.md) applied to this repository. Measured 2026-12-25 and
+updated 2026-12-26 against `hl7` `0.6.0`
+([`hl7-cli`](../../hl7-cli/README.md)), the workspace's sole executable, with
+rootless Podman `6.2.1` on `macOS-27.2.1-arm64`.
 
 This document records the `FROM scratch` runtime contents, every build and
 verification dependency, how to replace each external service without Docker or
@@ -14,9 +15,9 @@ independence test results.
 ## 1. Runtime footprint (`FROM scratch`)
 
 The [`Containerfile`](../../Containerfile) uses three stages: `toolchain`
-(AlmaLinux 10.1 Minimal, GCC, `binutils`, `ca-certificates`, `tzdata`, and
+(AlmaLinux 10.3 Minimal, GCC, `binutils`, `ca-certificates`, `tzdata`, and
 SHA-256-verified `rustup-init` `1.29.4` installing Rust `1.100.1`), `builder`
-(compiles `hl7-cli` with `RUSTFLAGS="-C target-feature=+crt-static"` and
+(compiles `hl7-cli` with `RUSTFLAGS="-C target-feature=+crt-static --remap-path-prefix=/src=."` and
 `--locked` against the musl target, verifies static linkage with `readelf`, and
 generates the embedded CycloneDX 1.5 SBOM), and `FROM scratch AS runtime`.
 
@@ -74,7 +75,7 @@ release jobs.
 
 | Component | Current pinned source / version | Docker or Google? | Replacement recipe |
 | --- | --- | --- | --- |
-| Builder base image | `quay.io/almalinuxorg/10-minimal:10.1@sha256:4bd49a0d1882d84e9f5009e67d235cbfd8da473c4285c2fc833a440a28409633` (multi-arch: `amd64`, `arm64`, `ppc64le`, `s390x`) | No | Mirror to a self-hosted `zot` registry or pass `--build-arg BUILDER_BASE=<local-image>` to `podman build` / `./bin/container build`. AlmaLinux 10.1 was chosen over Fedora because Trivy `0.77.0` supports `alma` RPM advisory detection while skipping Fedora (`Unsupported os family="fedora"`). |
+| Builder base image | `quay.io/almalinuxorg/10-minimal:10.3@sha256:37494fde965664316a6ce8579baec3bd9830ce150278ac1d39a94a06fbd35243` (multi-arch: `amd64`, `arm64`, `ppc64le`, `s390x`) | No | Mirror to a self-hosted `zot` registry or pass `--build-arg BUILDER_BASE=<local-image>` to `podman build` / `./bin/container build`. AlmaLinux 10 Minimal was chosen over Fedora because Trivy `0.77.0` supports `alma` RPM advisory detection while skipping Fedora (`Unsupported os family="fedora"`). |
 | Builder and runtime OS packages | AlmaLinux 10 GPG-signed RPM repositories (`gpgcheck=0` explicitly rejected before `microdnf install`). Runtime data: `ca-certificates` `2026.2.92_v9.0.319-100.3.el10_2` and `tzdata` `2026f-1.el10_3`. | No | Point `/etc/yum.repos.d/` at an internal GPG-signed AlmaLinux mirror, cache the `toolchain` image with `./bin/container cache`, or replace the rootfs inputs with Debian `mmdebstrap`. |
 | Rust bootstrap (`rustup-init`) | `https://static.rust-lang.org/rustup/archive/1.29.4/<gnu_target>/rustup-init` verified by SHA-256: `x86_64` `dd881cd289f588cae10e098b675fe77e2dc66cba7246a2ef2381f33a0f363c13`; `aarch64` `62688ed6e38d7331725d3d7d6029811188350be85d74f07f6edf22929a8a9125` | No | Cache `localhost/hl7-rust-toolchain:<arch>-cached` via `./bin/container cache`, or install Rust `1.100.1` from a standalone offline Rust release tarball. |
 | Rust toolchain | Rust `1.100.1` (`minimal` profile + `x86_64-unknown-linux-musl` or `aarch64-unknown-linux-musl`) | No | Set `RUST_VERSION` build arg and provide the matching offline toolchain image via `BUILDER_BASE`. |
@@ -148,7 +149,7 @@ Run these commands from the repository root (no registry credentials needed
 for policy checks, building, testing, scanning, or offline restoration):
 
 ```sh
-# Static policy checks and 5 offline bundle/tamper/expiry self-tests
+# Static policy checks and 6 offline bundle/tamper/expiry/tag-parse self-tests
 ./bin/check-container
 
 # Build, attest (CycloneDX 1.5 SBOM + SLSA v1.0 provenance), and smoke-test
@@ -167,7 +168,7 @@ for policy checks, building, testing, scanning, or offline restoration):
 # Run all 4 independence-test steps (blocked build, offline rebuild, restore, record)
 ./bin/container test-independence --arch arm64
 
-# Check whether quay.io/almalinuxorg/10-minimal:10.1 has a newer digest
+# Check whether quay.io/almalinuxorg/10-minimal:10.3 has a newer digest
 ./bin/container check-digests --fail-on-outdated
 
 # Rescan archived releases against current advisories
@@ -225,34 +226,39 @@ podman run -d --name hl7-zot -p 127.0.0.1:5000:5000 \
 
 `arm64` measured locally on `macOS-27.2.1-arm64` with rootless
 `podman version 6.2.1` at source revision
-`21051be7084a3a4a8fd49c55c16c6f99807903ef` for `hl7` `0.6.0` (from
-`dist/container/independence-report.json`), with deterministic
+`69f905612b49bba9dd9a00d92667d7a92cb43f9f` for `hl7` `0.6.0` on AlmaLinux
+`10.3` (`quay.io/almalinuxorg/10-minimal:10.3@sha256:37494fde965664316a6ce8579baec3bd9830ce150278ac1d39a94a06fbd35243`,
+from `dist/container/independence-report.json`), with deterministic
 `podman build --timestamp=<SOURCE_DATE_EPOCH>`,
 `RUSTFLAGS="-C target-feature=+crt-static --remap-path-prefix=/src=."`, and
 `LC_ALL=C sort -u` enabled in [`Containerfile`](../../Containerfile) and
-[`bin/container`](../../bin/container). `amd64` figures below are from the
-2026-12-25 local run (`4c5254ec15e2b03bf52c232e8fa7ab04a9c85e7c`).
+[`bin/container`](../../bin/container). `amd64` figures in the summary table
+below were measured locally on 2026-12-25 (AlmaLinux `10.1`,
+`4c5254ec15e2b03bf52c232e8fa7ab04a9c85e7c`); hosted CI run `51932447429`
+(`69f9056`) passed `amd64` and `arm64` build, 4-step independence, Trivy scan,
+and cross-host restore, and [`.github/workflows/container.yml`](../../.github/workflows/container.yml)
+re-verifies `amd64` and `arm64` on AlmaLinux `10.3` on push.
 
 ### Step-by-step results (`arm64` 4-step independence test)
 
 | Step | Result | Measured artifact / digest | Notes |
 | --- | --- | --- | --- |
-| 1. Blocked Docker/Google build and test | Passed | `sha256:f109d5f93c75ee8e1fecbe2dd19b2908ccb0bce227ec57b30d827237fa15138b` | Built with Docker and Google hosts mapped to `127.0.0.1` and registries blocked. `3,427,160` B static ELF64 (no `PT_INTERP`). All 5 hardened smoke tests passed (`startup_readiness`, `normal_operation`, `privilege_and_no_shell`, `tmpfs_and_persistent_volume`, `graceful_shutdown_broken_pipe`). |
-| 2. Offline cached rebuild (`--network=none`) | Passed | `sha256:f109d5f93c75ee8e1fecbe2dd19b2908ccb0bce227ec57b30d827237fa15138b` | Rebuilt from `localhost/hl7-rust-toolchain:arm64-cached` with `--network=none --no-cache --pull=never`. Exact same OCI manifest digest as Step 1 (`reproducible_digest_match: true`). `3,427,160` B static ELF64 (no `PT_INTERP`). |
-| 3. Transfer, verify, load, and smoke-test | Passed | `sha256:f109d5f93c75ee8e1fecbe2dd19b2908ccb0bce227ec57b30d827237fa15138b` | Verified OpenSSH Ed25519 signature, archive/SBOM/provenance SHA-256s, OCI blobs, and SLSA v1.0 provenance; loaded via `podman load` without any registry; all 5 hardened smoke tests passed. |
+| 1. Blocked Docker/Google build and test | Passed | `sha256:87d9c7bcc8f22fa132b81adee292d08501437846c0cb6454a7aaf0d5f07d7fe8` | Built with Docker and Google hosts mapped to `127.0.0.1` and registries blocked. `3,427,160` B static ELF64 (no `PT_INTERP`). All 5 hardened smoke tests passed (`startup_readiness`, `normal_operation`, `privilege_and_no_shell`, `tmpfs_and_persistent_volume`, `graceful_shutdown_broken_pipe`). |
+| 2. Offline cached rebuild (`--network=none`) | Passed | `sha256:87d9c7bcc8f22fa132b81adee292d08501437846c0cb6454a7aaf0d5f07d7fe8` | Rebuilt from `localhost/hl7-rust-toolchain:arm64-cached` with `--network=none --no-cache --pull=never`. Exact same OCI manifest digest as Step 1 (`reproducible_digest_match: true`). `3,427,160` B static ELF64 (no `PT_INTERP`). |
+| 3. Transfer, verify, load, and smoke-test | Passed | `sha256:87d9c7bcc8f22fa132b81adee292d08501437846c0cb6454a7aaf0d5f07d7fe8` | Verified OpenSSH Ed25519 signature, archive/SBOM/provenance SHA-256s, OCI blobs, and SLSA v1.0 provenance; loaded via `podman load` without any registry; all 5 hardened smoke tests passed. |
 | 4. Record results | Passed | `dist/container/independence-report.json` | Recorded passed checks, `reproducible_digest_match: true`, local skip note, and remaining providers. |
 
 ### Architecture verification summary
 
 | Check | `arm64` | `amd64` |
 | --- | --- | --- |
-| Final tested OCI manifest digest | `sha256:f109d5f93c75ee8e1fecbe2dd19b2908ccb0bce227ec57b30d827237fa15138b` | `sha256:3ca3c36d0c911afeaf6994cd9637b1610235a7172df50de0173d6671e0831e2c` |
+| Final tested OCI manifest digest | `sha256:87d9c7bcc8f22fa132b81adee292d08501437846c0cb6454a7aaf0d5f07d7fe8` | `sha256:3ca3c36d0c911afeaf6994cd9637b1610235a7172df50de0173d6671e0831e2c` (local `10.1`, 2026-12-25) |
 | Static musl binary bytes | `3,427,160` | `3,586,184` |
 | Hardened smoke tests (5/5) | Passed | Passed |
 | Trivy image scan (embedded SBOM + secrets) | Passed (`30` Cargo pkgs, `0` violations) | Passed (`31` Cargo pkgs, `0` violations) |
 | Trivy SBOM scan (external CycloneDX 1.5) | Passed (`2` AlmaLinux RPMs + `30` Cargo pkgs, `0` violations) | Passed (`2` AlmaLinux RPMs + `31` Cargo pkgs, `0` violations) |
 | `cargo deny --offline --all-features check` | Passed | Passed |
-| `./bin/container check-digests` | Passed (`quay.io/almalinuxorg/10-minimal:10.1` up to date) | Same base manifest list |
+| `./bin/container check-digests` | Passed (`quay.io/almalinuxorg/10-minimal:10.3` up to date) | Same base manifest list |
 
 ### Skipped checks and local limitations
 
@@ -273,7 +279,7 @@ podman run -d --name hl7-zot -p 127.0.0.1:5000:5000 \
 
 ### Remaining provider dependencies
 
-1. `quay.io` — hosts `almalinuxorg/10-minimal:10.1` (replaceable via
+1. `quay.io` — hosts `almalinuxorg/10-minimal:10.3` (replaceable via
    `BUILDER_BASE` or a self-hosted `zot` mirror).
 2. `almalinux.org` — hosts GPG-signed RPM mirrors (replaceable via a local
    RPM mirror or Debian `mmdebstrap`).

@@ -51,8 +51,11 @@ SSH_NAMESPACE = "hl7-rust-container-release"
 TRIVY_DB_REPO = "ghcr.io/aquasecurity/trivy-db:2"
 TRIVY_JAVA_DB_REPO = "ghcr.io/aquasecurity/trivy-java-db:1"
 TRIVY_CHECKS_REPO = "ghcr.io/aquasecurity/trivy-checks:2"
-ALMA_REGISTRY_MANIFEST_URL = "https://quay.io/v2/almalinuxorg/10-minimal/manifests/10.1"
-ALMA_IMAGE_PREFIX = "quay.io/almalinuxorg/10-minimal:10.1@sha256:"
+ALMA_REGISTRY_MANIFEST_BASE = "https://quay.io/v2/almalinuxorg/10-minimal/manifests/"
+ALMA_IMAGE_REPO = "quay.io/almalinuxorg/10-minimal"
+ALMA_PIN_RE = re.compile(
+    r"quay\.io/almalinuxorg/10-minimal:([0-9]+(?:\.[0-9]+)+)@sha256:([0-9a-f]{64})"
+)
 
 BLOCKED_HOSTS = (
     "docker.io",
@@ -218,14 +221,17 @@ def source_date_epoch() -> str:
     return "0"
 
 
-def parse_containerfile_pins() -> dict[str, str]:
-    text = CONTAINERFILE.read_text(encoding="utf-8")
-    m_base = re.search(rf"{re.escape(ALMA_IMAGE_PREFIX)}([0-9a-f]{{64}})", text)
+def parse_containerfile_pins(text: str | None = None) -> dict[str, str]:
+    raw = text if text is not None else CONTAINERFILE.read_text(encoding="utf-8")
+    m_base = ALMA_PIN_RE.search(raw)
     if not m_base:
         raise ContainerError("Containerfile: could not locate pinned AlmaLinux base digest")
-    pins = {"alma_base_digest": m_base.group(1)}
+    pins = {
+        "alma_base_tag": m_base.group(1),
+        "alma_base_digest": m_base.group(2),
+    }
     for key in ("RUST_VERSION", "RUSTUP_VERSION", "RUSTUP_SHA256_X86_64", "RUSTUP_SHA256_AARCH64"):
-        m = re.search(rf"(?m)^ARG\s+{key}=(\S+)\s*$", text)
+        m = re.search(rf"(?m)^ARG\s+{key}=(\S+)\s*$", raw)
         if not m:
             raise ContainerError(f"Containerfile: missing ARG {key}")
         pins[key.lower()] = m.group(1)
@@ -470,7 +476,10 @@ def attest_archive(archive_path: pathlib.Path, output_dir: pathlib.Path, version
                 },
                 "resolvedDependencies": [
                     {
-                        "uri": f"oci://{ALMA_IMAGE_PREFIX}{pins['alma_base_digest']}",
+                        "uri": (
+                            f"oci://{ALMA_IMAGE_REPO}:{pins['alma_base_tag']}"
+                            f"@sha256:{pins['alma_base_digest']}"
+                        ),
                         "digest": {"sha256": pins["alma_base_digest"]},
                     },
                     {
@@ -1181,9 +1190,12 @@ def publish_release(
 
 def check_digests(*, fail_on_outdated: bool = False, update: bool = False) -> int:
     pins = parse_containerfile_pins()
+    tag = pins["alma_base_tag"]
     current = pins["alma_base_digest"]
+    prefix = f"{ALMA_IMAGE_REPO}:{tag}@sha256:"
+    manifest_url = f"{ALMA_REGISTRY_MANIFEST_BASE}{tag}"
     req = urllib.request.Request(
-        ALMA_REGISTRY_MANIFEST_URL,
+        manifest_url,
         method="HEAD",
         headers={
             "Accept": (
@@ -1198,12 +1210,12 @@ def check_digests(*, fail_on_outdated: bool = False, update: bool = False) -> in
         raise ContainerError(f"unexpected Docker-Content-Digest header: {remote_raw!r}")
     remote = remote_raw.removeprefix("sha256:")
     if remote == current:
-        print(f"digests up to date: {ALMA_IMAGE_PREFIX}{current}")
+        print(f"digests up to date: {prefix}{current}")
         return 0
-    print(f"digest update available: {ALMA_IMAGE_PREFIX}{current} -> sha256:{remote}")
+    print(f"digest update available: {prefix}{current} -> sha256:{remote}")
     if update:
         text = CONTAINERFILE.read_text(encoding="utf-8")
-        new_text = text.replace(f"{ALMA_IMAGE_PREFIX}{current}", f"{ALMA_IMAGE_PREFIX}{remote}")
+        new_text = text.replace(f"{prefix}{current}", f"{prefix}{remote}")
         CONTAINERFILE.write_text(new_text, encoding="utf-8")
         print(f"updated Containerfile to sha256:{remote}")
         return 0
@@ -1212,6 +1224,7 @@ def check_digests(*, fail_on_outdated: bool = False, update: bool = False) -> in
 
 def run_independence_test(arch: str, output_dir: pathlib.Path) -> dict:
     version = read_hl7_version()
+    pins = parse_containerfile_pins()
     now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     podman_ver = require_rootless_podman()
     vendor_dir = ROOT / ".container-vendor"
@@ -1225,9 +1238,9 @@ def run_independence_test(arch: str, output_dir: pathlib.Path) -> dict:
         "steps": {},
         "skipped": [],
         "remaining_provider_dependencies": [
-            "quay.io (AlmaLinux 10.1 minimal base image; replaceable via BUILDER_BASE or any OCI mirror/zot)",
+            f"quay.io (AlmaLinux {pins['alma_base_tag']} minimal base image; replaceable via BUILDER_BASE or any OCI mirror/zot)",
             "almalinux.org signed RPM mirrors (replaceable via local RPM mirror or Debian mmdebstrap)",
-            "static.rust-lang.org (rustup-init 1.29.4 and Rust 1.100.1; replaceable via vendored toolchain tarball)",
+            f"static.rust-lang.org (rustup-init {pins['rustup_version']} and Rust {pins['rust_version']}; replaceable via vendored toolchain tarball)",
             "crates.io (Rust dependencies locked by SHA-256 in Cargo.lock; replaceable via cargo vendor)",
             "ghcr.io/aquasecurity/trivy-db:2 and trivy-checks:2 (overrides Trivy's default mirror.gcr.io; replaceable via self-hosted OCI mirror)",
             "github.com/hl7-rust/hl7-rust (git hosting and optional CI runners; mirrored on GitLab and CodeFloe)",
@@ -1502,7 +1515,19 @@ def run_self_tests() -> None:
         else:
             raise ContainerError("self-test failed: expired vulnerability exception was accepted")
 
-    print("bin/container self-test passed (5/5).")
+        # 6. Dynamic AlmaLinux minor-tag parsing supports Dependabot tag bumps.
+        synthetic_sha = "a" * 64
+        bumped_cf = ALMA_PIN_RE.sub(
+            f"{ALMA_IMAGE_REPO}:10.99@sha256:{synthetic_sha}",
+            CONTAINERFILE.read_text(encoding="utf-8"),
+        )
+        parsed = parse_containerfile_pins(text=bumped_cf)
+        if parsed["alma_base_tag"] != "10.99" or parsed["alma_base_digest"] != synthetic_sha:
+            raise ContainerError(
+                f"self-test failed: dynamic AlmaLinux tag parse returned {parsed!r}"
+            )
+
+    print("bin/container self-test passed (6/6).")
 
 
 def main(argv: list[str] | None = None) -> int:
