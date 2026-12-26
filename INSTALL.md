@@ -117,6 +117,22 @@ Mirrors of the repository are on
 [GitLab](https://gitlab.com/hl7-rust) and
 [CodeFloe](https://codefloe.com/hl7-rust); issues live on GitHub.
 
+## With rootless Podman
+
+Build and run `hl7` inside a minimal `FROM scratch` OCI container using
+rootless Podman (no Docker or Google services required; see
+[`spec/containerization-with-podman/index.md`](spec/containerization-with-podman/index.md)):
+
+```sh
+./bin/container build
+printf 'MSH|^~\\&|LAB|ACME|EHR|CLINIC|20260814080000||ADT^A08|MSG1|P|2.5\r' \
+  | ./bin/container run -- v2 --tree
+```
+
+`bin/container run` applies `--read-only`, `--cap-drop=ALL`,
+`--security-opt=no-new-privileges`, `--network=none`, `--user=65532:65532`,
+and CPU/memory/PID limits by default.
+
 ## Requirements
 
 | | |

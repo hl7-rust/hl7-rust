@@ -71,7 +71,11 @@ cargo test             # every workspace member's tests
 cargo build -p hl7-core   # just one
 
 # Check against the minimum supported Rust version
-cargo +1.98 check --workspace --all-targets`;
+cargo +1.98 check --workspace --all-targets
+
+# Build and run the static FROM scratch OCI image via rootless Podman
+./bin/container build
+./bin/container run -- --version`;
 
   const verify = `use hl7::v2;
 
@@ -226,7 +230,10 @@ fn main() -> Result<(), v2::Error> {
     One <code>Cargo.lock</code> at the workspace root covers every member; a crate does not carry
     its own. Member crates depend on each other by relative path, exactly as they did when they
     were sibling repositories — the flat one-directory-per-crate layout was kept specifically so
-    those paths did not have to change.
+    those paths did not have to change. To run <code>hl7</code> in a minimal
+    <code>FROM scratch</code> OCI container with rootless Podman (no Docker or Google services),
+    use <code>./bin/container build</code> and <code>./bin/container run</code>; see
+    <code>spec/containerization-with-podman/index.md</code>.
   </p>
 
   <h2 id="verify">Verifying the install</h2>

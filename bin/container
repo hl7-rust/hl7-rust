@@ -1,0 +1,1638 @@
+#!/usr/bin/env python3
+"""Rootless Podman OCI container lifecycle CLI for `hl7` (`hl7-cli`).
+
+Implements spec/containerization-with-podman/index.md locally and in CI without
+Docker or Google services:
+
+  build              Build FROM scratch OCI image, export archive, inspect ELF/layers, attest
+  attest             Verify OCI blobs, enrich CycloneDX 1.5 SBOM, write SLSA v1.0 provenance
+  run                Run the image under read-only, cap-drop=ALL, no-new-privileges limits
+  test               Run the hardened smoke test suite (read-only, tmpfs, volume, broken pipe)
+  scan               Scan extracted OCI layout + SBOM with Trivy (non-GCR DB) + coverage gates
+  sign               Sign digest/SBOM/provenance manifest with OpenSSH (ssh-keygen -Y sign)
+  verify             Verify SSH signature, archive/blob SHA-256 digests, and SLSA v1.0 provenance
+  cache              Cache pinned toolchain image and vendored Cargo crates for offline builds
+  restore            Verify archive against trusted public key, load, and smoke-test offline
+  publish            Verify then push OCI archive to a replaceable non-Docker/non-Google registry
+  check-digests      Compare pinned Containerfile base digest against quay.io registry
+  rescan             Rescan released archives in a directory against current advisory DB
+  test-independence  Execute all 4 steps of spec §"Test independence"
+  self-test          Run offline unit tests for verification and exception-expiry logic
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime
+import hashlib
+import io
+import json
+import os
+import pathlib
+import platform
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import tarfile
+import tempfile
+import tomllib
+import urllib.request
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+CONTAINERFILE = ROOT / "Containerfile"
+CARGO_LOCK = ROOT / "Cargo.lock"
+HL7_CLI_TOML = ROOT / "hl7-cli" / "Cargo.toml"
+EXCEPTIONS_FILE = ROOT / "spec" / "containerization-with-podman" / "exceptions.json"
+DEFAULT_OUTPUT_DIR = ROOT / "dist" / "container"
+
+SSH_NAMESPACE = "hl7-rust-container-release"
+TRIVY_DB_REPO = "ghcr.io/aquasecurity/trivy-db:2"
+TRIVY_JAVA_DB_REPO = "ghcr.io/aquasecurity/trivy-java-db:1"
+TRIVY_CHECKS_REPO = "ghcr.io/aquasecurity/trivy-checks:2"
+ALMA_REGISTRY_MANIFEST_URL = "https://quay.io/v2/almalinuxorg/10-minimal/manifests/10.1"
+ALMA_IMAGE_PREFIX = "quay.io/almalinuxorg/10-minimal:10.1@sha256:"
+
+BLOCKED_HOSTS = (
+    "docker.io",
+    "registry-1.docker.io",
+    "auth.docker.io",
+    "docker.com",
+    "gcr.io",
+    "mirror.gcr.io",
+    "pkg.dev",
+    "googleapis.com",
+    "storage.googleapis.com",
+    "dl.google.com",
+)
+FORBIDDEN_PUBLISH_SUFFIXES = (
+    "docker.io",
+    "docker.com",
+    "gcr.io",
+    "pkg.dev",
+    "googleapis.com",
+)
+
+EXPECTED_OS_PACKAGES = {"ca-certificates", "tzdata"}
+EXPECTED_CARGO_PACKAGES = {"clap", "er7-core", "hl7-core", "hl7-fake", "hl7-2-redact"}
+MIN_CARGO_PACKAGES = 25
+
+REQUIRED_RUNTIME_FILES = {
+    "usr/bin/hl7",
+    "etc/ssl/certs/ca-certificates.crt",
+    "usr/share/zoneinfo/UTC",
+    "etc/passwd",
+    "etc/group",
+    "etc/nsswitch.conf",
+    "usr/share/licenses/hl7/LICENSE.md",
+    "usr/share/sbom/hl7.cdx.json",
+}
+FORBIDDEN_RUNTIME_FILES = {
+    "bin/sh",
+    "usr/bin/sh",
+    "bin/bash",
+    "usr/bin/bash",
+    "bin/dash",
+    "usr/bin/env",
+    "usr/bin/curl",
+    "usr/bin/microdnf",
+    "usr/bin/dnf",
+    "usr/bin/rpm",
+}
+
+
+class ContainerError(RuntimeError):
+    """Raised when a container build, verification, scan, or test step fails."""
+
+
+def sha256_bytes(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def sha256_file(path: pathlib.Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def read_hl7_version() -> str:
+    data = tomllib.loads(HL7_CLI_TOML.read_text(encoding="utf-8"))
+    return str(data["package"]["version"])
+
+
+def native_arch() -> str:
+    m = platform.machine().lower()
+    if m in ("x86_64", "amd64"):
+        return "amd64"
+    if m in ("aarch64", "arm64"):
+        return "arm64"
+    raise ContainerError(f"unsupported host architecture: {m}")
+
+
+def resolve_arches(spec: str) -> list[str]:
+    if spec == "native":
+        return [native_arch()]
+    if spec == "all":
+        return ["amd64", "arm64"]
+    if spec in ("amd64", "arm64"):
+        return [spec]
+    raise ContainerError(f"unsupported --arch value: {spec}")
+
+
+def default_tag(version: str, arch: str) -> str:
+    return f"localhost/hl7-cli:{version}-{arch}"
+
+
+def artifact_paths(output_dir: pathlib.Path, version: str, arch: str) -> dict[str, pathlib.Path]:
+    stem = output_dir / f"hl7-{version}-{arch}"
+    return {
+        "archive": pathlib.Path(f"{stem}.oci.tar"),
+        "digest": pathlib.Path(f"{stem}.digest"),
+        "sbom": pathlib.Path(f"{stem}.cdx.json"),
+        "provenance": pathlib.Path(f"{stem}.provenance.json"),
+        "manifest": pathlib.Path(f"{stem}.manifest.txt"),
+        "signature": pathlib.Path(f"{stem}.manifest.txt.sig"),
+    }
+
+
+def run_cmd(
+    cmd: list[str],
+    *,
+    env: dict[str, str] | None = None,
+    capture: bool = False,
+    check: bool = True,
+    input_bytes: bytes | None = None,
+    cwd: pathlib.Path | None = None,
+) -> subprocess.CompletedProcess[bytes]:
+    merged_env = os.environ.copy()
+    if env:
+        merged_env.update(env)
+    res = subprocess.run(
+        cmd,
+        cwd=cwd or ROOT,
+        env=merged_env,
+        input=input_bytes,
+        capture_output=capture,
+        check=False,
+    )
+    if check and res.returncode != 0:
+        detail = ""
+        if capture:
+            out = res.stdout.decode("utf-8", errors="replace")
+            err = res.stderr.decode("utf-8", errors="replace")
+            detail = f"\nstdout: {out}\nstderr: {err}".rstrip()
+        raise ContainerError(f"command failed ({res.returncode}): {' '.join(cmd)}{detail}")
+    return res
+
+
+def require_rootless_podman() -> str:
+    res = run_cmd(["podman", "info", "--format", "{{.Host.Security.Rootless}}"], capture=True)
+    val = res.stdout.decode("utf-8").strip().lower()
+    if val != "true":
+        raise ContainerError(f"podman must run rootless (Host.Security.Rootless={val!r})")
+    ver = run_cmd(["podman", "--version"], capture=True).stdout.decode("utf-8").strip()
+    return ver
+
+
+def git_revision() -> str:
+    env = {"GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null"}
+    res = run_cmd(["git", "rev-parse", "HEAD"], env=env, capture=True, check=False)
+    if res.returncode == 0:
+        return res.stdout.decode("utf-8").strip()
+    return "unknown"
+
+
+def parse_containerfile_pins() -> dict[str, str]:
+    text = CONTAINERFILE.read_text(encoding="utf-8")
+    m_base = re.search(rf"{re.escape(ALMA_IMAGE_PREFIX)}([0-9a-f]{{64}})", text)
+    if not m_base:
+        raise ContainerError("Containerfile: could not locate pinned AlmaLinux base digest")
+    pins = {"alma_base_digest": m_base.group(1)}
+    for key in ("RUST_VERSION", "RUSTUP_VERSION", "RUSTUP_SHA256_X86_64", "RUSTUP_SHA256_AARCH64"):
+        m = re.search(rf"(?m)^ARG\s+{key}=(\S+)\s*$", text)
+        if not m:
+            raise ContainerError(f"Containerfile: missing ARG {key}")
+        pins[key.lower()] = m.group(1)
+    return pins
+
+
+def write_blocked_registries_conf(path: pathlib.Path, registries: tuple[str, ...]) -> None:
+    lines = ['unqualified-search-registries = ["registry.fedoraproject.org", "quay.io"]', ""]
+    for reg in registries:
+        lines.extend([
+            "[[registry]]",
+            f'location = "{reg}"',
+            "blocked = true",
+            "",
+        ])
+    path.write_text("\n".join(lines), encoding="utf-8")
+
+
+def parse_cargo_lock_checksums(lock_path: pathlib.Path) -> dict[tuple[str, str], str]:
+    data = tomllib.loads(lock_path.read_text(encoding="utf-8"))
+    out: dict[tuple[str, str], str] = {}
+    for pkg in data.get("package", []):
+        name = pkg.get("name")
+        version = pkg.get("version")
+        checksum = pkg.get("checksum")
+        if isinstance(name, str) and isinstance(version, str) and isinstance(checksum, str):
+            out[(name, version)] = checksum
+    return out
+
+
+def elf_is_static(elf_bytes: bytes) -> tuple[bool, str]:
+    """Parse ELF64 program headers and confirm PT_INTERP (p_type=3) is absent."""
+    if len(elf_bytes) < 64 or elf_bytes[:4] != b"\x7fELF":
+        return False, "not an ELF binary"
+    ei_class = elf_bytes[4]
+    ei_data = elf_bytes[5]
+    if ei_class != 2:
+        return False, f"expected ELF64 (class=2), got class={ei_class}"
+    endian = "<" if ei_data == 1 else ">"
+    e_phoff = struct.unpack_from(f"{endian}Q", elf_bytes, 32)[0]
+    e_phentsize, e_phnum = struct.unpack_from(f"{endian}HH", elf_bytes, 54)
+    if e_phoff == 0 or e_phnum == 0 or e_phentsize < 56:
+        return False, "invalid ELF64 program header table"
+    for i in range(e_phnum):
+        off = e_phoff + i * e_phentsize
+        if off + 4 > len(elf_bytes):
+            return False, "truncated ELF64 program header"
+        p_type = struct.unpack_from(f"{endian}I", elf_bytes, off)[0]
+        if p_type == 3:  # PT_INTERP
+            return False, "PT_INTERP header present (dynamically linked)"
+        if p_type == 2:  # PT_DYNAMIC
+            # Static PIE may carry PT_DYNAMIC without PT_INTERP/DT_NEEDED; record note only.
+            pass
+    return True, "static ELF64 (no PT_INTERP)"
+
+
+def read_and_verify_oci_archive(archive_path: pathlib.Path) -> tuple[str, dict, dict, dict[str, bytes]]:
+    """Verify every blob digest in an OCI archive and return (manifest_digest, manifest, config, blobs)."""
+    if not archive_path.is_file():
+        raise ContainerError(f"OCI archive not found: {archive_path}")
+
+    with tarfile.open(archive_path, mode="r:*") as tf:
+        members: dict[str, bytes] = {}
+        for m in tf.getmembers():
+            if not m.isfile():
+                continue
+            norm = m.name.lstrip("./")
+            fh = tf.extractfile(m)
+            if fh is not None:
+                members[norm] = fh.read()
+
+    if "index.json" not in members:
+        raise ContainerError(f"{archive_path}: missing index.json")
+    if "oci-layout" not in members:
+        raise ContainerError(f"{archive_path}: missing oci-layout")
+
+    # Verify every blob stored under blobs/sha256/<hex> matches its content hash.
+    blobs: dict[str, bytes] = {}
+    for name, data in members.items():
+        if name.startswith("blobs/sha256/"):
+            expected = name.split("/", 2)[2]
+            actual = sha256_bytes(data)
+            if actual != expected:
+                raise ContainerError(
+                    f"{archive_path}: blob digest mismatch for {name}: expected {expected}, got {actual}"
+                )
+            blobs[expected] = data
+
+    index = json.loads(members["index.json"].decode("utf-8"))
+    manifests = index.get("manifests", [])
+    if not manifests:
+        raise ContainerError(f"{archive_path}: index.json lists no manifests")
+    desc = manifests[0]
+    man_digest_full = desc.get("digest", "")
+    if not man_digest_full.startswith("sha256:"):
+        raise ContainerError(f"{archive_path}: unsupported manifest digest: {man_digest_full}")
+    man_digest = man_digest_full.removeprefix("sha256:")
+    if man_digest not in blobs:
+        raise ContainerError(f"{archive_path}: manifest blob sha256:{man_digest} missing")
+    manifest = json.loads(blobs[man_digest].decode("utf-8"))
+    if manifest.get("mediaType") != "application/vnd.oci.image.manifest.v1+json":
+        raise ContainerError(
+            f"{archive_path}: unexpected manifest mediaType: {manifest.get('mediaType')}"
+        )
+
+    cfg_digest_full = manifest.get("config", {}).get("digest", "")
+    cfg_digest = cfg_digest_full.removeprefix("sha256:")
+    if not cfg_digest_full.startswith("sha256:") or cfg_digest not in blobs:
+        raise ContainerError(f"{archive_path}: config blob {cfg_digest_full} missing")
+    config = json.loads(blobs[cfg_digest].decode("utf-8"))
+
+    for layer in manifest.get("layers", []):
+        ld_full = layer.get("digest", "")
+        ld = ld_full.removeprefix("sha256:")
+        if not ld_full.startswith("sha256:") or ld not in blobs:
+            raise ContainerError(f"{archive_path}: layer blob {ld_full} missing")
+
+    return man_digest, manifest, config, blobs
+
+
+def inspect_runtime_layers(manifest: dict, config: dict, blobs: dict[str, bytes]) -> tuple[bytes, int, str]:
+    """Validate runtime OCI config, required/forbidden files, and static ELF binary."""
+    cfg = config.get("config", {})
+    if cfg.get("User") != "65532:65532":
+        raise ContainerError(f"runtime config User must be '65532:65532', got {cfg.get('User')!r}")
+    if cfg.get("Entrypoint") != ["/usr/bin/hl7"]:
+        raise ContainerError(
+            f"runtime config Entrypoint must be ['/usr/bin/hl7'], got {cfg.get('Entrypoint')!r}"
+        )
+
+    seen_files: set[str] = set()
+    hl7_bytes: bytes | None = None
+    sbom_bytes: bytes | None = None
+
+    for layer in manifest.get("layers", []):
+        ld = layer["digest"].removeprefix("sha256:")
+        layer_bytes = blobs[ld]
+        with tarfile.open(fileobj=io.BytesIO(layer_bytes), mode="r:*") as lt:
+            for m in lt.getmembers():
+                norm = m.name.lstrip("./")
+                seen_files.add(norm)
+                if norm == "usr/bin/hl7" and m.isfile():
+                    fh = lt.extractfile(m)
+                    hl7_bytes = fh.read() if fh else None
+                elif norm == "usr/share/sbom/hl7.cdx.json" and m.isfile():
+                    fh = lt.extractfile(m)
+                    sbom_bytes = fh.read() if fh else None
+
+    missing = sorted(REQUIRED_RUNTIME_FILES - seen_files)
+    if missing:
+        raise ContainerError(f"runtime image missing required files: {missing}")
+
+    forbidden = sorted(FORBIDDEN_RUNTIME_FILES & seen_files)
+    if forbidden:
+        raise ContainerError(f"runtime image contains forbidden shell/tool files: {forbidden}")
+
+    if hl7_bytes is None:
+        raise ContainerError("could not extract usr/bin/hl7 from runtime layer")
+    is_static, reason = elf_is_static(hl7_bytes)
+    if not is_static:
+        raise ContainerError(f"usr/bin/hl7 failed static linkage check: {reason}")
+    if sbom_bytes is None:
+        raise ContainerError("could not extract usr/share/sbom/hl7.cdx.json from runtime layer")
+
+    return sbom_bytes, len(hl7_bytes), reason
+
+
+def validate_exceptions(path: pathlib.Path, today: datetime.date | None = None) -> list[dict]:
+    if not path.is_file():
+        raise ContainerError(f"exceptions file missing: {path}")
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict) or data.get("schema_version") != 1 or not isinstance(data.get("exceptions"), list):
+        raise ContainerError(f"invalid exceptions file format: {path}")
+    ref_date = today or datetime.datetime.now(datetime.timezone.utc).date()
+    valid: list[dict] = []
+    for idx, entry in enumerate(data["exceptions"]):
+        if not isinstance(entry, dict):
+            raise ContainerError(f"{path}: exception[{idx}] must be an object")
+        for field in ("id", "package", "reason", "owner", "mitigation", "expires"):
+            val = entry.get(field)
+            if not isinstance(val, str) or not val.strip():
+                raise ContainerError(f"{path}: exception[{idx}] missing non-empty '{field}'")
+        exp = datetime.date.fromisoformat(entry["expires"].strip())
+        if exp < ref_date:
+            raise ContainerError(
+                f"{path}: exception[{idx}] ({entry['id']}) expired on {exp.isoformat()}"
+            )
+        valid.append(entry)
+    return valid
+
+
+def attest_archive(archive_path: pathlib.Path, output_dir: pathlib.Path, version: str, arch: str) -> dict:
+    paths = artifact_paths(output_dir, version, arch)
+    man_digest, manifest, config, blobs = read_and_verify_oci_archive(archive_path)
+    sbom_bytes, bin_size, linkage_note = inspect_runtime_layers(manifest, config, blobs)
+
+    sbom = json.loads(sbom_bytes.decode("utf-8"))
+    checksums = parse_cargo_lock_checksums(CARGO_LOCK)
+    for comp in sbom.get("components", []):
+        purl = comp.get("purl", "")
+        if purl.startswith("pkg:cargo/"):
+            key = (comp.get("name", ""), comp.get("version", ""))
+            cs = checksums.get(key)
+            if cs:
+                comp["hashes"] = [{"alg": "SHA-256", "content": cs}]
+
+    meta_comp = sbom.setdefault("metadata", {}).setdefault("component", {})
+    meta_comp["type"] = "container"
+    meta_comp["name"] = "hl7"
+    meta_comp["version"] = version
+    meta_comp["purl"] = f"pkg:oci/hl7@sha256:{man_digest}?arch={arch}&os=linux"
+    meta_comp["hashes"] = [{"alg": "SHA-256", "content": man_digest}]
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+    paths["sbom"].write_text(json.dumps(sbom, indent=2) + "\n", encoding="utf-8")
+    paths["digest"].write_text(f"sha256:{man_digest}\n", encoding="utf-8")
+
+    pins = parse_containerfile_pins()
+    now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    rustup_sha = pins["rustup_sha256_x86_64"] if arch == "amd64" else pins["rustup_sha256_aarch64"]
+    gnu_target = "x86_64-unknown-linux-gnu" if arch == "amd64" else "aarch64-unknown-linux-gnu"
+    podman_ver = run_cmd(["podman", "--version"], capture=True, check=False).stdout.decode("utf-8").strip()
+
+    provenance = {
+        "_type": "https://in-toto.io/Statement/v1",
+        "subject": [
+            {
+                "name": f"hl7-{version}-{arch}",
+                "digest": {"sha256": man_digest},
+            }
+        ],
+        "predicateType": "https://slsa.dev/provenance/v1",
+        "predicate": {
+            "buildDefinition": {
+                "buildType": "https://hl7-rust.github.io/spec/containerization-with-podman/v1",
+                "externalParameters": {
+                    "containerfile": "Containerfile",
+                    "architecture": arch,
+                    "rustVersion": pins["rust_version"],
+                    "sourceRevision": git_revision(),
+                },
+                "resolvedDependencies": [
+                    {
+                        "uri": f"oci://{ALMA_IMAGE_PREFIX}{pins['alma_base_digest']}",
+                        "digest": {"sha256": pins["alma_base_digest"]},
+                    },
+                    {
+                        "uri": (
+                            f"https://static.rust-lang.org/rustup/archive/"
+                            f"{pins['rustup_version']}/{gnu_target}/rustup-init"
+                        ),
+                        "digest": {"sha256": rustup_sha},
+                    },
+                    {
+                        "uri": "file://Cargo.lock",
+                        "digest": {"sha256": sha256_file(CARGO_LOCK)},
+                    },
+                    {
+                        "uri": "file://Containerfile",
+                        "digest": {"sha256": sha256_file(CONTAINERFILE)},
+                    },
+                ],
+            },
+            "runDetails": {
+                "builder": {
+                    "id": "https://hl7-rust.github.io/builders/rootless-podman",
+                    "version": {"podman": podman_ver or "unknown"},
+                },
+                "metadata": {
+                    "finishedOn": now,
+                    "binaryBytes": bin_size,
+                    "binaryLinkage": linkage_note,
+                },
+            },
+        },
+    }
+    paths["provenance"].write_text(json.dumps(provenance, indent=2) + "\n", encoding="utf-8")
+
+    os_comps = [c for c in sbom.get("components", []) if c.get("purl", "").startswith("pkg:rpm/")]
+    cargo_comps = [c for c in sbom.get("components", []) if c.get("purl", "").startswith("pkg:cargo/")]
+    print(
+        f"attested hl7-{version}-{arch}: digest=sha256:{man_digest} "
+        f"binary={bin_size}B ({linkage_note}) "
+        f"sbom={len(os_comps)} rpm + {len(cargo_comps)} cargo"
+    )
+    return {
+        "digest": f"sha256:{man_digest}",
+        "binary_bytes": bin_size,
+        "linkage": linkage_note,
+        "os_packages": len(os_comps),
+        "cargo_packages": len(cargo_comps),
+    }
+
+
+def write_and_sign_manifest(
+    output_dir: pathlib.Path,
+    version: str,
+    arch: str,
+    key_path: pathlib.Path,
+    identity: str,
+) -> dict[str, pathlib.Path]:
+    paths = artifact_paths(output_dir, version, arch)
+    for req in ("archive", "digest", "sbom", "provenance"):
+        if not paths[req].is_file():
+            raise ContainerError(f"missing artifact for signing: {paths[req]}")
+    digest = paths["digest"].read_text(encoding="utf-8").strip()
+    lines = [
+        "format hl7-rust-container-release-v1",
+        f"version {version}",
+        f"architecture {arch}",
+        f"image_manifest_digest {digest}",
+        f"oci_archive_sha256 {sha256_file(paths['archive'])} {paths['archive'].name}",
+        f"sbom_sha256 {sha256_file(paths['sbom'])} {paths['sbom'].name}",
+        f"provenance_sha256 {sha256_file(paths['provenance'])} {paths['provenance'].name}",
+    ]
+    paths["manifest"].write_text("\n".join(lines) + "\n", encoding="utf-8")
+    if paths["signature"].exists():
+        paths["signature"].unlink()
+    run_cmd(["ssh-keygen", "-Y", "sign", "-q", "-f", str(key_path), "-n", SSH_NAMESPACE, str(paths["manifest"])])
+    if not paths["signature"].is_file():
+        raise ContainerError(f"ssh-keygen did not produce signature: {paths['signature']}")
+    print(f"signed {paths['manifest'].name} as {identity}")
+    return paths
+
+
+def verify_release_bundle(
+    bundle_dir: pathlib.Path,
+    version: str,
+    arch: str,
+    allowed_signers: pathlib.Path,
+    identity: str,
+) -> str:
+    paths = artifact_paths(bundle_dir, version, arch)
+    for req in ("archive", "sbom", "provenance", "manifest", "signature"):
+        if not paths[req].is_file():
+            raise ContainerError(f"missing artifact for verification: {paths[req]}")
+    if not allowed_signers.is_file():
+        raise ContainerError(f"allowed_signers file missing: {allowed_signers}")
+
+    # 1. Verify OpenSSH signature over manifest.txt using independently trusted public key.
+    manifest_bytes = paths["manifest"].read_bytes()
+    run_cmd(
+        [
+            "ssh-keygen",
+            "-Y",
+            "verify",
+            "-f",
+            str(allowed_signers),
+            "-I",
+            identity,
+            "-n",
+            SSH_NAMESPACE,
+            "-s",
+            str(paths["signature"]),
+        ],
+        input_bytes=manifest_bytes,
+        capture=True,
+    )
+
+    # 2. Parse manifest and verify SHA-256 of archive, SBOM, and provenance files.
+    fields: dict[str, str] = {}
+    for line in manifest_bytes.decode("utf-8").splitlines():
+        if not line.strip():
+            continue
+        k, v = line.split(" ", 1)
+        fields[k] = v.strip()
+
+    if fields.get("format") != "hl7-rust-container-release-v1":
+        raise ContainerError(f"unexpected manifest format: {fields.get('format')!r}")
+    if fields.get("version") != version or fields.get("architecture") != arch:
+        raise ContainerError("manifest version/architecture mismatch")
+
+    expected_manifest_digest = fields.get("image_manifest_digest", "")
+    if not re.match(r"^sha256:[0-9a-f]{64}$", expected_manifest_digest):
+        raise ContainerError(f"invalid image_manifest_digest: {expected_manifest_digest!r}")
+
+    for field_name, path_key in (
+        ("oci_archive_sha256", "archive"),
+        ("sbom_sha256", "sbom"),
+        ("provenance_sha256", "provenance"),
+    ):
+        raw = fields.get(field_name, "")
+        parts = raw.split()
+        if len(parts) < 1:
+            raise ContainerError(f"missing {field_name} in signed manifest")
+        want_sha = parts[0]
+        got_sha = sha256_file(paths[path_key])
+        if got_sha != want_sha:
+            raise ContainerError(
+                f"{paths[path_key].name}: SHA-256 mismatch (expected {want_sha}, got {got_sha})"
+            )
+
+    # 3. Deep-verify every blob inside the OCI archive and match manifest digest.
+    man_digest, manifest, config, blobs = read_and_verify_oci_archive(paths["archive"])
+    if f"sha256:{man_digest}" != expected_manifest_digest:
+        raise ContainerError(
+            f"OCI manifest digest mismatch: signed {expected_manifest_digest}, archive sha256:{man_digest}"
+        )
+    inspect_runtime_layers(manifest, config, blobs)
+
+    # 4. Verify SLSA v1.0 / in-toto v1 provenance matches the signed digest and pins dependencies.
+    prov = json.loads(paths["provenance"].read_text(encoding="utf-8"))
+    if prov.get("_type") != "https://in-toto.io/Statement/v1":
+        raise ContainerError(f"unexpected provenance _type: {prov.get('_type')!r}")
+    if prov.get("predicateType") != "https://slsa.dev/provenance/v1":
+        raise ContainerError(f"unexpected provenance predicateType: {prov.get('predicateType')!r}")
+    subjects = prov.get("subject", [])
+    if not subjects or subjects[0].get("digest", {}).get("sha256") != man_digest:
+        raise ContainerError("provenance subject digest does not match signed OCI manifest digest")
+    deps = prov.get("predicate", {}).get("buildDefinition", {}).get("resolvedDependencies", [])
+    if not deps or any(not re.match(r"^[0-9a-f]{64}$", d.get("digest", {}).get("sha256", "")) for d in deps):
+        raise ContainerError("provenance resolvedDependencies missing SHA-256 pins")
+
+    print(f"verified {paths['archive'].name}: signer={identity} digest={expected_manifest_digest}")
+    return expected_manifest_digest
+
+
+def build_image(
+    arch: str,
+    output_dir: pathlib.Path,
+    *,
+    offline: bool = False,
+    builder_base: str | None = None,
+    block_docker_google: bool = False,
+    tag: str | None = None,
+) -> dict:
+    require_rootless_podman()
+    version = read_hl7_version()
+    img_tag = tag or default_tag(version, arch)
+    paths = artifact_paths(output_dir, version, arch)
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    cmd = ["podman", "build", "--format", "oci", "--platform", f"linux/{arch}", "-f", str(CONTAINERFILE)]
+    env: dict[str, str] = {}
+    tmp_dir: tempfile.TemporaryDirectory[str] | None = None
+    try:
+        if block_docker_google:
+            for host in BLOCKED_HOSTS:
+                cmd.extend(["--add-host", f"{host}:127.0.0.1"])
+            tmp_dir = tempfile.TemporaryDirectory(prefix="hl7-regconf-")
+            reg_conf = pathlib.Path(tmp_dir.name) / "registries.conf"
+            write_blocked_registries_conf(reg_conf, ("docker.io", "gcr.io", "mirror.gcr.io", "pkg.dev"))
+            env["CONTAINERS_REGISTRIES_CONF"] = str(reg_conf)
+
+        if offline:
+            base = builder_base or f"localhost/hl7-rust-toolchain:{arch}-cached"
+            cmd.extend([
+                "--network=none",
+                "--no-cache",
+                "--pull=never",
+                "--skip-unused-stages=true",
+                "--build-arg",
+                f"BUILDER_BASE={base}",
+                "--build-arg",
+                "CARGO_OFFLINE=true",
+            ])
+        elif builder_base:
+            cmd.extend(["--build-arg", f"BUILDER_BASE={builder_base}"])
+
+        cmd.extend(["--target", "runtime", "-t", img_tag, str(ROOT)])
+        run_cmd(cmd, env=env)
+    finally:
+        if tmp_dir is not None:
+            tmp_dir.cleanup()
+
+    if paths["archive"].exists():
+        paths["archive"].unlink()
+    run_cmd(["podman", "save", "--format", "oci-archive", "-o", str(paths["archive"]), img_tag])
+    meta = attest_archive(paths["archive"], output_dir, version, arch)
+    meta["tag"] = img_tag
+    meta["archive"] = str(paths["archive"])
+    return meta
+
+
+def hardened_run_base(arch: str | None = None, *, extra_flags: list[str] | None = None) -> list[str]:
+    cmd = [
+        "podman",
+        "run",
+        "--rm",
+        "--read-only",
+        "--read-only-tmpfs=false",
+        "--cap-drop=ALL",
+        "--security-opt=no-new-privileges",
+        "--network=none",
+        "--user=65532:65532",
+        "--cpus=1",
+        "--memory=128m",
+        "--memory-swap=128m",
+        "--pids-limit=32",
+    ]
+    if arch:
+        cmd.extend(["--platform", f"linux/{arch}"])
+    if extra_flags:
+        cmd.extend(extra_flags)
+    return cmd
+
+
+def run_smoke_tests(arch: str, tag: str | None = None) -> dict[str, str]:
+    require_rootless_podman()
+    version = read_hl7_version()
+    img_tag = tag or default_tag(version, arch)
+    results: dict[str, str] = {}
+
+    # 1. Startup & readiness: --version and --help.
+    ver_out = run_cmd(hardened_run_base(arch) + [img_tag, "--version"], capture=True).stdout.decode("utf-8").strip()
+    if ver_out != f"hl7 {version}":
+        raise ContainerError(f"unexpected --version output: {ver_out!r} (expected 'hl7 {version}')")
+    help_out = run_cmd(hardened_run_base(arch) + [img_tag, "--help"], capture=True).stdout.decode("utf-8")
+    if "Health Level Seven" not in help_out or "endorsement by HL7" not in help_out:
+        raise ContainerError("--help output is missing trademark disclaimer")
+    results["startup_readiness"] = "passed"
+
+    # 2. Normal operation: fake -> v2 --check --redact, JSON and XML round trips.
+    fake_msg = run_cmd(
+        hardened_run_base(arch) + [img_tag, "fake", "--count", "3", "--seed", "42"],
+        capture=True,
+    ).stdout
+    if fake_msg.count(b"|T|2.5") != 3:
+        raise ContainerError("fake --count 3 --seed 42 did not emit 3 synthetic test messages")
+    check_out = run_cmd(
+        hardened_run_base(arch, extra_flags=["-i"]) + [img_tag, "v2", "--check", "--redact"],
+        input_bytes=fake_msg,
+        capture=True,
+    ).stdout.decode("utf-8")
+    if "ok" not in check_out:
+        raise ContainerError(f"v2 --check --redact failed: {check_out!r}")
+
+    one_msg = run_cmd(
+        hardened_run_base(arch) + [img_tag, "fake", "--type", "ADT^A01", "--count", "1", "--seed", "9"],
+        capture=True,
+    ).stdout
+    family_orig = run_cmd(
+        hardened_run_base(arch, extra_flags=["-i"]) + [img_tag, "v2", "-q", "PID-5.1"],
+        input_bytes=one_msg,
+        capture=True,
+    ).stdout.decode("utf-8").strip()
+    if not family_orig:
+        raise ContainerError("PID-5.1 query returned empty string")
+
+    json_doc = run_cmd(
+        hardened_run_base(arch, extra_flags=["-i"]) + [img_tag, "convert", "er7-to-json", "--compact"],
+        input_bytes=one_msg,
+        capture=True,
+    ).stdout
+    er7_from_json = run_cmd(
+        hardened_run_base(arch, extra_flags=["-i"]) + [img_tag, "convert", "json-to-er7"],
+        input_bytes=json_doc,
+        capture=True,
+    ).stdout
+    family_json = run_cmd(
+        hardened_run_base(arch, extra_flags=["-i"]) + [img_tag, "v2", "-q", "PID-5.1"],
+        input_bytes=er7_from_json,
+        capture=True,
+    ).stdout.decode("utf-8").strip()
+    if family_json != family_orig:
+        raise ContainerError(f"JSON round trip altered PID-5.1: {family_orig!r} -> {family_json!r}")
+
+    xml_doc = run_cmd(
+        hardened_run_base(arch, extra_flags=["-i"]) + [img_tag, "convert", "er7-to-xml"],
+        input_bytes=one_msg,
+        capture=True,
+    ).stdout
+    er7_from_xml = run_cmd(
+        hardened_run_base(arch, extra_flags=["-i"]) + [img_tag, "convert", "xml-to-er7"],
+        input_bytes=xml_doc,
+        capture=True,
+    ).stdout
+    family_xml = run_cmd(
+        hardened_run_base(arch, extra_flags=["-i"]) + [img_tag, "v2", "-q", "PID-5.1"],
+        input_bytes=er7_from_xml,
+        capture=True,
+    ).stdout.decode("utf-8").strip()
+    if family_xml != family_orig:
+        raise ContainerError(f"XML round trip altered PID-5.1: {family_orig!r} -> {family_xml!r}")
+    results["normal_operation"] = "passed"
+
+    # 3. Privilege & minimal-runtime restrictions: read-only rootfs and no shell.
+    ro_res = run_cmd(
+        hardened_run_base(arch) + [img_tag, "fake", "--count", "1", "--seed", "1", "-o", "/forbidden.hl7"],
+        capture=True,
+        check=False,
+    )
+    if ro_res.returncode == 0:
+        raise ContainerError("read-only rootfs check failed: writing to /forbidden.hl7 succeeded")
+    sh_res = run_cmd(
+        hardened_run_base(arch, extra_flags=["--entrypoint", "/bin/sh"]) + [img_tag, "-c", "echo hi"],
+        capture=True,
+        check=False,
+    )
+    if sh_res.returncode == 0:
+        raise ContainerError("minimal runtime check failed: /bin/sh unexpectedly executed")
+    results["privilege_and_no_shell"] = "passed"
+
+    # 4. Scratch tmpfs + persistent named volume (exercises atomic in-place temp file + rename).
+    vol_name = f"hl7-smoke-{arch}-{os.getpid()}"
+    run_cmd(["podman", "volume", "create", vol_name], capture=True)
+    try:
+        mount_flags = [
+            "--tmpfs",
+            "/tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777",
+            "-v",
+            f"{vol_name}:/work:rw,U,Z",
+        ]
+        run_cmd(
+            hardened_run_base(arch, extra_flags=mount_flags)
+            + [img_tag, "fake", "--count", "1", "--seed", "7", "-o", "/work/msg.hl7"],
+            capture=True,
+        )
+        run_cmd(
+            hardened_run_base(arch, extra_flags=mount_flags)
+            + [img_tag, "v2", "-s", "PID-8=F", "-e", "/work/msg.hl7", "-o", "/work/msg.hl7"],
+            capture=True,
+        )
+        sex = run_cmd(
+            hardened_run_base(arch, extra_flags=mount_flags)
+            + [img_tag, "v2", "-q", "PID-8", "/work/msg.hl7"],
+            capture=True,
+        ).stdout.decode("utf-8").strip()
+        if sex != "F":
+            raise ContainerError(f"persistent volume round trip failed: expected PID-8='F', got {sex!r}")
+    finally:
+        run_cmd(["podman", "volume", "rm", "-f", vol_name], capture=True, check=False)
+    results["tmpfs_and_persistent_volume"] = "passed"
+
+    # 5. Graceful shutdown on broken pipe (reads 1 line then closes stdout).
+    proc = subprocess.Popen(
+        hardened_run_base(arch) + [img_tag, "fake", "--count", "50000", "--seed", "42"],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+    try:
+        assert proc.stdout is not None
+        first_line = proc.stdout.readline()
+        proc.stdout.close()
+        if not first_line:
+            raise ContainerError("graceful shutdown test received no output")
+        rc = proc.wait(timeout=15)
+        stderr_txt = proc.stderr.read().decode("utf-8", errors="replace") if proc.stderr else ""
+        if "panicked" in stderr_txt.lower():
+            raise ContainerError(f"hl7 panicked on broken pipe: {stderr_txt}")
+        if rc not in (0, 1, 141, -13):
+            raise ContainerError(f"unexpected exit status on broken pipe: {rc} ({stderr_txt})")
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+            proc.wait()
+    results["graceful_shutdown_broken_pipe"] = "passed"
+
+    print(f"smoke tests passed for {img_tag} ({arch}): {', '.join(results.keys())}")
+    return results
+
+
+def _evaluate_trivy_report(
+    report: dict,
+    *,
+    label: str,
+    exceptions: list[dict],
+    require_os: bool,
+) -> tuple[int, int, list[str]]:
+    os_pkgs: set[str] = set()
+    cargo_pkgs: set[str] = set()
+    violations: list[str] = []
+    exc_index = {(e["id"], e["package"]): e for e in exceptions}
+
+    for res in report.get("Results", []):
+        rtype = res.get("Type", "")
+        for pkg in res.get("Packages", []) or []:
+            name = pkg.get("Name", "")
+            if rtype == "alma":
+                os_pkgs.add(name)
+            elif rtype == "cargo":
+                cargo_pkgs.add(name)
+
+        for secret in res.get("Secrets", []) or []:
+            violations.append(
+                f"{label}: secret detected ({secret.get('RuleID', '?')} in {res.get('Target', '?')})"
+            )
+
+        for vuln in res.get("Vulnerabilities", []) or []:
+            vid = vuln.get("VulnerabilityID", "?")
+            pkg_name = vuln.get("PkgName", "?")
+            sev = (vuln.get("Severity") or "").upper()
+            fixed = (vuln.get("FixedVersion") or "").strip()
+            kev_flag = bool(vuln.get("KnownExploited")) or any(
+                "cisa.gov/known-exploited" in str(r).lower() for r in (vuln.get("References") or [])
+            )
+            if kev_flag:
+                violations.append(f"{label}: KEV {vid} in {pkg_name} ({sev})")
+            elif sev in ("HIGH", "CRITICAL"):
+                if fixed:
+                    violations.append(f"{label}: fixable {sev} {vid} in {pkg_name} (fix: {fixed})")
+                elif (vid, pkg_name) not in exc_index:
+                    violations.append(f"{label}: unexcepted unfixed {sev} {vid} in {pkg_name}")
+
+    # Enforce scanner coverage BEFORE interpreting zero findings.
+    if require_os:
+        missing_os = sorted(EXPECTED_OS_PACKAGES - os_pkgs)
+        if missing_os:
+            raise ContainerError(
+                f"{label}: insufficient OS scanner coverage (missing {missing_os}; saw {sorted(os_pkgs)})"
+            )
+    missing_cargo = sorted(EXPECTED_CARGO_PACKAGES - cargo_pkgs)
+    if missing_cargo or len(cargo_pkgs) < MIN_CARGO_PACKAGES:
+        raise ContainerError(
+            f"{label}: insufficient Cargo scanner coverage "
+            f"(missing={missing_cargo}, count={len(cargo_pkgs)} < {MIN_CARGO_PACKAGES})"
+        )
+
+    return len(os_pkgs), len(cargo_pkgs), violations
+
+
+def scan_release(arch: str, output_dir: pathlib.Path, *, offline: bool = False) -> dict:
+    version = read_hl7_version()
+    paths = artifact_paths(output_dir, version, arch)
+    if not paths["archive"].is_file() or not paths["sbom"].is_file():
+        raise ContainerError(
+            f"missing {paths['archive'].name} or {paths['sbom'].name}; run `bin/container build` first"
+        )
+    if not shutil.which("trivy"):
+        raise ContainerError("trivy is required for scanning (install Trivy 0.77.0)")
+
+    exceptions = validate_exceptions(EXCEPTIONS_FILE)
+    db_flags = [
+        "--db-repository",
+        TRIVY_DB_REPO,
+        "--java-db-repository",
+        TRIVY_JAVA_DB_REPO,
+    ]
+    offline_flags = ["--skip-db-update", "--skip-java-db-update"] if offline else []
+
+    with tempfile.TemporaryDirectory(prefix="hl7-oci-extract-") as extract_dir:
+        extract_path = pathlib.Path(extract_dir)
+        with tarfile.open(paths["archive"], mode="r:*") as tf:
+            tf.extractall(extract_path, filter="data")
+
+        img_res = run_cmd(
+            [
+                "trivy",
+                "image",
+                *db_flags,
+                "--checks-bundle-repository",
+                TRIVY_CHECKS_REPO,
+                *offline_flags,
+                "--scanners",
+                "vuln,secret",
+                "--list-all-pkgs",
+                "--format",
+                "json",
+                "--input",
+                str(extract_path),
+            ],
+            capture=True,
+        )
+    img_report = json.loads(img_res.stdout.decode("utf-8"))
+
+    sbom_res = run_cmd(
+        [
+            "trivy",
+            "sbom",
+            *db_flags,
+            *offline_flags,
+            "--list-all-pkgs",
+            "--format",
+            "json",
+            str(paths["sbom"]),
+        ],
+        capture=True,
+    )
+    sbom_report = json.loads(sbom_res.stdout.decode("utf-8"))
+
+    _, img_cargo, img_viol = _evaluate_trivy_report(
+        img_report, label=f"trivy-image({arch})", exceptions=exceptions, require_os=False
+    )
+    sbom_os, sbom_cargo, sbom_viol = _evaluate_trivy_report(
+        sbom_report, label=f"trivy-sbom({arch})", exceptions=exceptions, require_os=True
+    )
+
+    cargo_deny_status = "skipped (not installed)"
+    if shutil.which("cargo-deny"):
+        deny_cmd = ["cargo", "deny"]
+        if offline:
+            deny_cmd.append("--offline")
+        deny_cmd.extend(["--all-features", "check"])
+        run_cmd(deny_cmd, capture=True)
+        cargo_deny_status = "passed"
+
+    violations = img_viol + sbom_viol
+    if violations:
+        raise ContainerError("vulnerability/secret gate failed:\n  " + "\n  ".join(violations))
+
+    print(
+        f"scan passed ({arch}): trivy-image={img_cargo} cargo pkgs, "
+        f"trivy-sbom={sbom_os} alma + {sbom_cargo} cargo pkgs, "
+        f"cargo-deny={cargo_deny_status}, 0 violations"
+    )
+    return {
+        "trivy_image_cargo_packages": img_cargo,
+        "trivy_sbom_os_packages": sbom_os,
+        "trivy_sbom_cargo_packages": sbom_cargo,
+        "cargo_deny": cargo_deny_status,
+        "violations": 0,
+    }
+
+
+def cache_inputs(arch: str, tag: str | None = None) -> str:
+    require_rootless_podman()
+    base_tag = f"localhost/hl7-rust-toolchain:{arch}-base"
+    tc_tag = tag or f"localhost/hl7-rust-toolchain:{arch}-cached"
+    musl_target = "x86_64-unknown-linux-musl" if arch == "amd64" else "aarch64-unknown-linux-musl"
+    run_cmd([
+        "podman",
+        "build",
+        "--format",
+        "oci",
+        "--platform",
+        f"linux/{arch}",
+        "--target",
+        "toolchain",
+        "-t",
+        base_tag,
+        "-f",
+        str(CONTAINERFILE),
+        str(ROOT),
+    ])
+
+    ws_manifest = tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))
+    members = ws_manifest["workspace"]["members"]
+    with tempfile.TemporaryDirectory(prefix="hl7-cargo-prefetch-") as tmp:
+        stage = pathlib.Path(tmp)
+        shutil.copy2(ROOT / "Cargo.toml", stage / "Cargo.toml")
+        shutil.copy2(CARGO_LOCK, stage / "Cargo.lock")
+        for member in members:
+            src_toml = ROOT / member / "Cargo.toml"
+            dst_dir = stage / member
+            dst_dir.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src_toml, dst_dir / "Cargo.toml")
+            pkg_meta = tomllib.loads(src_toml.read_text(encoding="utf-8"))
+            bins = pkg_meta.get("bin", [])
+            if bins:
+                for b in bins:
+                    bp = dst_dir / b.get("path", "src/main.rs")
+                    bp.parent.mkdir(parents=True, exist_ok=True)
+                    bp.write_text("fn main() {}\n", encoding="utf-8")
+            elif member == "hl7-cli":
+                mp = dst_dir / "src" / "main.rs"
+                mp.parent.mkdir(parents=True, exist_ok=True)
+                mp.write_text("fn main() {}\n", encoding="utf-8")
+            if member != "hl7-cli" or "lib" in pkg_meta:
+                lib_path = pkg_meta.get("lib", {}).get("path", "src/lib.rs")
+                lp = dst_dir / lib_path
+                lp.parent.mkdir(parents=True, exist_ok=True)
+                lp.write_text("", encoding="utf-8")
+            for kind, default_dir in (("bench", "benches"), ("example", "examples"), ("test", "tests")):
+                for item in pkg_meta.get(kind, []):
+                    rel_path = item.get("path") or f"{default_dir}/{item['name']}.rs"
+                    tp = dst_dir / rel_path
+                    tp.parent.mkdir(parents=True, exist_ok=True)
+                    tp.write_text("fn main() {}\n", encoding="utf-8")
+
+        cache_cf = stage / "Containerfile.cache"
+        cache_cf.write_text(
+            "ARG BASE_IMAGE\n"
+            "FROM ${BASE_IMAGE}\n"
+            "WORKDIR /prefetch\n"
+            "COPY . /prefetch\n"
+            "ARG MUSL_TARGET\n"
+            'RUN cargo fetch --locked --target "${MUSL_TARGET}" && rm -rf /prefetch\n',
+            encoding="utf-8",
+        )
+        run_cmd([
+            "podman",
+            "build",
+            "--format",
+            "oci",
+            "--platform",
+            f"linux/{arch}",
+            "--build-arg",
+            f"BASE_IMAGE={base_tag}",
+            "--build-arg",
+            f"MUSL_TARGET={musl_target}",
+            "-t",
+            tc_tag,
+            "-f",
+            str(cache_cf),
+            str(stage),
+        ])
+
+    print(f"cached toolchain and pre-fetched Cargo crates ({musl_target}) in {tc_tag}")
+    return tc_tag
+
+
+def restore_release(
+    bundle_dir: pathlib.Path,
+    version: str,
+    arch: str,
+    allowed_signers: pathlib.Path,
+    identity: str,
+    tag: str | None = None,
+) -> dict:
+    require_rootless_podman()
+    digest = verify_release_bundle(bundle_dir, version, arch, allowed_signers, identity)
+    paths = artifact_paths(bundle_dir, version, arch)
+    load_out = run_cmd(["podman", "load", "--input", str(paths["archive"])], capture=True).stdout.decode("utf-8")
+    loaded_ref = None
+    for line in load_out.splitlines():
+        if "Loaded image:" in line:
+            loaded_ref = line.split("Loaded image:", 1)[1].strip()
+            break
+    target_tag = tag or default_tag(version, arch)
+    if loaded_ref and loaded_ref != target_tag:
+        run_cmd(["podman", "tag", loaded_ref, target_tag])
+    smoke = run_smoke_tests(arch, tag=target_tag)
+    return {"digest": digest, "tag": target_tag, "smoke": smoke}
+
+
+def publish_release(
+    registry: str,
+    output_dir: pathlib.Path,
+    version: str,
+    arch: str,
+    allowed_signers: pathlib.Path,
+    identity: str,
+) -> None:
+    host = registry.split("/", 1)[0].lower()
+    if any(host == b or host.endswith("." + b) for b in FORBIDDEN_PUBLISH_SUFFIXES):
+        raise ContainerError(f"refusing to publish to restricted registry host: {host}")
+    verify_release_bundle(output_dir, version, arch, allowed_signers, identity)
+    paths = artifact_paths(output_dir, version, arch)
+    dest = f"docker://{registry}:{version}-{arch}"
+    with tempfile.NamedTemporaryFile(prefix="hl7-push-digest-", delete=False) as df:
+        digest_file = pathlib.Path(df.name)
+    try:
+        run_cmd(["podman", "push", "--digestfile", str(digest_file), f"oci-archive:{paths['archive']}", dest])
+        pushed = digest_file.read_text(encoding="utf-8").strip()
+        print(f"published {dest} ({pushed})")
+    finally:
+        digest_file.unlink(missing_ok=True)
+
+
+def check_digests(*, fail_on_outdated: bool = False, update: bool = False) -> int:
+    pins = parse_containerfile_pins()
+    current = pins["alma_base_digest"]
+    req = urllib.request.Request(
+        ALMA_REGISTRY_MANIFEST_URL,
+        method="HEAD",
+        headers={
+            "Accept": (
+                "application/vnd.oci.image.index.v1+json,"
+                "application/vnd.docker.distribution.manifest.list.v2+json"
+            )
+        },
+    )
+    with urllib.request.urlopen(req, timeout=20) as resp:
+        remote_raw = resp.headers.get("Docker-Content-Digest", "")
+    if not remote_raw.startswith("sha256:"):
+        raise ContainerError(f"unexpected Docker-Content-Digest header: {remote_raw!r}")
+    remote = remote_raw.removeprefix("sha256:")
+    if remote == current:
+        print(f"digests up to date: {ALMA_IMAGE_PREFIX}{current}")
+        return 0
+    print(f"digest update available: {ALMA_IMAGE_PREFIX}{current} -> sha256:{remote}")
+    if update:
+        text = CONTAINERFILE.read_text(encoding="utf-8")
+        new_text = text.replace(f"{ALMA_IMAGE_PREFIX}{current}", f"{ALMA_IMAGE_PREFIX}{remote}")
+        CONTAINERFILE.write_text(new_text, encoding="utf-8")
+        print(f"updated Containerfile to sha256:{remote}")
+        return 0
+    return 1 if fail_on_outdated else 0
+
+
+def run_independence_test(arch: str, output_dir: pathlib.Path) -> dict:
+    version = read_hl7_version()
+    now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    podman_ver = require_rootless_podman()
+    vendor_dir = ROOT / ".container-vendor"
+    report: dict = {
+        "schema_version": 1,
+        "timestamp": now,
+        "architecture": arch,
+        "hl7_version": version,
+        "host_os": platform.platform(),
+        "podman_version": podman_ver,
+        "steps": {},
+        "skipped": [],
+        "remaining_provider_dependencies": [
+            "quay.io (AlmaLinux 10.1 minimal base image; replaceable via BUILDER_BASE or any OCI mirror/zot)",
+            "almalinux.org signed RPM mirrors (replaceable via local RPM mirror or Debian mmdebstrap)",
+            "static.rust-lang.org (rustup-init 1.29.4 and Rust 1.100.1; replaceable via vendored toolchain tarball)",
+            "crates.io (Rust dependencies locked by SHA-256 in Cargo.lock; replaceable via cargo vendor)",
+            "ghcr.io/aquasecurity/trivy-db:2 and trivy-checks:2 (overrides Trivy's default mirror.gcr.io; replaceable via self-hosted OCI mirror)",
+            "github.com/hl7-rust/hl7-rust (git hosting and optional CI runners; mirrored on GitLab and CodeFloe)",
+        ],
+    }
+
+    try:
+        # Step 1: Build and smoke-test with Docker and Google blocked.
+        step1_tag = f"localhost/hl7-cli:{version}-{arch}-indep1"
+        s1_build = build_image(arch, output_dir, block_docker_google=True, tag=step1_tag)
+        s1_smoke = run_smoke_tests(arch, tag=step1_tag)
+        report["steps"]["step_1_blocked_build_and_test"] = {
+            "status": "passed",
+            "digest": s1_build["digest"],
+            "binary_bytes": s1_build["binary_bytes"],
+            "linkage": s1_build["linkage"],
+            "smoke": s1_smoke,
+        }
+
+        # Step 2: Cache pinned inputs, then rebuild offline (--network=none --no-cache --pull=never).
+        tc_tag = cache_inputs(arch)
+        step2_tag = f"localhost/hl7-cli:{version}-{arch}-indep2"
+        s2_build = build_image(arch, output_dir, offline=True, builder_base=tc_tag, tag=step2_tag)
+        report["steps"]["step_2_offline_cached_rebuild"] = {
+            "status": "passed",
+            "digest": s2_build["digest"],
+            "binary_bytes": s2_build["binary_bytes"],
+            "linkage": s2_build["linkage"],
+            "toolchain_cache": tc_tag,
+        }
+
+        # Step 3: Sign with ephemeral key, transfer archive + verification material + public key
+        # to an isolated directory, remove built tags from Podman, verify, load, and smoke-test.
+        with tempfile.TemporaryDirectory(prefix="hl7-signer-") as signer_tmp, \
+                tempfile.TemporaryDirectory(prefix="hl7-transfer-") as transfer_tmp:
+            signer_dir = pathlib.Path(signer_tmp)
+            transfer_dir = pathlib.Path(transfer_tmp)
+            priv_key = signer_dir / "release_ed25519"
+            pub_key = signer_dir / "release_ed25519.pub"
+            identity = "independence-test@hl7-rust.local"
+            run_cmd(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", identity, "-f", str(priv_key)])
+            pub_parts = pub_key.read_text(encoding="utf-8").strip().split()
+            allowed_signers = transfer_dir / "allowed_signers"
+            allowed_signers.write_text(f"{identity} {pub_parts[0]} {pub_parts[1]}\n", encoding="utf-8")
+
+            src_paths = write_and_sign_manifest(output_dir, version, arch, priv_key, identity)
+            for key in ("archive", "sbom", "provenance", "manifest", "signature"):
+                shutil.copy2(src_paths[key], transfer_dir / src_paths[key].name)
+
+            # Remove built image tags before loading from the portable archive.
+            run_cmd(["podman", "rmi", "-f", step1_tag, step2_tag], capture=True, check=False)
+
+            restore_tag = f"localhost/hl7-cli:{version}-{arch}"
+            s3_res = restore_release(transfer_dir, version, arch, allowed_signers, identity, tag=restore_tag)
+            report["steps"]["step_3_transfer_verify_load_test"] = {
+                "status": "passed",
+                "digest": s3_res["digest"],
+                "smoke": s3_res["smoke"],
+            }
+
+        # Step 4: Record report.
+        report["steps"]["step_4_record"] = {"status": "passed"}
+        report["skipped"].append(
+            "Cross-host network isolation is simulated in an isolated transfer directory on local Podman; "
+            "CI job verify-cross-host-transfer executes step 3 on a separate runner host."
+        )
+        report_path = output_dir / "independence-report.json"
+        report_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+        print(f"independence test passed ({arch}); report written to {report_path}")
+        return report
+    finally:
+        if vendor_dir.exists():
+            shutil.rmtree(vendor_dir)
+
+
+def _make_synthetic_bundle(base: pathlib.Path, version: str = "0.6.0", arch: str = "arm64") -> tuple[dict[str, pathlib.Path], pathlib.Path, str]:
+    """Create a valid signed synthetic OCI release bundle for offline self-tests."""
+    sbom_data = json.dumps({
+        "bomFormat": "CycloneDX",
+        "specVersion": "1.5",
+        "version": 1,
+        "metadata": {"component": {"type": "container", "name": "hl7", "version": version}},
+        "components": [
+            {"type": "operating-system", "name": "alma", "version": "10.1"},
+            {"type": "library", "name": "ca-certificates", "version": "1-1", "purl": "pkg:rpm/alma/ca-certificates@1-1?arch=noarch&distro=alma-10.1"},
+        ],
+    }).encode("utf-8")
+
+    # Minimal valid ELF64 header with one PT_LOAD program header (no PT_INTERP).
+    elf_hdr = bytearray(64 + 56)
+    elf_hdr[:4] = b"\x7fELF"
+    elf_hdr[4] = 2  # ELFCLASS64
+    elf_hdr[5] = 1  # ELFDATA2LSB
+    struct.pack_into("<Q", elf_hdr, 32, 64)
+    struct.pack_into("<HH", elf_hdr, 54, 56, 1)
+    struct.pack_into("<I", elf_hdr, 64, 1)  # PT_LOAD
+
+    layer_buf = io.BytesIO()
+    with tarfile.open(fileobj=layer_buf, mode="w") as lt:
+        files = {
+            "usr/bin/hl7": bytes(elf_hdr),
+            "etc/ssl/certs/ca-certificates.crt": b"ca\n",
+            "usr/share/zoneinfo/UTC": b"TZif",
+            "etc/passwd": b"hl7:x:65532:65532::/nonexistent:/sbin/nologin\n",
+            "etc/group": b"hl7:x:65532:\n",
+            "etc/nsswitch.conf": b"hosts: files dns\n",
+            "usr/share/licenses/hl7/LICENSE.md": b"MIT\n",
+            "usr/share/sbom/hl7.cdx.json": sbom_data,
+        }
+        for name, data in files.items():
+            ti = tarfile.TarInfo(name)
+            ti.size = len(data)
+            ti.mode = 0o555 if name == "usr/bin/hl7" else 0o444
+            lt.addfile(ti, io.BytesIO(data))
+    layer_bytes = layer_buf.getvalue()
+    layer_sha = sha256_bytes(layer_bytes)
+
+    cfg_bytes = json.dumps({
+        "architecture": arch,
+        "os": "linux",
+        "config": {"User": "65532:65532", "Entrypoint": ["/usr/bin/hl7"]},
+        "rootfs": {"type": "layers", "diff_ids": [f"sha256:{layer_sha}"]},
+    }).encode("utf-8")
+    cfg_sha = sha256_bytes(cfg_bytes)
+
+    man_bytes = json.dumps({
+        "schemaVersion": 2,
+        "mediaType": "application/vnd.oci.image.manifest.v1+json",
+        "config": {
+            "mediaType": "application/vnd.oci.image.config.v1+json",
+            "digest": f"sha256:{cfg_sha}",
+            "size": len(cfg_bytes),
+        },
+        "layers": [
+            {
+                "mediaType": "application/vnd.oci.image.layer.v1.tar",
+                "digest": f"sha256:{layer_sha}",
+                "size": len(layer_bytes),
+            }
+        ],
+    }).encode("utf-8")
+    man_sha = sha256_bytes(man_bytes)
+
+    idx_bytes = json.dumps({
+        "schemaVersion": 2,
+        "manifests": [
+            {
+                "mediaType": "application/vnd.oci.image.manifest.v1+json",
+                "digest": f"sha256:{man_sha}",
+                "size": len(man_bytes),
+            }
+        ],
+    }).encode("utf-8")
+
+    bundle = base / "bundle"
+    bundle.mkdir(parents=True, exist_ok=True)
+    paths = artifact_paths(bundle, version, arch)
+    with tarfile.open(paths["archive"], mode="w") as ot:
+        for name, data in (
+            ("oci-layout", b'{"imageLayoutVersion":"1.0.0"}'),
+            ("index.json", idx_bytes),
+            (f"blobs/sha256/{layer_sha}", layer_bytes),
+            (f"blobs/sha256/{cfg_sha}", cfg_bytes),
+            (f"blobs/sha256/{man_sha}", man_bytes),
+        ):
+            ti = tarfile.TarInfo(name)
+            ti.size = len(data)
+            ot.addfile(ti, io.BytesIO(data))
+
+    paths["digest"].write_text(f"sha256:{man_sha}\n", encoding="utf-8")
+    paths["sbom"].write_bytes(sbom_data)
+    prov = {
+        "_type": "https://in-toto.io/Statement/v1",
+        "subject": [{"name": f"hl7-{version}-{arch}", "digest": {"sha256": man_sha}}],
+        "predicateType": "https://slsa.dev/provenance/v1",
+        "predicate": {
+            "buildDefinition": {
+                "resolvedDependencies": [{"uri": "file://Cargo.lock", "digest": {"sha256": "0" * 64}}]
+            }
+        },
+    }
+    paths["provenance"].write_text(json.dumps(prov) + "\n", encoding="utf-8")
+
+    key_dir = base / "keys"
+    key_dir.mkdir(parents=True, exist_ok=True)
+    priv = key_dir / "id_ed25519"
+    identity = "selftest@hl7-rust.local"
+    run_cmd(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", identity, "-f", str(priv)])
+    pub_parts = (key_dir / "id_ed25519.pub").read_text(encoding="utf-8").strip().split()
+    allowed = base / "allowed_signers"
+    allowed.write_text(f"{identity} {pub_parts[0]} {pub_parts[1]}\n", encoding="utf-8")
+    write_and_sign_manifest(bundle, version, arch, priv, identity)
+    return paths, allowed, identity
+
+
+def run_self_tests() -> None:
+    with tempfile.TemporaryDirectory(prefix="hl7-container-selftest-") as tmp:
+        base = pathlib.Path(tmp)
+        paths, allowed, identity = _make_synthetic_bundle(base)
+
+        # 1. Valid bundle passes.
+        verify_release_bundle(paths["archive"].parent, "0.6.0", "arm64", allowed, identity)
+
+        # 2. Tampered OCI layer blob fails digest verification.
+        tampered = base / "tampered"
+        shutil.copytree(paths["archive"].parent, tampered)
+        t_paths = artifact_paths(tampered, "0.6.0", "arm64")
+        with tarfile.open(paths["archive"], "r") as src, tarfile.open(t_paths["archive"], "w") as dst:
+            for m in src.getmembers():
+                data = src.extractfile(m).read() if m.isfile() else b""
+                if m.name.startswith("blobs/sha256/") and len(data) > 512:
+                    data = data[:-1] + (b"\x01" if data[-1:] == b"\x00" else b"\x00")
+                m.size = len(data)
+                dst.addfile(m, io.BytesIO(data))
+        try:
+            verify_release_bundle(tampered, "0.6.0", "arm64", allowed, identity)
+        except ContainerError:
+            pass
+        else:
+            raise ContainerError("self-test failed: tampered OCI blob was accepted")
+
+        # 3. Mismatched SLSA provenance subject digest fails.
+        bad_prov = base / "bad_prov"
+        shutil.copytree(paths["archive"].parent, bad_prov)
+        bp_paths = artifact_paths(bad_prov, "0.6.0", "arm64")
+        p_obj = json.loads(bp_paths["provenance"].read_text(encoding="utf-8"))
+        p_obj["subject"][0]["digest"]["sha256"] = "f" * 64
+        bp_paths["provenance"].write_text(json.dumps(p_obj) + "\n", encoding="utf-8")
+        try:
+            verify_release_bundle(bad_prov, "0.6.0", "arm64", allowed, identity)
+        except ContainerError:
+            pass
+        else:
+            raise ContainerError("self-test failed: mismatched SLSA provenance digest was accepted")
+
+        # 4. Signature from untrusted SSH key fails.
+        other_priv = base / "other_ed25519"
+        run_cmd(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", identity, "-f", str(other_priv)])
+        other_pub = (base / "other_ed25519.pub").read_text(encoding="utf-8").strip().split()
+        other_allowed = base / "other_allowed_signers"
+        other_allowed.write_text(f"{identity} {other_pub[0]} {other_pub[1]}\n", encoding="utf-8")
+        try:
+            verify_release_bundle(paths["archive"].parent, "0.6.0", "arm64", other_allowed, identity)
+        except ContainerError:
+            pass
+        else:
+            raise ContainerError("self-test failed: untrusted SSH signer was accepted")
+
+        # 5. Expired vulnerability exception fails validation.
+        exp_file = base / "exceptions.json"
+        exp_file.write_text(
+            json.dumps({
+                "schema_version": 1,
+                "exceptions": [
+                    {
+                        "id": "CVE-2020-0001",
+                        "package": "example",
+                        "reason": "test",
+                        "owner": "maintainer",
+                        "mitigation": "none",
+                        "expires": "2020-01-01",
+                    }
+                ],
+            }),
+            encoding="utf-8",
+        )
+        try:
+            validate_exceptions(exp_file, today=datetime.date(2026, 12, 25))
+        except ContainerError:
+            pass
+        else:
+            raise ContainerError("self-test failed: expired vulnerability exception was accepted")
+
+    print("bin/container self-test passed (5/5).")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="bin/container", description="Rootless Podman lifecycle CLI for hl7.")
+    sub = parser.add_subparsers(dest="cmd", required=True)
+
+    p_build = sub.add_parser("build")
+    p_build.add_argument("--arch", default="native", choices=("native", "amd64", "arm64", "all"))
+    p_build.add_argument("--output-dir", type=pathlib.Path, default=DEFAULT_OUTPUT_DIR)
+    p_build.add_argument("--offline", action="store_true")
+    p_build.add_argument("--builder-base")
+    p_build.add_argument("--block-docker-google", action="store_true")
+    p_build.add_argument("--tag")
+
+    p_attest = sub.add_parser("attest")
+    p_attest.add_argument("--arch", default="native", choices=("native", "amd64", "arm64"))
+    p_attest.add_argument("--output-dir", type=pathlib.Path, default=DEFAULT_OUTPUT_DIR)
+    p_attest.add_argument("--archive", type=pathlib.Path)
+
+    p_run = sub.add_parser("run")
+    p_run.add_argument("--arch", default="native", choices=("native", "amd64", "arm64"))
+    p_run.add_argument("--tag")
+    p_run.add_argument("--volume", action="append", default=[])
+    p_run.add_argument("--tmpfs")
+    p_run.add_argument("args", nargs=argparse.REMAINDER)
+
+    p_test = sub.add_parser("test")
+    p_test.add_argument("--arch", default="native", choices=("native", "amd64", "arm64", "all"))
+    p_test.add_argument("--tag")
+
+    p_scan = sub.add_parser("scan")
+    p_scan.add_argument("--arch", default="native", choices=("native", "amd64", "arm64", "all"))
+    p_scan.add_argument("--output-dir", type=pathlib.Path, default=DEFAULT_OUTPUT_DIR)
+    p_scan.add_argument("--offline", action="store_true")
+
+    p_sign = sub.add_parser("sign")
+    p_sign.add_argument("--arch", default="native", choices=("native", "amd64", "arm64"))
+    p_sign.add_argument("--output-dir", type=pathlib.Path, default=DEFAULT_OUTPUT_DIR)
+    p_sign.add_argument("--key", type=pathlib.Path, required=True)
+    p_sign.add_argument("--identity", required=True)
+
+    p_verify = sub.add_parser("verify")
+    p_verify.add_argument("--arch", default="native", choices=("native", "amd64", "arm64"))
+    p_verify.add_argument("--output-dir", type=pathlib.Path, default=DEFAULT_OUTPUT_DIR)
+    p_verify.add_argument("--dir", type=pathlib.Path)
+    p_verify.add_argument("--allowed-signers", type=pathlib.Path, required=True)
+    p_verify.add_argument("--identity", required=True)
+
+    p_cache = sub.add_parser("cache")
+    p_cache.add_argument("--arch", default="native", choices=("native", "amd64", "arm64"))
+    p_cache.add_argument("--tag")
+
+    p_restore = sub.add_parser("restore")
+    p_restore.add_argument("--dir", type=pathlib.Path, required=True)
+    p_restore.add_argument("--allowed-signers", type=pathlib.Path, required=True)
+    p_restore.add_argument("--identity", required=True)
+    p_restore.add_argument("--arch", default="native", choices=("native", "amd64", "arm64"))
+    p_restore.add_argument("--tag")
+
+    p_pub = sub.add_parser("publish")
+    p_pub.add_argument("--registry", required=True)
+    p_pub.add_argument("--allowed-signers", type=pathlib.Path, required=True)
+    p_pub.add_argument("--identity", required=True)
+    p_pub.add_argument("--arch", default="native", choices=("native", "amd64", "arm64"))
+    p_pub.add_argument("--output-dir", type=pathlib.Path, default=DEFAULT_OUTPUT_DIR)
+
+    p_dig = sub.add_parser("check-digests")
+    p_dig.add_argument("--fail-on-outdated", action="store_true")
+    p_dig.add_argument("--update", action="store_true")
+
+    p_rescan = sub.add_parser("rescan")
+    p_rescan.add_argument("--dir", type=pathlib.Path, default=DEFAULT_OUTPUT_DIR)
+    p_rescan.add_argument("--offline", action="store_true")
+    p_rescan.add_argument("--arch", default="native", choices=("native", "amd64", "arm64", "all"))
+
+    p_ind = sub.add_parser("test-independence")
+    p_ind.add_argument("--arch", default="native", choices=("native", "amd64", "arm64"))
+    p_ind.add_argument("--output-dir", type=pathlib.Path, default=DEFAULT_OUTPUT_DIR)
+
+    sub.add_parser("self-test")
+
+    ns = parser.parse_args(argv)
+    version = read_hl7_version()
+
+    try:
+        if ns.cmd == "build":
+            for arch in resolve_arches(ns.arch):
+                build_image(
+                    arch,
+                    ns.output_dir,
+                    offline=ns.offline,
+                    builder_base=ns.builder_base,
+                    block_docker_google=ns.block_docker_google,
+                    tag=ns.tag,
+                )
+        elif ns.cmd == "attest":
+            arch = resolve_arches(ns.arch)[0]
+            archive = ns.archive or artifact_paths(ns.output_dir, version, arch)["archive"]
+            attest_archive(archive, ns.output_dir, version, arch)
+        elif ns.cmd == "run":
+            arch = resolve_arches(ns.arch)[0]
+            tag = ns.tag or default_tag(version, arch)
+            extra: list[str] = []
+            if not sys.stdin.isatty():
+                extra.append("-i")
+            if ns.tmpfs:
+                extra.extend(["--tmpfs", ns.tmpfs])
+            for vol in ns.volume:
+                extra.extend(["-v", vol])
+            fwd = list(ns.args)
+            if fwd and fwd[0] == "--":
+                fwd = fwd[1:]
+            res = run_cmd(hardened_run_base(arch, extra_flags=extra) + [tag, *fwd], check=False)
+            return res.returncode
+        elif ns.cmd == "test":
+            for arch in resolve_arches(ns.arch):
+                run_smoke_tests(arch, tag=ns.tag)
+        elif ns.cmd == "scan":
+            for arch in resolve_arches(ns.arch):
+                scan_release(arch, ns.output_dir, offline=ns.offline)
+        elif ns.cmd == "sign":
+            arch = resolve_arches(ns.arch)[0]
+            write_and_sign_manifest(ns.output_dir, version, arch, ns.key, ns.identity)
+        elif ns.cmd == "verify":
+            arch = resolve_arches(ns.arch)[0]
+            verify_release_bundle(ns.dir or ns.output_dir, version, arch, ns.allowed_signers, ns.identity)
+        elif ns.cmd == "cache":
+            arch = resolve_arches(ns.arch)[0]
+            cache_inputs(arch, tag=ns.tag)
+        elif ns.cmd == "restore":
+            arch = resolve_arches(ns.arch)[0]
+            restore_release(ns.dir, version, arch, ns.allowed_signers, ns.identity, tag=ns.tag)
+        elif ns.cmd == "publish":
+            arch = resolve_arches(ns.arch)[0]
+            publish_release(ns.registry, ns.output_dir, version, arch, ns.allowed_signers, ns.identity)
+        elif ns.cmd == "check-digests":
+            return check_digests(fail_on_outdated=ns.fail_on_outdated, update=ns.update)
+        elif ns.cmd == "rescan":
+            found = sorted(ns.dir.glob("hl7-*-*.oci.tar")) if ns.dir.is_dir() else []
+            if not found:
+                for arch in resolve_arches(ns.arch):
+                    build_image(arch, ns.dir)
+                    scan_release(arch, ns.dir, offline=ns.offline)
+            else:
+                for arc in found:
+                    m = re.match(r"^hl7-[^-]+-(amd64|arm64)\.oci\.tar$", arc.name)
+                    if m:
+                        scan_release(m.group(1), ns.dir, offline=ns.offline)
+        elif ns.cmd == "test-independence":
+            arch = resolve_arches(ns.arch)[0]
+            run_independence_test(arch, ns.output_dir)
+        elif ns.cmd == "self-test":
+            run_self_tests()
+    except ContainerError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

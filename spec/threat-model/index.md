@@ -175,6 +175,14 @@ Commits and tags made since 2026-08-27 are SSH-signed. The release runbook and
 the bounds on agentic release decisions are in
 [`spec/release-process/index.md`](../release-process/index.md).
 
+For containerized use of the `hl7` CLI,
+[`spec/containerization-with-podman/index.md`](../containerization-with-podman/index.md)
+and [`bin/container`](../../bin/container) package a fully static musl binary
+in a `FROM scratch` OCI image with non-root UID:GID `65532:65532`, read-only
+rootfs, dropped capabilities, `no-new-privileges`, a CycloneDX 1.5 SBOM,
+SLSA v1.0 provenance, OpenSSH `ssh-keygen -Y` manifest signing, and Trivy
+scanning with non-GCR advisory repositories.
+
 Residual risks remain: crates.io artifacts have no project-provided signature or
 reproducible-build attestation, SBOMs are CI artifacts rather than release
 attachments, publishing uses a long-lived maintainer credential, and older

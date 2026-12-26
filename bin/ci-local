@@ -169,6 +169,7 @@ case "$mode" in
     run_step "bin/check-docs" bin/check-docs
     run_step "bin/check-trademarks" bin/check-trademarks
     run_step "bin/check-crypto" bin/check-crypto
+    run_step "bin/check-container" bin/check-container
     if [ "${CI_LOCAL_SKIP_SELF_TEST:-0}" != "1" ]; then
       run_step "bin/test-ci-local" bin/test-ci-local
     fi
@@ -183,14 +184,14 @@ case "$mode" in
     fi
     # The selector supplies all of these, including empty lists. Refuse
     # incomplete output before deciding that there is nothing to check.
-    unset files rust scope crates packages spec_tests docs trademarks crypto site ci
+    unset files rust scope crates packages spec_tests docs trademarks crypto container site ci
     eval "$changes_out"
     : "${files?}" "${rust?}" "${scope?}" "${crates?}" "${packages?}" "${spec_tests?}"
-    : "${docs?}" "${trademarks?}" "${crypto?}" "${site?}" "${ci?}"
+    : "${docs?}" "${trademarks?}" "${crypto?}" "${container?}" "${site?}" "${ci?}"
 
     if [ "$list_only" -eq 1 ]; then
-      printf '# changes: files=%s rust=%s scope=%s crates="%s" docs=%s trademarks=%s crypto=%s site=%s ci=%s\n' \
-        "$files" "$rust" "$scope" "$crates" "$docs" "$trademarks" "$crypto" "$site" "$ci"
+      printf '# changes: files=%s rust=%s scope=%s crates="%s" docs=%s trademarks=%s crypto=%s container=%s site=%s ci=%s\n' \
+        "$files" "$rust" "$scope" "$crates" "$docs" "$trademarks" "$crypto" "$container" "$site" "$ci"
     fi
 
     if [ "$files" -eq 0 ]; then
@@ -206,6 +207,9 @@ case "$mode" in
     fi
     if [ "$crypto" = "true" ]; then
       run_step "bin/check-crypto" bin/check-crypto
+    fi
+    if [ "$container" = "true" ] || [ "$ci" = "true" ]; then
+      run_step "bin/check-container" bin/check-container
     fi
     if [ "$ci" = "true" ] && [ "${CI_LOCAL_SKIP_SELF_TEST:-0}" != "1" ]; then
       run_step "bin/test-ci-local" bin/test-ci-local
@@ -229,6 +233,7 @@ case "$mode" in
     run_step "bin/check-docs" bin/check-docs
     run_step "bin/check-trademarks" bin/check-trademarks
     run_step "bin/check-crypto" bin/check-crypto
+    run_step "bin/check-container" bin/check-container
     if [ "${CI_LOCAL_SKIP_SELF_TEST:-0}" != "1" ]; then
       run_step "bin/test-ci-local" bin/test-ci-local
     fi
@@ -256,6 +261,7 @@ case "$mode" in
     run_step "bin/check-docs" bin/check-docs
     run_step "bin/check-trademarks" bin/check-trademarks
     run_step "bin/check-crypto" bin/check-crypto
+    run_step "bin/check-container" bin/check-container
     if [ "${CI_LOCAL_SKIP_SELF_TEST:-0}" != "1" ]; then
       run_step "bin/test-ci-local" bin/test-ci-local
     fi

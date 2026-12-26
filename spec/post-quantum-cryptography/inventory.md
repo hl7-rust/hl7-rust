@@ -47,6 +47,7 @@ The owner on this side is the maintainer unless another is named.
 | HTTPS to `github.com` and `api.github.com` | `X25519`; the hybrid alone is refused | **Yes** | GitHub |
 | HTTPS to `registry.npmjs.org` | TLS 1.2, `X25519` | **Yes**, for public packages | npm |
 | Commit and tag signing | SSH signature, Ed25519 | Later | Anyone who verifies |
+| Container release manifest signing | OpenSSH `ssh-keygen -Y` signature, Ed25519 (`hl7-rust-container-release` namespace; see [`spec/containerization-with-podman/inventory.md`](../containerization-with-podman/inventory.md)) | Later | Anyone who verifies |
 | crates.io publishing token | Bearer token over TLS | As the connection | crates.io |
 | Crate checksums in lockfiles | SHA-256 | No | |
 | Hosted CI, registries, and release artifacts | Theirs | Theirs | |

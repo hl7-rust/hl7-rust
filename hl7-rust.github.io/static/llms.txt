@@ -55,6 +55,7 @@ project: `cargo add hl7`.
 - [spec/phi](https://github.com/hl7-rust/hl7-rust/blob/main/spec/phi/index.md): what these crates do with protected health information, and where a value can escape into a log
 - [spec/threat-model](https://github.com/hl7-rust/hl7-rust/blob/main/spec/threat-model/index.md): assets, trust boundaries, controls, and residual security risks
 - [spec/post-quantum-cryptography/inventory](https://github.com/hl7-rust/hl7-rust/blob/main/spec/post-quantum-cryptography/inventory.md): where cryptography is used, and what a deployment must supply
+- [spec/containerization-with-podman/inventory](https://github.com/hl7-rust/hl7-rust/blob/main/spec/containerization-with-podman/inventory.md): rootless Podman `FROM scratch` OCI container build, SBOM, provenance, signing, and independence checks
 - [spec/benchmark](https://github.com/hl7-rust/hl7-rust/blob/main/spec/benchmark/index.md): how the published performance figures are measured
 - [spec/rust-msrv-n-minus-2](https://github.com/hl7-rust/hl7-rust/blob/main/spec/rust-msrv-n-minus-2/index.md): the minimum supported Rust version policy
 - [spec/architecture-decisions](https://github.com/hl7-rust/hl7-rust/blob/main/spec/architecture-decisions/index.md): architectural decisions (ADRs) behind zero-copy ER7, shared dictionaries, layered validation, opt-in Serde, and blocking MLLP

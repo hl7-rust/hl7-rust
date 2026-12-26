@@ -44,6 +44,11 @@ help:
 	@echo 'make test-coverage                       Run 100% distinct line coverage gate'
 	@echo 'make test-mutants                        Run cargo-mutants across workspace crates'
 	@echo 'make test-benchmarks                     Run Criterion benchmarks across workspace'
+	@echo 'make container-check                     Check Containerfile policy and run offline self-tests'
+	@echo 'make container-build                     Build FROM scratch OCI image via rootless Podman'
+	@echo 'make container-test                      Run hardened smoke tests on the OCI image'
+	@echo 'make container-scan                      Scan OCI archive and SBOM with Trivy (non-GCR DB)'
+	@echo 'make container-independence              Run 4-step Docker/Google independence test'
 
 # Add the remote if this clone does not have it yet, so a fresh clone can
 # publish without a separate setup step.
@@ -117,3 +122,20 @@ test-ci-local:
 
 install-hooks:
 	bin/install-hooks
+
+# Rootless Podman OCI container helpers (spec/containerization-with-podman/index.md).
+.PHONY: container-check container-build container-test container-scan container-independence
+container-check:
+	bin/check-container
+
+container-build:
+	bin/container build
+
+container-test:
+	bin/container test
+
+container-scan:
+	bin/container scan
+
+container-independence:
+	bin/container test-independence

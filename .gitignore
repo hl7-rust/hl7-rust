@@ -15,3 +15,7 @@
 # Python bytecode, from helper scripts run at the workspace root.
 __pycache__/
 *.pyc
+
+# Container build outputs and temporary offline Cargo vendor cache.
+/dist
+/.container-vendor

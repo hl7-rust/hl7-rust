@@ -152,6 +152,12 @@ Each one is checkable in a few minutes, which is the point:
 - **A published threat model** covering input integrity, resource exhaustion,
   confidentiality, transport boundaries, and supply-chain residual risks:
   [`spec/threat-model/index.md`](spec/threat-model/index.md).
+- **Hardened rootless Podman OCI packaging** for `hl7`: `FROM scratch` static
+  musl image, non-root `65532:65532`, read-only rootfs, dropped capabilities,
+  CycloneDX 1.5 SBOM, SLSA v1.0 provenance, OpenSSH digest signing, and Trivy
+  scanning with non-GCR advisory databases (`bin/container`,
+  `.github/workflows/container.yml`; see
+  [`spec/containerization-with-podman/index.md`](spec/containerization-with-podman/index.md)).
 
 ## Known gaps
 

@@ -24,6 +24,7 @@ ecosystem this repository actually has:
 | `github-actions` | `/` | The actions pinned in `.github/workflows/*.yml` |
 | `github-actions` | `/hl7-rust.github.io` | The actions pinned in `hl7-rust.github.io/.github/workflows/deploy.yml` |
 | `npm` | `/hl7-rust.github.io` | The website; GitHub's `npm` ecosystem handler reads `pnpm-lock.yaml` natively — there is no separate `pnpm` value |
+| `docker` | `/` | `Containerfile` pinned base-image SHA-256 digests; GitHub's `docker` ecosystem handler parses `Containerfile` natively (see [`spec/containerization-with-podman/index.md`](../containerization-with-podman/index.md)) |
 
 Weekly, not daily: [`SECURITY.md`](../../SECURITY.md) and
 [`MAINTAINERS.md`](../../MAINTAINERS.md) are both explicit that one person

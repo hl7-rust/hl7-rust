@@ -1,6 +1,6 @@
 # Tasks archive, December 2026
 
-Completed entries moved verbatim out of [`tasks.md`](tasks.md) on 2026-12-04, 2026-12-07, 2026-12-10, 2026-12-15, 2026-12-20, and 2026-12-21 to keep it inside its size budget. Earlier entries are in [`tasks-archive.md`](tasks-archive.md) and [`tasks-archive-2026-11.md`](tasks-archive-2026-11.md).
+Completed entries moved verbatim out of [`tasks.md`](tasks.md) on 2026-12-04, 2026-12-07, 2026-12-10, 2026-12-15, 2026-12-20, 2026-12-21, and 2026-12-25 to keep it inside its size budget. Earlier entries are in [`tasks-archive.md`](tasks-archive.md) and [`tasks-archive-2026-11.md`](tasks-archive-2026-11.md).
 
 ### Fourteenth release (2026-12-06)
 
@@ -359,6 +359,23 @@ Not covered by the audit: live TCP (its sandbox refused the bind).
       `f84738e` with `--precise` pins. Lesson: a manifest edit re-resolves
       under the two-day publish-age floor and can silently roll a lockfile
       update back, so check `Cargo.lock` after editing a manifest.
+
+### Eighteenth release (2026-12-20)
+
+- [x] Nine crates published in dependency order (`cargo publish --locked`) from
+      `2192bc6` after local gates (`13,018/13,018` coverage, MSRV `1.98`/`1.99`
+      and all nine fuzz checks, `make test-benchmarks`, literal
+      `rust-version = "1.98"` packaged manifests, dry run),
+      [CI](https://github.com/hl7-rust/hl7-rust/actions/runs/50597588047), and
+      [security](https://github.com/hl7-rust/hl7-rust/actions/runs/50597588062)
+      passed; versions in `CHANGELOG.md`.
+- [x] Pushed nine SSH-signed `<crate>-v<version>` tags (`2192bc6`) to GitHub,
+      GitLab, and CodeFloe (Codeberg still returns `Cannot find repository`).
+- [x] [GitHub Pages deployed](https://github.com/hl7-rust/hl7-rust.github.io/actions/runs/50602077128)
+      subtree `0f846c6` via `make github-pages`. Closed Dependabot PRs
+      `#39`–`#46`, cleared 10 notification threads, enabled vulnerability
+      alerts on both repos (`0` open alerts), and enabled private
+      vulnerability reporting on `hl7-rust.github.io`.
 
 ### Seventeenth release (2026-12-15)
 

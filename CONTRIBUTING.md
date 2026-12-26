@@ -85,7 +85,16 @@ cargo +1.98 check --locked --workspace --all-targets --all-features
 ./bin/check-docs
 ./bin/test-coverage
 ./bin/check-crypto
+./bin/check-container
 ```
+
+`./bin/check-container` checks `Containerfile` digest pinning, `.containerignore`,
+and workflow privilege rules without needing Podman or a network. To build,
+smoke-test, and scan the rootless Podman `FROM scratch` OCI image for `hl7`, use
+`make container-build`, `make container-test`, `make container-scan`, and
+`make container-independence` (see
+[`spec/containerization-with-podman/index.md`](spec/containerization-with-podman/index.md)
+and `.github/workflows/container.yml`).
 
 The MSRV floor is current stable minus two releases, so the exact
 toolchain in the `+1.98` line moves; the rule is in

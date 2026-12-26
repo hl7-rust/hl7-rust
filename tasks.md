@@ -99,6 +99,23 @@ Grouped by `plan.md` workstream. Order within a group is priority order.
         deadline nobody could keep. Revisit only if the maintainer model
         changes (a second maintainer, per `GOVERNANCE.md`'s succession
         section).
+- [x] Implement Docker- and Google-free rootless Podman containerization per
+      [`spec/containerization-with-podman/index.md`](spec/containerization-with-podman/index.md)
+      (2026-12-25): added [`Containerfile`](Containerfile) (`FROM scratch`,
+      static musl `hl7` `0.6.0`, UID:GID `65532:65532`, exec-form entrypoint,
+      CA certs, `zoneinfo`, `/etc/passwd`, `/etc/group`, `/etc/nsswitch.conf`,
+      `LICENSE.md`, embedded CycloneDX 1.5 SBOM), `.containerignore`,
+      [`bin/check-container`](bin/check-container),
+      [`bin/container`](bin/container),
+      [`.github/workflows/container.yml`](.github/workflows/container.yml),
+      [`exceptions.json`](spec/containerization-with-podman/exceptions.json),
+      and [`inventory.md`](spec/containerization-with-podman/inventory.md).
+      Verified locally on rootless Podman `6.2.1`: `./bin/check-container`,
+      `./bin/container check-digests`, 4-step `test-independence` on `arm64`,
+      and hardened smoke tests plus offline Trivy `0.77.0` (`ghcr.io` DB
+      override) and `cargo-deny` scans on `arm64` (`2` AlmaLinux RPMs + `30`
+      Cargo crates) and `amd64` (`2` AlmaLinux RPMs + `31` Cargo crates), all
+      with `0` violations.
 
 ### Governance
 
@@ -408,20 +425,8 @@ The audit's findings are fixed and released in the twelfth release. Left:
 
 ### Eighteenth release (2026-12-20)
 
-- [x] Nine crates published in dependency order (`cargo publish --locked`) from
-      `2192bc6` after local gates (`13,018/13,018` coverage, MSRV `1.98`/`1.99`
-      and all nine fuzz checks, `make test-benchmarks`, literal
-      `rust-version = "1.98"` packaged manifests, dry run),
-      [CI](https://github.com/hl7-rust/hl7-rust/actions/runs/50597588047), and
-      [security](https://github.com/hl7-rust/hl7-rust/actions/runs/50597588062)
-      passed; versions in `CHANGELOG.md`.
-- [x] Pushed nine SSH-signed `<crate>-v<version>` tags (`2192bc6`) to GitHub,
-      GitLab, and CodeFloe (Codeberg still returns `Cannot find repository`).
-- [x] [GitHub Pages deployed](https://github.com/hl7-rust/hl7-rust.github.io/actions/runs/50602077128)
-      subtree `0f846c6` via `make github-pages`. Closed Dependabot PRs
-      `#39`–`#46`, cleared 10 notification threads, enabled vulnerability
-      alerts on both repos (`0` open alerts), and enabled private
-      vulnerability reporting on `hl7-rust.github.io`.
+Completed — archived verbatim in
+[`tasks-archive-2026-12.md`](tasks-archive-2026-12.md#eighteenth-release-2026-12-20).
 
 ### Seventeenth release (2026-12-15)
 

@@ -58,3 +58,12 @@ updates:
       interval: "weekly"
     commit-message:
       prefix: "site"
+
+  # GitHub's "docker" ecosystem handler parses Containerfile natively and
+  # proposes SHA-256 digest updates (spec/containerization-with-podman/).
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "container"

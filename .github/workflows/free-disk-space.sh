@@ -43,8 +43,8 @@ free /usr/local/share/chromium "Chromium"
 free /opt/hostedtoolcache/CodeQL "CodeQL bundle"
 free /usr/local/lib/node_modules "global npm packages"
 
-# Docker keeps its own preloaded images regardless of the paths above; this
-# workspace's CI never runs a container.
+# Reclaim preloaded Docker images when disk is low; container checks use
+# rootless Podman (see .github/workflows/container.yml), not Docker.
 if [ "$(avail_gib)" -lt "$NEED_GIB" ] && command -v docker >/dev/null 2>&1; then
   docker image prune --all --force >/dev/null 2>&1 || true
   echo "freed: preloaded Docker images"

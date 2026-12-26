@@ -15,6 +15,7 @@
 #   docs=true|false
 #   trademarks=true|false
 #   crypto=true|false
+#   container=true|false
 #   site=true|false
 #   ci=true|false
 #   files=N
@@ -161,6 +162,7 @@ seed_crates = set()
 docs = False
 trademarks = False
 crypto = False
+container = False
 site = False
 ci = False
 
@@ -181,6 +183,19 @@ for path in files:
     if path == "deny.toml":
         docs = True
         crypto = True
+        continue
+
+    if path in ("Containerfile", ".containerignore", "bin/check-container", "bin/container", ".github/workflows/container.yml"):
+        container = True
+        ci = True
+        if path.endswith(".yml"):
+            docs = True
+        continue
+
+    if path.startswith("spec/containerization-with-podman/"):
+        container = True
+        docs = True
+        trademarks = True
         continue
 
     if top == "hl7-rust.github.io":
@@ -285,6 +300,7 @@ print(f"packages={shlex.quote(packages_str)}")
 print(f"docs={b(docs)}")
 print(f"trademarks={b(trademarks)}")
 print(f"crypto={b(crypto)}")
+print(f"container={b(container)}")
 print(f"site={b(site)}")
 print(f"ci={b(ci)}")
 print(f"files={len(files)}")

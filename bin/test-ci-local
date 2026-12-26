@@ -93,6 +93,7 @@ smoke_plan=$("$repo_root/bin/ci-local" --list)
 assert_contains "$smoke_plan" "bin/check-docs" "smoke list docs"
 assert_contains "$smoke_plan" "bin/check-trademarks" "smoke list trademarks"
 assert_contains "$smoke_plan" "bin/check-crypto" "smoke list crypto"
+assert_contains "$smoke_plan" "bin/check-container" "smoke list container"
 assert_contains "$smoke_plan" "bin/test-ci-local" "smoke list self-test"
 assert_contains "$smoke_plan" "cargo fmt --check" "smoke list fmt"
 assert_contains "$smoke_plan" "cargo clippy --locked --workspace -- -D warnings" "smoke list clippy"
@@ -121,6 +122,15 @@ assert_not_contains "$docs_plan" "[plan] cargo" "changed docs-only skips cargo"
 spec_plan=$(CI_CHANGED_FILES="hl7-core/spec/v2/index.md" "$repo_root/bin/ci-local" --changed --list)
 assert_contains "$spec_plan" "cargo test --locked -p hl7-core --test main" "spec traceability"
 assert_not_contains "$spec_plan" "clippy" "spec skips reverse dependents"
+
+container_plan=$(CI_CHANGED_FILES="Containerfile" "$repo_root/bin/ci-local" --changed --list)
+assert_contains "$container_plan" "bin/check-container" "containerfile triggers check-container"
+assert_not_contains "$container_plan" "[plan] cargo" "containerfile skips cargo"
+
+container_doc_plan=$(CI_CHANGED_FILES="spec/containerization-with-podman/inventory.md" "$repo_root/bin/ci-local" --changed --list)
+assert_contains "$container_doc_plan" "bin/check-container" "container spec triggers check-container"
+assert_contains "$container_doc_plan" "bin/check-docs" "container spec triggers check-docs"
+assert_not_contains "$container_doc_plan" "[plan] cargo" "container spec skips cargo"
 
 echo "==> Testing docs-only zero-Cargo skip execution"
 # Prefer the toolchain's own Cargo: a caching wrapper earlier on PATH would

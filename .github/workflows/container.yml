@@ -1,0 +1,212 @@
+# Rootless Podman OCI container build, hardened smoke tests, Trivy scan
+# (overriding Trivy's default mirror.gcr.io repositories to ghcr.io),
+# OpenSSH digest/SBOM/SLSA-v1.0 verification, cross-host archive restore,
+# digest drift check, and scheduled advisory rescan.
+#
+# Policy: spec/containerization-with-podman/index.md
+# Actions are pinned to exact commit SHAs matching ci.yml / release-binaries.yml.
+
+name: container
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    # Weekly, Monday 03:00 UTC — rescan released images and check base digests.
+    - cron: '0 3 * * 1'
+
+permissions:
+  contents: read
+
+env:
+  TRIVY_VERSION: "0.77.0"
+  TRIVY_DB_REPO: "ghcr.io/aquasecurity/trivy-db:2"
+  TRIVY_JAVA_DB_REPO: "ghcr.io/aquasecurity/trivy-java-db:1"
+  TRIVY_CHECKS_REPO: "ghcr.io/aquasecurity/trivy-checks:2"
+
+jobs:
+  build-verify-scan:
+    name: build, independence, and scan (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            arch: amd64
+            trivy_asset: trivy_0.77.0_Linux-64bit.tar.gz
+            trivy_sha256: c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
+          - os: ubuntu-24.04-arm
+            arch: arm64
+            trivy_asset: trivy_0.77.0_Linux-ARM64.tar.gz
+            trivy_sha256: fd74c0251b136a68532f1cdbe38c3a52c2da1b4f11b0b81f643babfbc36ca595
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Podman and block Docker/Google access
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v podman >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y podman uidmap slirp4netns fuse-overlayfs
+          fi
+          mkdir -p "$HOME/.config/containers" "$HOME/.local/bin"
+          cat > "$HOME/.config/containers/registries.conf" <<'EOF'
+          unqualified-search-registries = ["registry.fedoraproject.org", "quay.io"]
+
+          [[registry]]
+          location = "docker.io"
+          blocked = true
+
+          [[registry]]
+          location = "gcr.io"
+          blocked = true
+
+          [[registry]]
+          location = "mirror.gcr.io"
+          blocked = true
+
+          [[registry]]
+          location = "pkg.dev"
+          blocked = true
+          EOF
+          cat > "$HOME/.local/bin/docker" <<'EOF'
+          #!/bin/sh
+          echo "error: Docker is disabled in this workflow (use Podman)" >&2
+          exit 127
+          EOF
+          chmod +x "$HOME/.local/bin/docker"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          for host in docker.io registry-1.docker.io auth.docker.io docker.com gcr.io mirror.gcr.io pkg.dev storage.googleapis.com dl.google.com; do
+            echo "127.0.0.1 $host" | sudo tee -a /etc/hosts >/dev/null
+          done
+      - name: Install SHA-256-verified Trivy ${{ env.TRIVY_VERSION }} and warm DB from ghcr.io
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/${{ matrix.trivy_asset }}" \
+            -o "/tmp/${{ matrix.trivy_asset }}"
+          printf '%s  /tmp/%s\n' "${{ matrix.trivy_sha256 }}" "${{ matrix.trivy_asset }}" | sha256sum -c -
+          mkdir -p "$HOME/.local/bin"
+          tar -xzf "/tmp/${{ matrix.trivy_asset }}" -C "$HOME/.local/bin" trivy
+          rm -f "/tmp/${{ matrix.trivy_asset }}"
+          "$HOME/.local/bin/trivy" image --db-repository "$TRIVY_DB_REPO" --java-db-repository "$TRIVY_JAVA_DB_REPO" --download-db-only
+      - name: Check container policy and run self-tests
+        run: ./bin/check-container
+      - name: Run 4-step independence test (${{ matrix.arch }})
+        run: ./bin/container test-independence --arch "${{ matrix.arch }}"
+      - name: Scan extracted OCI archive and CycloneDX SBOM (${{ matrix.arch }})
+        run: ./bin/container scan --offline --arch "${{ matrix.arch }}"
+      - name: Sign release bundle with ephemeral CI verification key
+        shell: bash
+        run: |
+          set -euo pipefail
+          signer_dir="$(mktemp -d)"
+          trap 'rm -rf "$signer_dir"' EXIT
+          identity="ci-verification@hl7-rust.local"
+          ssh-keygen -q -t ed25519 -N "" -C "$identity" -f "$signer_dir/id_ed25519"
+          awk -v id="$identity" '{print id " " $1 " " $2}' "$signer_dir/id_ed25519.pub" > dist/container/allowed_signers
+          ./bin/container sign --arch "${{ matrix.arch }}" --key "$signer_dir/id_ed25519" --identity "$identity"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hl7-container-${{ matrix.arch }}
+          path: |
+            dist/container/hl7-*-${{ matrix.arch }}.*
+            dist/container/allowed_signers
+            dist/container/independence-report.json
+          if-no-files-found: error
+          retention-days: 14
+
+  verify-cross-host-transfer:
+    name: cross-host archive restore (${{ matrix.arch }})
+    needs: build-verify-scan
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            arch: amd64
+          - os: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: hl7-container-${{ matrix.arch }}
+          path: transfer
+      - name: Install Podman and block all external registries
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v podman >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y podman uidmap slirp4netns fuse-overlayfs
+          fi
+          mkdir -p "$HOME/.config/containers"
+          cat > "$HOME/.config/containers/registries.conf" <<'EOF'
+          unqualified-search-registries = []
+
+          [[registry]]
+          location = "quay.io"
+          blocked = true
+
+          [[registry]]
+          location = "ghcr.io"
+          blocked = true
+
+          [[registry]]
+          location = "docker.io"
+          blocked = true
+
+          [[registry]]
+          location = "gcr.io"
+          blocked = true
+
+          [[registry]]
+          location = "pkg.dev"
+          blocked = true
+          EOF
+      - name: Verify signature/digest/provenance, load OCI archive, and smoke-test offline
+        run: |
+          ./bin/container restore \
+            --dir transfer \
+            --allowed-signers transfer/allowed_signers \
+            --identity ci-verification@hl7-rust.local \
+            --arch "${{ matrix.arch }}"
+
+  scheduled-rescan-and-digests:
+    name: digest check and advisory rescan
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Podman and Trivy
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v podman >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y podman uidmap slirp4netns fuse-overlayfs
+          fi
+          curl -fsSL "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_0.77.0_Linux-64bit.tar.gz" \
+            -o /tmp/trivy.tar.gz
+          printf '%s  /tmp/trivy.tar.gz\n' "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6" | sha256sum -c -
+          mkdir -p "$HOME/.local/bin"
+          tar -xzf /tmp/trivy.tar.gz -C "$HOME/.local/bin" trivy
+          rm -f /tmp/trivy.tar.gz
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Check pinned base image digest
+        run: ./bin/container check-digests --fail-on-outdated
+      - name: Rebuild and rescan amd64 against fresh advisory DB
+        run: |
+          ./bin/container build --arch amd64
+          ./bin/container scan --arch amd64

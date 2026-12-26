@@ -231,6 +231,16 @@ jobs:
       - name: bin/check-crypto
         run: ./bin/check-crypto
 
+  container-policy:
+    name: containerization policy (Podman, digest pinning, self-tests)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: bin/check-container
+        run: ./bin/check-container
+
   site:
     name: hl7-rust.github.io (check, build)
     runs-on: ubuntu-latest

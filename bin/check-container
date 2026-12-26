@@ -1,0 +1,342 @@
+#!/usr/bin/env python3
+"""Enforce spec/containerization-with-podman/index.md without a daemon or network.
+
+Checks:
+1. Containerfile and .containerignore exist; no Dockerfile/.dockerignore anywhere.
+2. External FROM images are fully qualified, non-Docker/non-Google, version-tagged,
+   and pinned by SHA-256 digest.
+3. curl downloads verify a 64-hex SHA-256 digest and avoid Docker/Google domains.
+4. Runtime stage starts FROM scratch, runs as explicit numeric non-root USER UID:GID,
+   uses exec-form ENTRYPOINT without a shell, exposes no secret-bearing ARG/ENV,
+   verifies static linkage with readelf, and stages CA certs, zoneinfo, passwd/group.
+5. .containerignore excludes .git, target, dist, and credential/key files.
+6. bin/container, Makefile, and .github/workflows/*.yml forbid privileged mode,
+   --cap-add, host engine sockets, non-loopback published ports, and un-overridden
+   Trivy mirror.gcr.io defaults.
+7. spec/containerization-with-podman/exceptions.json is valid and unexpired.
+8. Runs `bin/container self-test` to verify OCI digest, SLSA provenance, OpenSSH
+   signature, and exception-expiry checks.
+
+Run from the workspace root:  bin/check-container
+"""
+
+from __future__ import annotations
+
+import datetime
+import json
+import os
+import pathlib
+import re
+import subprocess
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+CONTAINERFILE = ROOT / "Containerfile"
+CONTAINERIGNORE = ROOT / ".containerignore"
+EXCEPTIONS_FILE = ROOT / "spec" / "containerization-with-podman" / "exceptions.json"
+
+SKIP_DIRS = {".git", "target", "node_modules", "build", ".svelte-kit", "dist", ".container-vendor"}
+FORBIDDEN_REGISTRIES = ("docker.io", "docker.com", "gcr.io", "pkg.dev", "googleapis.com", "google.com")
+REQUIRED_IGNORES = (
+    ".git",
+    "target",
+    "dist",
+    ".env",
+    "*.key",
+    "*.pem",
+    ".cargo/credentials",
+    ".npmrc",
+    ".netrc",
+)
+SECRET_NAME_RE = re.compile(r"(?:SECRET|TOKEN|PASSWORD|PASSWD|PRIVATE_KEY|API_KEY)", re.IGNORECASE)
+SHA256_HEX_RE = re.compile(r"^[0-9a-f]{64}$")
+
+problems: list[str] = []
+
+
+def fail(msg: str) -> None:
+    problems.append(msg)
+
+
+def check_no_dockerfiles() -> None:
+    for dirpath, dirnames, filenames in os.walk(ROOT):
+        dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
+        for name in sorted(filenames):
+            if name in ("Dockerfile", ".dockerignore") or name.startswith("Dockerfile."):
+                rel = pathlib.Path(dirpath, name).relative_to(ROOT)
+                fail(f"{rel}: forbidden Docker build file (use Containerfile/.containerignore)")
+
+
+def logical_lines(text: str) -> list[tuple[int, str]]:
+    """Join backslash-continued Containerfile lines while preserving start line numbers."""
+    out: list[tuple[int, str]] = []
+    lines = text.splitlines()
+    i = 0
+    while i < len(lines):
+        start = i + 1
+        buf = lines[i].rstrip()
+        while buf.endswith("\\") and i + 1 < len(lines):
+            buf = buf[:-1] + " " + lines[i + 1].lstrip()
+            i += 1
+        stripped = buf.strip()
+        if stripped and not stripped.startswith("#"):
+            out.append((start, stripped))
+        i += 1
+    return out
+
+
+def is_forbidden_host(host: str) -> bool:
+    h = host.lower().strip()
+    for bad in FORBIDDEN_REGISTRIES:
+        if h == bad or h.endswith("." + bad):
+            return True
+    return False
+
+
+def check_containerfile() -> None:
+    if not CONTAINERFILE.is_file():
+        fail("Containerfile: missing")
+        return
+    text = CONTAINERFILE.read_text(encoding="utf-8")
+    insts = logical_lines(text)
+
+    stages: list[tuple[str | None, str, list[tuple[int, str]]]] = []
+    cur_stage: tuple[str | None, str, list[tuple[int, str]]] | None = None
+    global_args: dict[str, str] = {}
+
+    for lineno, line in insts:
+        parts = line.split(None, 1)
+        kw = parts[0].upper()
+        rest = parts[1] if len(parts) > 1 else ""
+
+        if kw == "ARG":
+            name_val = rest.split("=", 1)
+            arg_name = name_val[0].strip()
+            if SECRET_NAME_RE.search(arg_name):
+                fail(f"Containerfile:{lineno}: secret-bearing ARG '{arg_name}' is forbidden")
+            if cur_stage is None and len(name_val) == 2:
+                global_args[arg_name] = name_val[1].strip().strip('"')
+        elif kw == "ENV":
+            for m in re.finditer(r"([A-Za-z_][A-Za-z0-9_]*)\s*=", rest):
+                if SECRET_NAME_RE.search(m.group(1)):
+                    fail(f"Containerfile:{lineno}: secret-bearing ENV '{m.group(1)}' is forbidden")
+        elif kw == "FROM":
+            m = re.match(r"^(?:--\S+\s+)*(\S+)(?:\s+[Aa][Ss]\s+(\S+))?$", rest)
+            if not m:
+                fail(f"Containerfile:{lineno}: could not parse FROM instruction: {line}")
+                continue
+            image, alias = m.group(1), m.group(2)
+            cur_stage = (alias, image, [])
+            stages.append(cur_stage)
+            # Skip internal stage references or ARG indirection to an internal stage.
+            known_aliases = {s[0] for s in stages[:-1] if s[0]}
+            if image == "scratch" or image in known_aliases:
+                continue
+            if image.startswith("${") and image.endswith("}"):
+                default_ref = global_args.get(image[2:-1], "")
+                if default_ref in known_aliases:
+                    continue
+                fail(f"Containerfile:{lineno}: FROM {image} default '{default_ref}' is not a known stage")
+                continue
+            if "@sha256:" not in image:
+                fail(f"Containerfile:{lineno}: external image '{image}' must be pinned by @sha256 digest")
+                continue
+            ref_part, digest = image.split("@sha256:", 1)
+            if not SHA256_HEX_RE.match(digest):
+                fail(f"Containerfile:{lineno}: invalid SHA-256 digest on '{image}'")
+            if "/" not in ref_part or "." not in ref_part.split("/", 1)[0]:
+                fail(f"Containerfile:{lineno}: external image '{image}' must be fully qualified")
+            else:
+                host = ref_part.split("/", 1)[0]
+                if is_forbidden_host(host):
+                    fail(f"Containerfile:{lineno}: forbidden registry host '{host}' in '{image}'")
+            last_seg = ref_part.rsplit("/", 1)[-1]
+            if ":" not in last_seg:
+                fail(f"Containerfile:{lineno}: external image '{image}' must include a human-readable version tag")
+            elif last_seg.endswith(":latest"):
+                fail(f"Containerfile:{lineno}: external image '{image}' must not use moving ':latest' tag")
+
+        if cur_stage is not None and kw != "FROM":
+            cur_stage[2].append((lineno, line))
+
+    if not stages:
+        fail("Containerfile: no FROM stages found")
+        return
+
+    # Check curl downloads verify SHA-256 and do not hit Docker/Google hosts.
+    for lineno, line in insts:
+        if "curl " in line:
+            if "sha256sum -c" not in line:
+                fail(f"Containerfile:{lineno}: curl download must verify SHA-256 via sha256sum -c")
+            if not re.search(r"[0-9a-f]{64}", text):
+                fail(f"Containerfile:{lineno}: curl download has no pinned 64-hex SHA-256 in Containerfile")
+            for url_m in re.finditer(r"https?://([^/\s\"']+)", line):
+                if is_forbidden_host(url_m.group(1)):
+                    fail(f"Containerfile:{lineno}: forbidden download host '{url_m.group(1)}'")
+
+    # Verify required static-linkage and rootfs-staging steps exist in build stages.
+    build_text = "\n".join(ln for _, _, body in stages[:-1] for _, ln in body)
+    for token, desc in (
+        ("readelf -l", "static linkage check (PT_INTERP)"),
+        ("readelf -d", "static linkage check (DT_NEEDED)"),
+        ("ca-certificates.crt", "CA certificate bundle staging"),
+        ("zoneinfo", "time zone data staging"),
+        ("/etc/passwd", "non-root passwd record staging"),
+        ("/etc/group", "non-root group record staging"),
+        ("hl7.cdx.json", "CycloneDX SBOM generation"),
+    ):
+        if token not in build_text:
+            fail(f"Containerfile: missing {desc} ('{token}')")
+
+    # Verify final runtime stage.
+    _, rt_image, rt_body = stages[-1]
+    if rt_image != "scratch":
+        fail(f"Containerfile: final runtime stage must start 'FROM scratch', got 'FROM {rt_image}'")
+
+    user_ok = False
+    entrypoint_ok = False
+    for lineno, line in rt_body:
+        parts = line.split(None, 1)
+        kw = parts[0].upper()
+        rest = parts[1].strip() if len(parts) > 1 else ""
+        if kw == "USER":
+            m = re.match(r"^(\d+):(\d+)$", rest)
+            if not m:
+                fail(f"Containerfile:{lineno}: runtime USER must be explicit numeric UID:GID, got '{rest}'")
+            elif int(m.group(1)) == 0 or int(m.group(2)) == 0:
+                fail(f"Containerfile:{lineno}: runtime USER must be non-root, got '{rest}'")
+            else:
+                user_ok = True
+        elif kw == "ENTRYPOINT":
+            try:
+                ep = json.loads(rest)
+            except json.JSONDecodeError:
+                fail(f"Containerfile:{lineno}: ENTRYPOINT must be JSON exec-form array, got '{rest}'")
+                continue
+            if not isinstance(ep, list) or not ep or not all(isinstance(x, str) for x in ep):
+                fail(f"Containerfile:{lineno}: ENTRYPOINT must be a non-empty string array")
+            elif any(x in ("/bin/sh", "sh", "/bin/bash", "bash", "/usr/bin/sh") for x in ep):
+                fail(f"Containerfile:{lineno}: ENTRYPOINT must not invoke a shell: {ep}")
+            else:
+                entrypoint_ok = True
+        elif kw == "RUN":
+            fail(f"Containerfile:{lineno}: runtime stage must not execute RUN instructions")
+
+    if not user_ok:
+        fail("Containerfile: final runtime stage is missing explicit non-root numeric USER UID:GID")
+    if not entrypoint_ok:
+        fail("Containerfile: final runtime stage is missing exec-form ENTRYPOINT")
+
+
+def check_containerignore() -> None:
+    if not CONTAINERIGNORE.is_file():
+        fail(".containerignore: missing")
+        return
+    entries = {
+        line.strip()
+        for line in CONTAINERIGNORE.read_text(encoding="utf-8").splitlines()
+        if line.strip() and not line.strip().startswith("#")
+    }
+    for req in REQUIRED_IGNORES:
+        if req not in entries:
+            fail(f".containerignore: missing required exclusion '{req}'")
+    if "*token*" in entries:
+        fail(".containerignore: must not exclude '*token*' (breaks vendored crates such as syn/src/token.rs)")
+
+
+def check_operational_files() -> None:
+    targets: list[pathlib.Path] = [ROOT / "bin" / "container", ROOT / "Makefile"]
+    wf_dir = ROOT / ".github" / "workflows"
+    if wf_dir.is_dir():
+        targets.extend(sorted(wf_dir.glob("*.yml")))
+        targets.extend(sorted(wf_dir.glob("*.yaml")))
+
+    for path in targets:
+        if not path.is_file():
+            fail(f"{path.relative_to(ROOT)}: missing")
+            continue
+        rel = path.relative_to(ROOT)
+        text = path.read_text(encoding="utf-8")
+        # For bin/container (Python source), strip docstrings/comments? No, keep strict
+        # except avoid self-matching patterns when checking literal CLI flags.
+        for lineno, line in enumerate(text.splitlines(), 1):
+            stripped = line.strip()
+            if stripped.startswith("#"):
+                continue
+            for bad in ("--privileged", "--cap-add", "docker.sock", "podman.sock"):
+                if bad in line:
+                    fail(f"{rel}:{lineno}: forbidden option/socket '{bad}'")
+            if re.search(r"\bpodman\s+(?:run|create)\b", line):
+                for pm in re.finditer(r"(?:^|\s)(?:-p|--publish)(?:=|\s+)['\"]?([^'\"\s]+)", line):
+                    spec = pm.group(1)
+                    if not spec.startswith("127.0.0.1:") and not spec.startswith("[::1]:"):
+                        fail(f"{rel}:{lineno}: published port '{spec}' must bind loopback (127.0.0.1: or [::1]:)")
+            # Require explicit non-GCR --db-repository on Trivy image/sbom invocations.
+            if re.search(r"\btrivy\s+(?:image|sbom)\b", line):
+                if "mirror.gcr.io" in line:
+                    fail(f"{rel}:{lineno}: trivy must not use mirror.gcr.io")
+                if path.name != "container" and "--db-repository" not in line:
+                    fail(f"{rel}:{lineno}: trivy invocation must set --db-repository explicitly")
+
+
+def validate_exceptions_file(path: pathlib.Path, today: datetime.date | None = None) -> list[str]:
+    errs: list[str] = []
+    if not path.is_file():
+        return [f"{path}: missing"]
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        return [f"{path}: invalid JSON: {exc}"]
+    if not isinstance(data, dict) or data.get("schema_version") != 1 or not isinstance(data.get("exceptions"), list):
+        return [f"{path}: expected object with schema_version=1 and exceptions list"]
+    ref_date = today or datetime.datetime.now(datetime.timezone.utc).date()
+    required_fields = ("id", "package", "reason", "owner", "mitigation", "expires")
+    for idx, entry in enumerate(data["exceptions"]):
+        if not isinstance(entry, dict):
+            errs.append(f"{path}: exception[{idx}] must be an object")
+            continue
+        for field in required_fields:
+            val = entry.get(field)
+            if not isinstance(val, str) or not val.strip():
+                errs.append(f"{path}: exception[{idx}] missing non-empty '{field}'")
+        expires_raw = entry.get("expires")
+        if isinstance(expires_raw, str) and expires_raw.strip():
+            try:
+                exp = datetime.date.fromisoformat(expires_raw.strip())
+            except ValueError:
+                errs.append(f"{path}: exception[{idx}] invalid ISO date expires='{expires_raw}'")
+            else:
+                if exp < ref_date:
+                    errs.append(
+                        f"{path}: exception[{idx}] ({entry.get('id', '?')}) expired on {exp.isoformat()}"
+                    )
+    return errs
+
+
+def main() -> int:
+    check_no_dockerfiles()
+    check_containerfile()
+    check_containerignore()
+    check_operational_files()
+    for err in validate_exceptions_file(EXCEPTIONS_FILE):
+        fail(err)
+
+    container_cli = ROOT / "bin" / "container"
+    if not problems and container_cli.is_file():
+        res = subprocess.run([str(container_cli), "self-test"], cwd=ROOT, capture_output=True, text=True)
+        if res.returncode != 0:
+            fail(f"bin/container self-test failed:\n{res.stdout}{res.stderr}".strip())
+
+    if problems:
+        print("Container policy check failed. See spec/containerization-with-podman/index.md.\n")
+        for p in problems:
+            print(f"  {p}")
+        print(f"\n{len(problems)} problem(s).")
+        return 1
+
+    print("Container policy check and self-tests passed.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

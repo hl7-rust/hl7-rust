@@ -1,0 +1,46 @@
+# Keep secrets, build artifacts, git metadata, and unrelated docs/site trees
+# out of the container build context.
+#
+# Note: Do NOT add `*token*` here — crates such as `syn` contain `src/token.rs`
+# inside an optional `.container-vendor/` tree during offline rebuilds.
+# Note: `bin/container cache` pre-fetches locked crates into `CARGO_HOME` inside
+# `localhost/hl7-rust-toolchain:<arch>-cached`. Do NOT ignore
+# `.container-vendor/`, so an optional manual `cargo vendor` tree also works
+# under `podman build --network=none --build-arg CARGO_OFFLINE=true`.
+# Note: Do NOT ignore `hl7-cli/README.md`, `hl7-cli/EXAMPLES.md`, or
+# `hl7-core/schemas/*.json` — they are embedded via `include_str!`.
+
+.git
+target
+dist
+hl7-rust.github.io
+*/fuzz
+.github
+.githooks
+.vscode
+bin
+help
+spec
+LICENSES
+tasks*.md
+plan.md
+
+# Secrets and credentials
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.age
+*.asc
+*.sig
+.cargo/credentials
+.cargo/credentials.toml
+.npmrc
+.netrc
+auth.json
+id_rsa*
+id_ed25519*
+id_ecdsa*
