@@ -12,7 +12,7 @@
 # offline rebuilds (`bin/container build --offline`).
 ARG BUILDER_BASE=toolchain
 
-FROM quay.io/almalinuxorg/10-minimal:10.1@sha256:4bd49a0d1882d84e9f5009e67d235cbfd8da473c4285c2fc833a440a28409633 AS toolchain
+FROM quay.io/almalinuxorg/10-minimal:10.3@sha256:37494fde965664316a6ce8579baec3bd9830ce150278ac1d39a94a06fbd35243 AS toolchain
 
 ARG TARGETARCH
 ENV RUSTUP_HOME=/usr/local/rustup \
