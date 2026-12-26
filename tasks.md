@@ -614,7 +614,23 @@ Per `spec/post-quantum-cryptography/`.
       green) and tagged. Two derive crates were under two days old, so the
       maintainer allowed one exception to the age floor.
 - [x] Website for that release deployed (2026-12-23).
-- [ ] Submit `hl7` to winget after a test on Windows.
+- [x] Submit `hl7` to winget after a test on Windows (2026-12-26:
+      `bin/winget-manifest` and `.github/workflows/winget-test.yml` validated,
+      installed, ran, and uninstalled `hl7-rust.hl7` `0.6.1` on Windows x64
+      in run `51989215126`; submitted as
+      [microsoft/winget-pkgs#518260](https://github.com/microsoft/winget-pkgs/pull/518260)).
+- [ ] Once [microsoft/winget-pkgs#518260](https://github.com/microsoft/winget-pkgs/pull/518260)
+      merges, verify `winget install hl7` and remove the "winget package is
+      not available yet" note from `README.md`, `INSTALL.md`,
+      `hl7-cli/README.md`, `llms.{txt,json}`,
+      `hl7-rust.github.io/static/llms.{txt,json}`, and the website.
+- [ ] Raise the pinned development toolchain to Rust `1.101.0`
+      (`rust-toolchain.toml`, `Containerfile`, workflows) and the workspace
+      MSRV floor from `1.98` to `1.99` per
+      [`spec/rust-msrv-n-minus-2/index.md`](spec/rust-msrv-n-minus-2/index.md)
+      when the maintainer schedules the next breaking minor bump across all 19
+      workspace crates (reserved exclusively for the maintainer's call per
+      [`spec/release-process/index.md`](spec/release-process/index.md)).
 - [x] **Twenty-first release**: `hl7-2-redact` 0.2.0, joined from its own
       repository with its leaks fixed, and `hl7` 0.7.1, published and tagged
       from `54cfb70`, website deployed (2026-12-23, maintainer directed).
