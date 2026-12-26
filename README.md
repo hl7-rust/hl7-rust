@@ -83,12 +83,15 @@ dependency everyone carries.
 brew install hl7-rust/tap/hl7    # macOS and Linux, with Homebrew
 winget install hl7               # Windows, with winget
 cargo install hl7-cli            # anywhere, with Rust 1.98 or later
+./bin/container build && ./bin/container run -- --version   # rootless Podman (FROM scratch)
 ```
 
 The winget package is not available yet: Microsoft has to accept it first. Until
 then, Windows users can download `hl7-<version>-x86_64-pc-windows-msvc.zip` (or `aarch64` for
 Arm) from the [releases page](https://github.com/hl7-rust/hl7-rust/releases).
-[`INSTALL.md`](INSTALL.md) covers this and the libraries.
+[`INSTALL.md`](INSTALL.md) and
+[`spec/containerization-with-podman/index.md`](spec/containerization-with-podman/index.md)
+cover the libraries and the `FROM scratch` OCI container.
 
 ## Agent skills
 
@@ -138,6 +141,7 @@ than of one member.
 | [`spec/conformance/index.md`](spec/conformance/index.md)                 | What "supports HL7 v2 releases 2.1-2.9" means, exactly — segments, types, and structures by name, and what happens outside them                                                                                                                                                               |
 | [`spec/phi/index.md`](spec/phi/index.md)                                 | What these crates do with protected health information, what they never do, and where a value can escape into a log                                                                                                                                                                           |
 | [`spec/threat-model/index.md`](spec/threat-model/index.md)               | The assets, trust boundaries, credible attackers, controls, and residual risks for the libraries, tools, transports, and release process                                                                                                                                                      |
+| [`spec/containerization-with-podman/index.md`](spec/containerization-with-podman/index.md) | How the static `FROM scratch` OCI image is built, scanned, signed, verified, and restored with rootless Podman and no Docker or Google dependencies — plus the measured record in [`inventory.md`](spec/containerization-with-podman/inventory.md) |
 | [`spec/architecture-decisions/index.md`](spec/architecture-decisions/index.md) | Architecture Decision Records (ADRs) for the workspace's major cross-cutting design choices                                                                                                                                                                                                |
 | [`spec/benchmark/index.md`](spec/benchmark/index.md)                     | The rules that govern how performance figures are produced and published                                                                                                                                                                                                                      |
 | [`spec/rust-msrv-n-minus-2/index.md`](spec/rust-msrv-n-minus-2/index.md) | The minimum supported Rust version policy every member pins to                                                                                                                                                                                                                                |

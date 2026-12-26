@@ -57,7 +57,10 @@ brew install hl7-rust/tap/hl7
 winget install hl7
 
 # Anywhere, with Rust
-cargo install hl7-cli`;
+cargo install hl7-cli
+
+# From a clone, in a static FROM scratch OCI container via rootless Podman
+./bin/container build && ./bin/container run -- --version`;
 
   const cli = `hl7 v2 message.hl7                     # read, query, check, edit
 hl7 fake --count 100 --seed 42     # synthetic test messages
@@ -233,7 +236,9 @@ fn main() -> Result<(), v2::Error> {
     those paths did not have to change. To run <code>hl7</code> in a minimal
     <code>FROM scratch</code> OCI container with rootless Podman (no Docker or Google services),
     use <code>./bin/container build</code> and <code>./bin/container run</code>; see
-    <code>spec/containerization-with-podman/index.md</code>.
+    <a href="https://github.com/hl7-rust/hl7-rust/blob/main/spec/containerization-with-podman/index.md"><code>spec/containerization-with-podman/index.md</code></a>
+    and
+    <a href="https://github.com/hl7-rust/hl7-rust/blob/main/spec/containerization-with-podman/inventory.md"><code>spec/containerization-with-podman/inventory.md</code></a>.
   </p>
 
   <h2 id="verify">Verifying the install</h2>

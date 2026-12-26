@@ -6,7 +6,8 @@
     "command": [
       { "with": "Homebrew", "platforms": ["macOS", "Linux"], "run": "brew install hl7-rust/tap/hl7" },
       { "with": "winget", "platforms": ["Windows"], "run": "winget install hl7", "note": "Works once Microsoft accepts the package. Until then, download it from https://github.com/hl7-rust/hl7-rust/releases" },
-      { "with": "Cargo", "platforms": ["any with Rust"], "run": "cargo install hl7-cli" }
+      { "with": "Cargo", "platforms": ["any with Rust"], "run": "cargo install hl7-cli" },
+      { "with": "Rootless Podman", "platforms": ["Linux", "macOS", "Windows (Podman VM)"], "run": "./bin/container build && ./bin/container run -- --version", "note": "Static FROM scratch OCI image built from a repository clone; no Docker or Google dependencies" }
     ],
     "library": "cargo add hl7"
   },

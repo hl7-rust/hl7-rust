@@ -18,6 +18,21 @@ The full release runbook — the inter-crate version-requirement check, the
 tag-and-sign step, and who may decide a release is warranted — is
 [`spec/release-process/index.md`](spec/release-process/index.md).
 
+## 2026-12-26, twenty-ninth release
+
+`hl7-cli` 0.6.1.
+
+### Added
+
+- Rootless Podman `FROM scratch` OCI container packaging for the static musl
+  `hl7` binary (`Containerfile`, `bin/container`, `bin/check-container`, and
+  `spec/containerization-with-podman/`), running non-root (`65532:65532`) on a
+  read-only root filesystem with no shell, no network, an embedded CycloneDX
+  1.5 SBOM, SLSA v1.0 provenance, OpenSSH Ed25519 bundle signing and
+  verification, deterministic `SOURCE_DATE_EPOCH` builds, and zero Docker or
+  Google dependencies, now documented in `hl7-cli`'s packaged README and the
+  website.
+
 ## 2026-12-25, twenty-eighth release
 
 `hl7-core` 0.2.1 and `hl7-cli` 0.6.0.

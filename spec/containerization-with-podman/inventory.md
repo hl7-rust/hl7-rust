@@ -35,7 +35,7 @@ rejecting `INTERP` and `readelf -d` rejecting `NEEDED`), and again by
 
 | Path | Source | Purpose | Mode / permissions |
 | --- | --- | --- | --- |
-| `/usr/bin/hl7` | `target/<musl>/release/hl7` | Sole HL7® command-line executable (`hl7` `0.6.0`) | `0555` |
+| `/usr/bin/hl7` | `target/<musl>/release/hl7` | Sole HL7® command-line executable (`hl7` `0.6.1`, baseline measured at `0.6.0` in §5) | `0555` |
 | `/etc/ssl/certs/ca-certificates.crt` | AlmaLinux `ca-certificates` (`2026.2.92_v9.0.319-100.3.el10_2`) | Public root CA bundle for TLS if needed | `0444` |
 | `/usr/share/zoneinfo/` | AlmaLinux `tzdata` (`2026f-1.el10_3`) | IANA time zone database (`UTC` verified present) | Read-only copy |
 | `/etc/passwd` | Generated in `builder` | Single `hl7` entry (`65532:65532`, `/nonexistent`, `/sbin/nologin`) | `0444` |

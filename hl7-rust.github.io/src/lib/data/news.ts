@@ -23,6 +23,13 @@ export interface Post {
 
 export const POSTS: Post[] = [
   {
+    slug: 'rootless-podman-container',
+    title: 'Rootless Podman FROM scratch container for the hl7 command',
+    date: '2026-12-26',
+    summary:
+      'A static musl hl7 binary in a FROM scratch OCI image: non-root (65532:65532), read-only, no shell, no network, an embedded CycloneDX 1.5 SBOM, SLSA v1.0 provenance, OpenSSH Ed25519 verification, and no Docker or Google dependencies.'
+  },
+  {
     slug: 'one-crate-to-add',
     title: 'Twentieth release: one crate to add, and hl7 fake',
     date: '2026-12-22',

@@ -122,7 +122,27 @@ Grouped by `plan.md` workstream. Order within a group is priority order.
       Trivy scan, and cross-host archive restore). Updated AlmaLinux base to
       `10.3` (`#52`) with dynamic minor-tag parsing in `bin/container` (`6/6`
       self-tests), and bumped website `@sveltejs/adapter-static` `4.0.2`
-      (`#50`) and `@sveltejs/kit` `3.7.0` (`#51`).
+      (`#50`) and `@sveltejs/kit` `3.7.0` (`#51`); verified green on `7a1fba2`
+      (`ci` `51941750180`, `container` `51941750135`, `security` `51941750254`,
+      and GitHub Pages `51941845896`).
+- [ ] **Publish signed multi-arch OCI release bundles for `hl7-cli` tags**:
+      attach `hl7-<version>-{amd64,arm64}.{oci.tar,digest,cdx.json,provenance.json,manifest.txt,manifest.txt.sig}`
+      to `hl7-cli-v*` releases (or push via `./bin/container publish` to a
+      designated public non-Docker, non-Google OCI registry such as `zot`,
+      `quay.io`, CodeFloe, GitLab, or GHCR) once the long-lived signing key
+      below is published.
+- [ ] **Commit a long-lived container-release OpenSSH `allowed_signers` file**:
+      publish an independently controlled Ed25519 container-release
+      verification public key in the repository so users can verify tagged OCI
+      bundles with `./bin/container verify` and `./bin/container restore`
+      (hosted CI currently uses ephemeral per-run
+      `ci-verification@hl7-rust.local` keys).
+- [ ] **Extend weekly container rescans to released OCI archives**: wire
+      [`.github/workflows/container.yml`](.github/workflows/container.yml)'s
+      `scheduled-rescan-and-digests` job to fetch and run
+      `./bin/container rescan` against published OCI release bundles once the
+      first tagged OCI bundle ships (currently rebuilds and rescans `main`
+      weekly against fresh advisory databases).
 
 ### Governance
 
@@ -478,39 +498,10 @@ Release notes (`CHANGELOG.md`, `## Unreleased`): minor bumps for `hl7-2`,
 `hl7-2` requirement to the new `hl7-2` minor (`hl7-3` already pins
 `hl7-2-xml-lite-helper` `0.2.3`).
 
-- [x] **Finding 1.** Swapped `MRG-6` (`CX`) and `MRG-7` (`XPN`) fixed in
-      `hl7-2/schemas/v2.5.json` (`hl7-2` and forward converters); verified by
-      `mrg_6_and_mrg_7_use_their_v25_types` (`hl7-2/tests/main/integration.rs`)
-      and `mrg_6_is_cx_and_mrg_7_is_xpn`
-      (`hl7-2-from-er7-into-xml/tests/main.rs`,
-      `hl7-2-from-er7-into-json/tests/main.rs`).
-- [x] **Finding 2.** `hl7-v2 --strict` post-edit validation re-parses emitted
-      ER7 text via `parse_with_options`, and `hl7-2` CLI tracks at most one
-      input operand including `-`; verified by
-      `strict_mode_revalidates_header_and_release_edits` and
-      `the_cli_rejects_a_second_input_when_one_is_stdin`
-      (`hl7-2/tests/main/integration.rs`).
-- [x] **Finding 3.** `Vec<T>::to_hl7_value` preflights field, component,
-      subcomponent, length, and surplus-clearing positions before mutating
-      the message; verified by `a_rejected_vector_write_leaves_every_byte_alone`
-      (`hl7-2/tests/main/integration.rs`).
-- [x] **Finding 4.** `hl7_3::message::parse` switched to `parse_single`
-      (requiring `hl7-2-xml-lite-helper` `0.2.3`); verified by
-      `rejects_multiple_documents_and_trailing_text` (`hl7-3/src/message.rs`).
-- [x] **Finding 5.** `hl7-3-soap` adds `Evidence::control_id_root` and
-      `evaluate_correlated_with_root` (covers multi-root and root-only IHE
-      ITI-55 IDs); verified by `hl7-3-soap/src/response.rs` unit tests and
-      updated `hl7-3-soap/fuzz/fuzz_targets/soap.rs`.
-- [x] **Finding 6 & 7 + doc drift.** Removed redundant `&& other.len() > 1`
-      in `hl7-2/src/main.rs` and updated `spec/conformance/index.md`,
-      `hl7-rust-maintainer-skill/SKILL.md`, `spec/release-process/index.md`,
-      `llms.json`, `plan.md`, `BENCHMARKS.md`, and website pages.
-- [x] **Test automation (`testing.md`).** Added 40 GiB threshold guard to
-      `.github/workflows/free-disk-space.sh`, consolidated `ci.yml` rustdoc to
-      one `cargo doc` call, noted `--all-features` in `CONTRIBUTING.md`,
-      sharded `.github/workflows/mutation.yml` across `hl7-2` and `other`, and
-      lowered `ACCEPTED_MISSED` from 11 to 10 (`1,516` caught / `10` missed /
-      `99.3%`; workspace line coverage `13,027/13,027`, `100.00%`).
+Completed items (Findings 1–7, test automation, one-call rustdoc probe,
+sharded mutation comparison, and synthetic field comparison) — archived
+verbatim in
+[`tasks-archive-2026-12.md`](tasks-archive-2026-12.md#audit-and-test-automation-of-2026-12-07-completed-items).
 
 Follow-ups (the audit files were deleted once their content lived here;
 priority order):
@@ -531,18 +522,7 @@ priority order):
       (`sbom`), from 86 GiB or more free, so none cleaned up; the stable job
       took a median 50 s. Still open: a cold-cache `coverage` and `sbom` run
       (all five restored a cache), then choosing each threshold.
-- [x] **Prove the one-call rustdoc gate still fails.** On 2026-12-15 a
-      disposable checkout of `612682a` built all 17 library indexes. Adding
-      `pub fn undocumented_probe() {}` to `hl7/src/lib.rs` failed the same
-      CI command with “missing documentation for a function”.
-      [Linux CI](https://github.com/hl7-rust/hl7-rust/actions/runs/48540944942)
-      logged all 17 libraries and the index plus 16 other outputs.
-- [x] **Compare the sharded mutation run with the serial one.** All 15
-      reports present, 14 min 28 s versus 27 min 44 s. Three crates changed
-      across revisions. [Timings and outcomes](spec/mutation-testing/index.md#first-hosted-run-across-two-shards).
 - [ ] Verify identical outcomes for both strategies on the same revision.
-- [x] **Exercise the synthetic field comparison.** Both example tests passed
-      on 2026-12-15. [Evidence and pilot command](spec/lessons/ferrohealth/tasks.md).
 - [ ] **Lessons from FerroTERM.** Run the B10 four-field pilot (MRG-6/7
       controls, SPM-22/25) once v2.5 schemas are available, and capture the
       next idle Criterion run. The MSH-7 evidence link (2026-12-10,

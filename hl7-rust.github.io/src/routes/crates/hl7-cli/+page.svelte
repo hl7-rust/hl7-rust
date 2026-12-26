@@ -3,7 +3,7 @@
   import CodeSample from '#lib/components/CodeSample.svelte';
   import CrateMeta from '#lib/components/CrateMeta.svelte';
   import RelatedCrates from '#lib/components/RelatedCrates.svelte';
-  import { crateBySlug } from '#lib/data/crates.js';
+  import { crateBySlug, REPO } from '#lib/data/crates.js';
 
   const crate = crateBySlug('hl7-cli');
 
@@ -17,7 +17,8 @@
 
   const install = `brew install hl7-rust/tap/hl7    # macOS and Linux, with Homebrew
 winget install hl7               # Windows, with winget
-cargo install hl7-cli            # anywhere, with Rust`;
+cargo install hl7-cli            # anywhere, with Rust
+./bin/container build && ./bin/container run -- --version   # rootless Podman, from a clone`;
 
   const tour = `hl7 v2 message.hl7                       # the message as a tree
 hl7 v2 -q PID-5.1 message.hl7            # one value
@@ -40,6 +41,10 @@ hl7 convert er7-to-json message.hl7`;
   <p>
     The winget package is not available yet: Microsoft has to accept it first. Until then, Windows
     users can download the program from the <a href="https://github.com/hl7-rust/hl7-rust/releases">releases page</a>.
+    From a repository clone, you can also run <code>hl7</code> in a static
+    <code>FROM scratch</code> OCI container via rootless Podman; see
+    <a href="/docs/install/#source">Building from source</a> and
+    <a href="{REPO}/blob/main/spec/containerization-with-podman/index.md"><code>spec/containerization-with-podman/index.md</code></a>.
   </p>
   <CodeSample language="sh" code={tour} />
 

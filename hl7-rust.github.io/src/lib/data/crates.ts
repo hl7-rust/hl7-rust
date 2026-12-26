@@ -307,7 +307,7 @@ export const CRATES: Crate[] = [
     summary:
       'The one binary in the workspace. `hl7 v2` reads, queries, checks, and edits messages; `hl7 convert` runs the five conversions; `hl7 fake` writes synthetic test messages. The libraries have no command line, so depending on one never compiles an argument parser.',
     category: 'tooling',
-    version: '0.6.0',
+    version: '0.6.1',
     spec: true,
     binary: 'hl7',
     dependencies: [

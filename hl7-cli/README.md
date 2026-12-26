@@ -24,6 +24,19 @@ The winget package is not available yet: Microsoft has to accept it first. Until
 then, Windows users can download `hl7-<version>-x86_64-pc-windows-msvc.zip` (or `aarch64` for
 Arm) from the [releases page](https://github.com/hl7-rust/hl7-rust/releases).
 
+From a clone of the repository, you can also build and run `hl7` in a static
+`FROM scratch` OCI container via rootless Podman (no Docker or Google
+dependencies):
+
+```sh
+./bin/container build            # build the static FROM scratch OCI image via rootless Podman
+./bin/container run -- --help    # run non-root (65532:65532), read-only, with no network
+```
+
+See [INSTALL.md](https://github.com/hl7-rust/hl7-rust/blob/main/INSTALL.md) and
+[spec/containerization-with-podman/index.md](https://github.com/hl7-rust/hl7-rust/blob/main/spec/containerization-with-podman/index.md)
+for details, SBOM and provenance verification, and offline restoration.
+
 ```sh
 hl7 v2 message.hl7                       # the message as a tree
 hl7 v2 -q PID-5.1 message.hl7            # one value

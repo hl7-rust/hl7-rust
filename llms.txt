@@ -15,7 +15,8 @@ endorsed by Health Level Seven International.
 Install the `hl7` command: `brew install hl7-rust/tap/hl7` (macOS and Linux),
 `winget install hl7` (Windows, once Microsoft accepts the package; until then
 download it from https://github.com/hl7-rust/hl7-rust/releases), or
-`cargo install hl7-cli` (anywhere, with Rust). Add the library to a Rust
+`cargo install hl7-cli` (anywhere, with Rust), or
+`./bin/container build && ./bin/container run -- --version` (static `FROM scratch` OCI image via rootless Podman from a repository clone). Add the library to a Rust
 project: `cargo add hl7`.
 
 ## Start here

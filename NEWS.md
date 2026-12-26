@@ -13,13 +13,25 @@ readers rather than for a repository, is at
 | | |
 |---|---|
 | First published | 2026-08-19 |
-| Crates | 17 in this workspace, plus `er7` in its own repository |
+| Crates | 19 in this workspace, plus `er7` and `er7-core` in their own repository |
 | Maturity | `0.x`. New, and the API may still break in a minor bump. |
 | Maintainers | One — [`MAINTAINERS.md`](MAINTAINERS.md) states the bus factor plainly |
 | HL7® v2 coverage | Releases 2.1–2.9; 37 segments, 54 composite types, 4 structures, extensible in JSON — [`spec/conformance/index.md`](spec/conformance/index.md) |
 | HL7 v3 | A foundation, not an implementation. No Clinical Document Architecture. |
 | HL7® FHIR® standard | Not implemented |
 | License | MIT OR Apache-2.0 OR BSD-3-Clause OR GPL-2.0-only OR GPL-3.0-only OR OGL-UK-3.0 OR CC-BY-SA-4.0 |
+
+## 2026-12-26 — Rootless Podman FROM scratch container for the hl7 command
+
+The `hl7` command now ships with rootless Podman `FROM scratch` OCI container
+packaging ([`Containerfile`](Containerfile), [`bin/container`](bin/container),
+[`bin/check-container`](bin/check-container), and
+[`spec/containerization-with-podman/inventory.md`](spec/containerization-with-podman/inventory.md)):
+a static musl binary running non-root (`65532:65532`) on a read-only root
+filesystem with no shell, no package manager, no network access, an embedded
+CycloneDX 1.5 SBOM, SLSA v1.0 provenance, OpenSSH Ed25519 bundle signing and
+verification, deterministic `SOURCE_DATE_EPOCH` builds, and zero Docker or
+Google dependencies.
 
 ## 2026-12-05 — Thirteen more v2.5 segments
 
@@ -169,11 +181,12 @@ decision in the project, all of which is written down in the specs.
 
 ### Facts a story might need, all checkable
 
-- **Seventeen crates**, published on crates.io from 2026-08-19. The ER7
-  encoding layer, `er7`, is an eighteenth in its own repository.
-- **One runtime dependency.** `hl7-2` depends on `er7`, which depends on
-  nothing. Serde support is three separate opt-in crates that add `serde`
-  only for the caller who asks for them.
+- **Nineteen crates**, published on crates.io from 2026-08-19, alongside `er7`
+  and `er7-core` in their own repository.
+- **Minimal runtime dependencies.** `hl7-core`'s v2 module depends only on
+  `er7-core`, which depends on nothing, and its v3 module depends only on
+  `hl7-2-xml-lite-helper`. Serde support is three separate opt-in crates that
+  add `serde` only for the caller who asks for them.
 - **No logging, telemetry, network access, or filesystem access** from
   message-handling library code — [`spec/phi/index.md`](spec/phi/index.md)
   names the greps that confirm it, and the one named exception: the
