@@ -1,6 +1,6 @@
 [package]
 name = "hl7"
-version = "0.10.0"
+version = "0.11.0"
 authors = ["Joel Parker Henderson <joel@joelparkerhenderson.com>"]
 edition = "2024"
 rust-version.workspace = true
@@ -20,10 +20,10 @@ hl7-2-mllp = { version = "0.8.0", path = "../hl7-2-mllp", optional = true }
 hl7-2-redact = { version = "0.2.0", path = "../hl7-2-redact", optional = true }
 hl7-2-soap = { version = "0.4.0", path = "../hl7-2-soap", optional = true }
 hl7-3-soap = { version = "0.5.0", path = "../hl7-3-soap", optional = true }
-hl7-2-from-er7-into-json = { version = "0.11.0", path = "../hl7-2-from-er7-into-json", optional = true }
-hl7-2-from-er7-into-xml = { version = "0.13.0", path = "../hl7-2-from-er7-into-xml", optional = true }
-hl7-2-from-json-into-er7 = { version = "0.9.0", path = "../hl7-2-from-json-into-er7", optional = true }
-hl7-2-from-xml-into-er7 = { version = "0.11.0", path = "../hl7-2-from-xml-into-er7", optional = true }
+hl7-2-from-er7-into-json = { version = "0.11.1", path = "../hl7-2-from-er7-into-json", optional = true }
+hl7-2-from-er7-into-xml = { version = "0.13.1", path = "../hl7-2-from-er7-into-xml", optional = true }
+hl7-2-from-json-into-er7 = { version = "0.10.0", path = "../hl7-2-from-json-into-er7", optional = true }
+hl7-2-from-xml-into-er7 = { version = "0.11.1", path = "../hl7-2-from-xml-into-er7", optional = true }
 hl7-2-from-xsd-into-json-dictionary = { version = "0.2.5", path = "../hl7-2-from-xsd-into-json-dictionary", optional = true }
 # No default features: `v2` and `v3` choose which halves Serde covers.
 serde-hl7 = { version = "0.7.0", path = "../serde-hl7", optional = true, default-features = false }

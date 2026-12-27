@@ -150,10 +150,10 @@ failing (`spec/index.md` §5).
 See [`spec/index.md`](spec/index.md) §5 for the full list; the two worth
 knowing up front:
 
-- A field repetition that was present but entirely blank (not the explicit
-  null) is dropped by the *forward* crate's own encoding and cannot be
-  recovered here — this is a property of v2.xml as that crate writes it,
-  not something this crate's reversal introduces.
+- Blank repetitions omitted by the forward converter cannot be recovered.
+  It retains them when the same field contains an explicit null.
+  A lone nested null keeps its level through a trailing separator, as in
+  `""^` for a null first component.
 - One v2.xml document converts to one ER7 message; there is no batch-file
   convention on the XML side to split.
 

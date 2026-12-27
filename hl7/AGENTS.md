@@ -31,6 +31,9 @@ crate only re-exports them.
 
 ## Working conventions
 
+- A breaking change to a converter's public errors also breaks the
+  `convert` re-export. Update the umbrella minor version and wiring tests.
+
 - **This crate carries no logic of its own.** Parsing, validation,
   dictionaries, all of it lives in `hl7-core` (and, in time, the other
   per-standard crates). If a change here does anything beyond adding or

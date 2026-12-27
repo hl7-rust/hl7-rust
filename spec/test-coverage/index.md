@@ -38,6 +38,13 @@ denominator or treating one source line as several source lines.
 The gate measures lines, not regions, functions, or branches. Those other
 figures remain useful diagnostics but are not release thresholds.
 
+For example, `hl7-cli`'s `default_dictionary_names_v25_components` checks
+the output of the default conversion dictionary. Executing the line in
+`load_dictionary` that calls `bundled.dictionary().map_err(...)` leaves
+the error callback untested. It would take a malformed embedded dictionary
+to reach it. The core test `bundled_dictionaries_all_load` checks every
+shipped dictionary.
+
 ## 3. Reproducible command
 
 Use `cargo-llvm-cov` 0.9.1 with Rust 1.100.1. Start from a clean instrumented

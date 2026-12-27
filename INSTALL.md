@@ -38,10 +38,11 @@ with `brew upgrade hl7`, `winget upgrade hl7`, or the same `cargo install`.
 `hl7 v2` reads, queries, checks, and edits; `hl7 fake` writes
 synthetic test messages; `hl7 convert` runs the five conversions
 (`er7-to-json`, `er7-to-xml`, `json-to-er7`, `xml-to-er7`,
-`xsd-to-dictionary`). Before `hl7-cli`, `hl7-core` shipped `hl7-v2` and each
+`xsd-to-dictionary`). Before `hl7-cli`, `hl7-2` shipped `hl7-v2` and each
 conversion crate shipped its own binary; those libraries no longer have a
 command line — see [`hl7-cli/README.md`](hl7-cli/README.md) for the
-old-to-new table.
+old-to-new table. Replace the six installation steps with one
+`cargo install hl7-cli --locked` and update command prefixes in scripts.
 
 `cargo install` puts them in `~/.cargo/bin`, which Rust's installer adds to
 your `PATH`.

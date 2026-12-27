@@ -28,6 +28,44 @@ off in the same change that completes them, with the evidence named.
 
 Grouped by `plan.md` workstream. Order within a group is priority order.
 
+### Conversion audit and December 12–26 code review (2026-12-27)
+
+The [December 26 audit](docs/audits/2026-12-26.md) gives reproductions
+for A1 and A2. Both also reproduced with the December 20 converters.
+
+- [x] **P0 · A1** Preserved explicit nulls at field, repetition, component
+      and subcomponent level in both conversion pairs. Verified grouped and
+      flat output, alternate delimiters, blank repetitions and the second
+      forward conversion with `cargo test -p hl7-cli nested_nulls`.
+- [x] **P0 · A2** Completed the partial fix in `f88dca0`. Both JSON entry
+      points reject misplaced lists and objects before building the message.
+      `cargo test -p hl7-2-from-json-into-er7 misplaced_values` checked six
+      invalid shapes and exact byte offsets for text input.
+- [x] **Release preparation** Documented the new exhaustive match arm
+      for `Hl7Error::MisplacedValue` in `hl7-2-from-json-into-er7` 0.10.0
+      and `hl7` 0.11.0. Checked dependent requirements with Cargo and
+      the re-export with `json_tree_errors_are_reexported`. Unpublished.
+- [x] **High** Documented migration of the six commands removed in
+      `486890a`. Ran all six replacements on sample inputs and checked
+      the table with `migration_table_commands_run`. Added binary targets
+      and required features to the release checklist.
+- [x] **High** Consolidated escape handling from `c6d701f` in `escape.rs`.
+      Both reverse converters passed the shared tests and their own hex
+      and quote cases. Verified each extracted Cargo package builds alone.
+- [x] **Medium · A7** Replaced saturation in XML offsets (`89828a6`)
+      and both padding calculations (`66f4f00`). Stable CI and local
+      fast/full runs invoke `bin/check-arithmetic`. It passed on workspace
+      sources and rejected all three forbidden families in a test crate.
+- [x] **Medium · A11** Restored December 5–7 mutation results and paths
+      for `hl7-2` and `hl7-3`. Compared with the record before `86fa560`.
+- [x] **Medium · A8** Fixed the Bash build example from `486890a`.
+      `build_example_propagates_failures` verified exit 0 for valid input
+      and 1 for producer and validation failures.
+- [x] **Low** Checked the bundled dictionary path (`54f40ab`) with
+      `default_dictionary_names_v25_components`. Documented why a valid
+      build cannot exercise the embedded dictionary error callback in
+      [the coverage spec](spec/test-coverage/index.md#2-denominator).
+
 ### Security and supply chain
 
 - [ ] Adopt Trusted Publishing for crates.io releases, in place of the
@@ -631,49 +669,8 @@ Per `spec/post-quantum-cryptography/`.
       when the maintainer schedules the next breaking minor bump across all 19
       workspace crates (reserved exclusively for the maintainer's call per
       [`spec/release-process/index.md`](spec/release-process/index.md)).
-- [x] **Twenty-first release**: `hl7-2-redact` 0.2.0, joined from its own
-      repository with its leaks fixed, and `hl7` 0.7.1, published and tagged
-      from `54cfb70`, website deployed (2026-12-23, maintainer directed).
-- [x] Archive the old `hl7-2-redact` repository (2026-12-23).
-- [x] **Twenty-second release**: ten crates, with `hl7` 0.8.0 and `hl7-cli`
-      0.3.0, published and tagged from `853b402`; programs, tap, and website
-      updated (2026-12-23, maintainer directed).
-- [x] **Twenty-third release**: `hl7-core` 0.1.2, `hl7-2-from-json-into-er7`
-      0.8.6, `hl7-2-from-xsd-into-json-dictionary` 0.2.7, and `hl7-cli` 0.3.1,
-      published and tagged from `3487c80`; programs, tap, and website updated
-      (2026-12-23, maintainer directed).
-- [x] **Twenty-fourth release**: `hl7-2-soap` 0.4.0, `hl7-3-soap` 0.5.0, and
-      `hl7` 0.9.0, published and tagged from `2dedfab`, website deployed
-      (2026-12-24, maintainer directed, with one exception to the age floor).
-- [x] **Twenty-fifth release**: `hl7-cli` 0.4.0, published and tagged from
-      `cae9516`; programs, tap, and website updated (2026-12-24, maintainer
-      directed, with one exception to the age floor).
-- [x] **Twenty-sixth release**: 14 crates on `er7-core`, with `hl7` 0.10.0 and
-      `hl7-cli` 0.4.1, published and tagged from `9128642`; programs, tap, and
-      website updated (2026-12-25, maintainer directed, with one exception to the
-      age floor).
-- [x] **Twenty-seventh release**: `hl7-cli` 0.5.0 (`--redact` masks every
-      output), published and tagged from `311e85a`; programs, tap, and website
-      updated (2026-12-25, maintainer directed, with one exception to the age
-      floor).
-- [x] **Twenty-eighth release**: `hl7-core` 0.2.1 and `hl7-cli` 0.6.0
-      fix edited-release and segment ID validation. Published and tagged from
-      `68db553` after CI and security passed. Six archives, the Homebrew tap
-      and the website are live. Winget manifests prepared for Windows testing.
-      Maintainer directed on 2026-12-25 after review of diagnostic privacy
-      and the command-only age exception. Both packaged lockfiles matched
-      the tested versions.
-- [x] **Twenty-ninth release**: `hl7-cli` 0.6.1 documents rootless Podman
-      `FROM scratch` OCI container builds and execution in the packaged
-      README and website. Published and tagged (`hl7-cli-v0.6.1`) from
-      `86b1788` after `ci` (`51947463835`), `container` (`51947463777`),
-      `security` (`51947463846`), and GitHub Pages (`51947566193`) passed.
-      Verified literal `rust-version = "1.98"` and exact `Cargo.lock`
-      parity (`32` packages) in the packaged crate; maintainer directed
-      `cargo publish` on 2026-12-26 with the command-only age exception.
-      Six release archives (`51959566832`), the Homebrew tap (`hl7-0.6.1`
-      bottles and formula), and the website are live; winget `0.6.1`
-      manifests prepared for Windows testing.
+- [x] Releases 21–29 are archived verbatim in
+      [the December task archive](tasks-archive-2026-12.md#releases-2129-2026-12-23-to-2026-12-26).
 - [x] **Audit of 2026-12-22**: every finding is fixed or tracked here, so its
       file was deleted. Still open from it: B10, the fuzz job, the benchmark re-measurement, a mutation run on `hl7-core`, and
       small gaps: misspelled dictionary members and duplicate v3 derive keys

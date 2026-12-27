@@ -68,11 +68,17 @@ hl7 v2 -q MSH-9.1 feed.hl7 | sort | uniq -c
 ```sh
 hl7 v2 --check message.hl7         # diagnostics, or "ok"; exit status 2 on an error
 hl7 v2 --check --redact feed.hl7   # the same, with no message text in the output
+```
 
-# In a script: fail the build if a generated feed would not validate.
-# The seed on standard error says how to make the same feed again.
-hl7 fake --count 1000 | hl7 v2 --check --redact > /dev/null \
-  || echo "a generated message failed validation"
+In a Bash build script, fail if generation or validation fails. The seed
+on standard error lets you reproduce the feed.
+
+```bash
+set -o pipefail
+hl7 fake --count 1000 | hl7 v2 --check --redact > /dev/null || {
+  echo "message generation or validation failed" >&2
+  exit 1
+}
 ```
 
 ## Modify a message

@@ -244,6 +244,9 @@ for path in files:
             continue
         rust = True
         seed_crates.add(crate)
+        # The XML crate packages the same escape module via a source link.
+        if path == "hl7-2-from-json-into-er7/src/escape.rs":
+            seed_crates.add("hl7-2-from-xml-into-er7")
         if path.endswith((".rs", ".toml", ".json", ".txt")):
             docs = True
             trademarks = True

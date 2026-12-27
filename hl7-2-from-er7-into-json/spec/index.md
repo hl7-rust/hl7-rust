@@ -251,10 +251,15 @@ the primitive/generic rules in §4.2.
   JSON string containing those two characters. For example, `\X2222\` is
   text even when it appears beside an explicit null in a repeating field.
 - The raw ER7 null marker (`""`) becomes JSON **`null`**.
-- A field, repetition, or component with no value at all (`||`, not `""`)
-  is **omitted** from its parent object entirely, not present as `null`
-  and not present as an empty string. `null` always means "explicit HL7
-  null"; a missing key always means "not sent".
+- Omit empty fields, components and subcomponents. A missing key means
+  "not sent". Only an explicit HL7 null becomes JSON `null`.
+- A null component stays on the component even when its type is composite.
+  In PID-5, `""^` clears XPN.1 and `""&` clears FN.1 inside XPN.1.
+  The reverse converter restores the separator when the null is the only
+  child left after omission of empty siblings.
+- Omit blank repetitions unless the field contains an explicit null at
+  any level. In that case keep each blank as an empty string in the array.
+  Dropping a blank could move a null or turn it into a whole-field deletion.
 - A segment with no fields at all (`EVN` alone) is an empty array,
   `"EVN": []`, and one such occurrence among several is an inner `[]`.
 

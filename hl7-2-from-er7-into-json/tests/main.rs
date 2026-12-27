@@ -216,9 +216,11 @@ fn subcomponents_use_component_type_names() {
 /// The HL7® explicit null `""` becomes JSON `null`.
 #[test]
 fn explicit_null_becomes_json_null() {
-    let er7 = "MSH|^~\\&|APP||||20260814||XXX^X01|1|P|2.5\rPID|1|\"\"";
+    let er7 = "MSH|^~\\&|APP||||20260814||XXX^X01|1|P|2.5\rPID|1|\"\"|||\"\"^B~\"\"&";
     let json = convert(er7).unwrap();
     assert!(json.contains("\"PID.2\": null"));
+    assert!(json.contains("\"XPN.1\": null"), "{json}");
+    assert!(json.contains("\"FN.1\": null"), "{json}");
 }
 
 #[test]

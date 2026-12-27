@@ -18,6 +18,22 @@ The full release runbook — the inter-crate version-requirement check, the
 tag-and-sign step, and who may decide a release is warranted — is
 [`spec/release-process/index.md`](spec/release-process/index.md).
 
+## Unreleased (2026-12-27)
+
+### Changed
+
+- **Breaking** in `hl7-2-from-json-into-er7` 0.10.0 and `hl7` 0.11.0.
+  Add an arm for `Hl7Error::MisplacedValue` in exhaustive matches. The
+  parsed-tree API rejects misplaced arrays and objects before they can
+  become deletions. Text input still reports the offending byte offset.
+
+### Fixed
+
+- Both conversion pairs preserve nested nulls and blank repetitions
+  beside nulls. Also affects `hl7-2-from-er7-into-json` 0.11.1,
+  `hl7-2-from-er7-into-xml` 0.13.1, `hl7-2-from-xml-into-er7` 0.11.1
+  and `hl7-cli` 0.6.2. The reverse converters share escape handling.
+
 ## 2026-12-26, twenty-ninth release
 
 `hl7-cli` 0.6.1.

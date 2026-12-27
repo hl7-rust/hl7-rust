@@ -29,6 +29,11 @@ each time.
    [version-incompatibility hazards](https://doc.rust-lang.org/cargo/reference/resolver.html#version-incompatibility-hazards).
    Such a crate takes a minor bump, and so does any crate that re-exports
    *it*. A crate that uses the dependency only internally may stay a patch.
+   Compare the previous release's binary targets and required features
+   with `cargo metadata --no-deps --format-version 1` for the candidate.
+   Removing or renaming a command, or making an installed command require
+   new flags or features, breaks scripts even if the Rust API is unchanged.
+   Use a breaking version and test the documented replacement commands.
 2. **Check every inter-crate version requirement a bump could break.** A
    `0.x` minor bump fails Cargo's caret-compatibility rule for any sibling
    crate's `path = ".."` dependency that named the old version — the fifth

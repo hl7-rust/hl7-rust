@@ -7,7 +7,7 @@ This specification defines the tiered local verification workflow, dependency-aw
 ## 1. Goals and invariants
 
 - **Never weaken a workspace gate.** Workspace Clippy checked-arithmetic lints (`-D warnings`), `overflow-checks = true` in `[profile.release]`, `retries = 0` across all `cargo-nextest` profiles, `bin/check-docs`, `bin/check-trademarks`, `bin/check-crypto`, `bin/check-container`, and the 100% distinct source line coverage requirement remain unchanged.
-- **Cheap-first, fail-fast feedback.** Fast repository checks (`bin/check-docs`, `bin/check-trademarks`, `bin/check-crypto`, `bin/check-container`, `bin/test-ci-local`, `cargo fmt --check`) execute before compilation or tests and abort on the first failure unless `--keep-going` is passed.
+- **Cheap-first, fail-fast feedback.** Fast repository checks (`bin/check-docs`, `bin/check-trademarks`, `bin/check-crypto`, `bin/check-container`, `bin/test-ci-local`, `cargo fmt --check`) execute before compilation or tests and abort on the first failure unless `--keep-going` is passed. Both `--fast` and `--full` also run [`bin/check-arithmetic`](../../../bin/check-arithmetic) before compilation, as does stable CI. Its positive and negative controls exercise the [RCA-ENF-5](../../rust-checked-arithmetic/index.md) scan.
 - **Clean-room environment by default.** `bin/ci-local` strips `RUSTC_WRAPPER`, `RUSTC_WORKSPACE_WRAPPER`, `CARGO_BUILD_RUSTDOC`, `HOST_CC`/`HOST_CXX` wrapper overrides, and `CARGO_TARGET_*_RUNNER` unless `CI_KEEP_CACHE=1` is explicitly set.
 
 ## 2. Nextest profiles
@@ -27,7 +27,8 @@ This specification defines the tiered local verification workflow, dependency-aw
   comparison succeeds with no steps.
 - **Crate changes** select the crate and its reverse dependents. The
   umbrella `hl7` is a leaf. A change to `hl7-2-redact` selects that crate,
-  `hl7-cli`, and `hl7`. See the exact sets in
+  `hl7-cli`, and `hl7`. The shared source `hl7-2-from-json-into-er7/src/escape.rs`
+  selects both reverse converters and their dependents. See the exact sets in
   [`bin/test-ci-local`](../../../bin/test-ci-local).
 - **Root manifests and test config** (`Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`, `.config/nextest.toml`, `.cargo/mutants.toml`) select the entire workspace (`--workspace`).
 - **Documentation and website changes** skip Cargo, including metadata

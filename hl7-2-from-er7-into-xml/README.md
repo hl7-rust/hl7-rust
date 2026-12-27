@@ -157,7 +157,8 @@ loaded dictionary.
 - **HL7 null**: the explicit null `""` keeps its literal text
   (`<PID.2>""</PID.2>`). An *empty* element means "not sent" instead —
   the XML Encoding Rules give the two opposite meanings, so they do not
-  share an encoding.
+  share an encoding. Blank repetitions beside a null keep their places
+  as empty elements.
 - **Message-structure groups**: for known structures the segments are nested
   into their official groups, e.g. `<ORM_O01.PATIENT>` or
   `<ORU_R01.ORDER_OBSERVATION>`. The `hl7-core` dictionary bundles grammars

@@ -37,6 +37,7 @@
 #![forbid(unsafe_code)]
 #![warn(missing_docs, clippy::pedantic)]
 
+mod escape;
 pub mod json;
 pub mod reconstruct;
 
@@ -49,17 +50,16 @@ use std::fmt;
 
 /// Errors that can occur while turning JSON into an [`er7::Message`].
 ///
-/// As with the forward crate, this is deliberately narrow: below the
-/// header, no shape of input is rejected — a key with an unparseable
-/// position, an unexpected scalar type, or a segment this crate has never
-/// heard of all reconstruct into *something* rather than failing (see
-/// `spec/index.md` §5). Only a document with no usable
-/// `{"...": {"MSH": ...}}` shape, or that is not well-formed JSON at all,
-/// produces an `Err`.
+/// Unknown segments, unnumbered keys and scalar coercions follow
+/// `spec/index.md` §5. Misplaced containers are rejected before building
+/// the message, since replacing them with a null could delete a value.
 #[derive(Debug)]
 pub enum Hl7Error {
-    /// The input is not well-formed JSON.
+    /// The JSON text is malformed or contains a misplaced list or object.
     Json(json::JsonError),
+    /// A parsed tree contains a list or object where one value belongs.
+    /// The tree carries no source byte offsets.
+    MisplacedValue,
     /// The document isn't shaped like a converted message: not a
     /// single-key object over an object of segments, or that object has no
     /// segment entries at all.
@@ -75,6 +75,7 @@ impl fmt::Display for Hl7Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Hl7Error::Json(e) => write!(f, "malformed JSON: {e}"),
+            Hl7Error::MisplacedValue => f.write_str("a list or object where one value belongs"),
             Hl7Error::Empty => write!(f, "document contains no HL7 segments"),
             Hl7Error::MissingMsh => write!(f, "document does not start with an MSH segment"),
             Hl7Error::BadMshHeader(detail) => write!(f, "malformed MSH header: {detail}"),
@@ -104,22 +105,19 @@ impl From<json::JsonError> for Hl7Error {
 /// `"PID.10": [["a", "b"]]`: its values have no place in ER7 (spec §3.3).
 pub fn parse(json_text: &str) -> Result<er7::Message, Hl7Error> {
     let document = json::parse_document(json_text)?;
-    let message = reconstruct::reconstruct(&document)?;
-    if let Some(misplaced) = reconstruct::misplaced(&document) {
-        return Err(Hl7Error::Json(json::JsonError::Malformed(
-            "a list or object where one value belongs".to_string(),
-            json::offset_of(json_text, &document, misplaced),
-        )));
-    }
-    Ok(message)
+    reconstruct::reconstruct_with(&document, |value| {
+        Hl7Error::Json(json::JsonError::Malformed(
+            Hl7Error::MisplacedValue.to_string(),
+            json::offset_of(json_text, &document, value),
+        ))
+    })
 }
 
 /// Convert one JSON document to ER7 text, with default rendering:
 /// carriage-return segment terminators, and no trailing terminator.
 /// # Errors
 ///
-/// [`Hl7Error`] when the text is not valid JSON, or when what it contains
-/// is not an HL7 message: no segments, or a first segment that is not MSH.
+/// Returns the same errors as [`parse`].
 pub fn convert(json_text: &str) -> Result<String, Hl7Error> {
     convert_with_options(json_text, er7::RenderOptions::default())
 }
@@ -128,8 +126,7 @@ pub fn convert(json_text: &str) -> Result<String, Hl7Error> {
 /// and whether the last segment gets one too — see [`er7::RenderOptions`].
 /// # Errors
 ///
-/// [`Hl7Error`] when the text is not valid JSON, or when what it contains
-/// is not an HL7 message: no segments, or a first segment that is not MSH.
+/// Returns the same errors as [`parse`].
 pub fn convert_with_options(
     json_text: &str,
     options: er7::RenderOptions,
@@ -156,35 +153,17 @@ mod tests {
     }
 
     #[test]
-    fn a_list_or_object_where_one_value_belongs_is_an_error_at_its_offset() {
-        let convert_pid = |field: &str| {
-            let text = format!(
-                r#"{{"X":{{"MSH":{{"MSH.1":"|","MSH.2":"^~\\&"}},"PID":{{"PID.1":"[{{\"","PID.5":{field}}}}}}}"#
-            );
-            convert(&text).map_err(|error| (error, text))
-        };
-        for (field, misplaced) in [
-            (r#"[["a","b"],"c"]"#, r#"["a","b"]"#),
-            (r#"["c",[["a"]]]"#, r#"[["a"]]"#),
-            (r#"{"XPN.1":["a","b"]}"#, r#"["a","b"]"#),
-            (r#"{"XPN.1":[["a"]]}"#, r#"["a"]"#),
-            (r#"{"XPN.1":{"FN.1":["a","b"]}}"#, r#"["a","b"]"#),
-            (r#"{"XPN.1":{"FN.1":{"Z.1":"a"}}}"#, r#"{"Z.1":"a"}"#),
-        ] {
-            let (error, text) = convert_pid(field).unwrap_err();
-            assert!(
-                matches!(&error, Hl7Error::Json(json::JsonError::Malformed(_, at))
-                    if text.get(*at..).is_some_and(|rest| rest.starts_with(misplaced))),
-                "{field}: {error}"
-            );
-        }
+    fn single_values_and_empty_containers_still_convert() {
         // Nothing is lost here: one value in a list, or no value at all.
         for (field, written) in [
             (r#"["a","b"]"#, "a~b"),
             (r#"{"XPN.1":["a"],"XPN.2":{"X.1":["b"]}}"#, "a^b"),
-            (r#"{"XPN.1":[],"XPN.2":{"X.1":{}}}"#, r#"""^"""#),
+            (r#"{"XPN.1":[],"XPN.2":{"X.1":{}}}"#, r#"""^""&"#),
         ] {
-            let er7 = convert_pid(field).unwrap();
+            let text = format!(
+                r#"{{"X":{{"MSH":{{"MSH.1":"|","MSH.2":"^~\\&"}},"PID":{{"PID.5":{field}}}}}}}"#
+            );
+            let er7 = convert(&text).unwrap();
             assert!(er7.ends_with(&format!("||||{written}")), "{field}: {er7}");
         }
     }

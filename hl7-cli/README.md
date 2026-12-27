@@ -76,9 +76,10 @@ and dictionary options. An unreadable MSH-12 fails parsing with status 1.
 
 ## Where the old commands went
 
-Until this crate, `hl7-core` shipped `hl7-v2` and each conversion crate shipped
-a binary under its own name. Those libraries no longer have a command line,
-so depending on them never compiles an argument parser:
+Replace `cargo install hl7-2` and the five converter installs with one
+`cargo install hl7-cli --locked`. The old `hl7-2` package supplied `hl7-v2`.
+The converters used their package names as commands. In scripts, replace
+the command prefix and keep the remaining arguments in order.
 
 | before | now |
 |---|---|
@@ -89,8 +90,9 @@ so depending on them never compiles an argument parser:
 | `hl7-2-from-xml-into-er7 …` | `hl7 convert xml-to-er7 …` |
 | `hl7-2-from-xsd-into-json-dictionary …` | `hl7 convert xsd-to-dictionary …` |
 
-The options are the same. Usage errors now exit 2, where the old commands
-exited 1, and their messages are clap's.
+Update exit-status checks too. Usage errors now exit 2 and runtime
+failures exit 1. `hl7 v2 --check` also exits 2 on validation errors.
+Use `-o -` for standard output. To write a file named `-`, use `-o ./-`.
 
 ## Patient data
 

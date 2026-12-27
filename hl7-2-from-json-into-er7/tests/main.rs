@@ -224,3 +224,36 @@ fn an_empty_array_is_one_segment_with_no_fields() {
         "MSH|^~\\&\rEVN\rZAA\rZAA|1\rPV1"
     );
 }
+
+#[test]
+fn misplaced_values_are_rejected_by_tree_and_text_apis() {
+    use hl7_2_from_json_into_er7::{json, reconstruct};
+
+    for (field, misplaced) in [
+        (r#"[["a","b"],"c"]"#, r#"["a","b"]"#),
+        (r#"["c",[["a"]]]"#, r#"[["a"]]"#),
+        (r#"{"XPN.1":["a","b"]}"#, r#"["a","b"]"#),
+        (r#"{"XPN.1":[["a"]]}"#, r#"["a"]"#),
+        (r#"{"XPN.1":{"FN.1":["a","b"]}}"#, r#"["a","b"]"#),
+        (r#"{"XPN.1":{"FN.1":{"Z.1":"a"}}}"#, r#"{"Z.1":"a"}"#),
+    ] {
+        let text = format!(
+            r#"{{"X":{{"MSH":{{"MSH.1":"|","MSH.2":"^~\\&"}},"X.G":[{{"PID":{{"PID.1":"é[{{\"","PID.5":{field}}}}}]}}}}"#
+        );
+        let document = json::parse_document(&text).unwrap();
+        assert!(reconstruct::misplaced(&document).is_some());
+        let error = reconstruct::reconstruct(&document).unwrap_err();
+        assert!(matches!(error, Hl7Error::MisplacedValue));
+        assert_eq!(
+            error.to_string(),
+            "a list or object where one value belongs"
+        );
+        assert!(
+            matches!(convert(&text),
+                Err(Hl7Error::Json(json::JsonError::Malformed(_, at)))
+                    if Some(at) == text.find(misplaced)
+            ),
+            "{field}"
+        );
+    }
+}

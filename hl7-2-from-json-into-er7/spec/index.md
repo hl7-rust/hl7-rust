@@ -162,9 +162,10 @@ subcomponent position never legitimately repeats (HL7 has no such thing),
 so an array there — not something the forward crate produces — may hold one
 item, which is used.
 
-A non-empty list or object where one value belongs is `Hl7Error::Json`, with
-its byte offset: a list inside a field's list (`"PID.10": [["a", "b"], "c"]`),
-several values at one component or subcomponent, or an object below a
+All reconstruction entry points reject a non-empty list or object where
+one value belongs (§6). This includes a list inside a field's list
+(`"PID.10": [["a", "b"], "c"]`), several values at one component or
+subcomponent, or an object below a
 subcomponent. ER7 has no place for those values, and writing `""` for them
 would tell the receiver to delete what it holds.
 
@@ -195,7 +196,18 @@ or `Subcomponent::default()` — which is exactly what the forward crate
 itself omits when a value is blank rather than null (that crate's spec
 §4.5).
 
+If the sole child at position one is an explicit null, append one empty
+sibling. A lone null component thus renders as `""^` and a lone null
+subcomponent as `""&`, using the declared separators. This keeps the parent
+non-null. Each added slot counts against the padding limit (§5). A null
+directly on a field repetition stays `""`.
+
 ### 3.5 Re-escaping leaf text
+
+Both reverse converters use the same escape pairing and rendering rules
+in `src/escape.rs`. Each format decides how to recognize literal quotation
+marks and whether a decoded hex escape must stay encoded. Each packaged
+crate includes the shared source and its tests.
 
 A JSON string containing exactly two quotation marks is encoded as the
 hex escape for bytes `22 22` using the header's escape character. This keeps
@@ -310,17 +322,12 @@ crate's own philosophy:
   so a message is never refused for its length alone.
 - **A number or boolean scalar** (never emitted by the forward crate, but
   valid JSON) is coerced to text per §2 rather than rejected.
-- **A subcomponent-level value that is itself an object** (deeper nesting
-  than the forward crate ever produces) is read as the explicit null
-  rather than losing the value silently.
-- **Blank (non-null) repetitions cannot be recovered.** The forward crate
-  omits a field repetition that is present but entirely blank instead of
-  including an entry for it (that crate's spec §4.5) — for example `A~~B`
-  becomes a two-element array, not three. Reconstruction from JSON has no
-  way to know a blank repetition was ever there, so a field's repetition
-  *count* after a round trip through both crates may be lower than the
-  original message's. This is a limitation of the forward crate's
-  encoding, inherited here, not something this crate could recover.
+- **A container below a subcomponent** is an explicit null only when
+  empty. Reject a non-empty container under §3.3.
+- **Omitted repetitions cannot be recovered.** The forward crate normally
+  drops blank repetitions, so `A~~B` returns as `A~B`. When the field
+  contains an explicit null at any level, the forward crate retains its
+  blank repetitions, so `~""` remains two repetitions.
 - **One document per conversion.** Unlike ER7, which has an established
   batch-file convention, JSON as this crate reads it holds exactly one
   message per document; converting several means calling [`convert`]
@@ -330,14 +337,13 @@ crate's own philosophy:
 
 | `Hl7Error` variant | When |
 |---------------------|------|
-| `Json(JsonError)`    | the input is not well-formed JSON by `src/json.rs`'s rules |
+| `Json(JsonError)`    | invalid JSON or a misplaced value (§3.3) in text input, with the opening byte offset for a misplaced value |
+| `MisplacedValue` | `reconstruct::reconstruct` finds a misplaced value (§3.3) in a parsed tree, which has no source offsets |
 | `Empty`              | the document isn't a single-key object over an object of segments, or that object has no segment entries at all |
 | `MissingMsh`         | the first segment entry is not `MSH`, `FHS`, or `BHS` |
 | `BadMshHeader(detail)` | the opening header's `.1`/`.2` fields don't declare a usable delimiter set, a later header's do not fit it (§4.1), a segment name is empty or holds a delimiter, or the gaps in the message pass the padding limit (§5) |
 
-Nothing else fails: an unrecognized segment, an unparseable position, or a
-structure the forward crate never actually produces all reconstruct into
-*something* rather than being rejected (§5).
+An unrecognized segment or unparseable position still follows §5.
 
 ## 7. References
 

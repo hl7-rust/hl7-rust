@@ -117,8 +117,23 @@ pub fn segment_to_node(seg: &Segment, separators: &Separators, dictionary: &Dict
             Some(VARIABLE) => dictionary.variable_type(seg, separators),
             other => other,
         };
+        // Dropping blank repetitions beside a null can move the deletion
+        // to another position or make it apply to the entire field.
+        let keep_blanks = field.repetitions.len() > 1
+            && field
+                .repetitions
+                .iter()
+                .flat_map(|rep| &rep.components)
+                .flat_map(|comp| &comp.subcomponents)
+                .any(Subcomponent::is_null);
         for rep in &field.repetitions {
             if rep.is_empty() {
+                if keep_blanks {
+                    node.kids.push(Node {
+                        text: Some(String::new()),
+                        ..Node::group(&name)
+                    });
+                }
                 continue;
             }
             node.kids
@@ -186,6 +201,10 @@ fn component_node(
     separators: &Separators,
     dictionary: &Dictionary,
 ) -> Node {
+    // Keep a null on the component itself, even for a composite type.
+    if comp.is_null() {
+        return Node::group(cname);
+    }
     if let Some(cdt) = cdt.filter(|t| dictionary.is_composite(t)) {
         // Composite component: subcomponents named after its own components,
         // e.g. XPN.1 containing FN.1, or CX.4 containing HD.1/HD.2/HD.3.

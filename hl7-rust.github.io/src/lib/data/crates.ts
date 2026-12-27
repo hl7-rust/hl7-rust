@@ -68,7 +68,7 @@ export const CRATES: Crate[] = [
     summary:
       'A thin wrapper and nothing else. `hl7::v2` and `hl7::v3` are on by default; fake messages, MLLP, SOAP, conversions, dictionaries, and Serde are opt-in features, and `full` takes them all. The `hl7` command is the separate `hl7-cli` crate.',
     category: 'core',
-    version: '0.10.0',
+    version: '0.11.0',
     spec: false,
     features: [
       { name: 'v2', default: true, effect: '`hl7::v2`, from `hl7-core`.' },
@@ -160,7 +160,7 @@ export const CRATES: Crate[] = [
     summary:
       'Pipe-delimited ER7 into `urn:hl7-org:v2xml`, with components named after their HL7 v2.5 data types. Since 0.5.0 the tables and grammars come from the `hl7-core` dictionary, which is what lets `--dictionary` convert against a vendor’s own XML Schema instead of the bundled v2.5 release.',
     category: 'conversion',
-    version: '0.13.0',
+    version: '0.13.1',
     spec: true,
     dependencies: ['er7-core', 'hl7-core'],
     related: ['hl7-2-from-xml-into-er7', 'hl7-2-from-er7-into-json', 'hl7-2-from-xsd-into-json-dictionary']
@@ -173,7 +173,7 @@ export const CRATES: Crate[] = [
     summary:
       'The inverse of the crate above, and it needs no HL7 v2.5 dictionary at all: every element name the forward crate writes already carries its own position as the number after the last dot, so reversal is a purely structural rebuild.',
     category: 'conversion',
-    version: '0.11.0',
+    version: '0.11.1',
     spec: true,
     dependencies: ['er7-core', 'hl7-2-xml-lite-helper'],
     related: ['hl7-2-from-er7-into-xml', 'hl7-2-from-json-into-er7', 'hl7-2-xml-lite-helper']
@@ -186,7 +186,7 @@ export const CRATES: Crate[] = [
     summary:
       'There is no official "v2.json" to target, so this crate defines its own mapping — designed to preserve everything v2.xml preserves while using idiomatic JSON (real arrays, real `null`) instead of XML’s constructs. Same ER7 parser, same data-type tables, and same grammars as the XML sibling.',
     category: 'conversion',
-    version: '0.11.0',
+    version: '0.11.1',
     spec: true,
     dependencies: ['er7-core', 'hl7-core'],
     related: ['hl7-2-from-json-into-er7', 'hl7-2-from-er7-into-xml', 'hl7-2-from-xsd-into-json-dictionary', 'serde-hl7-v2']
@@ -199,7 +199,7 @@ export const CRATES: Crate[] = [
     summary:
       'The inverse of the JSON forward crate, on the same position-carries-the-name principle as the XML reverse crate, plus a minimal dependency-free JSON reader covering the full RFC 8259 grammar.',
     category: 'conversion',
-    version: '0.9.0',
+    version: '0.10.0',
     spec: true,
     dependencies: ['er7-core'],
     related: ['hl7-2-from-er7-into-json', 'hl7-2-from-xml-into-er7']
@@ -307,7 +307,7 @@ export const CRATES: Crate[] = [
     summary:
       'The one binary in the workspace. `hl7 v2` reads, queries, checks, and edits messages; `hl7 convert` runs the five conversions; `hl7 fake` writes synthetic test messages. The libraries have no command line, so depending on one never compiles an argument parser.',
     category: 'tooling',
-    version: '0.6.1',
+    version: '0.6.2',
     spec: true,
     binary: 'hl7',
     dependencies: [

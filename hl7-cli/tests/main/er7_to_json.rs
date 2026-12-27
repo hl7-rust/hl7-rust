@@ -246,3 +246,15 @@ fn converts_against_a_supplied_dictionary_and_cli_flag() {
     }
     std::fs::remove_dir_all(directory).unwrap();
 }
+
+#[test]
+fn default_dictionary_names_v25_components() {
+    // Even a message declaring 2.6 uses the default conversion dictionary.
+    // MSH-7 is TS in 2.5 and DTM in 2.6.
+    let message = "MSH|^~\\&|A||||20261227||ADT^A01|1|T|2.6\rPID|1||||FAMILY^GIVEN";
+    let output = run_cli(&["--compact", "--flat"], message);
+    assert!(output.status.success(), "{output:?}");
+    let json = String::from_utf8(output.stdout).unwrap();
+    assert!(json.contains(r#""MSH.7":{"TS.1":"20261227"}"#), "{json}");
+    assert!(json.contains(r#""XPN.1":{"FN.1":"FAMILY"}"#), "{json}");
+}

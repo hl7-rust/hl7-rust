@@ -76,6 +76,8 @@ jobs:
         with:
           toolchain: "1.100.1"
           components: rustfmt, clippy
+      - name: Check production arithmetic (RCA-ENF-5)
+        run: ./bin/check-arithmetic
       - name: cargo fmt --check
         run: cargo fmt --check
       - name: cargo clippy (workspace, all targets, all features)

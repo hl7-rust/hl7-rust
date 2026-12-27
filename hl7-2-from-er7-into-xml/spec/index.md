@@ -202,11 +202,17 @@ the [XML Encoding Rules][xml-encoding-rules] give them opposite meanings:
 backward compatibility with ER7", while the two double quote marks `""`
 tell the receiver the field "has been deleted".
 
-- A value that is **empty** (`||`, not `""`) is omitted entirely, and — in
-  schema mode only (§4a) — rendered as a self-closing element with no
-  children and no text, which a receiver reads as "not sent".
+- Omit empty values unless needed to preserve a null's position or to
+  satisfy the schema (§4a). An empty element means "not sent".
 - The **explicit null** `""` is rendered as an element whose text is the
   literal two characters `""`.
+- A null component stays on the component even when its type is composite.
+  In PID-5, `""^` clears XPN.1 and `""&` clears FN.1 inside XPN.1.
+  The reverse converter restores the separator when the null is the only
+  child left after omission of empty siblings.
+- When writing repetitions as siblings, keep each blank as an empty
+  element if the field contains an explicit null at any level. Dropping
+  a blank could move a null or turn it into a whole-field deletion.
 - **Data that decodes to those two characters** (ER7 `\X2222\`) is not the
   null. It is written as the hex escape `\X2222\`, using the message's own
   escape character, which the reverse crate keeps. Characters that XML 1.0
@@ -284,7 +290,8 @@ against. Seven rules apply:
    explicit null, which carries its own text (§4.4).
 4. **Every declared component appears.** A composite writes all of the
    components its type declares, empty ones included, and drops anything past
-   the end of the declaration.
+   the end of the declaration. An explicit null at any level carries only
+   its own text (§4.4).
 5. **Fields that cannot repeat keep their separator.** When a field is not
    marked `repeats`, a value carrying the repetition separator stays one
    element and the separator becomes ordinary text. Splitting it would emit

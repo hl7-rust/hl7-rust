@@ -9,7 +9,7 @@
 
 ## What this is
 
-A small Rust crate + CLI that converts HL7® v2.5 messages
+A Rust library that converts HL7® v2.5 messages
 from pipe-delimited ER7 text to a typed JSON representation. It is the JSON
 sibling of
 [`hl7-2-from-er7-into-xml`](https://github.com/hl7-rust/hl7-rust/tree/main/hl7-2-from-er7-into-xml)
@@ -59,9 +59,15 @@ samples/*.hl7      Example ER7 input files used by README examples and
 
 Each module has unit tests in a trailing `#[cfg(test)] mod tests` block;
 cross-cutting behavior (message-structure grouping, array collapsing, batch
-splitting, the CLI contract) is covered in `tests/main.rs` instead.
+splitting) is covered in `tests/main.rs`.
+The command and its tests live in `hl7-cli`. See
+`hl7-cli/tests/main/er7_to_json.rs` for the CLI contract.
 
 ## Working conventions
+
+- Keep each explicit null at its original level, even for a composite
+  component or a repetition beside a blank. Check both conversion pairs
+  with `cargo test -p hl7-cli nested_nulls`.
 
 - **Rust edition 2024**, two runtime dependencies:
   [`er7-core`](https://crates.io/crates/er7-core) for the ER7 encoding layer (which has
@@ -100,8 +106,7 @@ splitting, the CLI contract) is covered in `tests/main.rs` instead.
   All four are clean on `main`; keep them that way.
 - New behavior needs a test. Prefer a unit test next to the code it tests
   for parsing/naming rules, and an integration test in
-  `tests/main.rs` for anything that touches the public API surface
-  or the CLI contract. When adding a golden full-document test, generate
+  `tests/main.rs` for anything that touches the public API surface. When adding a golden full-document test, generate
   the expected string by running the CLI and reading the output back
   (`cargo run -p hl7-cli --bin hl7 -- convert er7-to-json <input> > /tmp/x.json`, then read the file) rather than
   hand-typing indentation — it's easy to get JSON nesting depth wrong by

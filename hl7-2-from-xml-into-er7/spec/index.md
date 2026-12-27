@@ -168,6 +168,12 @@ is filled with an empty placeholder at that position — `Component::default()`
 or `Subcomponent::default()` — which is exactly what the forward crate
 itself omits when a value is blank rather than null.
 
+If the sole child at position one is an explicit null, append one empty
+sibling. A lone null component thus renders as `""^` and a lone null
+subcomponent as `""&`, using the declared separators. This keeps the parent
+non-null. Each added slot counts against the padding limit (§5). A null
+directly on a field repetition stays `""`.
+
 ### 3.3a The explicit null is text, an empty element is not
 
 The [XML Encoding Rules][xml-encoding-rules] give the two opposite
@@ -193,6 +199,11 @@ the pair still round-trips both cases exactly.
 [xml-encoding-rules]: https://www.hl7.eu/refactored/encoding02xml.html
 
 ### 3.4 Re-escaping leaf text
+
+Both reverse converters use the same escape pairing and rendering rules
+in `src/escape.rs`. Each format decides how to recognize literal quotation
+marks and whether a decoded hex escape must stay encoded. Each packaged
+crate includes the shared source and its tests.
 
 The forward crate's leaf text is not fully decoded: `er7`'s `unescape`
 resolves only the five delimiter escape sequences (`\F\ \S\ \T\ \R\ \E\`)
@@ -300,14 +311,10 @@ crate's own philosophy:
 - **A subcomponent-level element with children** (deeper nesting than the
   forward crate ever produces) is read as empty rather than guessing at a
   value for it.
-- **Blank (non-null) repetitions cannot be recovered.** The forward crate
-  drops a field repetition that is present but entirely blank instead of
-  rendering an element for it (`hl7-2-from-er7-into-xml` spec §4.1) — for
-  example `A~~B` becomes only two elements, not three. Reconstruction from
-  XML has no way to know a blank repetition was ever there, so a field's
-  repetition *count* after a round trip through both crates may be lower
-  than the original message's. This is a limitation of the forward crate's
-  encoding, inherited here, not something this crate could recover.
+- **Omitted repetitions cannot be recovered.** The forward crate normally
+  drops blank repetitions, so `A~~B` returns as `A~B`. When the field
+  contains an explicit null at any level, the forward crate retains its
+  blank repetitions, so `~""` remains two repetitions.
 - **Element text of exactly two double quote marks is the explicit null.**
   ER7 can say "two quotation marks" as data (`\X2222\`), and the forward
   crate writes such data in that spelling, which is kept. XML from another
@@ -322,7 +329,8 @@ crate's own philosophy:
   sequence as an element inside a value: `line 1<escape V=".br"/>line 2`. The
   XML reader does not keep where a child stands in the text around it, so the
   value cannot be rebuilt. `parse` and `convert` return an `Xml` error with the
-  tag's byte offset, instead of an empty field. `reconstruct::reconstruct`,
+  tag's byte offset. If the scanner cannot locate the tag, it reports
+  the end of the input and conversion still fails. `reconstruct::reconstruct`,
   which is given an element tree, does not check.
 
 ## 6. Errors

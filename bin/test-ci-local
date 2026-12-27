@@ -68,6 +68,7 @@ check_changes() {
 # Real comparisons below must not inherit a caller's simulated diff.
 unset CI_CHANGED_FILES
 echo "==> Testing bin/ci-changes"
+check_changes "hl7-2-from-json-into-er7/src/escape.rs" "true" "crates" "hl7 hl7-2-from-json-into-er7 hl7-2-from-xml-into-er7 hl7-cli" "true" "false" "both reverse converters share escape.rs"
 check_changes "hl7-2-mllp/src/lib.rs" "true" "crates" "hl7 hl7-2-mllp" "true" "false" "hl7-2-mllp + umbrella"
 check_changes "hl7-2-redact/src/lib.rs" "true" "crates" "hl7 hl7-2-redact hl7-cli" "true" "false" "hl7-2-redact + umbrella and command"
 check_changes "hl7-2-soap/src/lib.rs" "true" "crates" "hl7 hl7-2-soap" "true" "false" "hl7-2-soap + umbrella"

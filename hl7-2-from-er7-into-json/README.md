@@ -156,7 +156,8 @@ loaded dictionary.
 - **OBX-5 variable typing**: the value type declared in OBX-2 (CE, CX, SN,
   ...) names the OBX-5 keys.
 - **HL7 null**: the explicit null `""` becomes JSON `null`; a field with no
-  value at all is simply omitted.
+  value at all is simply omitted. Blank repetitions beside a null stay
+  in the array as empty strings.
 - **All scalars are JSON strings**, never numbers or booleans — HL7 numeric
   text (leading zeros, explicit signs, trailing precision) is never
   silently coerced.

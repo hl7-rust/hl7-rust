@@ -558,6 +558,10 @@ fn schema_shape_keeps_literal_quotes_apart_from_the_null() {
 
 #[test]
 fn schema_shape_keeps_a_null_component_null() {
+    let xml = schema_convert(&format!("{HEADER}PID|1||||\"\"^B"));
+    assert!(xml.contains("<XPN.1>\"\"</XPN.1>"), "{xml}");
+    let xml = schema_convert(&format!("{HEADER}PID|1||||\"\"&"));
+    assert!(xml.contains("<FN.1>\"\"</FN.1>"), "{xml}");
     let xml = schema_convert(&format!("{HEADER}PID|1||||SMITH^\"\""));
     assert!(xml.contains(">\"\"<"), "{xml}");
     let xml = schema_convert(&format!("{HEADER}PID|1||||SMITH^\\X2222\\"));

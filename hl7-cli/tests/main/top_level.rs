@@ -112,3 +112,125 @@ fn a_closed_standard_error_keeps_the_exit_status() {
         .unwrap();
     assert_eq!(status.code(), Some(1));
 }
+
+#[test]
+fn nested_nulls_keep_their_level() {
+    use std::io::Write;
+    use std::process::Stdio;
+
+    fn convert(command: &str, flat: bool, input: &str) -> String {
+        let mut child = crate::hl7(&["convert", command])
+            .args(flat.then_some("--flat"))
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(input.as_bytes())
+            .unwrap();
+        let output = child.wait_with_output().unwrap();
+        assert!(output.status.success(), "{command}");
+        String::from_utf8(output.stdout).unwrap()
+    }
+
+    for (forward, reverse) in [("er7-to-json", "json-to-er7"), ("er7-to-xml", "xml-to-er7")] {
+        for flat in [false, true] {
+            for (component, sub) in [('^', '&'), ('%', '@')] {
+                let input = format!(
+                    "MSH|{component}~\\{sub}|A|B|C|D|20261226||ADT{component}A01|1|T|2.5\r\
+                     EVN|A01|20261226\rPID|1|\"\"|\"\"{component}||\"\"{sub}~\"\"{component}B|~\"\"|~\"\"{sub}\rPV1|1|O"
+                );
+                let document = convert(forward, flat, &input);
+                let output = convert(reverse, false, &document);
+                assert_eq!(output, input, "{forward} flat={flat}\n{document}");
+                let message = er7::parse(&output).unwrap();
+                let pid = message.segment("PID").unwrap();
+                assert!(pid.field(2).unwrap().is_null());
+                let id = pid.field(3).unwrap();
+                assert!(!id.is_null());
+                assert!(id.repetition(1).unwrap().component(1).unwrap().is_null());
+                let names = pid.field(5).unwrap();
+                let family = names.repetition(1).unwrap().component(1).unwrap();
+                assert!(!family.is_null());
+                assert!(family.subcomponent(1).unwrap().is_null());
+                assert!(names.repetition(2).unwrap().component(1).unwrap().is_null());
+                assert!(!pid.field(6).unwrap().is_null());
+                assert_eq!(convert(forward, flat, &output), document);
+            }
+        }
+    }
+}
+
+#[test]
+fn migration_table_commands_run() {
+    let readme = include_str!("../../README.md");
+    assert!(readme.contains("cargo install hl7-cli --locked"));
+    for (former, replacement) in [
+        ("hl7-v2", "v2"),
+        ("hl7-2-from-er7-into-json", "convert er7-to-json"),
+        ("hl7-2-from-er7-into-xml", "convert er7-to-xml"),
+        ("hl7-2-from-json-into-er7", "convert json-to-er7"),
+        ("hl7-2-from-xml-into-er7", "convert xml-to-er7"),
+        (
+            "hl7-2-from-xsd-into-json-dictionary",
+            "convert xsd-to-dictionary",
+        ),
+    ] {
+        let row = format!("| `{former} …` | `hl7 {replacement} …` |");
+        assert!(readme.contains(&row), "{row}");
+        let help = crate::hl7(&[])
+            .args(replacement.split_whitespace())
+            .arg("--help")
+            .output()
+            .unwrap();
+        assert!(help.status.success(), "{replacement}");
+        assert!(
+            String::from_utf8(help.stdout)
+                .unwrap()
+                .contains(&format!("Usage: hl7 {replacement} "))
+        );
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn build_example_propagates_failures() {
+    let recipe = include_str!("../../EXAMPLES.md")
+        .split_once("```bash\n")
+        .unwrap();
+    let script = format!(
+        r#"
+hl7() {{
+  if [ "$1" = fake ]; then
+    case "$SCENARIO" in
+      invalid) printf 'MSH|^~\\&|A||||20261227||ACK^A01|1|T|2.5\rMSA|AA|1\rBADNAME|1\r' ;;
+      producer) "$BIN" fake --seed 7 --count 1 && return 7 ;;
+      valid) "$BIN" "$@" --seed 7 ;;
+    esac
+  else
+    "$BIN" "$@"
+  fi
+}}
+{}
+"#,
+        recipe.1.split_once("```").unwrap().0
+    );
+    for (scenario, status) in [("valid", 0), ("invalid", 1), ("producer", 1)] {
+        let out = std::process::Command::new("bash")
+            .args(["-c", &script])
+            .env("BIN", env!("CARGO_BIN_EXE_hl7"))
+            .env("SCENARIO", scenario)
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(status), "{scenario}: {out:?}");
+        assert_eq!(
+            String::from_utf8(out.stderr)
+                .unwrap()
+                .contains("message generation or validation failed"),
+            status != 0
+        );
+    }
+}

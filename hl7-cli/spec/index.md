@@ -237,6 +237,13 @@ written to the output file when conversion fails.
 - **Messages are read whole.** `hl7 v2` and `hl7 convert` read all their
   input before writing; only `hl7 fake` streams.
 
+### 5.1 Migrating scripts
+
+The six former binary names map to the subcommands in the README's
+migration table. Install `hl7-cli` once and pass the subcommand before
+the old arguments. Usage errors have status 2 (§1). The Bash build
+example must fail if either generation or validation fails.
+
 ## 6. Traceability
 
 | § | rule | test |
@@ -262,9 +269,12 @@ written to the output file when conversion fails.
 | 3 | generated messages take the types in turn and read back | `fake::the_cli_fakes_test_messages_that_read_back` |
 | 3 | fake's usage errors and output file | `fake::the_cli_fake_rejects_bad_usage_and_writes_files` |
 | 3 | a failed write, inside the loop or at the final flush, exits 1 | `fake::the_cli_fake_reports_a_failed_write_while_generating_or_at_the_end` |
+| 5.1 | Former command replacements and the Bash build example | `top_level::migration_table_commands_run`, `top_level::build_example_propagates_failures` |
+| 4.1 | Default v2.5 dictionary and typed keys | `er7_to_json::default_dictionary_names_v25_components` |
 | 4.1 | er7-to-json options, files, and errors | `er7_to_json::cli_contract_covers_success_and_argument_errors`, `er7_to_json::cli_reads_and_writes_named_files`, `er7_to_json::the_cli_takes_a_file_name_without_a_separator`, `er7_to_json::converts_against_a_supplied_dictionary_and_cli_flag` |
 | 4.1 | `--require-order` fails only when order would be lost | `er7_to_json::require_order_fails_the_cli_only_when_order_would_be_lost`, `er7_to_json::grouped_adt_roles_across_a_visit_lose_order` |
 | 4.2 | er7-to-xml options, files, and errors | `er7_to_xml::cli_contract_covers_success_and_argument_errors`, `er7_to_xml::cli_uses_a_dictionary_and_output_file`, `er7_to_xml::the_cli_takes_a_file_name_without_a_separator` |
+| 4.1–4.3 | Nulls retain their level in both round trips | `top_level::nested_nulls_keep_their_level` |
 | 4.3 | json-to-er7 and xml-to-er7 options, files, and errors | `json_to_er7::cli_contract_covers_success_and_argument_errors`, `json_to_er7::cli_reads_and_writes_named_files`, `json_to_er7::the_cli_takes_a_file_name_without_a_separator`, `xml_to_er7::cli_converts_the_same_sample_from_a_file_and_stdin`, `xml_to_er7::cli_options_output_and_usage_errors_are_covered` |
 | 4.4 | xsd-to-dictionary options and errors | `xsd_to_dictionary::cli_contract_covers_conversion_and_argument_errors`, `xsd_to_dictionary::the_command_line_names_what_is_wrong_with_an_argument` |
 

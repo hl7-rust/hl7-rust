@@ -9,7 +9,7 @@
 
 ## What this is
 
-A small Rust crate + CLI that converts HL7® v2.5 messages
+A Rust library that converts HL7® v2.5 messages
 from pipe-delimited ER7 text to the official v2.xml XML representation. It
 is the XML sibling of
 [`hl7-2-from-er7-into-json`](https://github.com/hl7-rust/hl7-rust/tree/main/hl7-2-from-er7-into-json)
@@ -59,10 +59,15 @@ samples/*.hl7      Example ER7 input files used by README examples and
 ```
 
 Each module has unit tests in a trailing `#[cfg(test)] mod tests` block;
-cross-cutting behavior (message-structure grouping, batch splitting, CLI
-contract) is covered in `tests/main.rs` instead.
+cross-cutting behavior (message-structure grouping, batch splitting) is covered in `tests/main.rs`.
+The command and its tests live in `hl7-cli`. See
+`hl7-cli/tests/main/er7_to_xml.rs` for the CLI contract.
 
 ## Working conventions
+
+- Keep each explicit null at its original level, even for a composite
+  component or a repetition beside a blank. Check both conversion pairs
+  with `cargo test -p hl7-cli nested_nulls`.
 
 - **Rust edition 2024**, two runtime dependencies: the
   [`er7-core`](https://crates.io/crates/er7-core) crate for the ER7 encoding layer,
@@ -77,8 +82,8 @@ contract) is covered in `tests/main.rs` instead.
   dependency list to these two unless the user asks for another; a small,
   named tree is part of this crate's value proposition in a domain where
   dependencies get audited.
-- **The layer boundary is the point.** This crate owns the XML renderer
-  and the CLI. `hl7-core` owns the HL7 v2.5 dictionary — data-type tables,
+- **The layer boundary is the point.** This crate owns the XML renderer.
+  `hl7-cli` owns the command. `hl7-core` owns the HL7 v2.5 dictionary — data-type tables,
   message structures. `er7` owns the encoding — delimiters, the value
   tree, escape sequences, batch splitting. Anything about *how ER7 is
   written* belongs in `er7`; anything about *what a v2.5 field or
@@ -107,8 +112,7 @@ contract) is covered in `tests/main.rs` instead.
   All four are clean on `main`; keep them that way.
 - New behavior needs a test. Prefer a unit test next to the code it tests
   for parsing/naming rules, and an integration test in
-  `tests/main.rs` for anything that touches the public API surface
-  or the CLI contract.
+  `tests/main.rs` for anything that touches the public API surface.
 - Fallback-first design: this crate never fails on unrecognized input below
   the MSH header (unknown segments, unknown types, non-matching structures
   all degrade gracefully — see `spec/index.md` §3.3, §4.2, §6). Preserve

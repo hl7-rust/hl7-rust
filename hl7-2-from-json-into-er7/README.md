@@ -96,12 +96,10 @@ let message = parse(json)?;
 assert_eq!(message.query("PID-5.1")?.as_deref(), Some("TEST"));
 ```
 
-`convert`/`convert_with_options`/`parse` return
-`Result<_, hl7_2_from_json_into_er7::Hl7Error>`; an `Err` only ever means the input
-isn't well-formed JSON, isn't shaped like a converted message (a single-key
-object over an object of segments), or the message has no usable
-`MSH`/`FHS`/`BHS` header — everything else converts, falling back
-gracefully rather than failing (`spec/index.md` §5).
+`convert`, `convert_with_options` and `parse` return
+`Result<_, hl7_2_from_json_into_er7::Hl7Error>`. They reject invalid JSON,
+unusable message structure or delimiters, misplaced containers and excessive
+padding. See [the error table](spec/index.md#6-errors).
 
 ## What it does
 
@@ -128,16 +126,26 @@ gracefully rather than failing (`spec/index.md` §5).
   `\H\`, …) are written back exactly as they were.
 - **HL7 null**: JSON `null` reconstructs as the explicit null `""` at that
   position.
+- **Malformed nesting** causes an error before reconstruction can discard
+  values. Text callers get a byte offset. Callers passing a parsed tree to
+  `reconstruct::reconstruct` get `Hl7Error::MisplacedValue`.
+
+### Upgrading from 0.9
+
+Exhaustive matches on `Hl7Error` need a new arm for `Hl7Error::MisplacedValue`.
+This also applies through `hl7::convert::json_to_er7` in `hl7` 0.11.
+Report the input as invalid and skip writing the message. Use `parse` on
+the original text when you need the byte offset.
 
 ## Limitations
 
 See [`spec/index.md`](spec/index.md) §5 for the full list; the two worth
 knowing up front:
 
-- A field repetition that was present but entirely blank (not the explicit
-  null) is dropped by the *forward* crate's own encoding and cannot be
-  recovered here — this is a property of that crate's JSON mapping, not
-  something this crate's reversal introduces.
+- Blank repetitions omitted by the forward converter cannot be recovered.
+  It retains them when the same field contains an explicit null.
+  A lone nested null keeps its level through a trailing separator, as in
+  `""^` for a null first component.
 - One JSON document converts to one ER7 message; there is no batch-file
   convention on the JSON side to split.
 

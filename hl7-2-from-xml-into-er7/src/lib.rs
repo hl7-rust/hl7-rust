@@ -51,6 +51,11 @@
     )
 )]
 
+#[cfg_attr(
+    escape_link_as_text,
+    path = "../../hl7-2-from-json-into-er7/src/escape.rs"
+)]
+mod escape;
 pub mod reconstruct;
 /// The XML reader this crate is built on, re-exported so callers can name
 /// [`xml::Element`] without adding their own dependency.
@@ -160,7 +165,13 @@ fn escape_offset(xml_text: &str) -> usize {
             .next();
         if name.and_then(|name| name.rsplit(':').next()) == Some(ESCAPE) {
             // The tag starts at the `<`, one byte before `tail`.
-            return xml_text.len().saturating_sub(tail.len()).saturating_sub(1);
+            // The split proves both differences exist. As for a missing
+            // tag below, use the end of the input if no offset is available.
+            return xml_text
+                .len()
+                .checked_sub(tail.len())
+                .and_then(|after| after.checked_sub(1))
+                .unwrap_or(xml_text.len());
         }
         rest = tail;
     }
@@ -204,6 +215,9 @@ mod tests {
 
     #[test]
     fn an_escape_element_is_an_error_that_says_where() {
+        assert_eq!(escape_offset("<escape/>"), 0);
+        assert_eq!(escape_offset("é<escape/>"), 2);
+        assert_eq!(escape_offset(""), 0);
         let head = r"<X><MSH><MSH.1>|</MSH.1><MSH.2>^~\&amp;</MSH.2></MSH><NTE>";
         for value in [
             r#"<NTE.3>line1<escape V=".br"/>line2</NTE.3>"#,

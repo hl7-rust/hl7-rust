@@ -20,6 +20,14 @@ use hl7::v2;
 #[cfg(feature = "v3")]
 use hl7::v3;
 
+/// The umbrella exposes the converter's error type, including the tree error.
+#[cfg(feature = "convert")]
+#[test]
+fn json_tree_errors_are_reexported() {
+    let error: json_to_er7::Hl7Error = hl7_2_from_json_into_er7::Hl7Error::MisplacedValue;
+    assert!(matches!(error, json_to_er7::Hl7Error::MisplacedValue));
+}
+
 /// The fake generator's messages are the wrapper's own `v2` messages.
 #[cfg(all(feature = "fake", feature = "v2"))]
 #[test]

@@ -46,6 +46,13 @@ spec/index.md       The command's contract (source of truth).
 
 ## Working conventions
 
+- Keep the README migration table and the executable Bash build example
+  in sync with `tests/main/top_level.rs`. Check installed commands as well
+  as Rust APIs before choosing a release version.
+
+- Test both conversion pairs together in `tests/main/top_level.rs` when
+  a change affects the level of an explicit null.
+
 - **Exit status is part of the contract** (spec §1): 0 success, 1 a
   run-time failure (`hl7: error: …` on standard error), 2 clap's usage
   error and `hl7 v2 --check` finding a problem. Keep clap's status; do not

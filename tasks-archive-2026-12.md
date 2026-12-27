@@ -1,6 +1,6 @@
 # Tasks archive, December 2026
 
-Completed entries moved verbatim out of [`tasks.md`](tasks.md) on 2026-12-04, 2026-12-07, 2026-12-10, 2026-12-15, 2026-12-20, 2026-12-21, 2026-12-25, and 2026-12-26 to keep it inside its size budget. Earlier entries are in [`tasks-archive.md`](tasks-archive.md) and [`tasks-archive-2026-11.md`](tasks-archive-2026-11.md).
+Completed entries moved verbatim out of [`tasks.md`](tasks.md) on 2026-12-04, 2026-12-07, 2026-12-10, 2026-12-15, 2026-12-20, 2026-12-21, 2026-12-25, 2026-12-26, and 2026-12-27 to keep it inside its size budget. Earlier entries are in [`tasks-archive.md`](tasks-archive.md) and [`tasks-archive-2026-11.md`](tasks-archive-2026-11.md).
 
 ### Fourteenth release (2026-12-06)
 
@@ -530,3 +530,49 @@ Moved verbatim from `tasks.md` on 2026-12-23.
       across revisions. [Timings and outcomes](spec/mutation-testing/index.md#first-hosted-run-across-two-shards).
 - [x] **Exercise the synthetic field comparison.** Both example tests passed
       on 2026-12-15. [Evidence and pilot command](spec/lessons/ferrohealth/tasks.md).
+
+### Releases 21–29 (2026-12-23 to 2026-12-26)
+
+- [x] **Twenty-first release**: `hl7-2-redact` 0.2.0, joined from its own
+      repository with its leaks fixed, and `hl7` 0.7.1, published and tagged
+      from `54cfb70`, website deployed (2026-12-23, maintainer directed).
+- [x] Archive the old `hl7-2-redact` repository (2026-12-23).
+- [x] **Twenty-second release**: ten crates, with `hl7` 0.8.0 and `hl7-cli`
+      0.3.0, published and tagged from `853b402`; programs, tap, and website
+      updated (2026-12-23, maintainer directed).
+- [x] **Twenty-third release**: `hl7-core` 0.1.2, `hl7-2-from-json-into-er7`
+      0.8.6, `hl7-2-from-xsd-into-json-dictionary` 0.2.7, and `hl7-cli` 0.3.1,
+      published and tagged from `3487c80`; programs, tap, and website updated
+      (2026-12-23, maintainer directed).
+- [x] **Twenty-fourth release**: `hl7-2-soap` 0.4.0, `hl7-3-soap` 0.5.0, and
+      `hl7` 0.9.0, published and tagged from `2dedfab`, website deployed
+      (2026-12-24, maintainer directed, with one exception to the age floor).
+- [x] **Twenty-fifth release**: `hl7-cli` 0.4.0, published and tagged from
+      `cae9516`; programs, tap, and website updated (2026-12-24, maintainer
+      directed, with one exception to the age floor).
+- [x] **Twenty-sixth release**: 14 crates on `er7-core`, with `hl7` 0.10.0 and
+      `hl7-cli` 0.4.1, published and tagged from `9128642`; programs, tap, and
+      website updated (2026-12-25, maintainer directed, with one exception to the
+      age floor).
+- [x] **Twenty-seventh release**: `hl7-cli` 0.5.0 (`--redact` masks every
+      output), published and tagged from `311e85a`; programs, tap, and website
+      updated (2026-12-25, maintainer directed, with one exception to the age
+      floor).
+- [x] **Twenty-eighth release**: `hl7-core` 0.2.1 and `hl7-cli` 0.6.0
+      fix edited-release and segment ID validation. Published and tagged from
+      `68db553` after CI and security passed. Six archives, the Homebrew tap
+      and the website are live. Winget manifests prepared for Windows testing.
+      Maintainer directed on 2026-12-25 after review of diagnostic privacy
+      and the command-only age exception. Both packaged lockfiles matched
+      the tested versions.
+- [x] **Twenty-ninth release**: `hl7-cli` 0.6.1 documents rootless Podman
+      `FROM scratch` OCI container builds and execution in the packaged
+      README and website. Published and tagged (`hl7-cli-v0.6.1`) from
+      `86b1788` after `ci` (`51947463835`), `container` (`51947463777`),
+      `security` (`51947463846`), and GitHub Pages (`51947566193`) passed.
+      Verified literal `rust-version = "1.98"` and exact `Cargo.lock`
+      parity (`32` packages) in the packaged crate; maintainer directed
+      `cargo publish` on 2026-12-26 with the command-only age exception.
+      Six release archives (`51959566832`), the Homebrew tap (`hl7-0.6.1`
+      bottles and formula), and the website are live; winget `0.6.1`
+      manifests prepared for Windows testing.

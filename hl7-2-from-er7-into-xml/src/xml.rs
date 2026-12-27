@@ -229,11 +229,20 @@ pub fn segment_to_node(
             continue;
         }
 
+        // Dropping blank repetitions beside a null can move the deletion
+        // to another position or make it apply to the entire field.
+        let keep_blanks = field.repetitions.len() > 1
+            && field
+                .repetitions
+                .iter()
+                .flat_map(|rep| &rep.components)
+                .flat_map(|comp| &comp.subcomponents)
+                .any(Subcomponent::is_null);
         for rep in &field.repetitions {
-            // A repeating field that arrived as `~900001` has an empty first
-            // repetition, and in schema mode that position is written too:
-            // the schema counts elements, and the sender said there were two.
             if rep.is_empty() && !schema_shape {
+                if keep_blanks {
+                    node.kids.push(Node::group(&name));
+                }
                 continue;
             }
             node.kids.push(repeat_node(
@@ -385,6 +394,10 @@ fn component_node(
     schema_shape: bool,
     padding: &mut usize,
 ) -> Result<Node, Hl7Error> {
+    // Keep a null on the component itself, even for a composite type.
+    if comp.is_null() {
+        return Ok(Node::leaf(cname, er7::message::NULL));
+    }
     if let Some(cdt) = cdt.filter(|t| dictionary.is_composite(t)) {
         // Composite component: subcomponents named after its own components,
         // e.g. XPN.1 containing FN.1, or CX.4 containing HD.1/HD.2/HD.3.
@@ -436,15 +449,9 @@ fn schema_leaf(name: &str, components: &[Component], separators: &Separators) ->
             text.push_str(&er7::escape::unescape(&sub.raw, separators));
         }
     }
-    // Only a lone raw `""` is the explicit null; any other spelling of the
-    // same two characters is data.
-    let is_null = matches!(
-        components,
-        [only] if matches!(only.subcomponents.as_slice(), [sub] if sub.is_null())
-    );
-    if !is_null {
-        text = leaf_text(&text, separators);
-    }
+    // Both callers already handled a raw null before expanding the type.
+    // Two quotes after decoding here are data.
+    let text = leaf_text(&text, separators);
     Node {
         text: (!text.is_empty()).then_some(text),
         ..Node::group(name)
