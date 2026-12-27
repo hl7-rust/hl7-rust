@@ -5,6 +5,9 @@
   "install": {
     "command": [
       { "with": "Homebrew", "platforms": ["macOS", "Linux"], "run": "brew install hl7-rust/tap/hl7" },
+      { "with": "APT", "platforms": ["Debian", "Ubuntu"], "run": "sudo apt-get install hl7", "note": "Add https://hl7-rust.github.io/apt signed by OpenPGP key 82BF111F447042D14B08AF68D2724C1A0E3153FD; see INSTALL.md" },
+      { "with": "cargo-dist (shell)", "platforms": ["macOS", "Linux"], "run": "curl --proto '=https' --tlsv1.2 -LsSf https://github.com/hl7-rust/hl7-rust/releases/latest/download/hl7-cli-installer.sh | sh" },
+      { "with": "cargo-dist (PowerShell)", "platforms": ["Windows"], "run": "powershell -ExecutionPolicy ByPass -c \"irm https://github.com/hl7-rust/hl7-rust/releases/latest/download/hl7-cli-installer.ps1 | iex\"" },
       { "with": "winget", "platforms": ["Windows"], "run": "winget install hl7", "note": "Works once Microsoft accepts the package. Until then, download it from https://github.com/hl7-rust/hl7-rust/releases" },
       { "with": "Cargo", "platforms": ["any with Rust"], "run": "cargo install hl7-cli" },
       { "with": "Rootless Podman", "platforms": ["Linux", "macOS", "Windows (Podman VM)"], "run": "./bin/container build && ./bin/container run -- --version", "note": "Static FROM scratch OCI image built from a repository clone; no Docker or Google dependencies" }
@@ -55,6 +58,7 @@
         { "title": "spec/threat-model", "url": "https://github.com/hl7-rust/hl7-rust/blob/main/spec/threat-model/index.md", "description": "Assets, trust boundaries, controls, and residual security risks" },
         { "title": "spec/post-quantum-cryptography/inventory", "url": "https://github.com/hl7-rust/hl7-rust/blob/main/spec/post-quantum-cryptography/inventory.md", "description": "Where cryptography is used, and what a deployment must supply" },
         { "title": "spec/containerization-with-podman/inventory", "url": "https://github.com/hl7-rust/hl7-rust/blob/main/spec/containerization-with-podman/inventory.md", "description": "Rootless Podman FROM scratch OCI container build, SBOM, provenance, signing, and independence checks" },
+        { "title": "spec/debian-apt-package", "url": "https://github.com/hl7-rust/hl7-rust/blob/main/spec/debian-apt-package/index.md", "description": "Reproducible static musl .deb packages and GPG-signed APT repository (82BF111F447042D14B08AF68D2724C1A0E3153FD)" },
         { "title": "spec/benchmark", "url": "https://github.com/hl7-rust/hl7-rust/blob/main/spec/benchmark/index.md", "description": "How the published performance figures are measured" },
         { "title": "spec/rust-msrv-n-minus-2", "url": "https://github.com/hl7-rust/hl7-rust/blob/main/spec/rust-msrv-n-minus-2/index.md", "description": "The minimum supported Rust version policy" },
         { "title": "spec/architecture-decisions", "url": "https://github.com/hl7-rust/hl7-rust/blob/main/spec/architecture-decisions/index.md", "description": "Architectural decisions (ADRs) behind zero-copy ER7, shared dictionaries, layered validation, opt-in Serde, and blocking MLLP" },

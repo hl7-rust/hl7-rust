@@ -173,7 +173,7 @@ hl7 convert er7-to-xml in.hl7 | hl7 convert xml-to-er7 | diff - in.hl7`;
     </table>
   </div>
   <p>
-    Install it with Homebrew, winget, or Cargo — see
+    Install it with Homebrew, APT, <code>cargo-dist</code>, winget, or Cargo — see
     <a href="/docs/install/#cli">Install</a>. The libraries have no command line of their own. Before
     <code>hl7-cli</code>, <code>hl7-2</code> shipped <code>hl7-v2</code> (now <code>hl7 v2</code>) and
     each converter shipped a binary under its crate's name (now an <code>hl7 convert</code>

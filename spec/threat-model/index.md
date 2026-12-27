@@ -181,7 +181,11 @@ and [`bin/container`](../../bin/container) package a fully static musl binary
 in a `FROM scratch` OCI image with non-root UID:GID `65532:65532`, read-only
 rootfs, dropped capabilities, `no-new-privileges`, a CycloneDX 1.5 SBOM,
 SLSA v1.0 provenance, OpenSSH `ssh-keygen -Y` manifest signing, and Trivy
-scanning with non-GCR advisory repositories.
+scanning with non-GCR advisory repositories. For Debian and Ubuntu
+installation, [`spec/debian-apt-package/index.md`](../debian-apt-package/index.md)
+distributes static musl `.deb` packages verified by SHA-256 and SHA-512 against
+APT metadata (`InRelease` and `Release.gpg`) signed locally with Ed25519 OpenPGP
+key `82BF111F447042D14B08AF68D2724C1A0E3153FD`.
 
 Residual risks remain: crates.io artifacts have no project-provided signature or
 reproducible-build attestation, SBOMs are CI artifacts rather than release

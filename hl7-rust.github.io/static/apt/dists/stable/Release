@@ -1,0 +1,18 @@
+Origin: hl7-rust
+Label: HL7 Rust APT Repository
+Suite: stable
+Codename: stable
+Date: Sun, 27 Dec 2026 01:03:30 UTC
+Architectures: amd64 arm64
+Components: main
+Description: Signed APT repository for the hl7 command-line tool
+SHA256:
+ 5be41ff87d7e5145eae07138f0b19b68864a242b484ef52a1ba4513bd43d0e39              915 main/binary-amd64/Packages
+ 58519f373e92f98abd4d2c3854414ee43c408c3219eb1eafb606228c83dc08a2              620 main/binary-amd64/Packages.gz
+ 507464ec7b4a99e085afc9320512ce9b98cfde6d6fe6b3dcee31e0ed90a9e286              915 main/binary-arm64/Packages
+ dc33fdc789695110c63737001af85ac5434a48a7348166883212931bcbfbd544              620 main/binary-arm64/Packages.gz
+SHA512:
+ a13bab53981598085a82e0ee18a8d15b240d4ab95349ac1dd7040251819bbd3cbd74ffd17888bbafea358488232026b0b18195e19429c966bd53d58ea75f0db1              915 main/binary-amd64/Packages
+ 876dd7e6ca35a610f9520e42fac6d69b26790e4062ae72a231308fcd9f2cfdff06ad7c1612e83ba32aef32a7e35a7cb5b18f2722414ac2ea582b12744747f659              620 main/binary-amd64/Packages.gz
+ ba4ce6fb42d34aa2ea1692fe267d1e81c4dd34b96a71c2b2d4c10b147a331293843de080b5a3cf76a39a51d0a595659189ad26add649ac4592d80514a4601e9e              915 main/binary-arm64/Packages
+ d0f086567153a77971f9c7cc4ed21d421720af500659504a0a2c6c9dcb23dcdd823ad788e5fb753c01772d43597a129696e733f6835446d0b2cb1ba765a5e2cb              620 main/binary-arm64/Packages.gz

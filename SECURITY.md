@@ -158,6 +158,13 @@ Each one is checkable in a few minutes, which is the point:
   scanning with non-GCR advisory databases (`bin/container`,
   `.github/workflows/container.yml`; see
   [`spec/containerization-with-podman/index.md`](spec/containerization-with-podman/index.md)).
+- **GPG-signed Debian APT packaging** for `hl7`: reproducible static musl
+  `.deb` packages (`amd64`, `arm64`) indexed and signed locally with Ed25519
+  OpenPGP key `82BF111F447042D14B08AF68D2724C1A0E3153FD`, scoped via DEB822
+  `Signed-By`, and verified by `gpgv`, `SHA256`, and `SHA512` at Pages build
+  time (`bin/deb-package`, `bin/apt-repo`, `bin/check-apt`,
+  `.github/workflows/apt-test.yml`; see
+  [`spec/debian-apt-package/index.md`](spec/debian-apt-package/index.md)).
 
 ## Known gaps
 

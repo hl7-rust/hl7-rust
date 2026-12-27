@@ -30,41 +30,8 @@ Grouped by `plan.md` workstream. Order within a group is priority order.
 
 ### Conversion audit and December 12–26 code review (2026-12-27)
 
-The [December 26 audit](docs/audits/2026-12-26.md) gives reproductions
-for A1 and A2. Both also reproduced with the December 20 converters.
-
-- [x] **P0 · A1** Preserved explicit nulls at field, repetition, component
-      and subcomponent level in both conversion pairs. Verified grouped and
-      flat output, alternate delimiters, blank repetitions and the second
-      forward conversion with `cargo test -p hl7-cli nested_nulls`.
-- [x] **P0 · A2** Completed the partial fix in `f88dca0`. Both JSON entry
-      points reject misplaced lists and objects before building the message.
-      `cargo test -p hl7-2-from-json-into-er7 misplaced_values` checked six
-      invalid shapes and exact byte offsets for text input.
-- [x] **Release** Documented the new exhaustive match arm
-      for `Hl7Error::MisplacedValue` in `hl7-2-from-json-into-er7` 0.10.0
-      and `hl7` 0.11.0. Checked dependent requirements with Cargo and
-      the re-export with `json_tree_errors_are_reexported`.
-- [x] **High** Documented migration of the six commands removed in
-      `486890a`. Ran all six replacements on sample inputs and checked
-      the table with `migration_table_commands_run`. Added binary targets
-      and required features to the release checklist.
-- [x] **High** Consolidated escape handling from `c6d701f` in `escape.rs`.
-      Both reverse converters passed the shared tests and their own hex
-      and quote cases. Verified each extracted Cargo package builds alone.
-- [x] **Medium · A7** Replaced saturation in XML offsets (`89828a6`)
-      and both padding calculations (`66f4f00`). Stable CI and local
-      fast/full runs invoke `bin/check-arithmetic`. It passed on workspace
-      sources and rejected all three forbidden families in a test crate.
-- [x] **Medium · A11** Restored December 5–7 mutation results and paths
-      for `hl7-2` and `hl7-3`. Compared with the record before `86fa560`.
-- [x] **Medium · A8** Fixed the Bash build example from `486890a`.
-      `build_example_propagates_failures` verified exit 0 for valid input
-      and 1 for producer and validation failures.
-- [x] **Low** Checked the bundled dictionary path (`54f40ab`) with
-      `default_dictionary_names_v25_components`. Documented why a valid
-      build cannot exercise the embedded dictionary error callback in
-      [the coverage spec](spec/test-coverage/index.md#2-denominator).
+Completed — archived verbatim in
+[`tasks-archive-2026-12.md`](tasks-archive-2026-12.md#conversion-audit-and-december-1226-code-review-2026-12-27).
 
 ### Other [December 26 audit](docs/audits/2026-12-26.md) follow-ups
 
@@ -657,6 +624,20 @@ Per `spec/post-quantum-cryptography/`.
       security `52036746735` and container `52036746783` passed. Verified each
       downloaded crate against its local archive. Updated `er7-core` to 0.1.1
       in the lockfile. The cooldown exception applied only to these commands.
+- [x] **Debian APT package, GPG-signed repository, and `cargo-dist`**
+      (2026-12-27): added
+      [`spec/debian-apt-package/index.md`](spec/debian-apt-package/index.md),
+      `bin/deb-package`, `bin/apt-repo`, `bin/check-apt`,
+      `.github/workflows/apt-test.yml`, and the `apt-policy` CI job. Built
+      deterministic static musl `hl7_0.6.2_amd64.deb` and
+      `hl7_0.6.2_arm64.deb` packages (verified with `dpkg-deb`), signed
+      `hl7-rust.github.io/static/apt` metadata with Ed25519 OpenPGP key
+      `82BF111F447042D14B08AF68D2724C1A0E3153FD`, and uploaded both `.deb`
+      files plus updated `SHA256SUMS` to release `hl7-cli-v0.6.2`. Added
+      `cargo-dist` `0.33.1` (`dist-workspace.toml`, `[profile.dist]`
+      inheriting `overflow-checks = true`, and hardened SHA-pinned
+      `.github/workflows/release.yml` scoped to `hl7-cli-v*` with
+      `workflow_dispatch`).
 - [x] Verified six CLI archives from `52037222070`, four Homebrew bottles
       and the macOS Arm install and formula tests (tap `fcafbf5`). Verified
       the live Pages deployment `52037781642` including the CLI examples.

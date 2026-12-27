@@ -16,6 +16,7 @@
 #   trademarks=true|false
 #   crypto=true|false
 #   container=true|false
+#   apt=true|false
 #   site=true|false
 #   ci=true|false
 #   files=N
@@ -163,6 +164,7 @@ docs = False
 trademarks = False
 crypto = False
 container = False
+apt = False
 site = False
 ci = False
 
@@ -178,6 +180,11 @@ for path in files:
         trademarks = True
         if path == "Cargo.lock":
             crypto = True
+        continue
+
+    if path == "dist-workspace.toml":
+        ci = True
+        docs = True
         continue
 
     if path == "deny.toml":
@@ -198,7 +205,28 @@ for path in files:
         trademarks = True
         continue
 
+    if path in (
+        "bin/deb-package",
+        "bin/apt-repo",
+        "bin/check-apt",
+        ".github/workflows/apt-test.yml",
+        ".github/workflows/release-binaries.yml",
+    ):
+        apt = True
+        ci = True
+        if path.endswith(".yml"):
+            docs = True
+        continue
+
+    if path.startswith("spec/debian-apt-package/"):
+        apt = True
+        docs = True
+        trademarks = True
+        continue
+
     if top == "hl7-rust.github.io":
+        if rest.startswith("static/apt/") or rest == ".github/workflows/deploy.yml":
+            apt = True
         site = True
         docs = True
         trademarks = True
@@ -304,6 +332,7 @@ print(f"docs={b(docs)}")
 print(f"trademarks={b(trademarks)}")
 print(f"crypto={b(crypto)}")
 print(f"container={b(container)}")
+print(f"apt={b(apt)}")
 print(f"site={b(site)}")
 print(f"ci={b(ci)}")
 print(f"files={len(files)}")

@@ -89,7 +89,7 @@ Assessed 2026-08-26, rule by rule, with evidence paths. Open items cite the
    catch, closed within the hour rather than left for the next sweep.
 4. **Met.** `.github/workflows/ci.yml` (2026-08-26) runs the
    CONTRIBUTING.md gates — fmt, clippy, test, coverage, rustdoc, the 1.98
-   MSRV floor, trademarks, docs, crypto, container policy, and website
+   MSRV floor, trademarks, docs, crypto, container policy, APT policy, and website
    build/check — on every push and pull request. Its
    interoperability matrix runs named CLI, terminator, and loopback MLLP
    regressions on Rust 1.100.1 with default features on macOS and Windows.

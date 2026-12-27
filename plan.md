@@ -8,10 +8,11 @@ settings where a wrong claim has clinical cost.
 
 Method: **specification-driven development.** Behavior is written down in the
 per-crate `spec/` directories before it is implemented, and repository-level
-policy lives in the workspace `spec/` (29 workspace specifications, including
+policy lives in the workspace `spec/` (30 workspace specifications, including
 [`spec/hl7-trademarks-fair-use/`](spec/hl7-trademarks-fair-use/index.md),
-[`spec/phi/`](spec/phi/index.md), and
-[`spec/containerization-with-podman/`](spec/containerization-with-podman/index.md)). Nothing in this file is a claim of what
+[`spec/phi/`](spec/phi/index.md),
+[`spec/containerization-with-podman/`](spec/containerization-with-podman/index.md),
+and [`spec/debian-apt-package/`](spec/debian-apt-package/index.md)). Nothing in this file is a claim of what
 works — that is what the crates' specs and tests are for. Day-to-day execution
 items live in [`tasks.md`](tasks.md), where a `[x]` means verified, not
 intended.

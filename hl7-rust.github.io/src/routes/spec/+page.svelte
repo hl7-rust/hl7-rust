@@ -222,7 +222,7 @@
   <h2 id="workspace">The workspace's own specs</h2>
   <p>
     Several specs sit outside any crate, because what they state is true of the whole workspace
-    rather than of one member. Twenty-nine today. The spec is the normative version in every case; the
+    rather than of one member. Thirty today. The spec is the normative version in every case; the
     entries below summarise them and link back.
   </p>
   <dl>
@@ -316,7 +316,7 @@
   </dl>
   <p>
     The ten above are about what the crates do (plus their architecture and the cryptography around
-    them). The nineteen below are about how this repository runs itself — its own practice, not the
+    them). The twenty below are about how this repository runs itself — its own practice, not the
     code's behavior — but the same rule applies: the spec is the source of truth, and a root
     document that disagrees with one is the bug.
   </p>
@@ -503,6 +503,17 @@
       non-Docker/non-Google supply-chain independence, SBOM and SLSA v1.0 provenance, OpenSSH
       signing, and the repository
       <a href={`${REPO}/blob/main/spec/containerization-with-podman/inventory.md`}>inventory</a>.
+    </dd>
+    <dt>
+      <a href={`${REPO}/blob/main/spec/debian-apt-package/index.md`}
+        ><code>spec/debian-apt-package/index.md</code></a
+      >
+    </dt>
+    <dd>
+      Reproducible static musl Debian <code>.deb</code> packages (<code>amd64</code>,
+      <code>arm64</code>) and the GPG-signed APT repository served at
+      <code>https://hl7-rust.github.io/apt</code> (OpenPGP key
+      <code>82BF111F447042D14B08AF68D2724C1A0E3153FD</code>).
     </dd>
   </dl>
 </DocPage>

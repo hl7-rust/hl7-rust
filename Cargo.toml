@@ -87,3 +87,8 @@ split-debuginfo = "unpacked"
 
 [profile.dev.package."*"]
 debug = false
+
+# The profile that 'dist' (cargo-dist) will build with; inherits overflow-checks = true from [profile.release].
+[profile.dist]
+inherits = "release"
+lto = "thin"

@@ -49,6 +49,7 @@ help:
 	@echo 'make container-test                      Run hardened smoke tests on the OCI image'
 	@echo 'make container-scan                      Scan OCI archive and SBOM with Trivy (non-GCR DB)'
 	@echo 'make container-independence              Run 4-step Docker/Google independence test'
+	@echo 'make apt-check                           Check Debian APT metadata, signatures, and self-tests'
 
 # Add the remote if this clone does not have it yet, so a fresh clone can
 # publish without a separate setup step.
@@ -139,3 +140,8 @@ container-scan:
 
 container-independence:
 	bin/container test-independence
+
+# Debian APT repository and .deb self-tests (spec/debian-apt-package/index.md).
+.PHONY: apt-check
+apt-check:
+	bin/check-apt

@@ -1,0 +1,727 @@
+#!/usr/bin/env python3
+"""Enforce spec/debian-apt-package/index.md and run offline self-tests.
+
+Checks:
+1. spec/debian-apt-package/index.md exists.
+2. hl7-rust.github.io/static/apt/hl7-rust-archive-keyring.{gpg,asc} exist,
+   dearmored .asc matches .gpg byte-for-byte, primary OpenPGP packet has
+   fingerprint 82BF111F447042D14B08AF68D2724C1A0E3153FD and EdDSA (alg 22),
+   and (when gpg is on PATH) the key is not expired.
+3. Zero .deb blobs exist under hl7-rust.github.io/static/apt/pool/ and zero
+   .deb files are tracked by git.
+4. dists/stable/{Release,InRelease,Release.gpg} and binary-{amd64,arm64}
+   Packages{,.gz} match hashes/sizes, omit Valid-Until, pass OpenPGP signature
+   verification (when gpg is on PATH) against the expected fingerprint, and
+   carry valid metadata matching hl7-cli/Cargo.toml and trademark T1/T2 rules.
+5. hl7-rust.github.io/.github/workflows/deploy.yml verifies signatures with
+   gpgv and checks SHA-256 hashes of downloaded .deb files.
+6. Runs offline self-tests for deterministic .deb builds, static-ELF/arch
+   rejection, ephemeral-key APT signing/assembling, and tamper detection.
+"""
+
+from __future__ import annotations
+
+import base64
+import email.utils
+import gzip
+import hashlib
+import io
+import os
+import pathlib
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import tarfile
+import tempfile
+import time
+import tomllib
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+SPEC_FILE = ROOT / "spec" / "debian-apt-package" / "index.md"
+APT_DIR = ROOT / "hl7-rust.github.io" / "static" / "apt"
+DEPLOY_YML = ROOT / "hl7-rust.github.io" / ".github" / "workflows" / "deploy.yml"
+CLI_CARGO_TOML = ROOT / "hl7-cli" / "Cargo.toml"
+BIN_DEB = ROOT / "bin" / "deb-package"
+BIN_APT = ROOT / "bin" / "apt-repo"
+
+EXPECTED_FPR = "82BF111F447042D14B08AF68D2724C1A0E3153FD"
+EXPECTED_ALG_EDDSA = 22
+SUITE = "stable"
+COMPONENT = "main"
+ARCHITECTURES = ("amd64", "arm64")
+DISCLAIMER_PARTS = (
+    "are the registered trademarks of Health Level Seven",
+    "International and their use of these trademarks does not constitute an",
+    "endorsement by HL7.",
+)
+
+problems: list[str] = []
+
+
+def fail(msg: str) -> None:
+    problems.append(msg)
+
+
+def dearmor_openpgp(asc_text: str) -> bytes:
+    lines = [line.strip() for line in asc_text.splitlines()]
+    in_body = False
+    b64_lines: list[str] = []
+    for line in lines:
+        if line.startswith("-----BEGIN PGP "):
+            in_body = True
+            continue
+        if line.startswith("-----END PGP "):
+            break
+        if not in_body or not line or ":" in line or line.startswith("="):
+            continue
+        b64_lines.append(line)
+    if not b64_lines:
+        raise ValueError("no ASCII-armored OpenPGP body found")
+    return base64.b64decode("".join(b64_lines))
+
+
+def parse_primary_pubkey_packet(data: bytes) -> tuple[str, int]:
+    """Parse the first OpenPGP packet (tag 6, v4) and return (fingerprint_hex, alg)."""
+    if not data:
+        raise ValueError("empty keyring")
+    first = data[0]
+    if (first & 0x80) == 0:
+        raise ValueError("invalid OpenPGP packet header byte")
+    if first & 0x40:
+        # New packet format
+        tag = first & 0x3F
+        if len(data) < 2:
+            raise ValueError("truncated new-format OpenPGP header")
+        l0 = data[1]
+        if l0 < 192:
+            body_start, body_len = 2, l0
+        elif l0 < 224:
+            if len(data) < 3:
+                raise ValueError("truncated 2-octet length")
+            body_start = 3
+            body_len = ((l0 - 192) << 8) + data[2] + 192
+        elif l0 == 255:
+            if len(data) < 6:
+                raise ValueError("truncated 5-octet length")
+            body_start = 6
+            body_len = struct.unpack_from(">I", data, 2)[0]
+        else:
+            raise ValueError("unsupported partial OpenPGP packet length")
+    else:
+        # Old packet format
+        tag = (first >> 2) & 0x0F
+        len_type = first & 0x03
+        if len_type == 0:
+            body_start, body_len = 2, data[1]
+        elif len_type == 1:
+            body_start, body_len = 3, struct.unpack_from(">H", data, 1)[0]
+        elif len_type == 2:
+            body_start, body_len = 5, struct.unpack_from(">I", data, 1)[0]
+        else:
+            raise ValueError("indeterminate OpenPGP packet length unsupported")
+
+    if tag != 6:
+        raise ValueError(f"expected public-key packet tag 6, got {tag}")
+    body = data[body_start : body_start + body_len]
+    if len(body) != body_len or len(body) < 6:
+        raise ValueError("truncated public-key packet body")
+    version = body[0]
+    if version != 4:
+        raise ValueError(f"expected OpenPGP v4 public key, got v{version}")
+    alg = body[5]
+    fpr = hashlib.sha1(b"\x99" + struct.pack(">H", len(body)) + body).hexdigest().upper()
+    return fpr, alg
+
+
+def extract_clearsigned_body(text: str) -> bytes:
+    lines = text.splitlines()
+    try:
+        start = lines.index("-----BEGIN PGP SIGNED MESSAGE-----") + 1
+    except ValueError as exc:
+        raise ValueError("missing BEGIN PGP SIGNED MESSAGE header") from exc
+    while start < len(lines) and lines[start].strip() != "":
+        start += 1
+    if start >= len(lines):
+        raise ValueError("missing blank line after clearsign header")
+    start += 1
+    body_lines: list[str] = []
+    for line in lines[start:]:
+        if line == "-----BEGIN PGP SIGNATURE-----":
+            break
+        if line.startswith("- "):
+            line = line[2:]
+        body_lines.append(line)
+    else:
+        raise ValueError("missing BEGIN PGP SIGNATURE trailer")
+    return ("\n".join(body_lines) + "\n").encode("utf-8")
+
+
+def parse_release_hashes(release_text: str) -> dict[str, dict[str, tuple[str, int]]]:
+    sections: dict[str, dict[str, tuple[str, int]]] = {}
+    cur = None
+    for line in release_text.splitlines():
+        if not line:
+            continue
+        if not line[0].isspace():
+            if ":" in line:
+                key = line.split(":", 1)[0].strip()
+                cur = key if key in ("MD5Sum", "SHA1", "SHA256", "SHA512") else None
+                if cur is not None:
+                    sections.setdefault(cur, {})
+            continue
+        if cur is not None:
+            parts = line.split()
+            if len(parts) != 3:
+                raise ValueError(f"malformed Release line: {line!r}")
+            digest, size_str, rel_path = parts
+            sections[cur][rel_path] = (digest.lower(), int(size_str))
+    return sections
+
+
+def parse_control_fields(text: str) -> dict[str, str]:
+    fields: dict[str, str] = {}
+    cur_key = None
+    for line in text.splitlines():
+        if not line.strip():
+            break
+        if line[0] in (" ", "\t"):
+            if cur_key is None:
+                raise ValueError(f"unexpected continuation line: {line!r}")
+            fields[cur_key] += "\n" + line
+        elif ":" in line:
+            key, val = line.split(":", 1)
+            cur_key = key.strip()
+            fields[cur_key] = val.strip()
+    return fields
+
+
+def check_spec() -> None:
+    if not SPEC_FILE.is_file():
+        fail(f"missing spec file: {SPEC_FILE.relative_to(ROOT)}")
+
+
+def check_keyring() -> None:
+    gpg_path = APT_DIR / "hl7-rust-archive-keyring.gpg"
+    asc_path = APT_DIR / "hl7-rust-archive-keyring.asc"
+    if not gpg_path.is_file():
+        fail(f"missing keyring: {gpg_path.relative_to(ROOT)}")
+        return
+    if not asc_path.is_file():
+        fail(f"missing armored keyring: {asc_path.relative_to(ROOT)}")
+        return
+    gpg_bytes = gpg_path.read_bytes()
+    try:
+        asc_bytes = dearmor_openpgp(asc_path.read_text(encoding="utf-8"))
+        if asc_bytes != gpg_bytes:
+            fail("hl7-rust-archive-keyring.asc does not match .gpg byte-for-byte after dearmoring")
+    except Exception as exc:
+        fail(f"invalid hl7-rust-archive-keyring.asc: {exc}")
+
+    try:
+        fpr, alg = parse_primary_pubkey_packet(gpg_bytes)
+        if fpr != EXPECTED_FPR:
+            fail(f"keyring fingerprint {fpr} != expected {EXPECTED_FPR}")
+        if alg != EXPECTED_ALG_EDDSA:
+            fail(f"keyring algorithm {alg} != expected EdDSA ({EXPECTED_ALG_EDDSA})")
+    except Exception as exc:
+        fail(f"failed to parse OpenPGP keyring: {exc}")
+
+    if shutil.which("gpg"):
+        with tempfile.TemporaryDirectory(prefix="hl7-check-apt-show-") as tmp:
+            os.chmod(tmp, 0o700)
+            env = dict(os.environ)
+            env["GNUPGHOME"] = tmp
+            res = subprocess.run(
+                ["gpg", "--batch", "--no-options", "--homedir", tmp, "--with-colons", "--show-keys", str(gpg_path)],
+                env=env,
+                capture_output=True,
+                text=True,
+            )
+        if res.returncode != 0:
+            fail(f"gpg --show-keys failed: {res.stderr.strip()}")
+            return
+        for line in res.stdout.splitlines():
+            cols = line.split(":")
+            if cols[0] == "pub":
+                validity = cols[1]
+                if validity == "e":
+                    fail("OpenPGP signing key is expired")
+                expires = cols[6]
+                if expires.isdigit() and int(expires) <= int(time.time()):
+                    fail(f"OpenPGP signing key expired at epoch {expires}")
+
+
+def check_no_debs_in_git() -> None:
+    pool_dir = APT_DIR / "pool"
+    if pool_dir.exists():
+        found = list(pool_dir.rglob("*.deb"))
+        if found:
+            fail(f"found .deb files under static/apt/pool/: {[str(p.relative_to(ROOT)) for p in found]}")
+    env = dict(os.environ)
+    env["GIT_CONFIG_GLOBAL"] = "/dev/null"
+    res = subprocess.run(
+        ["git", "ls-files", "--", "*.deb"],
+        cwd=ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    if res.returncode == 0 and res.stdout.strip():
+        fail(f"tracked .deb files forbidden in git: {res.stdout.strip().splitlines()}")
+
+
+def check_repo_metadata() -> None:
+    with CLI_CARGO_TOML.open("rb") as handle:
+        cli_version = str(tomllib.load(handle)["package"]["version"])
+
+    dist_dir = APT_DIR / "dists" / SUITE
+    release_path = dist_dir / "Release"
+    inrelease_path = dist_dir / "InRelease"
+    release_gpg_path = dist_dir / "Release.gpg"
+    keyring_path = APT_DIR / "hl7-rust-archive-keyring.gpg"
+
+    for p in (release_path, inrelease_path, release_gpg_path):
+        if not p.is_file():
+            fail(f"missing APT metadata file: {p.relative_to(ROOT)}")
+            return
+
+    release_bytes = release_path.read_bytes()
+    release_text = release_bytes.decode("utf-8")
+    if re.search(r"(?im)^Valid-Until\s*:", release_text):
+        fail("Release must omit Valid-Until")
+
+    date_m = re.search(r"(?m)^Date:\s*(.+)$", release_text)
+    if not date_m:
+        fail("Release missing Date header")
+    else:
+        parsed_dt = email.utils.parsedate_to_datetime(date_m.group(1).strip())
+        if parsed_dt.timestamp() > time.time() + 60:
+            fail(f"Release Date is in the future: {date_m.group(1).strip()}")
+
+    try:
+        inrelease_body = extract_clearsigned_body(inrelease_path.read_text(encoding="utf-8"))
+        if inrelease_body != release_bytes:
+            fail("InRelease clearsigned body does not match Release byte-for-byte")
+    except Exception as exc:
+        fail(f"invalid InRelease clearsigned structure: {exc}")
+
+    try:
+        sections = parse_release_hashes(release_text)
+    except Exception as exc:
+        fail(f"failed to parse Release hashes: {exc}")
+        return
+
+    for algo in ("SHA256", "SHA512"):
+        if algo not in sections:
+            fail(f"Release missing {algo} section")
+
+    for arch in ARCHITECTURES:
+        pkg_path = dist_dir / COMPONENT / f"binary-{arch}" / "Packages"
+        gz_path = dist_dir / COMPONENT / f"binary-{arch}" / "Packages.gz"
+        if not pkg_path.is_file() or not gz_path.is_file():
+            fail(f"missing Packages or Packages.gz for {arch}")
+            continue
+        pkg_bytes = pkg_path.read_bytes()
+        gz_bytes = gz_path.read_bytes()
+        try:
+            if gzip.decompress(gz_bytes) != pkg_bytes:
+                fail(f"{arch}: Packages.gz does not decompress to Packages byte-for-byte")
+        except Exception as exc:
+            fail(f"{arch}: invalid Packages.gz: {exc}")
+
+        for name, raw in (("Packages", pkg_bytes), ("Packages.gz", gz_bytes)):
+            rel = f"{COMPONENT}/binary-{arch}/{name}"
+            for algo, fn in (("SHA256", hashlib.sha256), ("SHA512", hashlib.sha512)):
+                entry = sections.get(algo, {}).get(rel)
+                if entry is None:
+                    fail(f"Release {algo} missing {rel}")
+                    continue
+                want_digest, want_size = entry
+                if len(raw) != want_size:
+                    fail(f"Release {algo} size mismatch for {rel}: {len(raw)} != {want_size}")
+                got_digest = fn(raw).hexdigest()
+                if got_digest != want_digest:
+                    fail(f"Release {algo} digest mismatch for {rel}: {got_digest} != {want_digest}")
+
+        blocks = [b.strip() for b in pkg_bytes.decode("utf-8").strip().split("\n\n") if b.strip()]
+        if not blocks:
+            fail(f"{arch}: Packages contains zero stanzas")
+        found_current = False
+        for block in blocks:
+            fields = parse_control_fields(block)
+            if fields.get("Package") != "hl7":
+                fail(f"{arch}: unexpected Package {fields.get('Package')!r}")
+            ver = fields.get("Version", "")
+            if ver == cli_version:
+                found_current = True
+            if fields.get("Architecture") != arch:
+                fail(f"{arch}: stanza Architecture mismatch {fields.get('Architecture')!r}")
+            expected_fn = f"pool/{COMPONENT}/h/hl7/hl7_{ver}_{arch}.deb"
+            if fields.get("Filename") != expected_fn:
+                fail(f"{arch}: Filename {fields.get('Filename')!r} != {expected_fn!r}")
+            for hkey, hlen in (("MD5sum", 32), ("SHA256", 64), ("SHA512", 128)):
+                hval = fields.get(hkey, "")
+                if not re.fullmatch(rf"[0-9a-f]{{{hlen}}}", hval):
+                    fail(f"{arch}: invalid {hkey} {hval!r}")
+            desc = fields.get("Description", "")
+            first_hl7 = re.search(r"\bHL7\b", desc)
+            if first_hl7 and desc[first_hl7.end() : first_hl7.end() + 1] != "®":
+                fail(f"{arch}: Description first use of HL7 lacks ® (T1)")
+            flat_desc = re.sub(r"\s+", " ", desc)
+            if not all(part in flat_desc for part in DISCLAIMER_PARTS):
+                fail(f"{arch}: Description lacks verbatim trademark disclaimer (T2)")
+        if not found_current:
+            fail(f"{arch}: Packages does not list current hl7-cli version {cli_version}")
+
+    if shutil.which("gpgv") and keyring_path.is_file():
+        kr = str(keyring_path.resolve())
+        for label, args in (
+            ("InRelease", [str(inrelease_path)]),
+            ("Release.gpg", [str(release_gpg_path), str(release_path)]),
+        ):
+            res = subprocess.run(
+                ["gpgv", "--status-fd=1", "--keyring", kr, *args],
+                capture_output=True,
+                text=True,
+            )
+            if res.returncode != 0:
+                fail(f"{label}: gpgv verification failed: {res.stderr.strip()}")
+                continue
+            m = re.search(r"(?m)^\[GNUPG:\]\s+VALIDSIG\s+(\S+)(?:\s+\S+){8}\s+(\S+)", res.stdout)
+            if not m:
+                fail(f"{label}: could not parse VALIDSIG primary fingerprint")
+            elif m.group(2) != EXPECTED_FPR:
+                fail(f"{label}: VALIDSIG primary fingerprint {m.group(2)} != {EXPECTED_FPR}")
+    elif shutil.which("gpg") and keyring_path.is_file():
+        with tempfile.TemporaryDirectory(prefix="hl7-check-apt-gpg-") as tmp:
+            os.chmod(tmp, 0o700)
+            env = dict(os.environ)
+            env["GNUPGHOME"] = tmp
+            subprocess.run(
+                ["gpg", "--batch", "--quiet", "--import", str(keyring_path)],
+                env=env,
+                check=True,
+            )
+            for label, args in (
+                ("InRelease", [str(inrelease_path)]),
+                ("Release.gpg", [str(release_gpg_path), str(release_path)]),
+            ):
+                res = subprocess.run(
+                    ["gpg", "--batch", "--status-fd=1", "--verify", *args],
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                )
+                if res.returncode != 0:
+                    fail(f"{label}: signature verification failed: {res.stderr.strip()}")
+                    continue
+                m = re.search(r"(?m)^\[GNUPG:\]\s+VALIDSIG\s+(\S+)(?:\s+\S+){8}\s+(\S+)", res.stdout)
+                if not m:
+                    fail(f"{label}: could not parse VALIDSIG primary fingerprint")
+                elif m.group(2) != EXPECTED_FPR:
+                    fail(f"{label}: VALIDSIG primary fingerprint {m.group(2)} != {EXPECTED_FPR}")
+
+
+def check_deploy_yml() -> None:
+    if not DEPLOY_YML.is_file():
+        fail(f"missing deploy workflow: {DEPLOY_YML.relative_to(ROOT)}")
+        return
+    txt = DEPLOY_YML.read_text(encoding="utf-8")
+    if "gpgv" not in txt:
+        fail("deploy.yml does not verify APT signatures with gpgv")
+    if "sha256" not in txt.lower():
+        fail("deploy.yml does not verify SHA-256 checksums of downloaded .deb files")
+
+
+def make_synthetic_elf64(e_machine: int, dynamic: bool = False) -> bytes:
+    """Build a minimal valid ELF64 little-endian binary for self-tests."""
+    ehdr = bytearray(64)
+    ehdr[0:4] = b"\x7fELF"
+    ehdr[4] = 2  # ELFCLASS64
+    ehdr[5] = 1  # ELFDATA2LSB
+    ehdr[6] = 1  # EV_CURRENT
+    struct.pack_into("<H", ehdr, 16, 2)  # ET_EXEC
+    struct.pack_into("<H", ehdr, 18, e_machine)
+    struct.pack_into("<I", ehdr, 20, 1)  # e_version
+    struct.pack_into("<Q", ehdr, 32, 64)  # e_phoff
+    struct.pack_into("<H", ehdr, 52, 64)  # e_ehsize
+    struct.pack_into("<H", ehdr, 54, 56)  # e_phentsize
+    struct.pack_into("<H", ehdr, 56, 1)  # e_phnum
+
+    phdr = bytearray(56)
+    struct.pack_into("<I", phdr, 0, 3 if dynamic else 1)  # PT_INTERP vs PT_LOAD
+    return bytes(ehdr + phdr + b"\x00" * 64)
+
+
+def parse_ar(data: bytes) -> dict[str, bytes]:
+    if not data.startswith(b"!<arch>\n"):
+        raise ValueError("not an ar archive")
+    pos = 8
+    members: dict[str, bytes] = {}
+    while pos < len(data):
+        hdr = data[pos : pos + 60]
+        name = hdr[0:16].decode("ascii").strip().rstrip("/")
+        size = int(hdr[48:58].decode("ascii").strip())
+        pos += 60
+        members[name] = data[pos : pos + size]
+        pos += size + (size % 2)
+    return members
+
+
+def run_self_tests() -> None:
+    with tempfile.TemporaryDirectory(prefix="hl7-apt-selftest-") as tmp:
+        tmp_path = pathlib.Path(tmp)
+        env = dict(os.environ)
+        env["SOURCE_DATE_EPOCH"] = "1766793600"
+
+        elf_amd64 = tmp_path / "hl7-amd64"
+        elf_arm64 = tmp_path / "hl7-arm64"
+        elf_dyn = tmp_path / "hl7-dyn"
+        elf_amd64.write_bytes(make_synthetic_elf64(62, dynamic=False))
+        elf_arm64.write_bytes(make_synthetic_elf64(183, dynamic=False))
+        elf_dyn.write_bytes(make_synthetic_elf64(62, dynamic=True))
+
+        out1 = tmp_path / "out1"
+        out2 = tmp_path / "out2"
+        subprocess.run(
+            [str(BIN_DEB), "--binary", str(elf_amd64), "--arch", "amd64", "--out", str(out1)],
+            env=env,
+            check=True,
+            capture_output=True,
+        )
+        subprocess.run(
+            [str(BIN_DEB), "--binary", str(elf_amd64), "--arch", "amd64", "--out", str(out2)],
+            env=env,
+            check=True,
+            capture_output=True,
+        )
+        subprocess.run(
+            [str(BIN_DEB), "--binary", str(elf_arm64), "--arch", "arm64", "--out", str(out1)],
+            env=env,
+            check=True,
+            capture_output=True,
+        )
+
+        debs1 = sorted(out1.glob("*.deb"))
+        deb_amd64 = [p for p in debs1 if p.name.endswith("_amd64.deb")][0]
+        deb_amd64_2 = out2 / deb_amd64.name
+        if hashlib.sha256(deb_amd64.read_bytes()).hexdigest() != hashlib.sha256(
+            deb_amd64_2.read_bytes()
+        ).hexdigest():
+            fail("self-test: .deb builds are not deterministic under fixed SOURCE_DATE_EPOCH")
+
+        # Inspect ar/tar.xz ownership and modes
+        members = parse_ar(deb_amd64.read_bytes())
+        if list(members.keys()) != ["debian-binary", "control.tar.xz", "data.tar.xz"]:
+            fail(f"self-test: unexpected ar members {list(members.keys())}")
+        if members.get("debian-binary") != b"2.0\n":
+            fail("self-test: debian-binary != '2.0\\n'")
+        for mname in ("control.tar.xz", "data.tar.xz"):
+            with tarfile.open(fileobj=io.BytesIO(members[mname]), mode="r:xz") as tf:
+                for ti in tf.getmembers():
+                    if ti.uid != 0 or ti.gid != 0 or ti.uname != "root" or ti.gname != "root":
+                        fail(f"self-test: {mname}:{ti.name} not owned by root:root (0:0)")
+                    if ti.isdir() and ti.mode != 0o755:
+                        fail(f"self-test: dir {mname}:{ti.name} mode {oct(ti.mode)} != 0o755")
+                    if ti.name == "./usr/bin/hl7" and ti.mode != 0o755:
+                        fail(f"self-test: ./usr/bin/hl7 mode {oct(ti.mode)} != 0o755")
+                    if ti.name.startswith("./usr/share/doc/") and ti.isfile() and ti.mode != 0o644:
+                        fail(f"self-test: doc {ti.name} mode {oct(ti.mode)} != 0o644")
+
+        if shutil.which("dpkg-deb"):
+            for deb in debs1:
+                subprocess.run(["dpkg-deb", "--info", str(deb)], check=True, capture_output=True)
+                subprocess.run(["dpkg-deb", "--contents", str(deb)], check=True, capture_output=True)
+
+        # Reject wrong-arch ELF
+        bad_arch = subprocess.run(
+            [str(BIN_DEB), "--binary", str(elf_amd64), "--arch", "arm64", "--out", str(tmp_path / "bad1")],
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+        if bad_arch.returncode == 0:
+            fail("self-test: deb-package accepted wrong-architecture ELF")
+
+        # Reject dynamic ELF (PT_INTERP)
+        bad_dyn = subprocess.run(
+            [str(BIN_DEB), "--binary", str(elf_dyn), "--arch", "amd64", "--out", str(tmp_path / "bad2")],
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+        if bad_dyn.returncode == 0:
+            fail("self-test: deb-package accepted dynamic ELF with PT_INTERP")
+
+        # Always run gpgv tamper self-tests against a temp copy of the live repo metadata.
+        if shutil.which("gpgv") and (APT_DIR / "hl7-rust-archive-keyring.gpg").is_file():
+            tamper_live = tmp_path / "live-tamper"
+            shutil.copytree(APT_DIR, tamper_live)
+            live_kr = str((tamper_live / "hl7-rust-archive-keyring.gpg").resolve())
+            live_dist = tamper_live / "dists" / SUITE
+            live_in = live_dist / "InRelease"
+            live_rel = live_dist / "Release"
+            live_sig = live_dist / "Release.gpg"
+            if subprocess.run(
+                ["gpgv", "--keyring", live_kr, str(live_in)],
+                capture_output=True,
+            ).returncode != 0:
+                fail("self-test: gpgv rejected unmodified copy of InRelease")
+            if subprocess.run(
+                ["gpgv", "--keyring", live_kr, str(live_sig), str(live_rel)],
+                capture_output=True,
+            ).returncode != 0:
+                fail("self-test: gpgv rejected unmodified copy of Release/Release.gpg")
+
+            # Tamper 1 byte inside InRelease clearsigned body.
+            in_lines = live_in.read_text(encoding="utf-8").splitlines(keepends=True)
+            for idx, ln in enumerate(in_lines):
+                if ln.startswith("Origin: "):
+                    in_lines[idx] = "Origin: tampered\n"
+                    break
+            live_in.write_text("".join(in_lines), encoding="utf-8")
+            if subprocess.run(
+                ["gpgv", "--keyring", live_kr, str(live_in)],
+                capture_output=True,
+            ).returncode == 0:
+                fail("self-test: gpgv accepted tampered InRelease body")
+
+            # Tamper 1 byte inside Release.
+            rel_bytes = bytearray(live_rel.read_bytes())
+            rel_bytes[0] ^= 0x01
+            live_rel.write_bytes(bytes(rel_bytes))
+            if subprocess.run(
+                ["gpgv", "--keyring", live_kr, str(live_sig), str(live_rel)],
+                capture_output=True,
+            ).returncode == 0:
+                fail("self-test: gpgv accepted tampered Release")
+
+        if not shutil.which("gpg") or not shutil.which("gpg-connect-agent"):
+            return
+
+        gnupg_home = tmp_path / "gnupg"
+        gnupg_home.mkdir()
+        os.chmod(gnupg_home, 0o700)
+        gpg_env = dict(os.environ)
+        gpg_env["GNUPGHOME"] = str(gnupg_home)
+        agent_probe = subprocess.run(
+            ["gpg-connect-agent", "/bye"],
+            env=gpg_env,
+            capture_output=True,
+        )
+        if agent_probe.returncode != 0:
+            # Skip only the gpg-agent keygen/sign self-test when IPC is restricted by a sandbox.
+            return
+        subprocess.run(
+            [
+                "gpg",
+                "--batch",
+                "--pinentry-mode",
+                "loopback",
+                "--passphrase",
+                "",
+                "--quick-generate-key",
+                "APT Self Test <test@hl7-rust.local>",
+                "ed25519",
+                "cert,sign",
+                "1d",
+            ],
+            env=gpg_env,
+            check=True,
+            capture_output=True,
+        )
+        fpr_out = subprocess.check_output(
+            ["gpg", "--batch", "--with-colons", "--list-keys"],
+            env=gpg_env,
+            text=True,
+        )
+        test_fpr = next(
+            line.split(":")[9] for line in fpr_out.splitlines() if line.startswith("fpr:")
+        )
+
+        test_repo = tmp_path / "repo"
+        assembled = tmp_path / "assembled"
+        subprocess.run(
+            [str(BIN_APT), "export-key", "--repo", str(test_repo), "--key", test_fpr],
+            env=gpg_env,
+            check=True,
+            capture_output=True,
+        )
+        subprocess.run(
+            [str(BIN_APT), "index", "--debs", str(out1), "--repo", str(test_repo), "--date-epoch", "1766793600"],
+            env=gpg_env,
+            check=True,
+            capture_output=True,
+        )
+        subprocess.run(
+            [str(BIN_APT), "sign", "--repo", str(test_repo), "--key", test_fpr],
+            env=gpg_env,
+            check=True,
+            capture_output=True,
+        )
+        subprocess.run(
+            [str(BIN_APT), "assemble", "--repo", str(test_repo), "--debs", str(out1), "--out", str(assembled)],
+            env=gpg_env,
+            check=True,
+            capture_output=True,
+        )
+
+        # Tamper test 1: flip 1 byte in Packages
+        tamper_repo = tmp_path / "repo-tampered"
+        shutil.copytree(test_repo, tamper_repo)
+        pkg_file = tamper_repo / "dists" / SUITE / COMPONENT / "binary-amd64" / "Packages"
+        pkg_data = bytearray(pkg_file.read_bytes())
+        pkg_data[0] ^= 0x01
+        pkg_file.write_bytes(bytes(pkg_data))
+        bad_pkg = subprocess.run(
+            [str(BIN_APT), "assemble", "--repo", str(tamper_repo), "--debs", str(out1), "--out", str(tmp_path / "a1")],
+            env=gpg_env,
+            capture_output=True,
+            text=True,
+        )
+        if bad_pkg.returncode == 0:
+            fail("self-test: apt-repo assemble accepted tampered Packages")
+
+        # Tamper test 2: flip 1 byte in .deb
+        tamper_debs = tmp_path / "debs-tampered"
+        shutil.copytree(out1, tamper_debs)
+        tdeb = tamper_debs / deb_amd64.name
+        deb_data = bytearray(tdeb.read_bytes())
+        deb_data[-1] ^= 0x01
+        tdeb.write_bytes(bytes(deb_data))
+        bad_deb = subprocess.run(
+            [str(BIN_APT), "assemble", "--repo", str(test_repo), "--debs", str(tamper_debs), "--out", str(tmp_path / "a2")],
+            env=gpg_env,
+            capture_output=True,
+            text=True,
+        )
+        if bad_deb.returncode == 0:
+            fail("self-test: apt-repo assemble accepted tampered .deb")
+
+
+def main() -> int:
+    check_spec()
+    check_keyring()
+    check_no_debs_in_git()
+    check_repo_metadata()
+    check_deploy_yml()
+    run_self_tests()
+
+    if problems:
+        print("APT check failed. See spec/debian-apt-package/index.md.\n")
+        for problem in problems:
+            print(f"  {problem}")
+        print(f"\n{len(problems)} problem(s).")
+        return 1
+
+    print(
+        f"APT check passed: key {EXPECTED_FPR}, signed metadata valid, "
+        "zero .deb blobs in git, and offline self-tests passed."
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

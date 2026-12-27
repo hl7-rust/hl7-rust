@@ -53,8 +53,26 @@ cargo add hl7-2-mllp --features clock`;
   const installCli = `# macOS and Linux, with Homebrew
 brew install hl7-rust/tap/hl7
 
+# Debian and Ubuntu, with APT (GPG key 82BF111F447042D14B08AF68D2724C1A0E3153FD)
+sudo install -d -m 0755 /etc/apt/keyrings
+sudo curl -fsSL https://hl7-rust.github.io/apt/hl7-rust-archive-keyring.gpg \\
+  -o /etc/apt/keyrings/hl7-rust-archive-keyring.gpg
+sudo chmod 0644 /etc/apt/keyrings/hl7-rust-archive-keyring.gpg
+cat <<'EOF' | sudo tee /etc/apt/sources.list.d/hl7-rust.sources > /dev/null
+Types: deb
+URIs: https://hl7-rust.github.io/apt
+Suites: stable
+Components: main
+Signed-By: /etc/apt/keyrings/hl7-rust-archive-keyring.gpg
+EOF
+sudo apt-get update && sudo apt-get install -y hl7
+
 # Windows, with winget
 winget install hl7
+
+# Standalone installers (cargo-dist)
+curl --proto '=https' --tlsv1.2 -LsSf https://github.com/hl7-rust/hl7-rust/releases/latest/download/hl7-cli-installer.sh | sh
+powershell -ExecutionPolicy ByPass -c "irm https://github.com/hl7-rust/hl7-rust/releases/latest/download/hl7-cli-installer.ps1 | iex"
 
 # Anywhere, with Rust
 cargo install hl7-cli --locked
@@ -104,7 +122,7 @@ fn main() -> Result<(), v2::Error> {
 >
   <h2 id="requirements">Requirements</h2>
   <p>
-    For the libraries, a Rust toolchain and nothing else. Homebrew and winget install the
+    For the libraries, a Rust toolchain and nothing else. Homebrew, APT, and winget install the
     <a href="#cli">command-line tool</a> with no Rust at all. There is no C dependency, no build script that shells out,
     and no vendored binary anywhere in the workspace.
   </p>
@@ -186,9 +204,14 @@ fn main() -> Result<(), v2::Error> {
   </p>
   <CodeSample language="sh" caption="Install it one of these ways" code={installCli} />
   <p>
-    Homebrew and winget install a prebuilt program. The winget package is not available
-    yet: Microsoft has to accept it first. Until then, Windows users can download it from the
-    <a href="https://github.com/hl7-rust/hl7-rust/releases">releases page</a>.
+    Homebrew, APT, <code>cargo-dist</code>, and winget install a prebuilt program. The APT repository serves static musl
+    <code>amd64</code> and <code>arm64</code> packages signed with OpenPGP key
+    <code>82BF111F447042D14B08AF68D2724C1A0E3153FD</code> (see
+    <a href="https://github.com/hl7-rust/hl7-rust/blob/main/spec/debian-apt-package/index.md"><code>spec/debian-apt-package/index.md</code></a>);
+    standalone <code>.deb</code> files are also attached to each release. The winget package is not
+    available yet: Microsoft has to accept it first. Until then, Windows users can use the
+    PowerShell installer above or download it from
+    the <a href="https://github.com/hl7-rust/hl7-rust/releases">releases page</a>.
   </p>
   <CodeSample language="sh" caption="Then use it" code={cli} />
   <p>

@@ -95,6 +95,7 @@ assert_contains "$smoke_plan" "bin/check-docs" "smoke list docs"
 assert_contains "$smoke_plan" "bin/check-trademarks" "smoke list trademarks"
 assert_contains "$smoke_plan" "bin/check-crypto" "smoke list crypto"
 assert_contains "$smoke_plan" "bin/check-container" "smoke list container"
+assert_contains "$smoke_plan" "bin/check-apt" "smoke list apt"
 assert_contains "$smoke_plan" "bin/test-ci-local" "smoke list self-test"
 assert_contains "$smoke_plan" "cargo fmt --check" "smoke list fmt"
 assert_contains "$smoke_plan" "cargo clippy --locked --workspace -- -D warnings" "smoke list clippy"
@@ -132,6 +133,19 @@ container_doc_plan=$(CI_CHANGED_FILES="spec/containerization-with-podman/invento
 assert_contains "$container_doc_plan" "bin/check-container" "container spec triggers check-container"
 assert_contains "$container_doc_plan" "bin/check-docs" "container spec triggers check-docs"
 assert_not_contains "$container_doc_plan" "[plan] cargo" "container spec skips cargo"
+
+apt_doc_plan=$(CI_CHANGED_FILES="spec/debian-apt-package/index.md" "$repo_root/bin/ci-local" --changed --list)
+assert_contains "$apt_doc_plan" "bin/check-apt" "apt spec triggers check-apt"
+assert_contains "$apt_doc_plan" "bin/check-docs" "apt spec triggers check-docs"
+assert_not_contains "$apt_doc_plan" "[plan] cargo" "apt spec skips cargo"
+
+apt_meta_plan=$(CI_CHANGED_FILES="hl7-rust.github.io/static/apt/dists/stable/Release" "$repo_root/bin/ci-local" --changed --list)
+assert_contains "$apt_meta_plan" "bin/check-apt" "apt metadata triggers check-apt"
+assert_not_contains "$apt_meta_plan" "[plan] cargo" "apt metadata skips cargo"
+
+dist_cfg_plan=$(CI_CHANGED_FILES="dist-workspace.toml" "$repo_root/bin/ci-local" --changed --list)
+assert_contains "$dist_cfg_plan" "bin/check-docs" "dist-workspace.toml triggers check-docs"
+assert_not_contains "$dist_cfg_plan" "[plan] cargo" "dist-workspace.toml skips cargo"
 
 echo "==> Testing docs-only zero-Cargo skip execution"
 # Prefer the toolchain's own Cargo: a caching wrapper earlier on PATH would

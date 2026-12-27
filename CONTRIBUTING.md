@@ -86,6 +86,7 @@ cargo +1.98 check --locked --workspace --all-targets --all-features
 ./bin/test-coverage
 ./bin/check-crypto
 ./bin/check-container
+./bin/check-apt
 ```
 
 `./bin/check-container` checks `Containerfile` digest pinning, `.containerignore`,
@@ -95,6 +96,11 @@ smoke-test, and scan the rootless Podman `FROM scratch` OCI image for `hl7`, use
 `make container-independence` (see
 [`spec/containerization-with-podman/index.md`](spec/containerization-with-podman/index.md)
 and `.github/workflows/container.yml`).
+
+`./bin/check-apt` validates the OpenPGP keyring fingerprint, signed APT
+repository metadata, and reproducible static-ELF `.deb` packaging self-tests
+(see [`spec/debian-apt-package/index.md`](spec/debian-apt-package/index.md) and
+`.github/workflows/apt-test.yml`).
 
 The MSRV floor is current stable minus two releases, so the exact
 toolchain in the `+1.98` line moves; the rule is in

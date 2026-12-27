@@ -24,16 +24,57 @@ it — no JVM, no interpreter, no service.
 
 ```sh
 brew install hl7-rust/tap/hl7    # macOS and Linux, with Homebrew
+sudo apt-get install hl7         # Debian and Ubuntu (after adding the APT source below)
 winget install hl7               # Windows, with winget
 cargo install hl7-cli            # anywhere, with Rust 1.98 or later
+curl --proto '=https' --tlsv1.2 -LsSf https://github.com/hl7-rust/hl7-rust/releases/latest/download/hl7-cli-installer.sh | sh   # macOS and Linux (cargo-dist)
+powershell -ExecutionPolicy ByPass -c "irm https://github.com/hl7-rust/hl7-rust/releases/latest/download/hl7-cli-installer.ps1 | iex"   # Windows (cargo-dist)
 ```
 
 The winget package is not available yet: Microsoft has to accept it first. Until
-then, Windows users can download `hl7-<version>-x86_64-pc-windows-msvc.zip` (or `aarch64` for
+then, Windows users can use the PowerShell installer above or download
+`hl7-<version>-x86_64-pc-windows-msvc.zip` (or `aarch64` for
 Arm) from the [releases page](https://github.com/hl7-rust/hl7-rust/releases).
 
-Homebrew and winget install a prebuilt binary, so they need no Rust. Upgrade
-with `brew upgrade hl7`, `winget upgrade hl7`, or the same `cargo install`.
+Homebrew, APT, `cargo-dist`, and winget install a prebuilt binary, so they need no Rust. Upgrade
+with `brew upgrade hl7`, `sudo apt-get update && sudo apt-get upgrade hl7`,
+`winget upgrade hl7`, re-running the `cargo-dist` installer, or the same `cargo install`.
+
+### Debian and Ubuntu (APT)
+
+Add the GPG-signed APT repository (`https://hl7-rust.github.io/apt`, scoped via
+DEB822 `Signed-By` — never `apt-key` or `/etc/apt/trusted.gpg`), then install
+`hl7`:
+
+```sh
+sudo install -d -m 0755 /etc/apt/keyrings
+sudo curl -fsSL https://hl7-rust.github.io/apt/hl7-rust-archive-keyring.gpg \
+  -o /etc/apt/keyrings/hl7-rust-archive-keyring.gpg
+sudo chmod 0644 /etc/apt/keyrings/hl7-rust-archive-keyring.gpg
+
+# Optional: verify the signing key fingerprint (82BF111F447042D14B08AF68D2724C1A0E3153FD)
+gpg --show-keys /etc/apt/keyrings/hl7-rust-archive-keyring.gpg
+
+cat <<'EOF' | sudo tee /etc/apt/sources.list.d/hl7-rust.sources > /dev/null
+Types: deb
+URIs: https://hl7-rust.github.io/apt
+Suites: stable
+Components: main
+Signed-By: /etc/apt/keyrings/hl7-rust-archive-keyring.gpg
+EOF
+
+sudo apt-get update
+sudo apt-get install -y hl7
+```
+
+Both `amd64` and `arm64` packages contain the fully static musl `hl7` binary
+with zero runtime library dependencies. You can also download a standalone
+`hl7_<version>_amd64.deb` or `hl7_<version>_arm64.deb` from the
+[releases page](https://github.com/hl7-rust/hl7-rust/releases), verify it
+against `SHA256SUMS`, and install it with
+`sudo apt-get install ./hl7_<version>_<arch>.deb`. See
+[`spec/debian-apt-package/index.md`](spec/debian-apt-package/index.md) for the
+repository contract and verification checks.
 
 `hl7 v2` reads, queries, checks, and edits; `hl7 fake` writes
 synthetic test messages; `hl7 convert` runs the five conversions
@@ -194,6 +235,7 @@ The second prints a tree rooted at `ADT_A01` — the structure that
 
 ```sh
 brew uninstall hl7
+sudo apt-get remove hl7
 winget uninstall hl7
 cargo uninstall hl7-cli
 ```

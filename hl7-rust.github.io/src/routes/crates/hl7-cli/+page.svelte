@@ -16,8 +16,11 @@
   ];
 
   const install = `brew install hl7-rust/tap/hl7    # macOS and Linux, with Homebrew
+sudo apt-get install hl7         # Debian and Ubuntu, with APT (see /docs/install/#cli)
 winget install hl7               # Windows, with winget
 cargo install hl7-cli            # anywhere, with Rust
+curl --proto '=https' --tlsv1.2 -LsSf https://github.com/hl7-rust/hl7-rust/releases/latest/download/hl7-cli-installer.sh | sh   # macOS and Linux (cargo-dist)
+powershell -ExecutionPolicy ByPass -c "irm https://github.com/hl7-rust/hl7-rust/releases/latest/download/hl7-cli-installer.ps1 | iex"   # Windows (cargo-dist)
 ./bin/container build && ./bin/container run -- --version   # rootless Podman, from a clone`;
 
   const tour = `hl7 v2 message.hl7                       # the message as a tree

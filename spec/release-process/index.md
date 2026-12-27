@@ -64,13 +64,23 @@ each time.
    answers `429` with the time to try again; wait for that time.
 7. **Tag and sign.** One annotated `<crate>-v<version>` tag per released
    crate, SSH-signed per [`MAINTAINERS.md`](../../MAINTAINERS.md)'s signing
-   section, pushed to all configured remotes. An `hl7-cli` tag also starts
-   the `release-binaries` workflow, unless more than three tags are pushed at
-   once, when GitHub reports none of them: then start it with `gh workflow run
-   release-binaries -f tag=<tag>`. The Homebrew tap and the winget package
-   install its archives. When it has finished, update the tap (publish
-   its bottles before the formula; its README has the steps), and submit
-   the new winget manifest to `microsoft/winget-pkgs`.
+   section, pushed to all configured remotes. An `hl7-cli` tag starts both
+   `release-binaries` and `release.yml` (`cargo-dist`, configured in
+   [`dist-workspace.toml`](../../dist-workspace.toml)), unless more than three
+   tags are pushed at once, when GitHub reports none of them: then start both
+   with `gh workflow run release-binaries -f tag=<tag>` and
+   `gh workflow run release.yml -f tag=<tag>`. Together they build the
+   archives, the Debian `.deb` packages (`hl7_<version>_amd64.deb` and
+   `hl7_<version>_arm64.deb`), and the `cargo-dist` shell/PowerShell
+   installers (`hl7-cli-installer.sh`, `hl7-cli-installer.ps1`, and
+   `dist-manifest.json`) that the Homebrew tap, the signed APT repository,
+   the `cargo-dist` installers, and the winget package install. When they have
+   finished, update the tap (publish its bottles before the formula; its README
+   has the steps), update and sign `hl7-rust.github.io/static/apt` with
+   `bin/apt-repo` using GPG key `82BF111F447042D14B08AF68D2724C1A0E3153FD`
+   ([`spec/debian-apt-package/index.md`](../debian-apt-package/index.md)) and
+   publish the site (`make github-pages`), and submit the new winget manifest
+   to `microsoft/winget-pkgs`.
 8. **Record it.** A `tasks.md` entry or a `CHANGELOG.md` entry alone is not
    sufficient on its own for a release this document governs — both,
    because `CHANGELOG.md` is what a downstream `Cargo.lock` reader consults

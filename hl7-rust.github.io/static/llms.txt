@@ -13,6 +13,8 @@ crates. This is an independent project, not affiliated with or
 endorsed by Health Level Seven International.
 
 Install the `hl7` command: `brew install hl7-rust/tap/hl7` (macOS and Linux),
+`sudo apt-get install hl7` (Debian and Ubuntu, via `https://hl7-rust.github.io/apt` signed with OpenPGP key `82BF111F447042D14B08AF68D2724C1A0E3153FD`),
+`cargo-dist` shell/PowerShell installers (`hl7-cli-installer.sh` / `hl7-cli-installer.ps1` from `releases/latest`),
 `winget install hl7` (Windows, once Microsoft accepts the package; until then
 download it from https://github.com/hl7-rust/hl7-rust/releases), or
 `cargo install hl7-cli` (anywhere, with Rust), or
@@ -57,6 +59,7 @@ project: `cargo add hl7`.
 - [spec/threat-model](https://github.com/hl7-rust/hl7-rust/blob/main/spec/threat-model/index.md): assets, trust boundaries, controls, and residual security risks
 - [spec/post-quantum-cryptography/inventory](https://github.com/hl7-rust/hl7-rust/blob/main/spec/post-quantum-cryptography/inventory.md): where cryptography is used, and what a deployment must supply
 - [spec/containerization-with-podman/inventory](https://github.com/hl7-rust/hl7-rust/blob/main/spec/containerization-with-podman/inventory.md): rootless Podman `FROM scratch` OCI container build, SBOM, provenance, signing, and independence checks
+- [spec/debian-apt-package](https://github.com/hl7-rust/hl7-rust/blob/main/spec/debian-apt-package/index.md): reproducible static musl `.deb` packages and GPG-signed APT repository (`82BF111F447042D14B08AF68D2724C1A0E3153FD`)
 - [spec/benchmark](https://github.com/hl7-rust/hl7-rust/blob/main/spec/benchmark/index.md): how the published performance figures are measured
 - [spec/rust-msrv-n-minus-2](https://github.com/hl7-rust/hl7-rust/blob/main/spec/rust-msrv-n-minus-2/index.md): the minimum supported Rust version policy
 - [spec/architecture-decisions](https://github.com/hl7-rust/hl7-rust/blob/main/spec/architecture-decisions/index.md): architectural decisions (ADRs) behind zero-copy ER7, shared dictionaries, layered validation, opt-in Serde, and blocking MLLP

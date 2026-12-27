@@ -1,0 +1,20 @@
+Package: hl7
+Version: 0.6.2
+Section: utils
+Priority: optional
+Architecture: amd64
+Installed-Size: 3513
+Maintainer: Joel Parker Henderson <joel@joelparkerhenderson.com>
+Homepage: https://hl7-rust.github.io/
+Filename: pool/main/h/hl7/hl7_0.6.2_amd64.deb
+Size: 811184
+MD5sum: cc9c51991f8f84e2e50e77cc6612a1ae
+SHA256: 9a9854ecbe9adf3b00239ea0fd5586e3fe1c25c2271e99b2c84f5b1e7d74d67d
+SHA512: b84fc0dad1c8d03d5e2bb3261a8997190dc724bce7d86f2507bf2a968c44cbed121b6c37d403cb8757d74f481c993a70869499e976234b1960b1bb434bbc16bc
+Description: Read, query, check, edit, convert, and fake HL7® v2 messages
+ The hl7 command reads, queries, checks, edits, and converts HL7® v2
+ messages, and writes synthetic ones for testing.
+ .
+ HL7®, and FHIR® are the registered trademarks of Health Level Seven
+ International and their use of these trademarks does not constitute an
+ endorsement by HL7. This project is an independent work.

@@ -243,6 +243,16 @@ jobs:
       - name: bin/check-container
         run: ./bin/check-container
 
+  apt-policy:
+    name: Debian APT package and signature policy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: bin/check-apt
+        run: ./bin/check-apt
+
   site:
     name: hl7-rust.github.io (check, build)
     runs-on: ubuntu-latest
