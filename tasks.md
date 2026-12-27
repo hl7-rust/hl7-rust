@@ -41,10 +41,10 @@ for A1 and A2. Both also reproduced with the December 20 converters.
       points reject misplaced lists and objects before building the message.
       `cargo test -p hl7-2-from-json-into-er7 misplaced_values` checked six
       invalid shapes and exact byte offsets for text input.
-- [x] **Release preparation** Documented the new exhaustive match arm
+- [x] **Release** Documented the new exhaustive match arm
       for `Hl7Error::MisplacedValue` in `hl7-2-from-json-into-er7` 0.10.0
       and `hl7` 0.11.0. Checked dependent requirements with Cargo and
-      the re-export with `json_tree_errors_are_reexported`. Unpublished.
+      the re-export with `json_tree_errors_are_reexported`.
 - [x] **High** Documented migration of the six commands removed in
       `486890a`. Ran all six replacements on sample inputs and checked
       the table with `migration_table_commands_run`. Added binary targets
@@ -65,6 +65,17 @@ for A1 and A2. Both also reproduced with the December 20 converters.
       `default_dictionary_names_v25_components`. Documented why a valid
       build cannot exercise the embedded dictionary error callback in
       [the coverage spec](spec/test-coverage/index.md#2-denominator).
+
+### Other [December 26 audit](docs/audits/2026-12-26.md) follow-ups
+
+- [ ] **A3–A6** Rescan retained releases by version and architecture,
+      trust the restore signer independently, test the inner archive
+      checks, and verify actual volume edits and scratch writes.
+- [ ] **A9, A15** Qualify XML fidelity for blank repetitions and literal
+      hex escapes. Document the tree API's `<escape>` precondition.
+- [ ] **A10, A12–A14** Correct the CLI output and framer EOF guidance,
+      and describe atomic file replacement and optional local cargo-deny
+      accurately in the container guide.
 
 ### Security and supply chain
 
@@ -636,27 +647,22 @@ Per `spec/post-quantum-cryptography/`.
       and all the forges can verify one.
 - [ ] Review the inventory by 2027-12-04.
 
-## Work in progress (handoff 2026-12-21)
+## Work in progress (handoff 2026-12-27)
 
-- [x] 2026-12-15 handoff entries: archived in
-      [`tasks-archive-2026-12.md`](tasks-archive-2026-12.md).
-- [x] **`hl7-random` renamed `hl7-fake`; `hl7 generate` is now `hl7 fake`**
-      (maintainer's direction, 2026-12-21). Also fixed: results dated after
-      their message, a `saturating_add`, both crates missing from mutation
-      testing (now 0 missed), and `bin/test-ci-local` under a Cargo wrapper.
-      Coverage 12,992/12,992.
-- [x] **`hl7-2`/`hl7-3` moved into `hl7-core`; `hl7` includes every library
-      by feature** (maintainer's direction, 2026-12-22).
-- [x] **Twentieth release** (maintainer directed, 2026-12-22): 15 crates
-      published in one command on 2026-12-23 from `3111c3d` (CI and security
-      green) and tagged. Two derive crates were under two days old, so the
-      maintainer allowed one exception to the age floor.
-- [x] Website for that release deployed (2026-12-23).
-- [x] Submit `hl7` to winget after a test on Windows (2026-12-26:
-      `bin/winget-manifest` and `.github/workflows/winget-test.yml` validated,
-      installed, ran, and uninstalled `hl7-rust.hl7` `0.6.1` on Windows x64
-      in run `51989215126`; submitted as
-      [microsoft/winget-pkgs#518260](https://github.com/microsoft/winget-pkgs/pull/518260)).
+- [x] Previous handoff and twentieth release recorded in
+      [the December archive](tasks-archive-2026-12.md#completed-handoff-items-through-december-26).
+- [x] **Thirtieth release** (2026-12-27, maintainer directed). Published
+      the six crates in [the changelog](CHANGELOG.md#2026-12-27-thirtieth-release)
+      from `3be6157` with signed tags on all three mirrors. CI `52036746748`,
+      security `52036746735` and container `52036746783` passed. Verified each
+      downloaded crate against its local archive. Updated `er7-core` to 0.1.1
+      in the lockfile. The cooldown exception applied only to these commands.
+- [x] Verified six CLI archives from `52037222070`, four Homebrew bottles
+      and the macOS Arm install and formula tests (tap `fcafbf5`). Verified
+      the live Pages deployment `52037781642` including the CLI examples.
+- [x] Windows x64 validated, installed, ran and removed 0.6.2 in
+      `52037635556`. Updated the open winget submission to 0.6.2 and
+      verified all three submitted manifests against the tested files.
 - [ ] Once [microsoft/winget-pkgs#518260](https://github.com/microsoft/winget-pkgs/pull/518260)
       merges, verify `winget install hl7` and remove the "winget package is
       not available yet" note from `README.md`, `INSTALL.md`,

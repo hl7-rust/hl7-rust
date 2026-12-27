@@ -576,3 +576,23 @@ Moved verbatim from `tasks.md` on 2026-12-23.
       Six release archives (`51959566832`), the Homebrew tap (`hl7-0.6.1`
       bottles and formula), and the website are live; winget `0.6.1`
       manifests prepared for Windows testing.
+
+### Completed handoff items through December 26
+
+- [x] **`hl7-random` renamed `hl7-fake`; `hl7 generate` is now `hl7 fake`**
+      (maintainer's direction, 2026-12-21). Also fixed: results dated after
+      their message, a `saturating_add`, both crates missing from mutation
+      testing (now 0 missed), and `bin/test-ci-local` under a Cargo wrapper.
+      Coverage 12,992/12,992.
+- [x] **`hl7-2`/`hl7-3` moved into `hl7-core`; `hl7` includes every library
+      by feature** (maintainer's direction, 2026-12-22).
+- [x] **Twentieth release** (maintainer directed, 2026-12-22): 15 crates
+      published in one command on 2026-12-23 from `3111c3d` (CI and security
+      green) and tagged. Two derive crates were under two days old, so the
+      maintainer allowed one exception to the age floor.
+- [x] Website for that release deployed (2026-12-23).
+- [x] Submit `hl7` to winget after a test on Windows (2026-12-26:
+      `bin/winget-manifest` and `.github/workflows/winget-test.yml` validated,
+      installed, ran, and uninstalled `hl7-rust.hl7` `0.6.1` on Windows x64
+      in run `51989215126`; submitted as
+      [microsoft/winget-pkgs#518260](https://github.com/microsoft/winget-pkgs/pull/518260)).
