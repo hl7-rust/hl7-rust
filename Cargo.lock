@@ -232,9 +232,9 @@ checksum = "edd0f118536f44f5ccd48bcb8b111bdc3de888b58c74639dfb034a357d0f206d"
 
 [[package]]
 name = "er7-core"
-version = "0.1.0"
+version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b778b39ed0792e05f02789f53c7539368ba8007de4b3a998e8ec7c9431a76e59"
+checksum = "4431551b7a8fe7a587e503e53565e9ab17e3b0ca3ba78e4a2fcea7ed5975f4ab"
 
 [[package]]
 name = "fake"
