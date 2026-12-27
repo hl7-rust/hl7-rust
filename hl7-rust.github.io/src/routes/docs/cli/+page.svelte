@@ -175,9 +175,9 @@ hl7 convert er7-to-xml in.hl7 | hl7 convert xml-to-er7 | diff - in.hl7`;
   <p>
     Install it with Homebrew, winget, or Cargo — see
     <a href="/docs/install/#cli">Install</a>. The libraries have no command line of their own. Before
-    <code>hl7-cli</code>, <code>hl7-core</code> shipped <code>hl7-v2</code> (now <code>hl7 v2</code>) and
+    <code>hl7-cli</code>, <code>hl7-2</code> shipped <code>hl7-v2</code> (now <code>hl7 v2</code>) and
     each converter shipped a binary under its crate's name (now an <code>hl7 convert</code>
-    subcommand); the options are unchanged.
+    subcommand). Scripts should check for exit status 2 on usage errors.
   </p>
 
   <h2 id="fake">hl7 fake — synthetic test messages</h2>

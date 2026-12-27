@@ -57,7 +57,7 @@ brew install hl7-rust/tap/hl7
 winget install hl7
 
 # Anywhere, with Rust
-cargo install hl7-cli
+cargo install hl7-cli --locked
 
 # From a clone, in a static FROM scratch OCI container via rootless Podman
 ./bin/container build && ./bin/container run -- --version`;
@@ -193,9 +193,9 @@ fn main() -> Result<(), v2::Error> {
   <CodeSample language="sh" caption="Then use it" code={cli} />
   <p>
     The libraries have no command line of their own, so adding one to a project never compiles an
-    argument parser. Before <code>hl7-cli</code>, <code>cargo install hl7-core</code> installed
-    <code>hl7-v2</code>, which is now <code>hl7 v2</code>; each converter's binary is now an
-    <code>hl7 convert</code> subcommand. Full flag reference: <a href="/docs/cli/">Command line</a>.
+    argument parser. The former <code>hl7-2</code> package installed <code>hl7-v2</code>.
+    Use <code>hl7 v2</code> in its place and <code>hl7 convert</code> for the five converters.
+    See the <a href="/docs/cli/">command reference</a> for the flags.
   </p>
 
   <h2 id="every-crate">Every crate, and its install line</h2>

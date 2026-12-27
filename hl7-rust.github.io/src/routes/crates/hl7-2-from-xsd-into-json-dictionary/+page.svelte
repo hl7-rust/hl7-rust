@@ -27,9 +27,9 @@
   ADT_A05.xsd          one abstract message structure each
   ADT_A39.xsd`;
 
-  const simple = `hl7-2-from-xsd-into-json-dictionary schemas/paris -o paris.json`;
+  const simple = `hl7 convert xsd-to-dictionary schemas/paris -o paris.json`;
 
-  const full = `hl7-2-from-xsd-into-json-dictionary schemas/paris \\
+  const full = `hl7 convert xsd-to-dictionary schemas/paris \\
     --name paris \\
     --alias ADT_A28=ADT_A05 \\
     --alias ADT_A31=ADT_A05 \\

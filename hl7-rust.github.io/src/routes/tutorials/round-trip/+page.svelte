@@ -15,7 +15,7 @@
 
   const shell = `# ER7 → v2.xml → ER7
 hl7 convert er7-to-xml samples/orm_o01.hl7 \\
-  | hl7-2-from-xml-into-er7`;
+  | hl7 convert xml-to-er7`;
 
   const canonical = `# The output is the ORIGINAL message, canonicalized. Compare against a
 # canonicalized original rather than the raw file:
@@ -33,7 +33,7 @@ hl7 convert er7-to-xml samples/orm_o01.hl7 \\
   | hl7 convert xml-to-er7 \\
   | diff -q - changed.hl7 > /dev/null || echo "a changed field is detected"`;
 
-  const json = `hl7-2-from-er7-into-json samples/orm_o01.hl7 \\
+  const json = `hl7 convert er7-to-json samples/orm_o01.hl7 \\
   | hl7 convert json-to-er7 \\
   | diff - canonical.hl7`;
 

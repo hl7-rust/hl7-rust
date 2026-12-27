@@ -45,18 +45,18 @@
   }
 }`;
 
-  const xmlCli = `hl7-2-from-er7-into-xml samples/orm_o01.hl7
+  const xmlCli = `hl7 convert er7-to-xml samples/orm_o01.hl7
 cat samples/oru_r01.hl7 | hl7 convert er7-to-xml -o out.xml
 hl7 convert er7-to-xml --flat samples/orm_o01.hl7
 hl7 convert er7-to-xml --dictionary my-dialect.json samples/orm_o01.hl7
 hl7 convert er7-to-xml --dictionary my-dialect.json --schema-shape samples/orm_o01.hl7`;
 
-  const jsonCli = `hl7-2-from-er7-into-json samples/orm_o01.hl7
+  const jsonCli = `hl7 convert er7-to-json samples/orm_o01.hl7
 hl7 convert er7-to-json --compact samples/orm_o01.hl7
 hl7 convert er7-to-json --flat samples/orm_o01.hl7
 hl7 convert er7-to-json --dictionary my-dialect.json samples/orm_o01.hl7`;
 
-  const reverseCli = `hl7-2-from-xml-into-er7 samples/orm_o01.xml
+  const reverseCli = `hl7 convert xml-to-er7 samples/orm_o01.xml
 hl7 convert json-to-er7 samples/orm_o01.json
 hl7 convert xml-to-er7 --terminator crlf samples/orm_o01.xml`;
 
@@ -90,12 +90,12 @@ for message in split_messages(batch) {
     }
 }`;
 
-  const roundTrip = `hl7-2-from-er7-into-xml samples/orm_o01.hl7 \\
-  | hl7-2-from-xml-into-er7`;
+  const roundTrip = `hl7 convert er7-to-xml samples/orm_o01.hl7 \\
+  | hl7 convert xml-to-er7`;
 </script>
 
 <DocPage
-  lede="ER7 to the official v2.xml XML representation or to a typed JSON mapping, and back again. Four small crates, each with a library API and a command-line binary."
+  lede="ER7 to the official v2.xml XML representation or to a typed JSON mapping, and back again. Use the four Rust libraries or the hl7 convert subcommands."
   {contents}
 >
   <h2 id="four-crates">Four crates, two directions, two formats</h2>

@@ -23,7 +23,7 @@ NTE|1||Fasting sample.
 OBX|1|NM|2093-3^Cholesterol^LN||187|mg/dL|<200|N|||F
 OBX|2|NM|2085-9^HDL Cholesterol^LN||55|mg/dL|>40|N|||F`;
 
-  const cliTree = `$ cargo install hl7-core
+  const cliTree = `$ cargo install hl7-cli --locked
 $ hl7 v2 oru_r01.hl7
 ORU_R01
   MSH
@@ -105,7 +105,7 @@ message.set("NTE[2]-3", "Amended.")?;
 
 let er7 = message.to_er7();`;
 
-  const convert = `$ hl7-2-from-er7-into-xml oru_r01.hl7 > oru_r01.xml
+  const convert = `$ hl7 convert er7-to-xml oru_r01.hl7 > oru_r01.xml
 $ hl7 convert er7-to-json oru_r01.hl7 > oru_r01.json
 
 # And back again — the round trip is the smoke test

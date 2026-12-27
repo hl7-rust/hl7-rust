@@ -68,7 +68,7 @@ if let Some(value) = admission.raw.get("ZAC-4")? {
     log::warn!("unmodelled ZAC-4: {value}");
 }`;
 
-  const xsd = `hl7-2-from-xsd-into-json-dictionary schemas/acme \\
+  const xsd = `hl7 convert xsd-to-dictionary schemas/acme \\
     --name acme \\
     --alias ADT_A28=ADT_A05 \\
     --inherits 2.5 \\

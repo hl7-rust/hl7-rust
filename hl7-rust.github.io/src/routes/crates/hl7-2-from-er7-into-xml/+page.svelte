@@ -68,8 +68,8 @@ for message in split_messages(batch) {
     }
 }`;
 
-  const roundTrip = `hl7-2-from-er7-into-xml samples/orm_o01.hl7 \\
-  | hl7-2-from-xml-into-er7`;
+  const roundTrip = `hl7 convert er7-to-xml samples/orm_o01.hl7 \\
+  | hl7 convert xml-to-er7`;
 </script>
 
 <DocPage lede={crate.tagline} {contents}>

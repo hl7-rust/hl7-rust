@@ -15,9 +15,9 @@
     { id: 'next', label: 'What would improve these' }
   ];
 
-  const evaluate = `hl7-v2 --tree --paths redacted-sample.hl7   # what does it name?
-hl7-v2 --er7 redacted-sample.hl7 | diff - redacted-sample.hl7
-hl7-v2 --check redacted-sample.hl7          # how big is the gap?`;
+  const evaluate = `hl7 v2 --tree --paths redacted-sample.hl7   # what does it name?
+hl7 v2 --er7 redacted-sample.hl7 | diff - redacted-sample.hl7
+hl7 v2 --check redacted-sample.hl7          # how big is the gap?`;
 </script>
 
 <DocPage

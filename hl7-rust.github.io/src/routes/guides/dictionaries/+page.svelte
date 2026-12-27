@@ -92,7 +92,7 @@ assert_eq!(message.tree().find("XPN.2").unwrap().text(), "JOHN");`;
   ADT_A05.xsd          one abstract message structure each
   ADT_A39.xsd`;
 
-  const generate = `hl7-2-from-xsd-into-json-dictionary schemas/paris \\
+  const generate = `hl7 convert xsd-to-dictionary schemas/paris \\
     --name paris \\
     --alias ADT_A28=ADT_A05 \\
     --alias ADT_A31=ADT_A05 \\
