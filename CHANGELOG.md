@@ -18,7 +18,7 @@ The full release runbook — the inter-crate version-requirement check, the
 tag-and-sign step, and who may decide a release is warranted — is
 [`spec/release-process/index.md`](spec/release-process/index.md).
 
-## Unreleased (2026-12-27)
+## 2026-12-27, thirtieth release
 
 ### Changed
 
@@ -33,6 +33,8 @@ tag-and-sign step, and who may decide a release is warranted — is
   beside nulls. Also affects `hl7-2-from-er7-into-json` 0.11.1,
   `hl7-2-from-er7-into-xml` 0.13.1, `hl7-2-from-xml-into-er7` 0.11.1
   and `hl7-cli` 0.6.2. The reverse converters share escape handling.
+- The workspace lockfile now selects `er7-core` 0.1.1, which avoids
+  rendering ordinary segments during blank-line validation.
 
 ## 2026-12-26, twenty-ninth release
 
