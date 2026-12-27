@@ -74,4 +74,6 @@ jobs:
           [ "$(hl7 v2 --query MSH-9 fake.hl7)" = "ADT^A01^ADT_A01" ]
 
           sudo apt-get purge -y hl7
+          hash -r
+          [ ! -e /usr/bin/hl7 ]
           ! command -v hl7

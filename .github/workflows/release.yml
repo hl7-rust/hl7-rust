@@ -66,6 +66,18 @@ jobs:
           ref: ${{ (inputs.tag && format('refs/tags/{0}', inputs.tag)) || '' }}
           persist-credentials: false
           submodules: recursive
+      - name: Backfill dist-workspace.toml for pre-cargo-dist tags
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ ! -f dist-workspace.toml ]; then
+            git fetch --depth=1 "https://github.com/${GITHUB_REPOSITORY}.git" "${GITHUB_SHA}"
+            git show FETCH_HEAD:dist-workspace.toml > dist-workspace.toml
+          fi
+          if ! grep -q '^\[profile\.dist\]' Cargo.toml; then
+            printf '\n[profile.dist]\ninherits = "release"\nlto = "thin"\n' >> Cargo.toml
+          fi
       - name: Install dist
         # we specify bash to get pipefail; it guards against the `curl` command
         # failing. otherwise `sh` won't catch that `curl` returned non-0
@@ -127,6 +139,18 @@ jobs:
           ref: ${{ needs.plan.outputs.tag && format('refs/tags/{0}', needs.plan.outputs.tag) || '' }}
           persist-credentials: false
           submodules: recursive
+      - name: Backfill dist-workspace.toml for pre-cargo-dist tags
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ ! -f dist-workspace.toml ]; then
+            git fetch --depth=1 "https://github.com/${GITHUB_REPOSITORY}.git" "${GITHUB_SHA}"
+            git show FETCH_HEAD:dist-workspace.toml > dist-workspace.toml
+          fi
+          if ! grep -q '^\[profile\.dist\]' Cargo.toml; then
+            printf '\n[profile.dist]\ninherits = "release"\nlto = "thin"\n' >> Cargo.toml
+          fi
       - name: Install Rust non-interactively if not already installed
         if: ${{ matrix.container }}
         run: |
@@ -187,6 +211,18 @@ jobs:
           ref: ${{ needs.plan.outputs.tag && format('refs/tags/{0}', needs.plan.outputs.tag) || '' }}
           persist-credentials: false
           submodules: recursive
+      - name: Backfill dist-workspace.toml for pre-cargo-dist tags
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ ! -f dist-workspace.toml ]; then
+            git fetch --depth=1 "https://github.com/${GITHUB_REPOSITORY}.git" "${GITHUB_SHA}"
+            git show FETCH_HEAD:dist-workspace.toml > dist-workspace.toml
+          fi
+          if ! grep -q '^\[profile\.dist\]' Cargo.toml; then
+            printf '\n[profile.dist]\ninherits = "release"\nlto = "thin"\n' >> Cargo.toml
+          fi
       - name: Install cached dist
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -240,6 +276,18 @@ jobs:
           ref: ${{ needs.plan.outputs.tag && format('refs/tags/{0}', needs.plan.outputs.tag) || '' }}
           persist-credentials: false
           submodules: recursive
+      - name: Backfill dist-workspace.toml for pre-cargo-dist tags
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ ! -f dist-workspace.toml ]; then
+            git fetch --depth=1 "https://github.com/${GITHUB_REPOSITORY}.git" "${GITHUB_SHA}"
+            git show FETCH_HEAD:dist-workspace.toml > dist-workspace.toml
+          fi
+          if ! grep -q '^\[profile\.dist\]' Cargo.toml; then
+            printf '\n[profile.dist]\ninherits = "release"\nlto = "thin"\n' >> Cargo.toml
+          fi
       - name: Install cached dist
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -306,3 +354,15 @@ jobs:
           ref: ${{ needs.plan.outputs.tag && format('refs/tags/{0}', needs.plan.outputs.tag) || '' }}
           persist-credentials: false
           submodules: recursive
+      - name: Backfill dist-workspace.toml for pre-cargo-dist tags
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ ! -f dist-workspace.toml ]; then
+            git fetch --depth=1 "https://github.com/${GITHUB_REPOSITORY}.git" "${GITHUB_SHA}"
+            git show FETCH_HEAD:dist-workspace.toml > dist-workspace.toml
+          fi
+          if ! grep -q '^\[profile\.dist\]' Cargo.toml; then
+            printf '\n[profile.dist]\ninherits = "release"\nlto = "thin"\n' >> Cargo.toml
+          fi
