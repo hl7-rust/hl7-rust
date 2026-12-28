@@ -325,7 +325,7 @@ command -v dpkg-scanpackages >/dev/null 2>&1 || fail "dpkg-scanpackages not inst
 
 grep -q 'sudo apt install hl7$' "$tmp/apt/README.md" || fail "README.md missing 'sudo apt install hl7'"
 grep -q 'sudo apt install hl7<' "$tmp/apt/index.html" || fail "index.html missing 'sudo apt install hl7'"
-grep -q 'https://hl7-rust.github.io/apt/hl7-cli.asc' "$tmp/apt/README.md" || fail "README.md missing hl7-cli.asc URL"
+grep -q 'https://hl7-rust.github.io/apt/hl7.asc' "$tmp/apt/README.md" || fail "README.md missing hl7.asc URL"
 "$root/bin/check-apt" --skip-static --verify-repo "$tmp/apt" --fingerprint "$fpr" >/dev/null ||
     fail "check-apt --verify-repo failed after hl7-cli 0.6.1 release"
 
@@ -346,10 +346,10 @@ open(p, "w", encoding="utf-8").write(t)
 ) || fail "cargo-dist-apt failed for hl7-cli-v0.6.2"
 
 for deb in \
-    hl7-cli_0.6.1_amd64.deb \
-    hl7-cli_0.6.1_arm64.deb \
-    hl7-cli_0.6.2_amd64.deb \
-    hl7-cli_0.6.2_arm64.deb; do
+    hl7_0.6.1_amd64.deb \
+    hl7_0.6.1_arm64.deb \
+    hl7_0.6.2_amd64.deb \
+    hl7_0.6.2_arm64.deb; do
     [ -f "$tmp/apt/$deb" ] || fail "missing $deb after second release"
 done
 grep -qx 'Version: 0.6.1-1' "$tmp/apt/Packages" || fail "Packages missing Version: 0.6.1-1"
@@ -372,7 +372,7 @@ if "$root/bin/check-apt" --skip-static --verify-repo "$tmp/apt" --fingerprint "0
 fi
 
 cp -R "$tmp/apt" "$tmp/apt-privkey"
-printf '%s\n' '-----BEGIN PGP PRIVATE KEY BLOCK-----' >>"$tmp/apt-privkey/hl7-cli.asc"
+printf '%s\n' '-----BEGIN PGP PRIVATE KEY BLOCK-----' >>"$tmp/apt-privkey/hl7.asc"
 if "$root/bin/check-apt" --skip-static --verify-repo "$tmp/apt-privkey" --fingerprint "$fpr" >/dev/null 2>&1; then
     fail "check-apt accepted private key marker"
 fi

@@ -22,9 +22,9 @@ repository for `hl7`, the workspace's sole command-line binary (built from
   `cargo dist build --artifacts=local` using `[profile.dist]`
   (`inherits = "release"`, `lto = "thin"`, keeping `overflow-checks = true`),
   then packages those exact unstripped binaries via
-  `cargo deb --no-build --no-strip --profile dist --package hl7-cli` into
-  `hl7-cli_<version>_amd64.deb` and `hl7-cli_<version>_arm64.deb`
-  (`Package: hl7`, installing `/usr/bin/hl7`).
+  `cargo deb --no-build --no-strip --profile dist --package hl7-cli`, naming the
+  files for the Debian package: `hl7_<version>_amd64.deb` and
+  `hl7_<version>_arm64.deb` (`Package: hl7`, installing `/usr/bin/hl7`).
 - **Explicit runtime dependency**: because cross-compiled builds (and builds on
   macOS) do not resolve shared-library dependencies automatically via
   `dpkg-shlibdeps`, `hl7-cli/Cargo.toml` explicitly declares
@@ -39,9 +39,12 @@ repository for `hl7`, the workspace's sole command-line binary (built from
   [`hl7-rust.github.io`](../monorepo-github-pages/index.md) does not carry a
   `static/apt/` directory so it never shadows `/apt`.
 - **Flat multi-version layout**:
-  - `hl7-cli.asc` (ASCII-armored OpenPGP public key)
-  - `hl7-cli_<version>_amd64.deb` and `hl7-cli_<version>_arm64.deb` (previous
-    releases restored automatically from `origin/main`)
+  - `hl7.asc` (ASCII-armored OpenPGP public key)
+  - `hl7-cli.asc`, the same key under the name first published, kept up to date
+    so that existing client setup keeps working
+  - `hl7_<version>_amd64.deb` and `hl7_<version>_arm64.deb` (previous releases,
+    including the `hl7-cli_0.6.2` files, restored automatically from
+    `origin/main`)
   - `Packages` and `Packages.gz` generated with
     `dpkg-scanpackages --multiversion . /dev/null`
   - `Release`, `Release.gpg` (detached armored signature), and `InRelease`

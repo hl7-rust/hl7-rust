@@ -21,6 +21,7 @@
 //! | `v2`, `v3` | `hl7::v2`, `hl7::v3` |
 //! | `derive` | `#[derive(FromHl7, ToHl7)]`, for v2 |
 //! | `derive-v3` | `#[derive(FromElement)]`, for v3 |
+//! | `cli` | `hl7::cli`: the `hl7` command, as a library |
 //! | `fake` | `hl7::fake`: synthetic test messages |
 //! | `mllp`, `mllp-clock`, `mllp-noncompliance` | `hl7::mllp` and its options |
 //! | `redact` | `hl7::redact`: mask a message before logging it |
@@ -102,6 +103,8 @@ pub use hl7_2_redact as redact;
 pub use hl7_2_soap as soap_v2;
 #[cfg(feature = "soap-v3")]
 pub use hl7_3_soap as soap_v3;
+#[cfg(feature = "cli")]
+pub use hl7_cli as cli;
 #[cfg(feature = "fake")]
 pub use hl7_fake as fake;
 #[cfg(feature = "serde")]

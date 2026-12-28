@@ -46,9 +46,10 @@ cargo add hl7 --features full     # everything but mllp-noncompliance
 
 `v2` and `v3` are on by default. The opt-in features are `derive`, `derive-v3`, `fake`,
 `mllp` (with `mllp-clock` and `mllp-noncompliance`), `redact`, `soap-v2`, `soap-v3`,
-`convert`, `dictionary`, `serde`, and `full`. The `hl7` command is the
-separate [`hl7-cli`](https://github.com/hl7-rust/hl7-rust/tree/main/hl7-cli)
-crate.
+`convert`, `dictionary`, `serde`, `cli`, and `full`. The `hl7` command is
+installed by the separate
+[`hl7-cli`](https://github.com/hl7-rust/hl7-rust/tree/main/hl7-cli) crate; the
+`cli` feature re-exports its library as `hl7::cli`.
 
 Depend on [`hl7-core`](https://github.com/hl7-rust/hl7-rust/tree/main/hl7-core) (or
 [`hl7-core`](https://github.com/hl7-rust/hl7-rust/tree/main/hl7-core)) directly

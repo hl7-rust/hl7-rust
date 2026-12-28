@@ -301,6 +301,10 @@ for cargo_path in walk(("Cargo.toml",)):
         checked_bins.add(bin_path)
         text = read(bin_path)
         m = USAGE_RE.search(text)
+        # A thin binary keeps its help text in the library beside it.
+        library = os.path.join(pkg_dir, "src", "lib.rs")
+        if not m and bin_path == default_main and os.path.exists(library):
+            m = USAGE_RE.search(read(library))
         if not m:
             fail(f"{bin_path} [const USAGE]", "T2", "could not locate --help USAGE string")
             continue

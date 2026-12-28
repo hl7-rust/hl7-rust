@@ -189,12 +189,12 @@ for runner in 0 1; do
   else
     assert_contains "$cli_plan" "cargo test --locked" "Cargo CLI"
   fi
-  assert_contains "$cli_plan" "-p hl7-cli --bins" "CLI binary"
-  assert_not_contains "$cli_plan" "--lib" "CLI has no library"
+  assert_contains "$cli_plan" "-p hl7-cli --lib" "CLI library"
+  assert_not_contains "$cli_plan" "--bins" "CLI binary has no tests of its own"
   assert_contains "$library_plan" "-p hl7 --lib" "library target"
   assert_not_contains "$library_plan" "--bins" "library has no binary"
   assert_contains "$mixed_plan" "--lib" "mixed libraries"
-  assert_contains "$mixed_plan" "-p hl7-cli --bins" "mixed CLI"
+  assert_contains "$mixed_plan" "-p hl7-cli" "mixed CLI"
 done
 
 echo "==> Testing that a failing step fails the run"

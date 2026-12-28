@@ -8,11 +8,12 @@
 #   ./cargo-dist-apt [OPTIONS]      (when cargo-dist-apt isn't on your PATH)
 #
 #   Run from the root of a Rust project that is set up with `cargo dist init`.
+#   The root may hold no Cargo.toml, if dist-workspace.toml lists the crate.
 #
 # OPTIONS:
 #   -h, --help          Show this help message, then exit.
 #   --gpg-key-id ID     (Required) GPG key ID, fingerprint, or email used to
-#                       sign the APT Release metadata and export <pkg>.asc
+#                       sign the APT Release metadata and export <deb>.asc
 #                       (default: $GPG_KEY_ID).
 #   --git-org ORG       Git organization or username (default: $GIT_ORG, then
 #                       $GITHUB_ORG, then parsed from Cargo.toml's
@@ -65,8 +66,11 @@
 #      and for every package built on macOS.
 #   4. Fetches the existing `origin/main` history (if present) and restores older
 #      `.deb` files so previous releases remain installable.
-#   5. Exports `<pkg>.asc` and generates `README.md` and `index.html` with
+#   5. Exports `<deb>.asc` and generates `README.md` and `index.html` with
 #      DEB822 `.sources` install instructions and a list of all `.deb` files.
+#      <deb> is the Debian package name, which also names the `.deb` files: it
+#      differs from the crate name when `[package.metadata.deb]` sets `name`.
+#      A key already published as `<crate>.asc` is kept up to date as well.
 #   6. Generates multi-version `Packages`, `Packages.gz`, and `Release` files,
 #      then signs `Release` into `Release.gpg` and `InRelease`.
 #   7. Creates a signed Git commit (`git commit -S`) and pushes it to `main`.
@@ -225,11 +229,36 @@ parse_options() {
     [ $# -eq 0 ] || die "Unexpected argument: $1"
 }
 
+# Homebrew's Rust has no Linux target libraries, so when it comes first on PATH,
+# use the rustup toolchain instead
+prefer_rustup_toolchain() {
+    case $(rustc --print sysroot 2>/dev/null || true) in
+        */Cellar/* | */homebrew/*) ;;
+        *) return 0 ;;
+    esac
+    command_exists rustup || return 0
+    rustup_cargo=$(rustup which cargo 2>/dev/null) || return 0
+    PATH="${rustup_cargo%/*}:$PATH"
+    export PATH
+}
+
+# Locate Cargo.toml and Cargo.lock. A repository without a root Cargo.toml
+# keeps them in the crate that dist-workspace.toml lists
+resolve_manifest_paths() {
+    MANIFEST_PATH=Cargo.toml
+    LOCK_PATH=Cargo.lock
+    [ ! -f Cargo.toml ] && [ -f dist-workspace.toml ] || return 0
+    member_dir=$(sed -n 's/.*"cargo:\([^"]*\)".*/\1/p' dist-workspace.toml | head -n 1)
+    [ -n "$member_dir" ] || return 0
+    MANIFEST_PATH="$member_dir/Cargo.toml"
+    LOCK_PATH="$member_dir/Cargo.lock"
+}
+
 # Check every dependency before building, and report all that are missing
 preflight() {
     # Project files
-    [ -f Cargo.toml ] || missing Cargo.toml "run from the root of a Rust project"
-    [ -f Cargo.lock ] || missing Cargo.lock "run cargo generate-lockfile"
+    [ -f "$MANIFEST_PATH" ] || missing "$MANIFEST_PATH" "run from the root of a Rust project"
+    [ -f "$LOCK_PATH" ] || missing "$LOCK_PATH" "run cargo generate-lockfile"
 
     # Programs
     require_command cargo "see https://rustup.rs"
@@ -312,7 +341,7 @@ detect_dist_metadata() {
 
     # Split a repository URL such as https://github.com/org/repo or
     # git@github.com:org/repo.git into its host and organization
-    METADATA="$(cargo metadata --no-deps --format-version 1)"
+    METADATA="$(cargo metadata --manifest-path "$MANIFEST_PATH" --no-deps --format-version 1)"
     CARGO_REPO="$(printf '%s\n' "$METADATA" | jq -r --arg name "$PKG_NAME" '.packages[] | select(.name == $name) | .repository // empty')"
     DEFAULT_HOST="$(printf '%s\n' "$CARGO_REPO" | sed -nE 's#^(https?://|ssh://git@|git@)([^/:]+)[:/].*#\2#p')"
     DEFAULT_ORG="$(printf '%s\n' "$CARGO_REPO" | sed -nE 's#^(https?://|ssh://git@|git@)[^/:]+[:/]([^/]+)/.*#\2#p')"
@@ -360,6 +389,7 @@ build_packages() {
             --no-build \
             --no-strip \
             --profile dist \
+            --manifest-path "$MANIFEST_PATH" \
             --package "$PKG_NAME" \
             --target "${pair%:*}" \
             --output "$deb"
@@ -368,6 +398,27 @@ build_packages() {
     # This can differ from the Cargo name: Debian doesn't allow underscores, and
     # [package.metadata.deb] can set a different name
     DEB_NAME="$(dpkg-deb --field "$deb" Package)"
+
+    # Name the published files for the Debian package, not the crate, so that
+    # the key and package URLs match what `apt install` expects
+    CRATE_NAME=$PKG_NAME
+    if [ "$DEB_NAME" != "$CRATE_NAME" ]; then
+        for arch in amd64 arm64; do
+            mv "$APT_DIR/${CRATE_NAME}_${PKG_VERSION}_${arch}.deb" \
+                "$APT_DIR/${DEB_NAME}_${PKG_VERSION}_${arch}.deb"
+        done
+        PKG_NAME=$DEB_NAME
+    fi
+}
+
+# A version published earlier under the crate name must not be listed twice
+drop_crate_named_debs() {
+    [ "$CRATE_NAME" != "$PKG_NAME" ] || return 0
+    for arch in amd64 arm64; do
+        old="${CRATE_NAME}_${PKG_VERSION}_${arch}.deb"
+        git rm --quiet --cached --ignore-unmatch "$old"
+        rm -f "$old"
+    done
 }
 
 # Ensure at least one .deb package exists in the current directory ($APT_DIR)
@@ -422,6 +473,14 @@ generate_docs() {
     # Tell GitHub Pages to serve files as they are, without running Jekyll
     touch .nojekyll
     gpg --armor --export "$GPG_KEY_ID" > "${PKG_NAME}.asc"
+
+    # A key published earlier under the crate name stays current, so that
+    # existing setup instructions keep working
+    if [ "$CRATE_NAME" != "$PKG_NAME" ] &&
+        git cat-file -e "HEAD:${CRATE_NAME}.asc" 2>/dev/null; then
+        cp "${PKG_NAME}.asc" "${CRATE_NAME}.asc"
+        git add "${CRATE_NAME}.asc"
+    fi
 
     DEB_LIST_MD=""
     DEB_LIST_HTML=""
@@ -571,6 +630,8 @@ publish_git_repo() {
 # Main execution pipeline
 main() {
     parse_options "$@"
+    prefer_rustup_toolchain
+    resolve_manifest_paths
     preflight
     resolve_config
     mkdir -p "$APT_DIR"
@@ -580,6 +641,7 @@ main() {
     cd "$APT_DIR"
     verify_deb_files
     restore_git_history
+    drop_crate_named_debs
     generate_docs
     generate_apt_metadata
     publish_git_repo

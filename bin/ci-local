@@ -148,20 +148,13 @@ run_smoke_crates() {
   # shellcheck disable=SC2086
   run_step "cargo clippy ($pkg_args)" \
     cargo clippy --locked $pkg_args -- -D warnings
-  # A binary-only package has no --lib target, even with --bins.
   if use_nextest; then
     set -- cargo nextest run --locked --profile smoke
   else
     set -- cargo test --locked
   fi
-  if [ "$pkg_args" != "-p hl7-cli" ]; then
-    # shellcheck disable=SC2086
-    run_step "$1 $2 --lib ($pkg_args)" "$@" $pkg_args --lib
-  fi
-  case " $pkg_args " in
-    *" --workspace "*|*" -p hl7-cli "*)
-      run_step "$1 $2 --bins (hl7-cli)" "$@" -p hl7-cli --bins ;;
-  esac
+  # shellcheck disable=SC2086
+  run_step "$1 $2 --lib ($pkg_args)" "$@" $pkg_args --lib
 }
 
 case "$mode" in

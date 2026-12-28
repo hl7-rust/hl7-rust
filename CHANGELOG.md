@@ -18,6 +18,11 @@ The full release runbook — the inter-crate version-requirement check, the
 tag-and-sign step, and who may decide a release is warranted — is
 [`spec/release-process/index.md`](spec/release-process/index.md).
 
+## Unreleased
+
+- `hl7` gains a `cli` feature: `hl7::cli`, from a new `hl7-cli` library.
+- APT files are named `hl7_*` and `hl7.asc`; `hl7-cli.asc` stays.
+
 ## 2026-12-27, thirtieth release
 
 ### Changed

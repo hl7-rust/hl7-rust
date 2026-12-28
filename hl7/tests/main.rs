@@ -1,6 +1,8 @@
 //! Each feature re-exports its crate: these fail to compile if one does not.
 #![allow(unused_imports, reason = "importing a re-export is the check")]
 
+#[cfg(feature = "cli")]
+use hl7::cli;
 #[cfg(feature = "convert")]
 use hl7::convert::{er7_to_json, er7_to_xml, json_to_er7, xml_to_er7};
 #[cfg(feature = "dictionary")]
