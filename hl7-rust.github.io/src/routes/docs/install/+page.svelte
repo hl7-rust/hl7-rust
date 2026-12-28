@@ -55,17 +55,16 @@ brew install hl7-rust/tap/hl7
 
 # Debian and Ubuntu, with APT (GPG key 82BF111F447042D14B08AF68D2724C1A0E3153FD)
 sudo install -d -m 0755 /etc/apt/keyrings
-sudo curl -fsSL https://hl7-rust.github.io/apt/hl7-rust-archive-keyring.gpg \\
-  -o /etc/apt/keyrings/hl7-rust-archive-keyring.gpg
-sudo chmod 0644 /etc/apt/keyrings/hl7-rust-archive-keyring.gpg
-cat <<'EOF' | sudo tee /etc/apt/sources.list.d/hl7-rust.sources > /dev/null
+curl -fsSL https://hl7-rust.github.io/apt/hl7-cli.asc \\
+  | sudo tee /etc/apt/keyrings/hl7-cli.asc >/dev/null
+sudo chmod 644 /etc/apt/keyrings/hl7-cli.asc
+cat <<SOURCES | sudo tee /etc/apt/sources.list.d/hl7-cli.sources >/dev/null
 Types: deb
 URIs: https://hl7-rust.github.io/apt
-Suites: stable
-Components: main
-Signed-By: /etc/apt/keyrings/hl7-rust-archive-keyring.gpg
-EOF
-sudo apt-get update && sudo apt-get install -y hl7
+Suites: ./
+Signed-By: /etc/apt/keyrings/hl7-cli.asc
+SOURCES
+sudo apt update && sudo apt install hl7
 
 # Windows, with winget
 winget install hl7
@@ -204,11 +203,12 @@ fn main() -> Result<(), v2::Error> {
   </p>
   <CodeSample language="sh" caption="Install it one of these ways" code={installCli} />
   <p>
-    Homebrew, APT, <code>cargo-dist</code>, and winget install a prebuilt program. The APT repository serves static musl
-    <code>amd64</code> and <code>arm64</code> packages signed with OpenPGP key
+    Homebrew, APT, <code>cargo-dist</code>, and winget install a prebuilt program. The flat APT repository in
+    <code>hl7-rust/apt</code> serves <code>amd64</code> and <code>arm64</code> packages (<code>Depends: libc6</code>)
+    built with <code>bin/cargo-dist-apt</code> and signed with OpenPGP key
     <code>82BF111F447042D14B08AF68D2724C1A0E3153FD</code> (see
-    <a href="https://github.com/hl7-rust/hl7-rust/blob/main/spec/debian-apt-package/index.md"><code>spec/debian-apt-package/index.md</code></a>);
-    standalone <code>.deb</code> files are also attached to each release. The winget package is not
+    <a href="https://github.com/hl7-rust/hl7-rust/blob/main/spec/debian-apt-package/index.md"><code>spec/debian-apt-package/index.md</code></a>).
+    The winget package is not
     available yet: Microsoft has to accept it first. Until then, Windows users can use the
     PowerShell installer above or download it from
     the <a href="https://github.com/hl7-rust/hl7-rust/releases">releases page</a>.

@@ -1,0 +1,380 @@
+#!/bin/sh
+# Tests bin/check-apt and bin/cargo-dist-apt end-to-end across two sequential
+# hl7-cli releases (0.6.1 then 0.6.2) in an isolated temporary directory with
+# an ephemeral OpenPGP Ed25519 key and local bare Git remote.
+#
+# Usage: bin/apt-selftest [--require-gpg-agent]
+
+set -eu
+
+require_gpg_agent=0
+if [ "${1:-}" = "--require-gpg-agent" ]; then
+    require_gpg_agent=1
+    shift
+fi
+if [ "$#" -ne 0 ]; then
+    printf 'usage: %s [--require-gpg-agent]\n' "$0" >&2
+    exit 2
+fi
+
+root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
+cd "$root"
+
+# Never act on the caller's repository if invoked from a Git hook or worktree.
+# shellcheck disable=SC2046
+unset $(git rev-parse --local-env-vars)
+export GIT_CONFIG_GLOBAL=/dev/null
+
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/hl7-apt-selftest.XXXXXX")
+cleanup() {
+    if [ -d "$tmp/gnupg" ]; then
+        GNUPGHOME="$tmp/gnupg" gpgconf --kill gpg-agent >/dev/null 2>&1 || true
+    fi
+    rm -rf "$tmp"
+}
+trap cleanup EXIT HUP INT TERM
+
+fail() {
+    printf 'apt-selftest: FAIL: %s\n' "$*" >&2
+    exit 1
+}
+
+# --- Part A: Static checker and negative mutations ---------------------------
+
+"$root/bin/check-apt" >/dev/null || fail "check-apt failed on workspace root"
+
+make_ws_fixture() {
+    dst=$1
+    mkdir -p "$dst/bin" "$dst/hl7-cli" "$dst/spec/debian-apt-package"
+    cp "$root/spec/debian-apt-package/index.md" "$dst/spec/debian-apt-package/index.md"
+    cp "$root/Cargo.toml" "$dst/Cargo.toml"
+    cp "$root/dist-workspace.toml" "$dst/dist-workspace.toml"
+    cp "$root/bin/cargo-dist-apt" "$dst/bin/cargo-dist-apt"
+    chmod 0755 "$dst/bin/cargo-dist-apt"
+    cp "$root/hl7-cli/Cargo.toml" "$dst/hl7-cli/Cargo.toml"
+    cp "$root/hl7-cli/LICENSE.md" "$dst/hl7-cli/LICENSE.md"
+}
+
+make_ws_fixture "$tmp/ws"
+"$root/bin/check-apt" --root "$tmp/ws" >/dev/null || fail "check-apt failed on fixture workspace"
+
+# 1. Missing [package.metadata.deb] in hl7-cli/Cargo.toml.
+cp -R "$tmp/ws" "$tmp/ws-m1"
+python3 -c '
+p = "'"$tmp/ws-m1/hl7-cli/Cargo.toml"'"
+t = open(p, encoding="utf-8").read().split("[package.metadata.deb]")[0]
+open(p, "w", encoding="utf-8").write(t)
+'
+if "$root/bin/check-apt" --root "$tmp/ws-m1" >/dev/null 2>&1; then
+    fail "accepted missing [package.metadata.deb] in hl7-cli/Cargo.toml"
+fi
+
+# 2. Wrong Debian package name for hl7-cli.
+cp -R "$tmp/ws" "$tmp/ws-m2"
+python3 -c '
+p = "'"$tmp/ws-m2/hl7-cli/Cargo.toml"'"
+t = open(p, encoding="utf-8").read().replace("[package.metadata.deb]\nname = \"hl7\"", "[package.metadata.deb]\nname = \"hl7-cli\"", 1)
+open(p, "w", encoding="utf-8").write(t)
+'
+if "$root/bin/check-apt" --root "$tmp/ws-m2" >/dev/null 2>&1; then
+    fail "accepted wrong Debian name for hl7-cli"
+fi
+
+# 3. Missing depends = "libc6" in hl7-cli/Cargo.toml.
+cp -R "$tmp/ws" "$tmp/ws-m3"
+python3 -c '
+p = "'"$tmp/ws-m3/hl7-cli/Cargo.toml"'"
+t = open(p, encoding="utf-8").read().replace("depends = \"libc6\"\n", "", 1)
+open(p, "w", encoding="utf-8").write(t)
+'
+if "$root/bin/check-apt" --root "$tmp/ws-m3" >/dev/null 2>&1; then
+    fail "accepted missing depends = libc6 in hl7-cli/Cargo.toml"
+fi
+
+# 4. Missing x86_64-unknown-linux-gnu in dist-workspace.toml.
+cp -R "$tmp/ws" "$tmp/ws-m4"
+python3 -c '
+p = "'"$tmp/ws-m4/dist-workspace.toml"'"
+t = open(p, encoding="utf-8").read().replace("  \"x86_64-unknown-linux-gnu\",\n", "", 1)
+open(p, "w", encoding="utf-8").write(t)
+'
+if "$root/bin/check-apt" --root "$tmp/ws-m4" >/dev/null 2>&1; then
+    fail "accepted missing x86_64-unknown-linux-gnu in dist-workspace.toml"
+fi
+
+# 5. Retired bin/deb-package present.
+cp -R "$tmp/ws" "$tmp/ws-m5"
+touch "$tmp/ws-m5/bin/deb-package"
+if "$root/bin/check-apt" --root "$tmp/ws-m5" >/dev/null 2>&1; then
+    fail "accepted retired bin/deb-package"
+fi
+
+# 6. Retired hl7-rust.github.io/static/apt present.
+cp -R "$tmp/ws" "$tmp/ws-m6"
+mkdir -p "$tmp/ws-m6/hl7-rust.github.io/static/apt"
+if "$root/bin/check-apt" --root "$tmp/ws-m6" >/dev/null 2>&1; then
+    fail "accepted retired hl7-rust.github.io/static/apt"
+fi
+
+# --- Part B: bin/cargo-dist-apt CLI and preflight tests ----------------------
+
+"$root/bin/cargo-dist-apt" --help | grep -q 'USAGE:' || fail "cargo-dist-apt --help missing USAGE:"
+"$root/bin/cargo-dist-apt" dist-apt --help | grep -q 'USAGE:' || fail "cargo-dist-apt dist-apt --help missing USAGE:"
+
+if "$root/bin/cargo-dist-apt" --unknown-option >/dev/null 2>&1; then
+    fail "cargo-dist-apt accepted --unknown-option"
+fi
+if "$root/bin/cargo-dist-apt" --gpg-key-id= >/dev/null 2>&1; then
+    fail "cargo-dist-apt accepted empty --gpg-key-id="
+fi
+
+mkdir -p "$tmp/empty"
+rc=0
+(cd "$tmp/empty" && "$root/bin/cargo-dist-apt" --gpg-key-id 0000000000000000 >/dev/null 2>&1) || rc=$?
+[ "$rc" -eq 69 ] || fail "expected exit 69 in empty directory, got $rc"
+
+# --- Part C: End-to-end multi-version publish + verify -----------------------
+
+mkdir -p "$tmp/gnupg" "$tmp/home" "$tmp/shim-bin" "$tmp/proj/hl7-cli"
+chmod 700 "$tmp/gnupg"
+export GNUPGHOME="$tmp/gnupg"
+
+if ! command -v gpg >/dev/null 2>&1 || ! command -v gpg-connect-agent >/dev/null 2>&1; then
+    if [ "$require_gpg_agent" -eq 1 ]; then
+        fail "gpg or gpg-connect-agent missing"
+    fi
+    echo "apt-selftest: ok (static + CLI checks passed; Part C skipped: gpg unavailable)"
+    exit 0
+fi
+
+if ! gpg-connect-agent /bye >/dev/null 2>&1; then
+    if [ "$require_gpg_agent" -eq 1 ]; then
+        fail "gpg-agent IPC unavailable"
+    fi
+    echo "apt-selftest: ok (static + CLI checks passed; Part C skipped: gpg-agent IPC unavailable)"
+    exit 0
+fi
+
+gpg --batch --pinentry-mode loopback --passphrase '' \
+    --quick-gen-key "selftest@example.invalid" ed25519 sign 1d >/dev/null 2>&1
+fpr=$(gpg --batch --with-colons --list-secret-keys selftest@example.invalid | awk -F: '$1 == "fpr" { print $10; exit }')
+[ -n "$fpr" ] || fail "could not read generated ephemeral key fingerprint"
+
+cat >"$tmp/home/.gitconfig" <<EOF
+[user]
+    name = Selftest Maintainer
+    email = selftest@example.invalid
+    signingkey = ${fpr}
+[gpg]
+    program = gpg
+[commit]
+    gpgsign = true
+EOF
+
+git init --bare -b main "$tmp/remote-apt.git" >/dev/null
+
+# Stage minimal project root for cargo-dist-apt.
+cp "$root/Cargo.toml" "$root/Cargo.lock" "$root/dist-workspace.toml" "$tmp/proj/"
+cp "$root/hl7-cli/Cargo.toml" "$root/hl7-cli/LICENSE.md" "$tmp/proj/hl7-cli/"
+python3 -c '
+p = "'"$tmp/proj/hl7-cli/Cargo.toml"'"
+t = open(p, encoding="utf-8").read().replace("version = \"0.6.2\"", "version = \"0.6.1\"", 1)
+open(p, "w", encoding="utf-8").write(t)
+'
+
+cat >"$tmp/shim-bin/rustc" <<'EOF'
+#!/bin/sh
+if [ "${1:-}" = "--print" ] && [ "${2:-}" = "sysroot" ]; then
+    echo "/tmp/selftest/toolchains/stable"
+    exit 0
+fi
+echo "rustc 1.100.1"
+EOF
+cat >"$tmp/shim-bin/zig" <<'EOF'
+#!/bin/sh
+echo "0.14.0"
+EOF
+cat >"$tmp/shim-bin/cargo" <<'EOF'
+#!/usr/bin/env python3
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import tomllib
+
+args = sys.argv[1:]
+if args == ["--list"]:
+    print("Installed Commands:")
+    print("    build")
+    print("    deb")
+    print("    dist")
+    print("    metadata")
+    print("    zigbuild")
+    sys.exit(0)
+
+if args and args[0] == "metadata":
+    with open(os.path.join("hl7-cli", "Cargo.toml"), "rb") as fh:
+        data = tomllib.load(fh)["package"]
+    print(
+        json.dumps(
+            {
+                "packages": [
+                    {
+                        "name": data["name"],
+                        "version": data["version"],
+                        "repository": data["repository"],
+                    }
+                ]
+            }
+        )
+    )
+    sys.exit(0)
+
+if args and args[0] == "dist":
+    tag = ""
+    for i, a in enumerate(args):
+        if a.startswith("--tag="):
+            tag = a.split("=", 1)[1]
+        elif a == "--tag" and i + 1 < len(args):
+            tag = args[i + 1]
+    if "plan" in args:
+        with open(os.path.join("hl7-cli", "Cargo.toml"), "rb") as fh:
+            ver = tomllib.load(fh)["package"]["version"]
+        print(
+            json.dumps(
+                {
+                    "announcement_tag": tag or f"hl7-cli-v{ver}",
+                    "releases": [{"app_name": "hl7-cli", "app_version": ver}],
+                }
+            )
+        )
+        sys.exit(0)
+    if "build" in args:
+        sys.exit(0)
+
+if args and args[0] == "deb":
+    def opt(name):
+        for i, a in enumerate(args):
+            if a == name and i + 1 < len(args):
+                return args[i + 1]
+            if a.startswith(name + "="):
+                return a.split("=", 1)[1]
+        return ""
+
+    pkg = opt("--package")
+    target = opt("--target")
+    output = opt("--output")
+    arch = "amd64" if "x86_64" in target else "arm64"
+    with open(os.path.join(pkg, "Cargo.toml"), "rb") as fh:
+        data = tomllib.load(fh)["package"]
+    deb = data["metadata"]["deb"]
+    deb_name = deb["name"]
+    os.makedirs(os.path.dirname(os.path.abspath(output)), exist_ok=True)
+    with tempfile.TemporaryDirectory() as d:
+        stage = os.path.join(d, "pkg")
+        os.makedirs(os.path.join(stage, "DEBIAN"))
+        os.makedirs(os.path.join(stage, "usr", "bin"))
+        os.makedirs(os.path.join(stage, "usr", "share", "doc", deb_name))
+        bin_path = os.path.join(stage, "usr", "bin", deb_name)
+        with open(bin_path, "wb") as bf:
+            bf.write(b"\x7fELFselftest")
+        os.chmod(bin_path, 0o755)
+        shutil.copy(
+            os.path.join(pkg, "LICENSE.md"),
+            os.path.join(stage, "usr", "share", "doc", deb_name, "copyright"),
+        )
+        ctrl = (
+            f"Package: {deb_name}\n"
+            f"Version: {data['version']}-1\n"
+            f"Architecture: {arch}\n"
+            f"Maintainer: {data['authors'][0]}\n"
+            f"Section: {deb['section']}\n"
+            f"Priority: {deb['priority']}\n"
+            f"Depends: {deb['depends']}\n"
+            f"Description: {data['description']}\n"
+            f" {deb['extended-description']}\n"
+        )
+        with open(os.path.join(stage, "DEBIAN", "control"), "w", encoding="utf-8") as cf:
+            cf.write(ctrl)
+        subprocess.run(
+            ["dpkg-deb", "--build", "--root-owner-group", stage, output],
+            check=True,
+            stdout=subprocess.DEVNULL,
+        )
+    sys.exit(0)
+
+sys.stderr.write(f"unexpected shim cargo args: {args}\n")
+sys.exit(2)
+EOF
+chmod 0755 "$tmp/shim-bin/rustc" "$tmp/shim-bin/zig" "$tmp/shim-bin/cargo"
+
+command -v dpkg-deb >/dev/null 2>&1 || fail "dpkg-deb not installed"
+command -v dpkg-scanpackages >/dev/null 2>&1 || fail "dpkg-scanpackages not installed"
+
+# Run 1: hl7-cli 0.6.1 (Debian package name: hl7).
+(
+    cd "$tmp/proj"
+    PATH="$tmp/shim-bin:$PATH" \
+    GIT_CONFIG_GLOBAL="$tmp/home/.gitconfig" \
+    APT_DIR="$tmp/apt" \
+    REPO_URL="$tmp/remote-apt.git" \
+        "$root/bin/cargo-dist-apt" --gpg-key-id "$fpr" --tag hl7-cli-v0.6.1 >/dev/null 2>&1
+) || fail "cargo-dist-apt failed for hl7-cli-v0.6.1"
+
+grep -q 'sudo apt install hl7$' "$tmp/apt/README.md" || fail "README.md missing 'sudo apt install hl7'"
+grep -q 'sudo apt install hl7<' "$tmp/apt/index.html" || fail "index.html missing 'sudo apt install hl7'"
+grep -q 'https://hl7-rust.github.io/apt/hl7-cli.asc' "$tmp/apt/README.md" || fail "README.md missing hl7-cli.asc URL"
+"$root/bin/check-apt" --skip-static --verify-repo "$tmp/apt" --fingerprint "$fpr" >/dev/null ||
+    fail "check-apt --verify-repo failed after hl7-cli 0.6.1 release"
+
+# Run 2: wipe APT_DIR and bump to 0.6.2 so older 0.6.1 .debs MUST be restored from origin/main.
+rm -rf "$tmp/apt"
+python3 -c '
+p = "'"$tmp/proj/hl7-cli/Cargo.toml"'"
+t = open(p, encoding="utf-8").read().replace("version = \"0.6.1\"", "version = \"0.6.2\"", 1)
+open(p, "w", encoding="utf-8").write(t)
+'
+(
+    cd "$tmp/proj"
+    PATH="$tmp/shim-bin:$PATH" \
+    GIT_CONFIG_GLOBAL="$tmp/home/.gitconfig" \
+    APT_DIR="$tmp/apt" \
+    REPO_URL="$tmp/remote-apt.git" \
+        "$root/bin/cargo-dist-apt" --gpg-key-id "$fpr" --tag hl7-cli-v0.6.2 >/dev/null 2>&1
+) || fail "cargo-dist-apt failed for hl7-cli-v0.6.2"
+
+for deb in \
+    hl7-cli_0.6.1_amd64.deb \
+    hl7-cli_0.6.1_arm64.deb \
+    hl7-cli_0.6.2_amd64.deb \
+    hl7-cli_0.6.2_arm64.deb; do
+    [ -f "$tmp/apt/$deb" ] || fail "missing $deb after second release"
+done
+grep -qx 'Version: 0.6.1-1' "$tmp/apt/Packages" || fail "Packages missing Version: 0.6.1-1"
+grep -qx 'Version: 0.6.2-1' "$tmp/apt/Packages" || fail "Packages missing Version: 0.6.2-1"
+commits=$(git -C "$tmp/remote-apt.git" rev-list --count main)
+[ "$commits" -eq 2 ] || fail "expected 2 commits on remote main, got $commits"
+
+"$root/bin/check-apt" --skip-static --verify-repo "$tmp/apt" --fingerprint "$fpr" >/dev/null ||
+    fail "check-apt --verify-repo failed after hl7-cli 0.6.2 release"
+
+# Negative --verify-repo tests.
+cp -R "$tmp/apt" "$tmp/apt-bad-pkg"
+printf '\n# tamper\n' >>"$tmp/apt-bad-pkg/Packages"
+if "$root/bin/check-apt" --skip-static --verify-repo "$tmp/apt-bad-pkg" --fingerprint "$fpr" >/dev/null 2>&1; then
+    fail "check-apt accepted tampered Packages"
+fi
+
+if "$root/bin/check-apt" --skip-static --verify-repo "$tmp/apt" --fingerprint "0000000000000000000000000000000000000000" >/dev/null 2>&1; then
+    fail "check-apt accepted wrong fingerprint"
+fi
+
+cp -R "$tmp/apt" "$tmp/apt-privkey"
+printf '%s\n' '-----BEGIN PGP PRIVATE KEY BLOCK-----' >>"$tmp/apt-privkey/hl7-cli.asc"
+if "$root/bin/check-apt" --skip-static --verify-repo "$tmp/apt-privkey" --fingerprint "$fpr" >/dev/null 2>&1; then
+    fail "check-apt accepted private key marker"
+fi
+
+echo "apt-selftest: ok"

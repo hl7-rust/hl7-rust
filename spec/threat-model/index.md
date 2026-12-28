@@ -183,9 +183,11 @@ rootfs, dropped capabilities, `no-new-privileges`, a CycloneDX 1.5 SBOM,
 SLSA v1.0 provenance, OpenSSH `ssh-keygen -Y` manifest signing, and Trivy
 scanning with non-GCR advisory repositories. For Debian and Ubuntu
 installation, [`spec/debian-apt-package/index.md`](../debian-apt-package/index.md)
-distributes static musl `.deb` packages verified by SHA-256 and SHA-512 against
-APT metadata (`InRelease` and `Release.gpg`) signed locally with Ed25519 OpenPGP
-key `82BF111F447042D14B08AF68D2724C1A0E3153FD`.
+publishes `amd64` and `arm64` `.deb` packages (`Depends: libc6`) in the
+dedicated `hl7-rust/apt` flat repository via `bin/cargo-dist-apt`, verified by
+SHA-256 against APT metadata (`InRelease` and `Release.gpg`) signed locally
+with Ed25519 OpenPGP key `82BF111F447042D14B08AF68D2724C1A0E3153FD` and pushed
+with signed Git commits (`git commit -S`).
 
 Residual risks remain: crates.io artifacts have no project-provided signature or
 reproducible-build attestation, SBOMs are CI artifacts rather than release

@@ -81,7 +81,7 @@ dependency everyone carries.
 
 ```sh
 brew install hl7-rust/tap/hl7    # macOS and Linux, with Homebrew
-sudo apt-get install hl7         # Debian and Ubuntu (after adding the APT source in INSTALL.md)
+sudo apt install hl7             # Debian and Ubuntu (after adding the APT source in INSTALL.md)
 winget install hl7               # Windows, with winget
 cargo install hl7-cli            # anywhere, with Rust 1.98 or later
 curl --proto '=https' --tlsv1.2 -LsSf https://github.com/hl7-rust/hl7-rust/releases/latest/download/hl7-cli-installer.sh | sh   # macOS and Linux (cargo-dist)
@@ -146,7 +146,7 @@ than of one member.
 | [`spec/phi/index.md`](spec/phi/index.md)                                 | What these crates do with protected health information, what they never do, and where a value can escape into a log                                                                                                                                                                           |
 | [`spec/threat-model/index.md`](spec/threat-model/index.md)               | The assets, trust boundaries, credible attackers, controls, and residual risks for the libraries, tools, transports, and release process                                                                                                                                                      |
 | [`spec/containerization-with-podman/index.md`](spec/containerization-with-podman/index.md) | How the static `FROM scratch` OCI image is built, scanned, signed, verified, and restored with rootless Podman and no Docker or Google dependencies — plus the measured record in [`inventory.md`](spec/containerization-with-podman/inventory.md) |
-| [`spec/debian-apt-package/index.md`](spec/debian-apt-package/index.md) | How the reproducible static musl `.deb` packages and GPG-signed APT repository (`https://hl7-rust.github.io/apt`, key `82BF111F447042D14B08AF68D2724C1A0E3153FD`) are built, signed, verified, and served |
+| [`spec/debian-apt-package/index.md`](spec/debian-apt-package/index.md) | How the `amd64` and `arm64` `.deb` packages and GPG-signed flat APT repository (`hl7-rust/apt`, `https://hl7-rust.github.io/apt`, key `82BF111F447042D14B08AF68D2724C1A0E3153FD`) are built and signed with `bin/cargo-dist-apt` |
 | [`spec/architecture-decisions/index.md`](spec/architecture-decisions/index.md) | Architecture Decision Records (ADRs) for the workspace's major cross-cutting design choices                                                                                                                                                                                                |
 | [`spec/benchmark/index.md`](spec/benchmark/index.md)                     | The rules that govern how performance figures are produced and published                                                                                                                                                                                                                      |
 | [`spec/rust-msrv-n-minus-2/index.md`](spec/rust-msrv-n-minus-2/index.md) | The minimum supported Rust version policy every member pins to                                                                                                                                                                                                                                |

@@ -171,6 +171,7 @@ case "$mode" in
     run_step "bin/check-crypto" bin/check-crypto
     run_step "bin/check-container" bin/check-container
     run_step "bin/check-apt" bin/check-apt
+    run_step "bin/apt-selftest" bin/apt-selftest
     if [ "${CI_LOCAL_SKIP_SELF_TEST:-0}" != "1" ]; then
       run_step "bin/test-ci-local" bin/test-ci-local
     fi
@@ -214,6 +215,7 @@ case "$mode" in
     fi
     if [ "$apt" = "true" ] || [ "$ci" = "true" ]; then
       run_step "bin/check-apt" bin/check-apt
+    run_step "bin/apt-selftest" bin/apt-selftest
     fi
     if [ "$ci" = "true" ] && [ "${CI_LOCAL_SKIP_SELF_TEST:-0}" != "1" ]; then
       run_step "bin/test-ci-local" bin/test-ci-local
@@ -239,6 +241,7 @@ case "$mode" in
     run_step "bin/check-crypto" bin/check-crypto
     run_step "bin/check-container" bin/check-container
     run_step "bin/check-apt" bin/check-apt
+    run_step "bin/apt-selftest" bin/apt-selftest
     if [ "${CI_LOCAL_SKIP_SELF_TEST:-0}" != "1" ]; then
       run_step "bin/test-ci-local" bin/test-ci-local
     fi
@@ -269,6 +272,7 @@ case "$mode" in
     run_step "bin/check-crypto" bin/check-crypto
     run_step "bin/check-container" bin/check-container
     run_step "bin/check-apt" bin/check-apt
+    run_step "bin/apt-selftest" bin/apt-selftest
     if [ "${CI_LOCAL_SKIP_SELF_TEST:-0}" != "1" ]; then
       run_step "bin/test-ci-local" bin/test-ci-local
     fi

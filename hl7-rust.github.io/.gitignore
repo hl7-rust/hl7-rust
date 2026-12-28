@@ -12,6 +12,3 @@ pnpm-workspace.yaml
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 .DS_Store
-
-# Downloaded .deb blobs assembled into the APT pool at Pages deploy time.
-/static/apt/pool/

@@ -97,8 +97,10 @@ smoke-test, and scan the rootless Podman `FROM scratch` OCI image for `hl7`, use
 [`spec/containerization-with-podman/index.md`](spec/containerization-with-podman/index.md)
 and `.github/workflows/container.yml`).
 
-`./bin/check-apt` validates the OpenPGP keyring fingerprint, signed APT
-repository metadata, and reproducible static-ELF `.deb` packaging self-tests
+`./bin/check-apt` validates `bin/cargo-dist-apt`, `dist-workspace.toml`
+targets, `[profile.dist]`, `hl7-cli/Cargo.toml` `[package.metadata.deb]`,
+and (with `--verify-repo`) flat repository signatures and checksums;
+`./bin/apt-selftest` tests negative mutations and multi-version publishing
 (see [`spec/debian-apt-package/index.md`](spec/debian-apt-package/index.md) and
 `.github/workflows/apt-test.yml`).
 

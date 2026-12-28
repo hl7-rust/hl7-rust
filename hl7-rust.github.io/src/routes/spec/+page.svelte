@@ -510,9 +510,9 @@
       >
     </dt>
     <dd>
-      Reproducible static musl Debian <code>.deb</code> packages (<code>amd64</code>,
-      <code>arm64</code>) and the GPG-signed APT repository served at
-      <code>https://hl7-rust.github.io/apt</code> (OpenPGP key
+      Debian <code>.deb</code> packages (<code>amd64</code>, <code>arm64</code>) and the
+      GPG-signed flat APT repository in <code>hl7-rust/apt</code> served at
+      <code>https://hl7-rust.github.io/apt</code> via <code>bin/cargo-dist-apt</code> (OpenPGP key
       <code>82BF111F447042D14B08AF68D2724C1A0E3153FD</code>).
     </dd>
   </dl>

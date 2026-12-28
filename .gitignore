@@ -19,6 +19,3 @@ __pycache__/
 # Container build outputs and temporary offline Cargo vendor cache.
 /dist
 /.container-vendor
-
-# Downloaded .deb blobs assembled into the APT pool at Pages deploy time.
-/hl7-rust.github.io/static/apt/pool/

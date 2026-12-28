@@ -69,18 +69,18 @@ each time.
    [`dist-workspace.toml`](../../dist-workspace.toml)), unless more than three
    tags are pushed at once, when GitHub reports none of them: then start both
    with `gh workflow run release-binaries -f tag=<tag>` and
-   `gh workflow run release.yml -f tag=<tag>`. Together they build the
-   archives, the Debian `.deb` packages (`hl7_<version>_amd64.deb` and
-   `hl7_<version>_arm64.deb`), and the `cargo-dist` shell/PowerShell
+   `gh workflow run release.yml -f tag=<tag>`. Together `release-binaries`
+   builds the six platform archives for Homebrew and winget, and `release.yml`
+   builds the eight platform archives and `cargo-dist` shell/PowerShell
    installers (`hl7-cli-installer.sh`, `hl7-cli-installer.ps1`, and
-   `dist-manifest.json`) that the Homebrew tap, the signed APT repository,
-   the `cargo-dist` installers, and the winget package install. When they have
-   finished, update the tap (publish its bottles before the formula; its README
-   has the steps), update and sign `hl7-rust.github.io/static/apt` with
-   `bin/apt-repo` using GPG key `82BF111F447042D14B08AF68D2724C1A0E3153FD`
-   ([`spec/debian-apt-package/index.md`](../debian-apt-package/index.md)) and
-   publish the site (`make github-pages`), and submit the new winget manifest
-   to `microsoft/winget-pkgs`.
+   `dist-manifest.json`). When they have finished, update the tap (publish its
+   bottles before the formula; its README has the steps), publish the signed
+   `amd64` and `arm64` `.deb` packages to `hl7-rust/apt`
+   (`https://hl7-rust.github.io/apt`) with
+   `PATH="$HOME/.cargo/bin:$PATH" ./bin/cargo-dist-apt --gpg-key-id 82BF111F447042D14B08AF68D2724C1A0E3153FD --tag hl7-cli-v<version>`
+   and verify with `./bin/check-apt --verify-repo target/apt`
+   ([`spec/debian-apt-package/index.md`](../debian-apt-package/index.md)), and
+   submit the new winget manifest to `microsoft/winget-pkgs`.
 8. **Record it.** A `tasks.md` entry or a `CHANGELOG.md` entry alone is not
    sufficient on its own for a release this document governs — both,
    because `CHANGELOG.md` is what a downstream `Cargo.lock` reader consults

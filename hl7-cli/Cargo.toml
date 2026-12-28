@@ -34,3 +34,11 @@ hl7-2-from-xsd-into-json-dictionary = { version = "0.2.5", path = "../hl7-2-from
 # RCA-ENF-1: the workspace's checked-arithmetic lint set (root Cargo.toml).
 [lints]
 workspace = true
+
+[package.metadata.deb]
+name = "hl7"
+section = "utils"
+priority = "optional"
+depends = "libc6"
+license-file = ["LICENSE.md", "0"]
+extended-description = "Read, query, check, modify, convert, and fake HL7® version 2 messages from the command line."

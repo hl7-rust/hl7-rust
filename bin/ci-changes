@@ -183,6 +183,7 @@ for path in files:
         continue
 
     if path == "dist-workspace.toml":
+        apt = True
         ci = True
         docs = True
         continue
@@ -206,9 +207,9 @@ for path in files:
         continue
 
     if path in (
-        "bin/deb-package",
-        "bin/apt-repo",
+        "bin/cargo-dist-apt",
         "bin/check-apt",
+        "bin/apt-selftest",
         ".github/workflows/apt-test.yml",
         ".github/workflows/release-binaries.yml",
     ):
@@ -225,8 +226,6 @@ for path in files:
         continue
 
     if top == "hl7-rust.github.io":
-        if rest.startswith("static/apt/") or rest == ".github/workflows/deploy.yml":
-            apt = True
         site = True
         docs = True
         trademarks = True

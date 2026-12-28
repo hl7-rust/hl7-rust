@@ -1,8 +1,6 @@
-# Build the `hl7` command for each platform Homebrew, APT, and winget install,
-# and attach the archives and Debian packages to a GitHub release for the tag.
-# The hl7-rust/homebrew-tap formula, the signed APT repository at
-# https://hl7-rust.github.io/apt, and the hl7-rust.hl7 winget manifest
-# download them.
+# Build the `hl7` command for each platform Homebrew and winget install, and
+# attach the archives to a GitHub release for the tag. The hl7-rust/homebrew-tap
+# formula and the hl7-rust.hl7 winget manifest download them.
 name: release-binaries
 
 on:
@@ -73,8 +71,6 @@ jobs:
               case $TARGET in
                 *-linux-musl)
                   dist/root/hl7 --version | grep -Fx "hl7 $version"
-                  ./bin/deb-package --binary "target/$TARGET/release/hl7" --arch "$TARGET" --version "$version" --out dist
-                  dpkg-deb --info dist/hl7_${version}_*.deb
                   ;;
               esac
               ;;
@@ -85,7 +81,6 @@ jobs:
           path: |
             dist/*.tar.gz
             dist/*.zip
-            dist/*.deb
           if-no-files-found: error
           retention-days: 7
 
@@ -107,7 +102,7 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          (cd dist && sha256sum hl7-*.tar.gz hl7-*.zip hl7_*.deb > SHA256SUMS)
+          (cd dist && sha256sum hl7-*.tar.gz hl7-*.zip > SHA256SUMS)
           gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1 ||
             gh release create "$TAG" --repo "$REPO" --verify-tag --title "$TAG" \
               --notes "Prebuilt hl7 command. See CHANGELOG.md."

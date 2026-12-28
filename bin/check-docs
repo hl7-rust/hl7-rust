@@ -441,7 +441,7 @@ def check_repo_or_site_url(src, url):
                 problems.append(f"{src}: broken GitHub main/{rel}")
     elif url.startswith("https://hl7-rust.github.io/"):
         route = url.removeprefix("https://hl7-rust.github.io/").split("#", 1)[0].strip("/")
-        if route:
+        if route and route != "apt" and not route.startswith("apt/"):
             sv = os.path.join("hl7-rust.github.io", "src", "routes", route, "+page.svelte")
             st = os.path.join("hl7-rust.github.io", "static", route)
             if not (os.path.exists(sv) or os.path.exists(st)):

@@ -625,19 +625,17 @@ Per `spec/post-quantum-cryptography/`.
       downloaded crate against its local archive. Updated `er7-core` to 0.1.1
       in the lockfile. The cooldown exception applied only to these commands.
 - [x] **Debian APT package, GPG-signed repository, and `cargo-dist`**
-      (2026-12-27): added
-      [`spec/debian-apt-package/index.md`](spec/debian-apt-package/index.md),
-      `bin/deb-package`, `bin/apt-repo`, `bin/check-apt`,
-      `.github/workflows/apt-test.yml`, and the `apt-policy` CI job. Built
-      deterministic static musl `hl7_0.6.2_amd64.deb` and
-      `hl7_0.6.2_arm64.deb` packages (verified with `dpkg-deb`), signed
-      `hl7-rust.github.io/static/apt` metadata with Ed25519 OpenPGP key
-      `82BF111F447042D14B08AF68D2724C1A0E3153FD`, and uploaded both `.deb`
-      files plus updated `SHA256SUMS` to release `hl7-cli-v0.6.2`. Added
-      `cargo-dist` `0.33.1` (`dist-workspace.toml`, `[profile.dist]`
-      inheriting `overflow-checks = true`, and hardened SHA-pinned
-      `.github/workflows/release.yml` scoped to `hl7-cli-v*` with
-      `workflow_dispatch`).
+      (2026-12-27): standardized on `bin/cargo-dist-apt`
+      ([`spec/debian-apt-package/index.md`](spec/debian-apt-package/index.md)),
+      `bin/check-apt`, `bin/apt-selftest`, `.github/workflows/apt-test.yml`,
+      and the `apt-policy` CI job. Configured `[package.metadata.deb]`
+      (`name = "hl7"`, `depends = "libc6"`) in `hl7-cli/Cargo.toml` and added
+      `x86_64-unknown-linux-gnu` and `aarch64-unknown-linux-gnu` (native
+      runners) to `dist-workspace.toml`. Retired `bin/deb-package`,
+      `bin/apt-repo`, and `hl7-rust.github.io/static/apt/` in favor of
+      dedicated `hl7-rust/apt` (`https://hl7-rust.github.io/apt`, `Suites: ./`,
+      `hl7-cli.asc`, signed with OpenPGP Ed25519 key
+      `82BF111F447042D14B08AF68D2724C1A0E3153FD`).
 - [x] Verified six CLI archives from `52037222070`, four Homebrew bottles
       and the macOS Arm install and formula tests (tap `fcafbf5`). Verified
       the live Pages deployment `52037781642` including the CLI examples.

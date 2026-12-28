@@ -139,12 +139,14 @@ assert_contains "$apt_doc_plan" "bin/check-apt" "apt spec triggers check-apt"
 assert_contains "$apt_doc_plan" "bin/check-docs" "apt spec triggers check-docs"
 assert_not_contains "$apt_doc_plan" "[plan] cargo" "apt spec skips cargo"
 
-apt_meta_plan=$(CI_CHANGED_FILES="hl7-rust.github.io/static/apt/dists/stable/Release" "$repo_root/bin/ci-local" --changed --list)
-assert_contains "$apt_meta_plan" "bin/check-apt" "apt metadata triggers check-apt"
-assert_not_contains "$apt_meta_plan" "[plan] cargo" "apt metadata skips cargo"
+apt_meta_plan=$(CI_CHANGED_FILES="bin/cargo-dist-apt" "$repo_root/bin/ci-local" --changed --list)
+assert_contains "$apt_meta_plan" "bin/check-apt" "cargo-dist-apt triggers check-apt"
+assert_contains "$apt_meta_plan" "bin/apt-selftest" "cargo-dist-apt triggers apt-selftest"
+assert_not_contains "$apt_meta_plan" "[plan] cargo" "cargo-dist-apt skips cargo"
 
 dist_cfg_plan=$(CI_CHANGED_FILES="dist-workspace.toml" "$repo_root/bin/ci-local" --changed --list)
 assert_contains "$dist_cfg_plan" "bin/check-docs" "dist-workspace.toml triggers check-docs"
+assert_contains "$dist_cfg_plan" "bin/check-apt" "dist-workspace.toml triggers check-apt"
 assert_not_contains "$dist_cfg_plan" "[plan] cargo" "dist-workspace.toml skips cargo"
 
 echo "==> Testing docs-only zero-Cargo skip execution"

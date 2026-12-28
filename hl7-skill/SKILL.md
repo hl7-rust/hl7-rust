@@ -20,7 +20,7 @@ Nineteen crates; one binary, `hl7` (from `hl7-cli`), with `hl7 v2`,
 
 ```sh
 brew install hl7-rust/tap/hl7            # macOS and Linux
-sudo apt-get install hl7                 # Debian and Ubuntu (APT source in INSTALL.md)
+sudo apt install hl7                     # Debian and Ubuntu (APT source in INSTALL.md)
 winget install hl7                       # Windows, once Microsoft accepts it
 cargo install hl7-cli                    # anywhere, with Rust
 curl --proto '=https' --tlsv1.2 -LsSf https://github.com/hl7-rust/hl7-rust/releases/latest/download/hl7-cli-installer.sh | sh   # macOS and Linux (cargo-dist)

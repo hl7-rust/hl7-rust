@@ -141,7 +141,8 @@ container-scan:
 container-independence:
 	bin/container test-independence
 
-# Debian APT repository and .deb self-tests (spec/debian-apt-package/index.md).
+# Debian APT repository and cargo-dist-apt self-tests (spec/debian-apt-package/index.md).
 .PHONY: apt-check
 apt-check:
 	bin/check-apt
+	bin/apt-selftest

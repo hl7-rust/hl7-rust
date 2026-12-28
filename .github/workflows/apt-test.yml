@@ -1,5 +1,5 @@
-# Assemble the signed APT repository against the published release .deb files,
-# install `hl7` with apt-get on Ubuntu, run it, and purge it. It publishes nothing.
+# Verify cargo-dist-apt configuration, run end-to-end self-tests, and install,
+# run, and purge `hl7` from https://hl7-rust.github.io/apt on Ubuntu.
 
 name: apt package
 
@@ -9,10 +9,12 @@ on:
     branches: ["**"]
     paths:
       - .github/workflows/apt-test.yml
-      - bin/deb-package
-      - bin/apt-repo
+      - bin/cargo-dist-apt
       - bin/check-apt
-      - hl7-rust.github.io/static/apt/**
+      - bin/apt-selftest
+      - dist-workspace.toml
+      - hl7-cli/Cargo.toml
+      - spec/debian-apt-package/**
 
 permissions:
   contents: read
@@ -26,50 +28,38 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Verify APT repository policy and signatures
-        run: ./bin/check-apt
-      - name: Download release .deb assets and assemble repository
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Verify APT packaging configuration and self-tests
         run: |
-          set -euo pipefail
-          apt_tmp=$(mktemp -d)
-          version=$(tr -d '\r' < hl7-cli/Cargo.toml | sed -n 's/^version = "\(.*\)"$/\1/p')
-          gh release download "hl7-cli-v$version" --pattern '*.deb' --dir dist
-          ./bin/apt-repo assemble --repo hl7-rust.github.io/static/apt --debs dist --out "$apt_tmp/repo"
-          echo "VERSION=$version" >> "$GITHUB_ENV"
-          echo "APT_TMP=$apt_tmp" >> "$GITHUB_ENV"
+          ./bin/check-apt
+          ./bin/apt-selftest --require-gpg-agent
       - name: Install, run, and purge via APT
         run: |
           set -euo pipefail
-          python3 -m http.server 8000 --bind 127.0.0.1 --directory "$APT_TMP/repo" >"$APT_TMP/http.log" 2>&1 &
-          server_pid=$!
-          trap 'kill "$server_pid" 2>/dev/null || true; rm -rf "$APT_TMP"' EXIT
-
-          for _ in $(seq 1 20); do
-            if curl -fsS http://127.0.0.1:8000/hl7-rust-archive-keyring.gpg >/dev/null; then
-              break
-            fi
-            sleep 0.2
-          done
+          expected_fpr="82BF111F447042D14B08AF68D2724C1A0E3153FD"
 
           sudo install -d -m 0755 /etc/apt/keyrings
-          sudo install -m 0644 "$APT_TMP/repo/hl7-rust-archive-keyring.gpg" /etc/apt/keyrings/hl7-rust-archive-keyring.gpg
-          cat <<'EOF' | sudo tee /etc/apt/sources.list.d/hl7-rust.sources > /dev/null
+          curl -fsSL https://hl7-rust.github.io/apt/hl7-cli.asc \
+            | sudo tee /etc/apt/keyrings/hl7-cli.asc >/dev/null
+          sudo chmod 644 /etc/apt/keyrings/hl7-cli.asc
+
+          actual_fpr=$(gpg --batch --with-colons --show-keys /etc/apt/keyrings/hl7-cli.asc \
+            | awk -F: '$1 == "fpr" { print $10; exit }')
+          [ "$actual_fpr" = "$expected_fpr" ]
+
+          cat <<'SOURCES' | sudo tee /etc/apt/sources.list.d/hl7-cli.sources >/dev/null
           Types: deb
-          URIs: http://127.0.0.1:8000
-          Suites: stable
-          Components: main
-          Architectures: amd64
-          Signed-By: /etc/apt/keyrings/hl7-rust-archive-keyring.gpg
-          EOF
+          URIs: https://hl7-rust.github.io/apt
+          Suites: ./
+          Signed-By: /etc/apt/keyrings/hl7-cli.asc
+          SOURCES
 
           sudo apt-get update
           sudo apt-get install -y hl7
 
           command_path=$(command -v hl7)
           echo "installed as $command_path"
-          [ "$(hl7 --version)" = "hl7 $VERSION" ]
+          installed_ver=$(dpkg-query -W -f='${Version}' hl7)
+          [ "$(hl7 --version)" = "hl7 ${installed_ver%-*}" ]
           hl7 fake --seed 1 -o fake.hl7
           [ "$(hl7 v2 --query MSH-9 fake.hl7)" = "ADT^A01^ADT_A01" ]
 

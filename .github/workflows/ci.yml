@@ -252,6 +252,8 @@ jobs:
           persist-credentials: false
       - name: bin/check-apt
         run: ./bin/check-apt
+      - name: bin/apt-selftest
+        run: ./bin/apt-selftest --require-gpg-agent
 
   site:
     name: hl7-rust.github.io (check, build)
