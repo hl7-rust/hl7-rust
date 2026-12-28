@@ -671,3 +671,10 @@ Per `spec/post-quantum-cryptography/`.
 HL7®, and FHIR® are the registered trademarks of Health Level Seven
 International and their use of these trademarks does not constitute an
 endorsement by HL7.
+
+## Handoff from Claude (2026-12-28)
+
+Codex was editing this repository at handoff; its uncommitted changes were left as they were.
+
+- [ ] Bump and publish `hl7-cli` (now a library and a binary), then `hl7` (its new `cli` feature needs that library). Neither was published for `596fba9`.
+- [ ] After that release, publish APT with `bin/cargo-dist-apt --gpg-key-id 82BF111F447042D14B08AF68D2724C1A0E3153FD` (needs the key passphrase), then move the install docs from `hl7-cli.asc` to `hl7.asc`.
