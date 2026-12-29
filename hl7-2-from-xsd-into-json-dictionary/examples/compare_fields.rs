@@ -1,7 +1,7 @@
 //! Compare v2.5 field types with an independent schema directory (spec §7.1).
 #![forbid(unsafe_code)]
 
-use hl7_2_from_xsd_into_json_dictionary::{Options, convert_directory};
+use hl7_2_from_xsd_into_json_dictionary::{Options, convert_directory, xml};
 use hl7_core::v2::{Dictionary, Version};
 use std::collections::BTreeSet;
 use std::error::Error;
@@ -10,6 +10,50 @@ use std::process::ExitCode;
 
 type Position<'a> = (&'a str, usize);
 const PILOT: [Position<'static>; 4] = [("MRG", 6), ("MRG", 7), ("SPM", 22), ("SPM", 25)];
+
+// Conversion uses the first structure's prefix. For independent evidence
+// we also need to know that later schemas agree with that choice.
+fn base_prefix(name: &str) -> Option<&str> {
+    let file = name.rsplit(['/', '\\']).next()?;
+    let (prefix, kind) = file.rsplit_once('_').unwrap_or(("", file));
+    ["types.xsd", "fields.xsd", "segments.xsd"]
+        .iter()
+        .any(|base| kind.eq_ignore_ascii_case(base))
+        .then_some(prefix)
+}
+
+fn check_release(directory: &Path) -> Result<(), Box<dyn Error>> {
+    let mut prefixes = BTreeSet::new();
+    for entry in std::fs::read_dir(directory)? {
+        let path = entry?.path();
+        if !path
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("xsd"))
+        {
+            continue;
+        }
+        let name = path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .ok_or("invalid XSD filename")?;
+        let root = xml::parse(&std::fs::read_to_string(&path)?)?;
+        let includes = root
+            .children_named("include")
+            .filter_map(|node| node.attribute("schemaLocation"));
+        prefixes.extend(
+            std::iter::once(name)
+                .chain(includes)
+                .filter_map(base_prefix)
+                .map(str::to_owned),
+        );
+    }
+    if prefixes.len() != 1 || !(prefixes.contains("2_5") || prefixes.contains("2.5")) {
+        return Err(
+            "expected one consistent v2.5 base prefix across all schemas and includes".into(),
+        );
+    }
+    Ok(())
+}
 
 fn positions(dictionary: &Dictionary) -> impl Iterator<Item = Position<'_>> {
     dictionary.segment_names().flat_map(|name| {
@@ -61,7 +105,9 @@ fn run() -> Result<ExitCode, Box<dyn Error>> {
         [flag, path] if flag == "--pilot" => (path, true),
         _ => return Err("usage: compare_fields [--pilot] DIRECTORY".into()),
     };
-    let document = convert_directory(Path::new(path), &Options::default())?;
+    let directory = Path::new(path);
+    check_release(directory)?;
+    let document = convert_directory(directory, &Options::default())?;
     let generated = Dictionary::from_json(&document.to_json(), "generated")?;
     let bundled = Version::V2_5.dictionary()?;
     let (rows, agree) = compare(&bundled, &generated, pilot)?;
@@ -85,6 +131,16 @@ fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn recognizes_only_base_names_in_includes() {
+        assert_eq!(base_prefix("2_5_fields.xsd"), Some("2_5"));
+        assert_eq!(base_prefix("../base/2.5_types.xsd"), Some("2.5"));
+        assert_eq!(base_prefix(r"base\2_5_1_SEGMENTS.XSD"), Some("2_5_1"));
+        assert_eq!(base_prefix("segments.xsd"), Some(""));
+        assert_eq!(base_prefix("2_5_segments.xsd/ADT_A01.xsd"), None);
+        assert_eq!(base_prefix("types.xsd.bak"), None);
+    }
 
     #[test]
     fn compares_stated_types_at_numeric_positions() -> Result<(), Box<dyn Error>> {
@@ -130,7 +186,7 @@ mod tests {
     }
 
     fn synthetic_dictionary(source: &str) -> Result<Dictionary, Box<dyn Error>> {
-        use hl7_2_from_xsd_into_json_dictionary::{Document, schema, xml};
+        use hl7_2_from_xsd_into_json_dictionary::{Document, schema};
 
         let root = xml::parse(source)?;
         let mut types = schema::Types::default();

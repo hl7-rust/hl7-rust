@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+"""Prepare a local B10 review record from a maintainer-supplied XSD directory."""
+
+from datetime import datetime, timezone
+import hashlib
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+
+
+ROOT = Path(__file__).resolve().parents[1]
+FIELDS = ("MRG-6", "MRG-7", "SPM-22", "SPM-25")
+CRATE = "hl7-2-from-xsd-into-json-dictionary"
+
+
+def build():
+    command = [
+        "cargo", "build", "--locked", "--quiet", "-p", CRATE,
+        "--example", "compare_fields", "--message-format=json-render-diagnostics",
+    ]
+    for line in subprocess.check_output(command, cwd=ROOT, text=True).splitlines():
+        item = json.loads(line)
+        if (item["reason"] == "compiler-artifact" and item["executable"]
+                and item["target"]["name"] == "compare_fields"
+                and "example" in item["target"]["kind"]):
+            return item["executable"]
+    raise ValueError("Cargo did not produce compare_fields")
+
+
+def snapshot(directory, copy):
+    # Hash the bytes we hand to the converter, even if the original changes.
+    digest = hashlib.sha256()
+    for path in sorted(directory.iterdir(), key=lambda p: p.name):
+        if path.suffix.lower() != ".xsd":
+            continue
+        data = path.read_bytes()
+        for part in (path.name.encode("utf-8"), data):
+            digest.update(len(part).to_bytes(8, "big"))
+            digest.update(part)
+        with (copy / path.name).open("xb") as output:
+            output.write(data)
+    return digest.hexdigest()
+
+
+def comparisons(result):
+    lines = result.stdout.splitlines()
+    if result.returncode not in (0, 1) or len(lines) != len(FIELDS):
+        raise ValueError("check the schema directory and its v2.5 base prefixes")
+    rows = []
+    for field, line in zip(FIELDS, lines):
+        match = re.fullmatch(
+            rf"{field} (match|mismatch|missing) bundled=([A-Za-z0-9]+|-) generated=([A-Za-z0-9]+|-)",
+            line,
+        )
+        if not match:
+            raise ValueError("unexpected comparison output")
+        status, bundled, generated = match.groups()
+        expected = "missing" if "-" in (bundled, generated) else (
+            "match" if bundled == generated else "mismatch"
+        )
+        if status != expected:
+            raise ValueError("inconsistent field comparison")
+        rows.append({
+            "field": field, "comparison": status,
+            "bundled": None if bundled == "-" else bundled,
+            "generated": None if generated == "-" else generated,
+            "lookup": field.replace("-", "."), "source_reference": None,
+            "disposition": "open",
+        })
+    if result.returncode != int(any(row["comparison"] != "match" for row in rows)):
+        raise ValueError("inconsistent comparison exit status")
+    return rows
+
+
+def record(directory, executable):
+    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True)
+    changes = subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT)
+    with tempfile.TemporaryDirectory() as temp:
+        digest = snapshot(directory, Path(temp))
+        result = subprocess.run([executable, "--pilot", temp], capture_output=True, text=True)
+    rows = comparisons(result)
+    return result.returncode, {
+        "date_utc": datetime.now(timezone.utc).date().isoformat(),
+        "schema_release": "2.5", "input_sha256": digest,
+        "revision": revision.strip(), "dirty": bool(changes),
+        "command": 'bin/record-v25-pilot "$SCHEMA_DIR"',
+        "generator_options": "Options::default()",
+        "controls_agree": all(row["comparison"] == "match" for row in rows[:2]),
+        "rows": rows,
+    }
+
+
+def main():
+    if len(sys.argv) != 2:
+        print("usage: record-v25-pilot DIRECTORY", file=sys.stderr)
+        return 2
+    try:
+        code, report = record(Path(sys.argv[1]), build())
+    except (OSError, subprocess.CalledProcessError):
+        print("could not build the example, read Git state or copy the XSDs", file=sys.stderr)
+        return 2
+    except ValueError as error:
+        print(f"record-v25-pilot: {error}", file=sys.stderr)
+        return 2
+    print(json.dumps(report, indent=2))
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main())

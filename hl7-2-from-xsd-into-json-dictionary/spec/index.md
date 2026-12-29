@@ -240,6 +240,15 @@ generated document stands alone and its release comes from the base
 prefix. Both dictionaries must declare 2.5. The example reads the generated
 JSON in memory through `hl7_core::v2::Dictionary::from_json`.
 
+For comparison, require a single set of base files. Check every top-level
+XSD filename and each direct `include`'s `schemaLocation` basename for
+`types.xsd`, `fields.xsd`, and `segments.xsd`, with or without a prefix.
+All such names must use the same prefix, either `2_5` or `2.5`. A bare
+name, a second prefix, or another release is an input error before any
+rows are printed. Ignore unrelated includes and never follow them. This
+check applies to both comparison modes. Ordinary conversion still takes
+the first prefix (§2).
+
 Compare the union of stated field types by segment and 1-based numeric
 position, in that order. Empty type strings and gaps are unstated.
 Ignore cardinality, key order, descriptions, structures, and composites.

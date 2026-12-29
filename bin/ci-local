@@ -253,6 +253,7 @@ case "$mode" in
     fi
     run_step "compare_fields example" \
       cargo test --locked -p hl7-2-from-xsd-into-json-dictionary --example compare_fields
+    run_step "v2.5 pilot record" bin/test-v25-pilot
     run_step "cargo doc (missing-docs, warnings)" run_rustdoc_all
     if [ -d hl7-rust.github.io/node_modules ] && command -v pnpm >/dev/null 2>&1; then
       run_step "site (pnpm check + build)" run_site_checks
@@ -284,6 +285,7 @@ case "$mode" in
     fi
     run_step "compare_fields example" \
       cargo test --locked -p hl7-2-from-xsd-into-json-dictionary --example compare_fields
+    run_step "v2.5 pilot record" bin/test-v25-pilot
     run_step "cargo doc (missing-docs, warnings)" run_rustdoc_all
     if command -v pnpm >/dev/null 2>&1; then
       run_step "site (pnpm check + build)" run_site_checks

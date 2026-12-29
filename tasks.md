@@ -535,6 +535,9 @@ priority order):
       `cyclic_types_cannot_confirm_a_pilot_control` and
       `pilot_needs_a_reference_to_the_actual_field` cover cyclic types
       and references to other segments. The independent check remains open.
+- [x] Reject mixed releases before comparing fields. The [local pilot
+      recorder](spec/lessons/ferrohealth/plan.md#local-pilot-record)
+      captures the input digest and leaves all four rows open for review.
 
 ### Audit of 2026-11-30, rechecked
 

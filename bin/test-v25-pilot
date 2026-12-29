@@ -1,0 +1,121 @@
+#!/usr/bin/env python3
+"""Exercise the B10 recorder and the real comparison on synthetic schemas."""
+
+import hashlib
+import json
+from pathlib import Path
+import runpy
+import struct
+import subprocess
+import tempfile
+import unittest
+
+
+COMMAND = Path(__file__).resolve().with_name("record-v25-pilot")
+SCHEMAS = {
+    "2_5_types.xsd": "<schema/>",
+    "2_5_fields.xsd": """<schema>
+        <include schemaLocation="2_5_types.xsd"/>
+        <element name="MRG.6" type="CX"/><element name="MRG.7" type="XPN"/>
+        <element name="SPM.22" type="CQ"/><element name="SPM.25" type="CWE"/>
+    </schema>""",
+    "2_5_segments.xsd": """<schema>
+        <include schemaLocation="2_5_fields.xsd"/>
+        <complexType name="MRG.CONTENT"><sequence>
+            <element ref="MRG.6"/><element ref="MRG.7"/>
+        </sequence></complexType>
+        <complexType name="SPM.CONTENT"><sequence>
+            <element ref="SPM.22"/><element ref="SPM.25"/>
+        </sequence></complexType>
+    </schema>""",
+    "EXAMPLE.xsd": """<schema>
+        <include schemaLocation="2_5_segments.xsd"/>
+        <complexType name="EXAMPLE.CONTENT"><sequence>
+            <element ref="MRG"/><element ref="SPM"/>
+        </sequence></complexType>
+    </schema>""",
+}
+
+
+class PilotTests(unittest.TestCase):
+    def report(self, schemas, code):
+        with tempfile.TemporaryDirectory() as temp:
+            for name, source in schemas.items():
+                (Path(temp) / name).write_text(source, encoding="utf-8")
+            result = subprocess.run([COMMAND, temp], text=True, capture_output=True)
+        self.assertEqual(result.returncode, code, result.stderr)
+        self.assertNotIn(temp, result.stdout + result.stderr)
+        self.assertNotIn("<schema", result.stdout + result.stderr)
+        if code == 2:
+            self.assertEqual(result.stdout, "")
+            return None
+        return json.loads(result.stdout)
+
+    def test_matches_stay_open_and_digest_tracks_only_the_xsd_inputs(self):
+        report = self.report(SCHEMAS, 0)
+        self.assertTrue(report["controls_agree"])
+        self.assertEqual(report["schema_release"], "2.5")
+        self.assertRegex(report["revision"], r"^[0-9a-f]{40,64}$")
+        self.assertEqual([r["lookup"] for r in report["rows"]],
+                         ["MRG.6", "MRG.7", "SPM.22", "SPM.25"])
+        for row in report["rows"]:
+            self.assertEqual(row["comparison"], "match")
+            self.assertEqual(row["disposition"], "open")
+            self.assertIsNone(row["source_reference"])
+        digest = report["input_sha256"]
+        framed = b"".join(
+            struct.pack(">Q", len(data)) + data
+            for name in sorted(SCHEMAS)
+            for data in (name.encode(), SCHEMAS[name].encode())
+        )
+        self.assertEqual(digest, hashlib.sha256(framed).hexdigest())
+        moved = dict(reversed(list(SCHEMAS.items())))
+        moved["notes.txt"] = "ignored"
+        self.assertEqual(self.report(moved, 0)["input_sha256"], digest)
+        moved["2_5_types.xsd"] += "\n"
+        self.assertNotEqual(self.report(moved, 0)["input_sha256"], digest)
+
+    def test_control_failure_and_unresolved_position(self):
+        schemas = SCHEMAS.copy()
+        schemas["2_5_fields.xsd"] = schemas["2_5_fields.xsd"].replace(
+            '"CX"', '"ST"').replace('"CQ"', '"SPM.22.CONTENT"')
+        report = self.report(schemas, 1)
+        self.assertFalse(report["controls_agree"])
+        self.assertEqual([r["comparison"] for r in report["rows"]],
+                         ["mismatch", "match", "missing", "match"])
+        self.assertIsNone(report["rows"][2]["generated"])
+        self.assertEqual(report["rows"][0]["generated"], "ST")
+
+    def test_disputed_fields_do_not_change_control_status(self):
+        schemas = SCHEMAS.copy()
+        schemas["2_5_fields.xsd"] = schemas["2_5_fields.xsd"].replace('"CQ"', '"CWE"')
+        report = self.report(schemas, 1)
+        self.assertTrue(report["controls_agree"])
+        self.assertEqual(report["rows"][2]["comparison"], "mismatch")
+
+    def test_conflicting_inputs_never_produce_a_record(self):
+        later = SCHEMAS["EXAMPLE.xsd"].replace("EXAMPLE", "Z_OTHER")
+        self.report({**SCHEMAS, "Z_OTHER.XSD": later.replace("2_5_", "2_5_1_")}, 2)
+        self.report({**SCHEMAS, "2.5_fields.xsd": "<schema/>"}, 2)
+        bare = SCHEMAS["2_5_fields.xsd"].replace("2_5_types", "types")
+        self.report({**SCHEMAS, "2_5_fields.xsd": bare}, 2)
+        self.report({**SCHEMAS, "2_5_fields.xsd": "<schema>"}, 2)
+
+    def test_both_comparison_modes_reject_a_second_include_before_printing(self):
+        executable = runpy.run_path(str(COMMAND))["build"]()
+        with tempfile.TemporaryDirectory() as temp:
+            for name, source in SCHEMAS.items():
+                if name == "EXAMPLE.xsd":
+                    source = source.replace(
+                        "</schema>", '<include schemaLocation="2_5_1_segments.xsd"/></schema>'
+                    )
+                (Path(temp) / name).write_text(source, encoding="utf-8")
+            for flags in ([], ["--pilot"]):
+                result = subprocess.run([executable, *flags, temp], text=True, capture_output=True)
+                self.assertEqual(result.returncode, 2)
+                self.assertIn("base prefix", result.stderr)
+                self.assertEqual(result.stdout, "")
+
+
+if __name__ == "__main__":
+    unittest.main()

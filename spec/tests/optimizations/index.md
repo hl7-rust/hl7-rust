@@ -49,6 +49,10 @@ This specification defines the tiered local verification workflow, dependency-aw
 | `--fast` (`make ci-fast`) | Repo checks, `cargo fmt --check`, `cargo clippy --locked --workspace --all-targets --all-features -- -D warnings`, `cargo nextest run --locked --profile ci --workspace --all-features`, `cargo test --locked --doc --workspace --all-features`, `compare_fields` example, `RUSTDOCFLAGS="-D missing-docs -D warnings" cargo doc --locked --workspace --lib --all-features --no-deps`, and `hl7-rust.github.io` `pnpm run check && pnpm run build` when installed | MSRV (1.98) and N-1 (`1.99`) checks, 100% `cargo-llvm-cov` coverage, `cargo-mutants`, Criterion benchmarks, `cargo-deny`, CycloneDX SBOM, cross-OS interoperability |
 | `--full` | Everything in `--fast`, plus [`bin/make-ci-minimum-supported-rust-version`](../../../bin/make-ci-minimum-supported-rust-version) and [`bin/test-coverage`](../../../bin/test-coverage) | `cargo-mutants` (`make test-mutants`), Criterion benchmarks (`make test-benchmarks`), `cargo-deny` (`security.yml`), CycloneDX SBOM, and macOS/Windows matrix runs in [`.github/workflows/ci.yml`](../../../.github/workflows/ci.yml) |
 
+Stable CI, `--fast` and `--full` also run [bin/test-v25-pilot](../../../bin/test-v25-pilot)
+after the comparison example's unit tests. Use synthetic schemas for
+the end-to-end checks of the local review record.
+
 In changed mode, run binary unit tests when the CLI is selected. Omit
 `--lib` entirely for a CLI-only selection. Test both runners with CLI-only,
 library-only, and mixed selections.

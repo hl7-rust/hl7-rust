@@ -107,9 +107,11 @@ assert_not_contains "$fallback_plan" "cargo nextest" "CARGO_NEXTEST=0 omits next
 fast_plan=$("$repo_root/bin/ci-local" --fast --list)
 assert_contains "$fast_plan" "--all-targets --all-features" "fast list clippy"
 assert_contains "$fast_plan" "compare_fields" "fast list compare_fields"
+assert_contains "$fast_plan" "bin/test-v25-pilot" "fast list pilot record"
 assert_contains "$fast_plan" "cargo doc" "fast list rustdoc"
 
 full_plan=$("$repo_root/bin/ci-local" --full --list)
+assert_contains "$full_plan" "bin/test-v25-pilot" "full list pilot record"
 assert_contains "$full_plan" "bin/make-ci-minimum-supported-rust-version" "full list msrv"
 assert_contains "$full_plan" "bin/test-coverage" "full list coverage"
 

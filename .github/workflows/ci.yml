@@ -95,6 +95,8 @@ jobs:
         run: cargo test --locked --workspace --all-features
       - name: Compare field types on synthetic schemas
         run: cargo test --locked -p hl7-2-from-xsd-into-json-dictionary --example compare_fields
+      - name: Check the v2.5 pilot record on synthetic schemas
+        run: bin/test-v25-pilot
       - name: cargo doc (workspace, lib, all features, no deps)
         env:
           RUSTDOCFLAGS: -D missing-docs -D warnings

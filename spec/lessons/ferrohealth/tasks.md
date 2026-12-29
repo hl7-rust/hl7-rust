@@ -4,6 +4,12 @@
 
 ## Independent v2.5 dictionary check
 
+- [x] **Check the release throughout the input directory.** On 2026-12-29,
+  adding a second synthetic structure that included `2_5_1_segments.xsd`
+  left all four matches intact and exited 0. The comparison now exits 2
+  before reporting rows. [bin/test-v25-pilot](../../../bin/test-v25-pilot)
+  checks mixed releases, digest stability, and the distinction between
+  failed controls and disputed SPM types.
 - [x] **Check the field name as well as its position.** On 2026-12-29,
   a synthetic `MRG.CONTENT` referencing `ZED.6` incorrectly confirmed MRG-6
   and exited 0. After the fix the [pilot](../../../hl7-2-from-xsd-into-json-dictionary/spec/index.md#71-comparing-field-types)
@@ -21,7 +27,7 @@
 - [x] **Exercise the comparison on the synthetic schemas.** Generate a dictionary with the existing converter and compare field types by segment and numeric position. An identical pair produces zero differences. Changing one type and omitting a second field in a disposable copy reports exactly those two positions and distinguishes a missing field from a type mismatch. Reordering JSON object keys leaves the result identical. [Converter specification and fixtures](../../../hl7-2-from-xsd-into-json-dictionary/spec/index.md) · [Synthetic schema directory](../../../hl7-2-from-xsd-into-json-dictionary/samples/example/)
   Verified 2026-12-15 with `cargo test --locked -p hl7-2-from-xsd-into-json-dictionary --example compare_fields`. Both tests passed. The synthetic changes reported only MSH-3 (HD to IS) and MSH-10 (missing), even with reordered keys. The sample lacks all four pilot declarations. With disposable synthetic XSDs, the pilot exited 0 on agreement, 1 on a missing or changed type, and 2 on a different release. These checks leave the bundled types unverified.
 - [ ] **Run the B10 pilot when v2.5 schemas are available.** Record the schema release and input digest, workspace revision, generator options, command, and four comparisons. Check the two MRG controls first. For each SPM field, record the bundled type, generated type, source declaration reference, and disposition. Mark an unresolved row open. Keep licensed XSDs and their generated dictionary local and publish the checked scope and findings under the existing provenance policy. [B10](../../../tasks.md) · [Schema provenance](../../schema-data-provenance/index.md)
-  Run `cargo run --locked -p hl7-2-from-xsd-into-json-dictionary --example compare_fields -- --pilot "$SCHEMA_DIR"` from the workspace root with the reviewed v2.5 directory. The [comparison](../../../hl7-2-from-xsd-into-json-dictionary/spec/index.md#71-comparing-field-types) uses default generator options and keeps the generated dictionary in memory.
+  Run [`bin/record-v25-pilot "$SCHEMA_DIR"`](plan.md#local-pilot-record) from the workspace root with the reviewed v2.5 directory. The [comparison](../../../hl7-2-from-xsd-into-json-dictionary/spec/index.md#71-comparing-field-types) uses default generator options and keeps the generated dictionary in memory.
 - [ ] **Follow each confirmed discrepancy to its consumer.** For a bundled type error, update the dictionary, the applicable spec, and the public-API test with synthetic data. Check the affected XML element and JSON key on the same fixture. For a generator error, reduce it to a synthetic schema and test the converter there. Link the decision and test from B10 before extending the comparison to its remaining entries. [Shared dictionary contract](../../../hl7-core/AGENTS.md) · [Traceability](../../../hl7-core/spec/v2/traceability.md)
 
 ## Evidence beside release claims

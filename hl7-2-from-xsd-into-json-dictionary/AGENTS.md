@@ -92,6 +92,9 @@ and not worth a dependency, per spec/index.md §5–§6.
   both the generated dictionary and the four-field comparison (§7.1).
 - Use the same owner and position checks for field and component refs
   (§§3.2–3.3). Preserve namespace-qualified refs to the enclosing name.
+- Keep the single-release check in the comparison example (§7.1).
+  Run `bin/test-v25-pilot` from the workspace root to check the local
+  review record against synthetic schemas.
 - Before finishing a change, run:
   ```sh
   cargo test -p hl7-2-from-xsd-into-json-dictionary
