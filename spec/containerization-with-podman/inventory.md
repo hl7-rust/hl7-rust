@@ -16,7 +16,7 @@ independence test results.
 
 The [`Containerfile`](../../Containerfile) uses three stages: `toolchain`
 (AlmaLinux 10.3 Minimal, GCC, `binutils`, `ca-certificates`, `tzdata`, and
-SHA-256-verified `rustup-init` `1.29.4` installing Rust `1.100.1`), `builder`
+SHA-256-verified `rustup-init` `1.29.4` installing Rust `1.101.0`), `builder`
 (compiles `hl7-cli` with `RUSTFLAGS="-C target-feature=+crt-static --remap-path-prefix=/src=."` and
 `--locked` against the musl target, verifies static linkage with `readelf`, and
 generates the embedded CycloneDX 1.5 SBOM), and `FROM scratch AS runtime`.
@@ -77,8 +77,8 @@ release jobs.
 | --- | --- | --- | --- |
 | Builder base image | `quay.io/almalinuxorg/10-minimal:10.3@sha256:37494fde965664316a6ce8579baec3bd9830ce150278ac1d39a94a06fbd35243` (multi-arch: `amd64`, `arm64`, `ppc64le`, `s390x`) | No | Mirror to a self-hosted `zot` registry or pass `--build-arg BUILDER_BASE=<local-image>` to `podman build` / `./bin/container build`. AlmaLinux 10 Minimal was chosen over Fedora because Trivy `0.77.0` supports `alma` RPM advisory detection while skipping Fedora (`Unsupported os family="fedora"`). |
 | Builder and runtime OS packages | AlmaLinux 10 GPG-signed RPM repositories (`gpgcheck=0` explicitly rejected before `microdnf install`). Runtime data: `ca-certificates` `2026.2.92_v9.0.319-100.3.el10_2` and `tzdata` `2026f-1.el10_3`. | No | Point `/etc/yum.repos.d/` at an internal GPG-signed AlmaLinux mirror, cache the `toolchain` image with `./bin/container cache`, or replace the rootfs inputs with Debian `mmdebstrap`. |
-| Rust bootstrap (`rustup-init`) | `https://static.rust-lang.org/rustup/archive/1.29.4/<gnu_target>/rustup-init` verified by SHA-256: `x86_64` `dd881cd289f588cae10e098b675fe77e2dc66cba7246a2ef2381f33a0f363c13`; `aarch64` `62688ed6e38d7331725d3d7d6029811188350be85d74f07f6edf22929a8a9125` | No | Cache `localhost/hl7-rust-toolchain:<arch>-cached` via `./bin/container cache`, or install Rust `1.100.1` from a standalone offline Rust release tarball. |
-| Rust toolchain | Rust `1.100.1` (`minimal` profile + `x86_64-unknown-linux-musl` or `aarch64-unknown-linux-musl`) | No | Set `RUST_VERSION` build arg and provide the matching offline toolchain image via `BUILDER_BASE`. |
+| Rust bootstrap (`rustup-init`) | `https://static.rust-lang.org/rustup/archive/1.29.4/<gnu_target>/rustup-init` verified by SHA-256: `x86_64` `dd881cd289f588cae10e098b675fe77e2dc66cba7246a2ef2381f33a0f363c13`; `aarch64` `62688ed6e38d7331725d3d7d6029811188350be85d74f07f6edf22929a8a9125` | No | Cache `localhost/hl7-rust-toolchain:<arch>-cached` via `./bin/container cache`, or install Rust `1.101.0` from a standalone offline Rust release tarball. |
+| Rust toolchain | Rust `1.101.0` (`minimal` profile + `x86_64-unknown-linux-musl` or `aarch64-unknown-linux-musl`) | No | Set `RUST_VERSION` build arg and provide the matching offline toolchain image via `BUILDER_BASE`. |
 | Rust crates | `crates.io`, locked by SHA-256 in [`Cargo.lock`](../../Cargo.lock) (`30` crates in `arm64` SBOM, `31` in `amd64` SBOM including `cpufeatures` `0.3.2`) | No | Run `./bin/container cache --arch <arch>` (pre-fetches locked dependencies into `CARGO_HOME` inside `localhost/hl7-rust-toolchain:<arch>-cached`), or vendor crates with `cargo vendor` and build with `--build-arg CARGO_OFFLINE=true`. |
 | Policy and license check | `cargo-deny` with [`deny.toml`](../../deny.toml) and the RustSec `advisory-db` git repository | No | Mirror the RustSec git repository locally and run `cargo deny --offline --all-features check` (already used by `./bin/container scan --offline`). |
 | Vulnerability scanner (Trivy) | Trivy `0.77.0` release archives verified by SHA-256: `trivy_0.77.0_Linux-64bit.tar.gz` `c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6`; `trivy_0.77.0_Linux-ARM64.tar.gz` `fd74c0251b136a68532f1cdbe38c3a52c2da1b4f11b0b81f643babfbc36ca595` | **Upstream default uses Google (`mirror.gcr.io`) — overridden** | See warning below. Override to `ghcr.io/aquasecurity/*` or a self-hosted `zot` OCI mirror, run offline with a cached DB, or substitute Grype or OSV-Scanner with an offline database. |
@@ -283,7 +283,7 @@ re-verifies `amd64` and `arm64` on AlmaLinux `10.3` on push.
    `BUILDER_BASE` or a self-hosted `zot` mirror).
 2. `almalinux.org` — hosts GPG-signed RPM mirrors (replaceable via a local
    RPM mirror or Debian `mmdebstrap`).
-3. `static.rust-lang.org` — hosts `rustup-init` `1.29.4` and Rust `1.100.1`
+3. `static.rust-lang.org` — hosts `rustup-init` `1.29.4` and Rust `1.101.0`
    (replaceable via a cached toolchain image or offline Rust tarball).
 4. `crates.io` — hosts locked crates verified by SHA-256 in `Cargo.lock`
    (replaceable via `./bin/container cache` or `cargo vendor`).

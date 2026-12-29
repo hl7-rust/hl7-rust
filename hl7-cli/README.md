@@ -18,7 +18,7 @@ v2 messages from a shell, over the HL7®-for-Rust libraries.
 brew install hl7-rust/tap/hl7    # macOS and Linux, with Homebrew
 sudo apt install hl7             # Debian and Ubuntu, with APT (see INSTALL.md for the signed source)
 winget install hl7               # Windows, with winget
-cargo install hl7-cli            # anywhere, with Rust 1.98 or later
+cargo install hl7-cli            # anywhere, with Rust 1.99 or later
 curl --proto '=https' --tlsv1.2 -LsSf https://github.com/hl7-rust/hl7-rust/releases/latest/download/hl7-cli-installer.sh | sh   # macOS and Linux (cargo-dist)
 powershell -ExecutionPolicy ByPass -c "irm https://github.com/hl7-rust/hl7-rust/releases/latest/download/hl7-cli-installer.ps1 | iex"   # Windows (cargo-dist)
 ```

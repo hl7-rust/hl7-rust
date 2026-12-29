@@ -74,7 +74,7 @@ jobs:
         run: .github/workflows/disk-samples.sh start
       - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
         with:
-          toolchain: "1.100.1"
+          toolchain: "1.101.0"
           components: rustfmt, clippy
       - name: Check production arithmetic (RCA-ENF-5)
         run: ./bin/check-arithmetic
@@ -95,7 +95,7 @@ jobs:
         run: .github/workflows/disk-samples.sh report
 
   msrv:
-    name: MSRV floor (1.98)
+    name: MSRV floor (1.99)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -107,7 +107,7 @@ jobs:
         run: .github/workflows/disk-samples.sh start
       - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
         with:
-          toolchain: "1.98"
+          toolchain: "1.99"
       - name: cargo check --locked --workspace --all-targets --all-features
         run: cargo check --locked --workspace --all-targets --all-features
       - name: Report build disk use
@@ -127,7 +127,7 @@ jobs:
         run: .github/workflows/disk-samples.sh start
       - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
         with:
-          toolchain: "1.100.1"
+          toolchain: "1.101.0"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           key: cargo-llvm-cov-0.9.1
@@ -143,7 +143,7 @@ jobs:
         run: .github/workflows/disk-samples.sh report
 
   interoperability:
-    name: interoperability (${{ matrix.os }}, Rust 1.100.1, default features)
+    name: interoperability (${{ matrix.os }}, Rust 1.101.0, default features)
     strategy:
       fail-fast: false
       matrix:
@@ -156,7 +156,7 @@ jobs:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
         with:
-          toolchain: "1.100.1"
+          toolchain: "1.101.0"
       - name: Record Rust toolchain
         run: rustc --version --verbose
       - name: CLI file and stdin conversion

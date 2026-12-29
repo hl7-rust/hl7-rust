@@ -54,7 +54,7 @@ each time.
    on a laptop. A release is never cut against unpushed or unverified work.
 5. **`cargo package` each crate to be published and confirm the manifest carries
    the literal values it should** — a `rust-version` that reads
-   `"1.98"`, not `rust-version.workspace = true`, is the check the fifth
+   `"1.99"`, not `rust-version.workspace = true`, is the check the fifth
    release's own verification used; the same principle applies to any
    value a workspace-level mechanism could otherwise leave unresolved in
    the published `Cargo.toml`. Verify this *before* uploading to crates.io.

@@ -113,7 +113,7 @@ cargo test --locked --workspace --all-features && \
   cargo test --locked -p hl7-2-from-xsd-into-json-dictionary --example compare_fields
 RUSTDOCFLAGS="-D missing-docs -D warnings" \
   cargo doc --locked --workspace --lib --all-features --no-deps
-cargo +1.98 check --locked --workspace --all-targets --all-features
+cargo +1.99 check --locked --workspace --all-targets --all-features
 ./bin/check-trademarks
 ./bin/check-docs
 ./bin/test-coverage
@@ -256,7 +256,7 @@ before adding a dependency.
 
 ## Make targets and bin scripts
 
-`make smoke` (`bin/ci-local --smoke`), `make test-changed` (`bin/ci-local --changed`), `make ci-fast` (`bin/ci-local --fast`), `make test-ci-local` (`bin/test-ci-local`), `make install-hooks` (`bin/install-hooks`), `make test-coverage` (`bin/test-coverage`), `make test-mutants` (`bin/test-mutants`, cargo-mutants; weekly/on-demand `.github/workflows/mutation.yml`), `make test-benchmarks`, `make ci-minimum-supported-rust-version`, `make container-check` / `container-build` / `container-test` / `container-scan` / `container-independence`, `make apt-check` (`bin/cargo-dist-apt`, `bin/check-apt`, `bin/apt-selftest`, tested on Ubuntu via `.github/workflows/apt-test.yml`), `dist-workspace.toml` / `.github/workflows/release.yml` (`cargo dist plan --tag=hl7-cli-v<version>`), `bin/winget-manifest` (tested on Windows via `.github/workflows/winget-test.yml`), and `make website-remote` / `make github-pages-remote` (publish aliases `publish`, `github-pages`). Toolchain pinned in `rust-toolchain.toml` (1.100.1); workspace `rust-version = "1.98"`. Workspace `[workspace.lints]` enforce checked arithmetic (spec/rust-checked-arithmetic), and all 19 members inherit them via `[lints] workspace = true`. Open work: `plan.md`, `tasks.md` (older items in `tasks-archive*.md`). Other policy specs under `spec/`: architecture-decisions, release-process, trusted-publishing, mutation-testing, rust-fuzz, threat-model, phi, schema-data-provenance, docs-budget-and-links, agent-skills, tests/optimizations.
+`make smoke` (`bin/ci-local --smoke`), `make test-changed` (`bin/ci-local --changed`), `make ci-fast` (`bin/ci-local --fast`), `make test-ci-local` (`bin/test-ci-local`), `make install-hooks` (`bin/install-hooks`), `make test-coverage` (`bin/test-coverage`), `make test-mutants` (`bin/test-mutants`, cargo-mutants; weekly/on-demand `.github/workflows/mutation.yml`), `make test-benchmarks`, `make ci-minimum-supported-rust-version`, `make container-check` / `container-build` / `container-test` / `container-scan` / `container-independence`, `make apt-check` (`bin/cargo-dist-apt`, `bin/check-apt`, `bin/apt-selftest`, tested on Ubuntu via `.github/workflows/apt-test.yml`), `dist-workspace.toml` / `.github/workflows/release.yml` (`cargo dist plan --tag=hl7-cli-v<version>`), `bin/winget-manifest` (tested on Windows via `.github/workflows/winget-test.yml`), and `make website-remote` / `make github-pages-remote` (publish aliases `publish`, `github-pages`). Toolchain pinned in `rust-toolchain.toml` (1.101.0); workspace `rust-version = "1.99"`. Workspace `[workspace.lints]` enforce checked arithmetic (spec/rust-checked-arithmetic), and all 19 members inherit them via `[lints] workspace = true`. Open work: `plan.md`, `tasks.md` (older items in `tasks-archive*.md`). Other policy specs under `spec/`: architecture-decisions, release-process, trusted-publishing, mutation-testing, rust-fuzz, threat-model, phi, schema-data-provenance, docs-budget-and-links, agent-skills, tests/optimizations.
 
 ## Where the rest of the detail lives
 
