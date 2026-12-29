@@ -8,6 +8,7 @@ case "$#:${1-}" in
 esac
 
 export RUSTC_WRAPPER='' CARGO_TARGET_DIR="$PWD/target/site-parser"
+export CARGO_INCREMENTAL=0 CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1
 export CARGO_PROFILE_RELEASE_LTO=true CARGO_PROFILE_RELEASE_OPT_LEVEL=s
 export CARGO_PROFILE_RELEASE_STRIP=symbols CARGO_PROFILE_RELEASE_PANIC=abort
 # Encoded flags preserve spaces in checkout and registry paths. rustc
