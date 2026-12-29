@@ -16,6 +16,7 @@ dependency checks, tagging, and signing.
 - `hl7` 0.11.1 exposes `hl7-cli` 0.6.3 via `cli` or `full`.
 - APT uses `hl7_*` and `hl7.asc`, retaining `hl7-cli.asc`.
 - `serde-hl7-v3` rejects duplicate attribute names.
+- `hl7-2-from-xsd-into-json-dictionary` leaves cyclic and unresolved dotted types unstated.
 - `hl7-core` rejects unknown dictionary settings and duplicate sparse
   positions. Remove extra metadata outside the documented dictionary
   format and correct the member at the reported path.

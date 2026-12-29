@@ -531,6 +531,9 @@ priority order):
 - [ ] [Lessons from FerroTERM](spec/lessons/ferrohealth/tasks.md).
       Run B10 (MRG-6/7 controls, SPM-22/25) with v2.5 schemas and
       capture the next idle Criterion run.
+- [x] Fixed a false MRG-6 match in the synthetic B10 pilot (December 29).
+      `cyclic_types_cannot_confirm_a_pilot_control` now reports an
+      unresolved type as missing. The independent field check remains open.
 
 ### Audit of 2026-11-30, rechecked
 

@@ -16,7 +16,7 @@
 
 use crate::dictionary::{Field, Item};
 use crate::xml::Element;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// The suffix HL7's schemas give the complexType carrying an element's
 /// content: `PID.CONTENT` for the `PID` element.
@@ -161,25 +161,26 @@ impl Types {
     /// `MSH.3` is declared `type="HD"` and resolves straight to `HD`.
     /// `XPN.1` is declared `type="XPN.1.CONTENT"`, whose `complexContent`
     /// extends `FN`, so it resolves to `FN`. The walk stops at a type with
-    /// children of its own, and guards against extensions that cycle.
+    /// children of its own. Cycles and unresolved dotted names leave
+    /// the type unstated.
     #[must_use]
     pub fn data_type(&self, element_name: &str) -> &str {
         let Some(mut current) = self.element_type.get(element_name) else {
             return UNSTATED;
         };
-        let mut seen: Vec<&str> = Vec::new();
+        let mut seen = BTreeSet::new();
         while !self.children.contains_key(current) {
             let Some(next) = self.base.get(current) else {
                 break;
             };
-            if seen.contains(&current.as_str()) {
-                break;
+            if !seen.insert(current) {
+                return UNSTATED;
             }
-            seen.push(current);
             current = next;
         }
         match current.as_str() {
             "varies" | "anyType" => "VAR",
+            other if other.contains('.') => UNSTATED,
             other => other,
         }
     }
@@ -623,7 +624,7 @@ mod tests {
         .unwrap();
         let mut types = Types::default();
         types.absorb(&root);
-        assert_eq!(types.data_type("A"), "A.CONTENT");
+        assert_eq!(types.data_type("A"), "");
 
         let segments_root = parse(
             r#"<schema>

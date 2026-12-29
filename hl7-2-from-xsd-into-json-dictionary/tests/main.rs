@@ -77,6 +77,60 @@ fn a_segment_carries_its_field_types_and_cardinality() {
 }
 
 #[test]
+fn unresolved_wrappers_preserve_positions_and_cardinality() {
+    let dir = temporary_directory("unresolved");
+    std::fs::write(
+        dir.join("2_5_types.xsd"),
+        r#"<schema>
+            <complexType name="LOCAL"><sequence>
+                <element ref="LOCAL.1"/><element ref="LOCAL.2"/><element ref="LOCAL.3"/>
+            </sequence></complexType>
+            <element name="LOCAL.1" type="LOCAL.1.CONTENT"/>
+            <element name="LOCAL.2" type="LOOP"/>
+            <complexType name="LOOP"><simpleContent><extension base="LOOP"/></simpleContent></complexType>
+            <element name="LOCAL.3" type="ST"/>
+        </schema>"#,
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("2_5_fields.xsd"),
+        r#"<schema>
+            <element name="ZED.1" type="ZED.1.CONTENT"/>
+            <complexType name="ZED.1.CONTENT"><complexContent>
+                <extension base="MISSING.CONTENT"/>
+            </complexContent></complexType>
+            <element name="ZED.2" type="LOCAL"/>
+        </schema>"#,
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("2_5_segments.xsd"),
+        r#"<schema><complexType name="ZED.CONTENT"><sequence>
+            <element ref="ZED.1" maxOccurs="unbounded"/><element ref="ZED.2"/>
+        </sequence></complexType></schema>"#,
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("EXAMPLE.xsd"),
+        r#"<schema><include schemaLocation="2_5_segments.xsd"/>
+            <complexType name="EXAMPLE.CONTENT"><sequence><element ref="ZED"/></sequence></complexType>
+        </schema>"#,
+    )
+    .unwrap();
+    let document = convert_directory(&dir, &Options::default()).unwrap();
+    std::fs::remove_dir_all(dir).unwrap();
+    let dictionary = hl7_core::v2::Dictionary::from_json(&document.to_json(), "example").unwrap();
+    assert_eq!(dictionary.field_type("ZED", 1), None);
+    let cardinality = dictionary.field_cardinality("ZED", 1);
+    assert!(cardinality.required && cardinality.repeats);
+    assert_eq!(dictionary.field_type("ZED", 2), Some("LOCAL"));
+    assert_eq!(
+        dictionary.composite_components("LOCAL").unwrap(),
+        ["", "", "ST"]
+    );
+}
+
+#[test]
 fn a_segment_with_no_declared_fields_is_left_out() {
     // Hxx is HL7's arbitrary-Z-segment placeholder: an empty sequence.
     assert!(!document().segments.contains_key("Hxx"));

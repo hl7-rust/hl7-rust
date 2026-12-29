@@ -88,6 +88,8 @@ and not worth a dependency, per spec/index.md §5–§6.
 - **`spec/index.md` §3 is the mapping from XSD shapes to dictionary output.**
   If a change alters what is read or what it becomes, update that section
   first.
+- Keep unresolved types unstated in their original slots (§3.2). Check
+  both the generated dictionary and the four-field comparison (§7.1).
 - Before finishing a change, run:
   ```sh
   cargo test -p hl7-2-from-xsd-into-json-dictionary

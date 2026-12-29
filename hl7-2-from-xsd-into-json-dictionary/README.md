@@ -55,6 +55,11 @@ The `2_5_1` prefix is discovered from a structure file's `<xsd:include>`, so
 the directory can be named for the sending system rather than for the HL7
 release.
 
+If an extension chain loops or ends at an unresolved dotted name, the
+dictionary leaves that type blank. Field positions and cardinality stay
+intact. The workspace's `compare_fields --pilot` example reports those
+fields as missing.
+
 ```sh
 hl7 convert xsd-to-dictionary schemas/paris -o paris.json
 ```

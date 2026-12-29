@@ -130,6 +130,41 @@ mod tests {
     }
 
     #[test]
+    fn cyclic_types_cannot_confirm_a_pilot_control() -> Result<(), Box<dyn Error>> {
+        use hl7_2_from_xsd_into_json_dictionary::{Document, schema, xml};
+
+        // The cycle starts with the expected type. Returning the first
+        // repeated name would falsely confirm MRG-6.
+        let root = xml::parse(
+            r#"<schema>
+                <element name="MRG.6" type="CX"/>
+                <element name="MRG.7" type="XPN"/>
+                <complexType name="CX"><simpleContent><extension base="LOOP"/></simpleContent></complexType>
+                <complexType name="LOOP"><simpleContent><extension base="CX"/></simpleContent></complexType>
+                <complexType name="MRG.CONTENT"><sequence>
+                    <element ref="MRG.6"/><element ref="MRG.7"/>
+                </sequence></complexType>
+            </schema>"#,
+        )?;
+        let mut types = schema::Types::default();
+        types.absorb(&root);
+        let document = Document {
+            version: Some("2.5".into()),
+            segments: schema::segments(&root, &types),
+            ..Document::default()
+        };
+        let generated = Dictionary::from_json(&document.to_json(), "generated")?;
+        let bundled = Version::V2_5.dictionary()?;
+        let (rows, agree) = compare(&bundled, &generated, true)?;
+        assert!(!agree);
+        assert!(rows.starts_with(&[
+            "MRG-6 missing bundled=CX generated=-".into(),
+            "MRG-7 match bundled=XPN generated=XPN".into(),
+        ]));
+        Ok(())
+    }
+
+    #[test]
     fn pilot_requires_evidence_for_each_position_and_release() -> Result<(), Box<dyn Error>> {
         let a = Dictionary::from_json(
             r#"{"version":"2.5","segments":{"MRG":{"6":"A","7":"B"},"SPM":{"22":"C"}}}"#,

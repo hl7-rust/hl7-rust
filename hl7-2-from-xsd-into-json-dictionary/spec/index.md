@@ -124,6 +124,14 @@ short alphanumeric name (`XPN`, `CX`), never a dotted one, so the
 out. An element whose type cannot be resolved contributes the empty string,
 which the dictionary format reads as unstated.
 
+An extension chain that revisits any type has no resolved type, even if
+the repeated name looks like a primitive. A chain ending at a dotted helper
+name is also unresolved, including a missing `.CONTENT` declaration. Keep
+that field or component in its numbered position. For fields, retain the
+declared cardinality. An undotted terminal name can still designate a
+primitive without a separate declaration. Terminal `varies` and `anyType`
+map to `VAR`.
+
 The numeric suffix of each component ref determines its position, under
 the same 1–10,000 bound as segment fields (§3.3). For example, a sequence
 declaring only `CX.1` and `CX.4` leaves two empty strings between their
@@ -228,7 +236,8 @@ Ignore cardinality, key order, descriptions, structures, and composites.
 Report each difference once with both types, marking the missing side.
 `--pilot` restricts the report to MRG-6, MRG-7, SPM-22, and SPM-25,
 including matches. An unstated pilot field on either side needs review,
-even when both are missing. Exit 0 for agreement, 1 for differences, and
+even when both are missing. Report unresolved types (§3.2) as missing.
+Exit 0 for agreement, 1 for differences, and
 2 for usage, input, or release errors. A match only compares declarations.
 See the [provenance policy](../../spec/schema-data-provenance/index.md).
 
