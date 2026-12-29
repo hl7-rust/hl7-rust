@@ -74,8 +74,22 @@ sequence on the same commit. Scheduled runs keep the two shards. Store
 the serial reports separately so they cannot overwrite missing shard
 results or contribute to the survivor and timeout counts.
 
-`bin/check-mutant-reports target/mutants` requires all four outcome files
-for every workspace member except the two re-export crates. Give it the
+`bin/check-mutant-reports target/mutants` requires a complete report for
+every workspace member except the two re-export crates. The runner uses
+`--crate NAME` to apply the same checks to each measurement before
+printing its summary. Require the following from cargo-mutants.
+
+- `mutants.json` lists at least one planned mutation for the named crate.
+- `outcomes.json` records completion, one successful baseline and exactly
+  the planned mutations, including duplicate descriptions. Every mutation
+  belongs to that crate and has one of the four measured outcomes. The
+  per-outcome and total counts must agree with those entries.
+- Each of `caught.txt`, `missed.txt`, `timeout.txt` and `unviable.txt`
+  matches the corresponding outcome descriptions, with a newline after
+  each entry so the CI line counts agree. Individual files may be empty
+  when no mutation had that outcome.
+
+Validate both runs independently before comparing them. Give the checker the
 serial reports as a second directory to compare each crate's caught,
 missed, timed-out and unviable mutants by description. Ignore line order
 because the four workers finish in different orders. Keep duplicate
@@ -187,6 +201,20 @@ On the same machine and toolchain, targeted runs with `-j 4` exercised
 dictionary loading, null edits, validation, the generic tree and both
 forward converters. The core tests caught 17 mutations, JSON caught 11
 and XML caught 9. Five more were unviable. None survived or timed out.
+
+### December 29 report checks
+
+On 2026-12-29, the previous checker accepted 17 sets of empty text
+files. [The regression test](../../bin/test-mutant-reports) now rejects
+that case and checks that a truncated survivor list fails the run even
+when later crates complete.
+
+On macOS 27.2.1 (arm64), Rust 1.100.1 and cargo-mutants 27.1.0,
+`bin/test-mutants hl7-3-derive` on `5870c4d` with the runner changes
+and all features caught one mutation. Eight were unviable and none
+survived or timed out. The checker accepted that report and 13 earlier
+local reports, 228 outcomes in total. These include targeted reruns
+across revisions. The hosted comparison on one revision remains open.
 
 ### First hosted run across two shards
 

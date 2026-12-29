@@ -526,8 +526,11 @@ priority order):
       replace the provisional 40 GiB coverage target using §7 and check
       stable disk use with the WebAssembly build.
 - [ ] Verify [serial and sharded mutation outcomes](spec/mutation-testing/index.md#comparing-serial-and-sharded-runs)
-      on one revision with `compare_serial=true`. `bin/test-mutant-reports`
-      checks the comparison with simulated reports.
+      on one revision with `compare_serial=true`.
+- [x] Check mutation reports against the plan and completed outcomes.
+      On December 29, `bin/test-mutant-reports` rejected incomplete
+      reports. The checker also accepted 14 local reports covering 228
+      outcomes, including a fresh `hl7-3-derive` run.
 - [ ] [Lessons from FerroTERM](spec/lessons/ferrohealth/tasks.md).
       Run B10 (MRG-6/7 controls, SPM-22/25) with v2.5 schemas and
       capture the next idle Criterion run.

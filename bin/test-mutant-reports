@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Exercise the mutation runner and report comparison without compiling mutants."""
 
+import json
 import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import tomllib
 import unittest
@@ -12,13 +14,50 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def write_report(directory, crate, caught=("A", "B", "B"), missed=("C",), timeout=()):
+    directory.mkdir(parents=True, exist_ok=True)
+    planned = []
+    outcomes = [{"scenario": "Baseline", "summary": "Success"}]
+    report = {"outcomes": outcomes, "end_time": "2026-12-29T12:00:00Z"}
+    for key, summary, names in (
+        ("caught", "CaughtMutant", caught),
+        ("missed", "MissedMutant", missed),
+        ("timeout", "Timeout", timeout),
+        ("unviable", "Unviable", ("D",)),
+    ):
+        (directory / f"{key}.txt").write_text("".join(f"{name}\n" for name in names))
+        report[key] = len(names)
+        for name in names:
+            mutant = {"name": name, "package": crate}
+            planned.append(mutant)
+            outcomes.append({"scenario": {"Mutant": mutant}, "summary": summary})
+    report["total_mutants"] = len(planned)
+    (directory / "mutants.json").write_text(json.dumps(planned))
+    (directory / "outcomes.json").write_text(json.dumps(report))
+
+
+def fake_cargo():
+    crate = sys.argv[sys.argv.index("-p") + 1]
+    if crate == "hl7-2-from-xml-into-er7":
+        module = Path(crate, "src/escape.rs")
+        if module.is_symlink() or module.read_text() != "// shared":
+            sys.exit("XML crate did not receive the shared source as a regular file")
+    with open(os.environ["CALLS"], "a") as calls:
+        print(crate, file=calls)
+    directory = Path(sys.argv[sys.argv.index("--output") + 1], "mutants.out")
+    write_report(directory, crate)
+    if crate == os.environ.get("TRUNCATE_REPORT"):
+        (directory / "missed.txt").write_text("")
+    sys.exit(2)  # Completed with a missed mutation.
+
+
 class MutationReports(unittest.TestCase):
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name)
-        for name in ("bin/test-mutants", "Cargo.toml", "Cargo.lock", ".cargo/mutants.toml",
-                     "rust-toolchain.toml"):
+        for name in ("bin/test-mutants", "bin/check-mutant-reports", "Cargo.toml", "Cargo.lock",
+                     ".cargo/mutants.toml", "rust-toolchain.toml"):
             (self.root / name).parent.mkdir(exist_ok=True)
             shutil.copy2(ROOT / name, self.root / name)
         members = tomllib.loads((self.root / "Cargo.toml").read_text())["workspace"]["members"]
@@ -28,25 +67,7 @@ class MutationReports(unittest.TestCase):
         self.xml = self.root / "hl7-2-from-xml-into-er7/src/escape.rs"
         (self.root / "hl7-2-from-json-into-er7/src/escape.rs").write_text("// shared")
         self.xml.symlink_to("../../hl7-2-from-json-into-er7/src/escape.rs")
-        cargo = self.root / "bin/cargo"
-        cargo.write_text("""#!/bin/sh
-set -eu
-test "$1" = mutants
-if test "$3" = hl7-2-from-xml-into-er7; then
-  test ! -L "$3/src/escape.rs"
-  test "$(cat "$3/src/escape.rs")" = '// shared'
-fi
-echo "$3" >>"$CALLS"
-while test "$1" != --output; do shift; done
-out=$2/mutants.out
-mkdir -p "$out"
-printf '%s\\n' A B B >"$out/caught.txt"
-echo C >"$out/missed.txt"
-: >"$out/timeout.txt"
-: >"$out/unviable.txt"
-exit 2
-""")
-        cargo.chmod(0o755)
+        (self.root / "bin/cargo").symlink_to(Path(__file__).resolve())
         self.reports = self.root / "target/mutants"
         self.serial = self.root / "serial"
 
@@ -78,16 +99,75 @@ exit 2
         caught = core / "caught.txt"
         caught.write_text("B\nA\nB\n")
         self.compare(self.reports, self.serial)
-        caught.write_text("B\nA\nA\n")
+        write_report(core, "hl7-core", caught=("B", "A", "A"))
         self.assertIn("only in serial", self.compare(self.reports, self.serial, success=False))
-        caught.write_text("C\nB\nB\n")
-        (core / "missed.txt").write_text("A\n")
+        write_report(core, "hl7-core", caught=("C", "B", "B"), missed=("A",))
         self.assertIn("missed.txt", self.compare(self.reports, self.serial, success=False))
         (core / "timeout.txt").unlink()
         self.assertIn("timeout.txt", self.compare(self.reports, self.serial, success=False))
         (self.reports / "hl7-core").rename(self.root / "omitted")
         self.assertIn("hl7-core", self.compare(self.reports, success=False))
 
+    def test_runner_continues_after_a_truncated_report_but_fails_the_run(self):
+        calls = self.root / "calls"
+        env = dict(os.environ, PATH=f"{self.root}/bin:{os.environ['PATH']}",
+                   CALLS=str(calls), TRUNCATE_REPORT="hl7-core")
+        result = subprocess.run([self.root / "bin/test-mutants", "hl7-core", "hl7-cli"],
+                                env=env, capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("hl7-core/mutants.out/missed.txt", result.stderr)
+        self.assertEqual(calls.read_text().splitlines(), ["hl7-core", "hl7-cli"])
+        self.assertEqual(result.stdout, "hl7-cli caught=3 missed=1 timeout=0 unviable=1\n")
+
+    def test_empty_or_inconsistent_files_cannot_pass_aggregation(self):
+        for crate in self.crates:
+            write_report(self.reports / crate / "mutants.out", crate, timeout=("E",))
+        self.compare(self.reports)
+        directory = self.reports / "hl7-core/mutants.out"
+        for filename, contents in (
+            ("mutants.json", "[]"),
+            ("mutants.json", "invalid"),
+            ("caught.txt", "A\nA\nB\n"),
+            ("missed.txt", ""),
+            ("missed.txt", "C"),
+            ("missed.txt", "C\r"),
+            ("timeout.txt", "\n"),
+        ):
+            with self.subTest(filename=filename, contents=contents):
+                write_report(directory, "hl7-core")
+                (directory / filename).write_text(contents)
+                self.assertIn(filename, self.compare(self.reports, success=False))
+        write_report(directory, "hl7-cli")
+        self.assertIn("unexpected package", self.compare(self.reports, success=False))
+
+    def test_empty_text_files_alone_do_not_establish_a_measurement(self):
+        for crate in self.crates:
+            directory = self.reports / crate / "mutants.out"
+            directory.mkdir(parents=True)
+            for outcome in ("caught", "missed", "timeout", "unviable"):
+                (directory / f"{outcome}.txt").touch()
+        self.assertIn("mutants.json", self.compare(self.reports, success=False))
+
+    def test_outcomes_must_finish_the_plan_with_a_passing_baseline(self):
+        directory = self.reports / "hl7-core/mutants.out"
+        write_report(directory, "hl7-core")
+        path = directory / "outcomes.json"
+        good = json.loads(path.read_text())
+        entries = good["outcomes"]
+        for change in (
+            {"end_time": None}, {"total_mutants": 4}, {"missed": 0},
+            {"outcomes": entries[1:]}, {"outcomes": entries + entries[:1]},
+            {"outcomes": [dict(entries[0], summary="Failure"), *entries[1:]]},
+            {"outcomes": [*entries[:-1], entries[1]]},
+            {"outcomes": [*entries[:-1], dict(entries[-1], summary="Unknown")]},
+        ):
+            with self.subTest(change=change):
+                path.write_text(json.dumps({**good, **change}))
+                self.assertIn("outcomes.json", self.compare(
+                    self.reports, "--crate", "hl7-core", success=False))
+
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["mutants"]:
+        fake_cargo()
     unittest.main()

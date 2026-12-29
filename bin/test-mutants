@@ -68,16 +68,6 @@ for crate in $crates; do
       ;;
   esac
 
-  out="target/mutants/$crate/mutants.out"
-  summary=$crate
-  for outcome in caught missed timeout unviable; do
-    if count=$(wc -l < "$out/$outcome.txt"); then
-      summary="$summary $outcome=$((count))"
-    else
-      failed=1
-      continue 2
-    fi
-  done
-  printf '%s\n' "$summary"
+  bin/check-mutant-reports target/mutants --crate "$crate" || failed=1
 done
 exit "$failed"
