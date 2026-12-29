@@ -47,7 +47,7 @@ shipped dictionary.
 
 ## 3. Reproducible command
 
-Use `cargo-llvm-cov` 0.9.1 with Rust 1.100.1. Start from a clean instrumented
+Use `cargo-llvm-cov` 0.9.1 with Rust 1.101.0. Start from a clean instrumented
 target so profiles or objects produced under a different path mapping cannot
 be merged into the report:
 

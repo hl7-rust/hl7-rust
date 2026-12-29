@@ -76,6 +76,6 @@ uses their own nightly workflow.
 
 ## Current value
 
-The repository pins Rust **1.100.1** for development and **1.98** as the
+The repository pins Rust **1.101.0** for development and **1.99** as the
 workspace MSRV. The release rule above determines when those pins need to
 move. [Development toolchain](../../rust-toolchain.toml) · [Workspace manifest](../../Cargo.toml)

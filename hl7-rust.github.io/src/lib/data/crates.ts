@@ -68,7 +68,7 @@ export const CRATES: Crate[] = [
     summary:
       'A thin wrapper and nothing else. `hl7::v2` and `hl7::v3` are on by default; fake messages, MLLP, SOAP, conversions, dictionaries, and Serde are opt-in features, and `full` takes them all. The `cli` and `full` features expose `hl7::cli::run()`. Install the command with `cargo install hl7-cli`.',
     category: 'core',
-    version: '0.11.1',
+    version: '0.12.0',
     spec: false,
     features: [
       { name: 'v2', default: true, effect: '`hl7::v2`, from `hl7-core`.' },
@@ -97,7 +97,7 @@ export const CRATES: Crate[] = [
     summary:
       'The code behind `hl7`. `v2` covers releases 2.1 through 2.9 in three modes — generic, schema-based, and struct-based — with validation and editing. `v3` is a foundation: the Reference Information Model classes, their data types, and the three-level message envelope. It replaces the earlier `hl7-2` and `hl7-3` crates.',
     category: 'core',
-    version: '0.2.1',
+    version: '0.3.0',
     spec: true,
     features: [
       { name: 'v2', default: true, effect: '`hl7_core::v2`; pulls in `er7-core`.' },
@@ -117,7 +117,7 @@ export const CRATES: Crate[] = [
     summary:
       'The Minimal Lower Layer Protocol is three bytes of framing and nothing more. This crate is what people actually need on top of it: whole messages out of a chopped-up stream, an acknowledgement that names the message it answers, and a bound on what a broken peer can allocate.',
     category: 'transport',
-    version: '0.8.0',
+    version: '0.9.0',
     spec: true,
     features: [
       { name: 'ack', default: true, effect: 'Acknowledgement generation; pulls in `hl7-core`.' },
@@ -135,7 +135,7 @@ export const CRATES: Crate[] = [
     summary:
       'The other v2 transport — what an estate ends up with when messages have to cross a boundary that speaks HTTP, or when the far end was built by a team who had a WSDL and no socket. The envelope, faults that carry their HTTP status, payload carriage, WSDL, and response evaluation. No HTTP client and no HTTP server.',
     category: 'transport',
-    version: '0.4.0',
+    version: '0.5.0',
     spec: true,
     dependencies: ['hl7-2-xml-lite-helper'],
     related: ['hl7-core', 'hl7-2-mllp', 'hl7-3-soap']
@@ -148,7 +148,7 @@ export const CRATES: Crate[] = [
     summary:
       'For v3, SOAP is not the alternative transport — it is the transport. v3 was designed alongside SOAP/WS-*, and real deployments carry it that way. Same shape as its `hl7-2-soap` cousin, plus the real HL7 v3 acknowledgement (`MCCI_IN000002UV01`).',
     category: 'transport',
-    version: '0.5.0',
+    version: '0.6.0',
     spec: true,
     dependencies: ['hl7-2-xml-lite-helper'],
     related: ['hl7-core', 'hl7-2-soap']
@@ -161,7 +161,7 @@ export const CRATES: Crate[] = [
     summary:
       'Pipe-delimited ER7 into `urn:hl7-org:v2xml`, with components named after their HL7 v2.5 data types. Since 0.5.0 the tables and grammars come from the `hl7-core` dictionary, which is what lets `--dictionary` convert against a vendor’s own XML Schema instead of the bundled v2.5 release.',
     category: 'conversion',
-    version: '0.13.1',
+    version: '0.14.0',
     spec: true,
     dependencies: ['er7-core', 'hl7-core'],
     related: ['hl7-2-from-xml-into-er7', 'hl7-2-from-er7-into-json', 'hl7-2-from-xsd-into-json-dictionary']
@@ -174,7 +174,7 @@ export const CRATES: Crate[] = [
     summary:
       'The inverse of the crate above, and it needs no HL7 v2.5 dictionary at all: every element name the forward crate writes already carries its own position as the number after the last dot, so reversal is a purely structural rebuild.',
     category: 'conversion',
-    version: '0.11.1',
+    version: '0.12.0',
     spec: true,
     dependencies: ['er7-core', 'hl7-2-xml-lite-helper'],
     related: ['hl7-2-from-er7-into-xml', 'hl7-2-from-json-into-er7', 'hl7-2-xml-lite-helper']
@@ -187,7 +187,7 @@ export const CRATES: Crate[] = [
     summary:
       'There is no official "v2.json" to target, so this crate defines its own mapping — designed to preserve everything v2.xml preserves while using idiomatic JSON (real arrays, real `null`) instead of XML’s constructs. Same ER7 parser, same data-type tables, and same grammars as the XML sibling.',
     category: 'conversion',
-    version: '0.11.1',
+    version: '0.12.0',
     spec: true,
     dependencies: ['er7-core', 'hl7-core'],
     related: ['hl7-2-from-json-into-er7', 'hl7-2-from-er7-into-xml', 'hl7-2-from-xsd-into-json-dictionary', 'serde-hl7-v2']
@@ -200,7 +200,7 @@ export const CRATES: Crate[] = [
     summary:
       'The inverse of the JSON forward crate, on the same position-carries-the-name principle as the XML reverse crate, plus a minimal dependency-free JSON reader covering the full RFC 8259 grammar.',
     category: 'conversion',
-    version: '0.10.0',
+    version: '0.11.0',
     spec: true,
     dependencies: ['er7-core'],
     related: ['hl7-2-from-er7-into-json', 'hl7-2-from-xml-into-er7']
@@ -213,7 +213,7 @@ export const CRATES: Crate[] = [
     summary:
       'Map a struct’s fields to HL7 v2 message paths once, in the type definition, instead of writing the same accessor calls at every call site. You do not depend on this crate directly — it arrives through `hl7-core`’s `derive` feature, which keeps `syn` and `quote` out of the default build.',
     category: 'tooling',
-    version: '0.4.2',
+    version: '0.5.0',
     spec: false,
     dependencies: ['proc-macro2', 'quote', 'syn'],
     related: ['hl7-core', 'hl7-3-derive']
@@ -226,7 +226,7 @@ export const CRATES: Crate[] = [
     summary:
       'Maps struct fields to XML element attributes and children. Like its v2 cousin it arrives through a feature rather than a direct dependency; an absent attribute reads as that field’s `Default`, while a present but malformed value returns `Error::InvalidValue`.',
     category: 'tooling',
-    version: '0.4.1',
+    version: '0.5.0',
     spec: false,
     dependencies: ['proc-macro2', 'quote', 'syn'],
     related: ['hl7-core', 'hl7-2-derive']
@@ -239,7 +239,7 @@ export const CRATES: Crate[] = [
     summary:
       'HL7 publishes v2.xml as schemas; `hl7-core` reads a dictionary, because one dictionary format serves every release and every local dialect from one build. This crate is the bridge, and the dictionary it writes carries cardinality as well as data types — which is what lets schema mode emit a document that validates against the schemas it came from.',
     category: 'tooling',
-    version: '0.2.7',
+    version: '0.3.0',
     spec: true,
     dependencies: ['hl7-2-xml-lite-helper'],
     related: ['hl7-core', 'hl7-2-from-er7-into-xml', 'hl7-2-xml-lite-helper']
@@ -252,7 +252,7 @@ export const CRATES: Crate[] = [
     summary:
       'Elements, attributes, text, and nesting, for documents whose shape you already know. It exists because three crates in this family had each written their own version of exactly this, and three copies of a parser is three places for a bug. Namespace prefixes are ignored rather than resolved — deliberately.',
     category: 'tooling',
-    version: '0.2.5',
+    version: '0.3.0',
     spec: true,
     dependencies: [],
     related: ['hl7-2-soap', 'hl7-3-soap', 'hl7-2-from-xml-into-er7', 'hl7-2-from-xsd-into-json-dictionary']
@@ -265,7 +265,7 @@ export const CRATES: Crate[] = [
     summary:
       'The shape of the `hl7` umbrella, one layer up: `serde_hl7::v2` is the `serde-hl7-v2` crate and `serde_hl7::v3` is `serde-hl7-v3`, each behind a Cargo feature of the same name, both on by default. Nothing lives at the root, for the same reason nothing lives at the root of `hl7`.',
     category: 'serde',
-    version: '0.7.0',
+    version: '0.8.0',
     spec: false,
     features: [
       { name: 'v2', default: true, effect: 'Exposes `serde_hl7::v2`; pulls in `serde-hl7-v2`.' },
@@ -282,7 +282,7 @@ export const CRATES: Crate[] = [
     summary:
       'A hand-written Serde wrapper per `hl7-core` type. The message travels as its ER7 text plus the release it was read as, and is parsed again on the way back so the dictionary is resolved, never shipped; the dictionary-named tree serializes as one object per node; validation findings round-trip. Two dependencies, `serde` and `hl7-core`, and an opt-in `Strict<T>` that turns a typo in a fixture into an error.',
     category: 'serde',
-    version: '0.7.0',
+    version: '0.8.0',
     spec: true,
     dependencies: ['serde', 'hl7-core'],
     related: ['serde-hl7', 'hl7-core', 'hl7-2-from-er7-into-json']
@@ -295,7 +295,7 @@ export const CRATES: Crate[] = [
     summary:
       'A Serde wrapper for every public `hl7-core` type — the three-level envelope, the six RIM backbone classes, the data types, and the raw XML element tree beneath them — with keys that are HL7 v3\'s own attribute and element names. Every value round-trips to an equal value; `Strict<T>` catches an unknown key at any depth. Two dependencies, `serde` and `hl7-core`.',
     category: 'serde',
-    version: '0.5.0',
+    version: '0.6.0',
     spec: true,
     dependencies: ['serde', 'hl7-core'],
     related: ['serde-hl7', 'hl7-core', 'hl7-2-xml-lite-helper']
@@ -308,7 +308,7 @@ export const CRATES: Crate[] = [
     summary:
       'The one binary in the workspace. `hl7 v2` reads, queries, checks, and edits messages; `hl7 convert` runs the five conversions; `hl7 fake` writes synthetic test messages. The binary calls `hl7_cli::run()`. The underlying message libraries remain independent of clap.',
     category: 'tooling',
-    version: '0.6.3',
+    version: '0.7.0',
     spec: true,
     binary: 'hl7',
     dependencies: [
@@ -333,7 +333,7 @@ export const CRATES: Crate[] = [
     summary:
       'ADT, ORM, and ORU messages for testing an interface without patient data: the same seed gives the same messages, every message is marked as test traffic (MSH-11 `T`), and every name and identifier is made up. A library; `hl7 fake` is its command line.',
     category: 'tooling',
-    version: '0.2.0',
+    version: '0.3.0',
     spec: true,
     dependencies: ['hl7-core', 'fake', 'rand'],
     related: ['hl7-core', 'hl7-cli']
@@ -346,7 +346,7 @@ export const CRATES: Crate[] = [
     summary:
       'Keeps the shape of a message and its routing fields, and replaces everything else. It masks by default, treats a line that is not a segment as text, and masks a message whole if its header is damaged. It is for logs, and does not make a message anonymous.',
     category: 'tooling',
-    version: '0.2.0',
+    version: '0.3.0',
     spec: true,
     dependencies: [],
     related: ['hl7-core', 'hl7-2-mllp', 'hl7-fake']

@@ -26,7 +26,7 @@ it — no JVM, no interpreter, no service.
 brew install hl7-rust/tap/hl7    # macOS and Linux, with Homebrew
 sudo apt install hl7             # Debian and Ubuntu (after adding the APT source below)
 winget install hl7               # Windows, with winget
-cargo install hl7-cli            # anywhere, with Rust 1.98 or later
+cargo install hl7-cli            # anywhere, with Rust 1.99 or later
 curl --proto '=https' --tlsv1.2 -LsSf https://github.com/hl7-rust/hl7-rust/releases/latest/download/hl7-cli-installer.sh | sh   # macOS and Linux (cargo-dist)
 powershell -ExecutionPolicy ByPass -c "irm https://github.com/hl7-rust/hl7-rust/releases/latest/download/hl7-cli-installer.ps1 | iex"   # Windows (cargo-dist)
 ```
@@ -176,7 +176,7 @@ and CPU/memory/PID limits by default.
 
 | | |
 |---|---|
-| Rust | Current stable minus two releases. Today that is **1.98**. |
+| Rust | Current stable minus two releases. Today that is **1.99**. |
 | Edition | 2024, which needs 1.85 — no longer the binding constraint. |
 | Platform | Workspace gates run on Linux. File/stdin conversion, CR/CRLF rendering, and loopback MLLP also run on macOS ARM64 and Windows x86-64 with default features. |
 | Network | Cargo needs access to dependencies on the first build unless they are cached or vendored. Bundled release dictionaries are compiled into the binary and require no runtime download. |
@@ -190,7 +190,7 @@ library that cannot be adopted.
 Check a build against the floor with:
 
 ```sh
-cargo +1.98 check --workspace --all-targets
+cargo +1.99 check --workspace --all-targets
 ```
 
 If you do not have Rust: <https://rustup.rs>.

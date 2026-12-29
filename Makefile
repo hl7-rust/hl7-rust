@@ -40,7 +40,7 @@ help:
 	@echo 'make install-hooks                       Configure git core.hooksPath to .githooks'
 	@echo 'make publish                             Push $(WEBSITE_PREFIX)/ to $(WEBSITE_URL), forced'
 	@echo 'make github-pages                        The same push, via git subtree push, not forced'
-	@echo 'make ci-minimum-supported-rust-version   Run workspace MSRV (1.98) and N-1 checks'
+	@echo 'make ci-minimum-supported-rust-version   Run workspace MSRV (1.99) and N-1 checks'
 	@echo 'make test-coverage                       Run 100% distinct line coverage gate'
 	@echo 'make test-mutants                        Run cargo-mutants across workspace crates'
 	@echo 'make test-benchmarks                     Run Criterion benchmarks across workspace'

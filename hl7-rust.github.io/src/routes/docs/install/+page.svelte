@@ -36,10 +36,10 @@ cargo add serde-hl7 --no-default-features --features v2
 cargo add serde-hl7-v2`;
 
   const manifest = `[dependencies]
-hl7 = { version = "0.11", features = ["derive"] }
+hl7 = { version = "0.12", features = ["derive"] }
 
 # Or, taking v2 directly:
-hl7-core = { version = "0.2", features = ["derive"] }`;
+hl7-core = { version = "0.3", features = ["derive"] }`;
 
   const mllp = `# Everything: framing, streaming, transport, acknowledgement
 cargo add hl7-2-mllp
@@ -91,7 +91,7 @@ cargo test             # every workspace member's tests
 cargo build -p hl7-core   # just one
 
 # Check against the minimum supported Rust version
-cargo +1.98 check --workspace --all-targets
+cargo +1.99 check --workspace --all-targets
 
 # Build and run the static FROM scratch OCI image via rootless Podman
 ./bin/container build
@@ -128,7 +128,7 @@ fn main() -> Result<(), v2::Error> {
   <p>
     The minimum supported Rust version is <strong>current stable minus two releases</strong>,
     pinned once in the workspace root and inherited by every member. At the time of
-    writing that is <code>1.98</code>. Raising the floor is treated as a breaking change and takes
+    writing that is <code>1.99</code>. Raising the floor is treated as a breaking change and takes
     a minor version bump (never a patch). See <a href="/docs/versions/">Versions and compatibility</a>
     for the policy in full.
   </p>

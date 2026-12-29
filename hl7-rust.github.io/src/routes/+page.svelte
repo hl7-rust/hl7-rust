@@ -27,7 +27,7 @@
         codeRepository: REPO,
         url: `${SITE_URL}/`,
         programmingLanguage: 'Rust',
-        runtimePlatform: 'Rust 1.98+ (Edition 2024)',
+        runtimePlatform: 'Rust 1.99+ (Edition 2024)',
         version: crateBySlug('hl7').version,
         license: [...LICENSE_URLS],
         author: { '@id': AUTHOR_ENTITY['@id'] },

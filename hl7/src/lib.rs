@@ -50,18 +50,17 @@
 //! # fn main() {}
 //! ```
 //!
-//! Each module is its own crate underneath — `hl7::v2` is the `hl7-core`
-//! crate, `hl7::v3` is `hl7-core`, both re-exported here — so a caller who
-//! wants only one standard can depend on that crate directly instead of
-//! this umbrella:
+//! Both `hl7::v2` and `hl7::v3` live in the `hl7-core` crate, each behind its
+//! own feature, so a caller who wants only one standard can depend on that
+//! crate directly instead of this umbrella:
 //!
 //! ```toml
 //! [dependencies]
-//! hl7-core = "0.2"
+//! hl7-core = "0.3"
 //! ```
 //!
 //! When using `#[derive(FromHl7)]` / `#[derive(ToHl7)]` through this umbrella
-//! crate (`hl7 = { version = "0.11", features = ["derive"] }`), annotate the
+//! crate (`hl7 = { version = "0.12", features = ["derive"] }`), annotate the
 //! struct with `#[hl7(crate = hl7::v2)]` so generated paths resolve through
 //! `hl7::v2` rather than a direct `::hl7_core::v2` dependency. For
 //! `#[derive(FromElement)]` (feature `derive-v3`), that is

@@ -19,7 +19,7 @@ major=${msrv%%.*}
 minor=${msrv##*.}
 n_minus_1="$major.$((minor + 1))"
 
-# A minor alias (1.98) and a patch-specific installation (1.98.1) have
+# A minor alias (1.99) and a patch-specific installation (1.99.1) have
 # different rustup names. Resolve each candidate for rustup's default host.
 installed=$(rustup toolchain list)
 for version in "$msrv" "$n_minus_1"; do

@@ -16,10 +16,10 @@
   ];
 
   const cargo = `[dependencies]
-hl7-core = { version = "0.2", features = ["derive"] }
+hl7-core = { version = "0.3", features = ["derive"] }
 
 # Or through the umbrella crate, which forwards the feature:
-hl7 = { version = "0.11", features = ["derive"] }`;
+hl7 = { version = "0.12", features = ["derive"] }`;
 
   const reading = `use hl7_core::v2::{FromHl7, Raw};
 

@@ -101,7 +101,7 @@
         name: 'What is the minimum Rust version?',
         acceptedAnswer: {
           '@type': 'Answer',
-          text: 'Current stable minus two releases (currently Rust 1.98), pinned once in the root Cargo.toml and inherited by every workspace member.'
+          text: 'Current stable minus two releases (currently Rust 1.99), pinned once in the root Cargo.toml and inherited by every workspace member.'
         }
       },
       {

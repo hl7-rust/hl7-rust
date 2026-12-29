@@ -2,7 +2,7 @@
 name = "hl7-core-fuzz"
 version = "0.0.0"
 edition = "2024"
-rust-version = "1.98"
+rust-version = "1.99"
 authors = ["Joel Parker Henderson <joel@joelparkerhenderson.com>"]
 publish = false
 
@@ -15,7 +15,7 @@ cargo-fuzz = true
 
 [dependencies]
 libfuzzer-sys = "0.4"
-hl7-core = { version = "0.2.0", path = "..", default-features = false, features = ["v2"] }
+hl7-core = { version = "0.3.0", path = "..", default-features = false, features = ["v2"] }
 
 [[bin]]
 name = "dictionary"

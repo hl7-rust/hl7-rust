@@ -29,7 +29,7 @@ let message = hl7_core::v2::parse_with_options(text, &options)?;
 assert_eq!(Version::nearest("2.5.2"), Some(Version::V2_5_1));`;
 
   const msrv = `# Check a change against the floor
-cargo +1.98 check --workspace --all-targets`;
+cargo +1.99 check --workspace --all-targets`;
 
   const licenseText = `MIT OR Apache-2.0 OR BSD-3-Clause OR GPL-2.0-only OR GPL-3.0-only OR OGL-UK-3.0 OR CC-BY-SA-4.0`;
 
@@ -140,7 +140,7 @@ cargo +1.98 check --workspace --all-targets`;
             <td><a href={`/crates/${crate.slug}/`}><code>{crate.name}</code></a></td>
             <td>{crate.version}</td>
             <td>2024</td>
-            <td>1.98</td>
+            <td>1.99</td>
           </tr>
         {/each}
       </tbody>
@@ -154,7 +154,7 @@ cargo +1.98 check --workspace --all-targets`;
     <code>rust-version.workspace = true</code>, stated in
     <a href={`${REPO}/blob/main/spec/rust-msrv-n-minus-2/index.md`}
       ><code>spec/rust-msrv-n-minus-2/index.md</code></a
-    >. At the time of writing that is <code>1.98</code>.
+    >. At the time of writing that is <code>1.99</code>.
   </p>
   <CodeSample language="sh" code={msrv} />
   <p>
@@ -219,7 +219,7 @@ cargo +1.98 check --workspace --all-targets`;
     </li>
   </ul>
   <p>
-    Pin what you depend on the way you would pin any pre-1.0 crate — <code>hl7-core = "0.2"</code> —
+    Pin what you depend on the way you would pin any pre-1.0 crate — <code>hl7-core = "0.3"</code> —
     and read the crate's <code>spec/index.md</code> rather than inferring guarantees from the type
     signatures.
   </p>

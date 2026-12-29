@@ -41,7 +41,7 @@ Dependabot updates both.
 The `github-actions` entry ignores `dtolnay/rust-toolchain`. Its ref used to
 be the toolchain itself — the MSRV floor
 [`spec/rust-msrv-n-minus-2/index.md`](../rust-msrv-n-minus-2/index.md)
-states, currently `1.98` — and Dependabot, unable to tell it from an ordinary
+states, currently `1.99` — and Dependabot, unable to tell it from an ordinary
 action version, proposed bumping it, which the `msrv` job correctly failed.
 The toolchain is now the `toolchain:` input beside a pinned commit of the
 action, but the exclusion stays: raising the MSRV is a deliberate, multi-step

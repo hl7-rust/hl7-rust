@@ -40,9 +40,9 @@
 // property a reviewer can rely on without reading the sources. See
 // SECURITY.md.
 #![forbid(unsafe_code)]
-// Every item documented, private ones included: this crate is all private
-// items, and they are the command's contract with its spec.
-#![warn(clippy::missing_docs_in_private_items)]
+// Every item documented, public and private alike: the crate's items are the
+// command's contract with its spec.
+#![warn(missing_docs, clippy::missing_docs_in_private_items)]
 
 mod convert;
 mod fake;

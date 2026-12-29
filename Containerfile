@@ -20,7 +20,7 @@ ENV RUSTUP_HOME=/usr/local/rustup \
     PATH=/usr/local/cargo/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
 # Pinned Rust toolchain (matches rust-toolchain.toml) and rustup-init 1.29.4 SHA-256 digests.
-ARG RUST_VERSION=1.100.1
+ARG RUST_VERSION=1.101.0
 ARG RUSTUP_VERSION=1.29.4
 ARG RUSTUP_SHA256_X86_64=dd881cd289f588cae10e098b675fe77e2dc66cba7246a2ef2381f33a0f363c13
 ARG RUSTUP_SHA256_AARCH64=62688ed6e38d7331725d3d7d6029811188350be85d74f07f6edf22929a8a9125
@@ -64,7 +64,7 @@ FROM ${BUILDER_BASE} AS builder
 
 ARG TARGETARCH
 ARG CARGO_OFFLINE=false
-ARG RUST_VERSION=1.100.1
+ARG RUST_VERSION=1.101.0
 ENV RUSTUP_HOME=/usr/local/rustup \
     CARGO_HOME=/usr/local/cargo \
     RUSTUP_TOOLCHAIN=${RUST_VERSION} \

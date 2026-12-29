@@ -19,18 +19,8 @@ Completed — archived verbatim in
 
 ### Other [December 26 audit](docs/audits/2026-12-26.md) follow-ups
 
-- [x] **A3–A6** (2026-12-28) `bin/check-container` and eight self-tests
-      passed, including wrong signer, blob and provenance checks, archive
-      selection, and failed writes. CI receives ephemeral public keys via
-      job outputs. Offline Trivy rescans of 0.6.0 passed on both archives
-      (31 Cargo packages on amd64, 30 on arm64). The arm64 Podman test
-      wrote to tmpfs and verified a changed PID-8 after remounting.
-- [x] **A9, A15** Documented XML fidelity limits and the tree API's
-      `<escape>` precondition. `xml_round_trip_limitations` reproduces the
-      blank repetition and literal hex collisions in grouped and flat XML.
-- [x] **A10, A12–A14** Corrected the CLI diagnostics destination, framer
-      EOF, file replacement, and optional cargo-deny guidance. The CLI
-      file test checks status 2 and the MLLP examples exchanged an AA.
+Completed (A3–A6, A9–A10, A12–A15) — archived verbatim in
+[`tasks-archive-2026-12-late.md`](tasks-archive-2026-12-late.md#other-december-26-audit-follow-ups).
 
 ### Security and supply chain
 
@@ -630,9 +620,11 @@ Per `spec/post-quantum-cryptography/`.
       Clean coverage reached 15,741/15,741 source lines.
       Rust 1.98 checked all targets with all features.
       Winget submission still open on 2026-12-29.
-- [ ] After maintainer PHI review and release checks, publish `hl7-cli`
-      0.6.3, then `hl7` 0.11.1. Neither was published for `596fba9`.
-      Set `date-released` in `CITATION.cff` on publication.
+- [ ] After maintainer PHI review and release checks, publish the next
+      breaking minor release across all 19 workspace crates (`hl7-core` 0.3.0,
+      `hl7-cli` 0.7.0, `hl7` 0.12.0, and siblings in dependency order) for
+      the MSRV `1.99` bump and unreleased fixes. Set `date-released` in
+      `CITATION.cff` on publication.
 - [ ] After release, publish APT with
       `bin/cargo-dist-apt --gpg-key-id 82BF111F447042D14B08AF68D2724C1A0E3153FD`
       (needs the key passphrase). Verify the live key before moving install
@@ -641,55 +633,23 @@ Per `spec/post-quantum-cryptography/`.
       measured `hl7-core` at 578 caught and 10 missed. The XML shard failed
       on the shared symlink. Local checks are in the record.
 
-- [x] Previous handoff and twentieth release recorded in
-      [the December archive](tasks-archive-2026-12.md#completed-handoff-items-through-december-26).
-- [x] **Thirtieth release** (2026-12-27, maintainer directed). Published
-      the six crates in [the changelog](CHANGELOG.md#2026-12-27-thirtieth-release)
-      from `3be6157` with signed tags on all three mirrors. CI `52036746748`,
-      security `52036746735` and container `52036746783` passed. Verified each
-      downloaded crate against its local archive. Updated `er7-core` to 0.1.1
-      in the lockfile. The cooldown exception applied only to these commands.
-- [x] **Debian APT package, GPG-signed repository, and `cargo-dist`**
-      (2026-12-27): standardized on `bin/cargo-dist-apt`
-      ([`spec/debian-apt-package/index.md`](spec/debian-apt-package/index.md)),
-      `bin/check-apt`, `bin/apt-selftest`, `.github/workflows/apt-test.yml`,
-      and the `apt-policy` CI job. Configured `[package.metadata.deb]`
-      (`name = "hl7"`, `depends = "libc6"`) in `hl7-cli/Cargo.toml` and added
-      `x86_64-unknown-linux-gnu` and `aarch64-unknown-linux-gnu` (native
-      runners) to `dist-workspace.toml`. Retired `bin/deb-package`,
-      `bin/apt-repo`, and `hl7-rust.github.io/static/apt/` in favor of
-      dedicated `hl7-rust/apt` (`https://hl7-rust.github.io/apt`, `Suites: ./`,
-      `hl7-cli.asc`, signed with OpenPGP Ed25519 key
-      `82BF111F447042D14B08AF68D2724C1A0E3153FD`).
-- [x] Verified six CLI archives from `52037222070`, four Homebrew bottles
-      and the macOS Arm install and formula tests (tap `fcafbf5`). Verified
-      the live Pages deployment `52037781642` including the CLI examples.
-- [x] Windows x64 validated, installed, ran and removed 0.6.2 in
-      `52037635556`. Updated the open winget submission to 0.6.2 and
-      verified all three submitted manifests against the tested files.
+- [x] Previous handoff, releases 20–30, Debian APT migration, and December 22
+      audit items are archived verbatim in
+      [`tasks-archive-2026-12.md`](tasks-archive-2026-12.md) and
+      [`tasks-archive-2026-12-late.md`](tasks-archive-2026-12-late.md).
 - [ ] Once [microsoft/winget-pkgs#518260](https://github.com/microsoft/winget-pkgs/pull/518260)
       merges, verify `winget install hl7` and remove the "winget package is
       not available yet" note from `README.md`, `INSTALL.md`,
       `hl7-cli/README.md`, `llms.{txt,json}`,
       `hl7-rust.github.io/static/llms.{txt,json}`, and the website.
-- [ ] Raise the pinned development toolchain to Rust `1.101.0`
-      (`rust-toolchain.toml`, `Containerfile`, workflows) and the workspace
-      MSRV floor from `1.98` to `1.99` per
+- [x] Raised the pinned development toolchain to Rust `1.101.0`
+      (`rust-toolchain.toml`, `Containerfile`, workflows, docs, and skills)
+      and the workspace MSRV floor from `1.98` to `1.99` (current stable
+      `1.101.0` minus two) per
       [`spec/rust-msrv-n-minus-2/index.md`](spec/rust-msrv-n-minus-2/index.md)
-      when the maintainer schedules the next breaking minor bump across all 19
-      workspace crates (reserved exclusively for the maintainer's call per
-      [`spec/release-process/index.md`](spec/release-process/index.md)).
-- [x] Releases 21–29 are archived verbatim in
-      [the December task archive](tasks-archive-2026-12.md#releases-2129-2026-12-23-to-2026-12-26).
-- [x] **A21 (December 22 audit)**. `attribute_errors_withhold_input`
-      checks duplicate Serde v3 attribute names. The derive already
-      rejects duplicate annotations. XML parsing keeps its §3.4 rule.
-      `invalid_input_does_not_replace_output` checks dictionary typos and
-      headerless batch fragments in all three ER7 commands. Splitting keeps
-      malformed fragments for diagnosis (§9). `quote_delimiters_keep_literal_data`
-      checks both conversion pairs and refused null edits.
-- [x] **Audit of 2026-12-22**. All findings were fixed or tracked here before
-      the file was deleted. B10, the fuzz job and remeasurement remain open.
+      at the maintainer's direction on 2026-12-29, bumping all 19 workspace
+      crates to their next `0.x` minor version and updating all 10 fuzz
+      manifests.
 
 ## Trademarks
 

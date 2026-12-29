@@ -88,11 +88,11 @@ Assessed 2026-08-26, rule by rule, with evidence paths. Open items cite the
    calls for — a smaller instance of the exact drift this rule exists to
    catch, closed within the hour rather than left for the next sweep.
 4. **Met.** `.github/workflows/ci.yml` (2026-08-26) runs the
-   CONTRIBUTING.md gates — fmt, clippy, test, coverage, rustdoc, the 1.98
+   CONTRIBUTING.md gates — fmt, clippy, test, coverage, rustdoc, the 1.99
    MSRV floor, trademarks, docs, crypto, container policy, APT policy, and website
    build/check — on every push and pull request. Its
    interoperability matrix runs named CLI, terminator, and loopback MLLP
-   regressions on Rust 1.100.1 with default features on macOS and Windows.
+   regressions on Rust 1.101.0 with default features on macOS and Windows.
    Its `sbom` job (2026-09-01) generates a CycloneDX document per crate
    on the same triggers, `.github/workflows/container.yml` builds, scans,
    and verifies the rootless Podman OCI image for `hl7`, and

@@ -29,7 +29,7 @@ members = [
 # has to move in lockstep across all nineteen members, not a switch to
 # `[workspace.dependencies]` inheritance generally.
 [workspace.package]
-rust-version = "1.98"
+rust-version = "1.99"
 
 # RCA-ENF-1: the checked-arithmetic lint set of spec/rust-checked-arithmetic.
 # A member opts in with `[lints] workspace = true` once every module in it is
