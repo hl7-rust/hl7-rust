@@ -525,22 +525,8 @@ priority order):
       before installation. Compare with a warm run on the same revision,
       replace the provisional 40 GiB coverage target using §7 and check
       stable disk use with the WebAssembly build.
-- [ ] Verify [serial and sharded mutation outcomes](spec/mutation-testing/index.md#comparing-serial-and-sharded-runs)
-      on one revision with `compare_serial=true`.
-- [x] Check mutation reports against the plan and completed outcomes.
-      On December 29, `bin/test-mutant-reports` rejected incomplete
-      reports. The checker also accepted 14 local reports covering 228
-      outcomes, including a fresh `hl7-3-derive` run.
-- [ ] [Lessons from FerroTERM](spec/lessons/ferrohealth/tasks.md).
-      Run B10 (MRG-6/7 controls, SPM-22/25) with v2.5 schemas and
-      capture the next idle Criterion run.
-- [x] Fixed two false MRG-6 matches in the synthetic B10 pilot (December 29).
-      `cyclic_types_cannot_confirm_a_pilot_control` and
-      `pilot_needs_a_reference_to_the_actual_field` cover cyclic types
-      and references to other segments. The independent check remains open.
-- [x] Reject mixed releases before comparing fields. The [local pilot
-      recorder](spec/lessons/ferrohealth/plan.md#local-pilot-record)
-      captures the input digest and leaves all four rows open for review.
+- See the [December 29 handoff](#handoff-update-2026-12-29) for mutation
+  comparisons, B10 and the idle benchmark run.
 
 ### Audit of 2026-11-30, rechecked
 
@@ -613,6 +599,30 @@ Per `spec/post-quantum-cryptography/`.
 
 ## Work in progress (handoff 2026-12-28)
 
+### Handoff update 2026-12-29
+
+- [x] At handoff, six commits from `76c448c` through `6818b34` were local
+      only. No release or hosted workflow was started for them.
+- [x] `6818b34` checks mutation reports against planned and completed
+      outcomes. All five `bin/test-mutant-reports` tests passed. The checker
+      accepted [14 local reports](spec/mutation-testing/index.md#december-29-report-checks)
+      covering 228 outcomes across revisions.
+- [ ] Once the workflows reach main, run `mutation.yml` with
+      `compare_serial=true`. Verify [all 17 crates](spec/mutation-testing/index.md#comparing-serial-and-sharded-runs)
+      on one revision. Run cold and warm CI as described in the
+      [disk follow-up](#audit-and-test-automation-of-2026-12-07).
+- [x] `a183319` and `8e7e629` fixed false MRG-6 matches from cyclic types
+      and foreign refs. `5870c4d` rejects mixed releases. All five synthetic
+      `bin/test-v25-pilot` tests passed. Bundled types are unchanged.
+- [ ] B10 needs maintainer-supplied, license-reviewed v2.5 schemas.
+      Run [`bin/record-v25-pilot "$SCHEMA_DIR"`](spec/lessons/ferrohealth/plan.md#local-pilot-record)
+      locally. Check MRG-6/7 before SPM-22/25. Record source references
+      and dispositions. Leave unresolved rows open.
+- [ ] On an idle host, [capture the Criterion run](spec/benchmark/index.md#capturing-a-run-for-review)
+      before updating the three published tables.
+
+### Release and distribution
+
 - [x] Reviewed `596fba9` and `fcedf94`. The local `hl7` 0.11.1
       requires `hl7-cli` 0.6.3 for the library target. Checked packaging,
       CLI-only and full builds, both container prefetch targets and the
@@ -630,7 +640,6 @@ Per `spec/post-quantum-cryptography/`.
 - [x] The December 27 [mutation run](spec/mutation-testing/index.md#the-record)
       measured `hl7-core` at 578 caught and 10 missed. The XML shard failed
       on the shared symlink. Local checks are in the record.
-- [ ] Verify the next hosted mutation run aggregates all 17 crate reports.
 
 - [x] Previous handoff and twentieth release recorded in
       [the December archive](tasks-archive-2026-12.md#completed-handoff-items-through-december-26).
@@ -681,10 +690,6 @@ Per `spec/post-quantum-cryptography/`.
       checks both conversion pairs and refused null edits.
 - [x] **Audit of 2026-12-22**. All findings were fixed or tracked here before
       the file was deleted. B10, the fuzz job and remeasurement remain open.
-- The remaining measurements need a cold coverage run, licensed v2.5
-  schemas from the maintainer and an idle benchmark host. The
-  [mutation record](spec/mutation-testing/index.md) separates hosted
-  results from the local baseline.
 
 ## Trademarks
 
