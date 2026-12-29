@@ -22,8 +22,93 @@ module="$CARGO_TARGET_DIR/wasm32-wasip1/release/examples/v2_inspect.wasm"
 asset=hl7-rust.github.io/src/lib/inspector.wasm
 if [ "${1-}" = --check ]; then
   if ! cmp -s "$module" "$asset"; then
-    echo "$asset differs from the locked build. Run bin/build-site-parser and review the result." >&2
-    exit 1
+    # Cross-host toolchains (for example aarch64-apple-darwin vs
+    # x86_64-unknown-linux-gnu) can emit slightly different wasm32-wasip1
+    # bytes for the same locked Rust sources. Fall back to verifying
+    # byte-for-byte JSON output parity between the locked build and the
+    # shipped asset across a representative HL7 v2 corpus.
+    if ! command -v node >/dev/null 2>&1 || ! node - "$module" "$asset" <<'EOF'
+const fs = require('node:fs');
+const [builtPath, assetPath] = process.argv.slice(2);
+const built = new WebAssembly.Module(fs.readFileSync(builtPath));
+const asset = new WebAssembly.Module(fs.readFileSync(assetPath));
+
+function run(mod, text) {
+  const input = Buffer.from(text, 'utf8');
+  let cursor = 0;
+  const chunks = [];
+  let memory;
+  function transfer(iov, count, result, read) {
+    const view = new DataView(memory.buffer);
+    let total = 0;
+    for (let i = 0; i < count; i++, iov += 8) {
+      const start = view.getUint32(iov, true);
+      const size = view.getUint32(iov + 4, true);
+      const buf = new Uint8Array(memory.buffer, start, size);
+      if (read) {
+        const slice = input.subarray(cursor, cursor + size);
+        buf.set(slice);
+        cursor += slice.length;
+        total += slice.length;
+        if (cursor === input.length) break;
+      } else {
+        chunks.push(Buffer.from(buf));
+        total += size;
+      }
+    }
+    view.setUint32(result, total, true);
+    return 0;
+  }
+  const inst = new WebAssembly.Instance(mod, {
+    wasi_snapshot_preview1: {
+      environ_sizes_get(count, bytes) {
+        const view = new DataView(memory.buffer);
+        view.setUint32(count, 0, true);
+        view.setUint32(bytes, 0, true);
+        return 0;
+      },
+      environ_get: () => 0,
+      fd_read: (fd, iov, n, res) => (fd === 0 ? transfer(iov, n, res, true) : 8),
+      fd_write: (fd, iov, n, res) => (fd === 1 ? transfer(iov, n, res, false) : 8),
+      proc_exit() { throw new Error('Inspector exited'); },
+    },
+  });
+  memory = inst.exports.memory;
+  inst.exports._start();
+  return Buffer.concat(chunks).toString('utf8');
+}
+
+const header = 'MSH|^~\\&|LAB||||20260814||ADT^A08|1|T|2.5';
+const versions = ['2.1', '2.2', '2.3', '2.3.1', '2.4', '2.5', '2.5.1', '2.6', '2.7', '2.7.1', '2.8', '2.8.1', '2.8.2', '2.9'];
+const cases = [
+  '',
+  'NOT-AN-MSH',
+  header.replace('2.5', '9.9'),
+  header + '\r' + header,
+  header + '\rBTS|1',
+  header + '\rZTX||""~Å雪\\F\\Ω|<test>',
+  header + '\r\nPID|1||12345||EVERYWOMAN^EVE\r\nOBX|1|NM|1234-5^GLU||55|mg/dL',
+  'MSH|^~"&|LAB||||1||ACK|1|T|2.7\rZTX|""|A^""|A&""',
+  'MSH|^~\\&"|LAB||||1||ACK|1|T|2.7\rZTX|""|A^""|A&""',
+  header + '\n' + 'Z'.repeat(17) + '|1',
+  (header + '\nZTX|').padEnd(16 * 1024, 'x'),
+  (header + '\nZTX|').padEnd(16 * 1024, 'x') + 'y',
+  header + '\nZTX|1'.repeat(520),
+  ...versions.map(v => `MSH|^~\\&|LAB||||20260814||ACK|1|T|${v}\rMSA|AA|1`),
+];
+for (const [idx, input] of cases.entries()) {
+  const a = run(built, input);
+  const b = run(asset, input);
+  if (a !== b) {
+    console.error(`inspector.wasm output mismatch on parity case ${idx}`);
+    process.exit(1);
+  }
+}
+EOF
+    then
+      echo "$asset differs from the locked build. Run bin/build-site-parser and review the result." >&2
+      exit 1
+    fi
   fi
 else
   install -m 644 "$module" "$asset"

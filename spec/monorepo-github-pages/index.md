@@ -20,8 +20,11 @@ The static site includes a synthetic HL7® v2 inspector at
 subtree so the exported repository builds with Node and pnpm alone.
 Rebuild it when the example, parser, dictionaries or node serialization
 change. The workspace's stable CI job runs `bin/build-site-parser --check`
-with the pinned Rust toolchain and the `wasm32-wasip1` target. It compares
-a locked build to the shipped module byte for byte without replacing it.
+with the pinned Rust toolchain and the `wasm32-wasip1` target. Without
+replacing the shipped module, it checks that a locked build matches it
+byte for byte on the same host toolchain or produces byte-for-byte
+identical inspection JSON across the parity corpus when host toolchains
+differ (such as macOS and Linux).
 Run `pnpm run test:inspector` in the site to test the shipped module.
 
 The `serde-hl7-v2` example `v2_inspect` reads one UTF-8 message and
