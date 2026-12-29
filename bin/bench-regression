@@ -1,0 +1,241 @@
+#!/usr/bin/env python3
+"""Compare the hl7-core Criterion suite. See spec/benchmark/index.md."""
+
+import argparse
+from datetime import date
+import json
+import math
+import os
+from pathlib import Path
+import platform
+import shutil
+import subprocess
+import sys
+import tempfile
+
+
+GET = {"small": ("small_pid5_1", "PID-5.1"), "large": ("large_obx200_5", "OBX[200]-5")}
+CASES = [
+    f"{group}/{GET[size][0] if group == 'get' else size}"
+    for group in ("parse", "get", "tree", "validate", "render")
+    for size in GET
+]
+
+
+def build():
+    command = [
+        "cargo", "bench", "--locked", "-p", "hl7-core", "--bench", "parse",
+        "--no-run", "--message-format=json-render-diagnostics",
+    ]
+    output = subprocess.check_output(command, text=True)
+    for line in output.splitlines():
+        item = json.loads(line)
+        if (item["reason"] == "compiler-artifact" and item["executable"]
+                and item["target"]["name"] == "parse" and "bench" in item["target"]["kind"]):
+            return item["executable"]
+    raise ValueError("Cargo did not produce the parse benchmark")
+
+
+def peak_bytes(executable, env):
+    # Measure a separate process so compilation and Criterion's bootstrap
+    # samples cannot set the high water mark for the synthetic workload.
+    child = os.posix_spawn(executable, [executable, "--test"], env)
+    _, status, usage = os.wait4(child, 0)
+    if status != 0 or usage.ru_maxrss <= 0:
+        raise ValueError("could not measure benchmark process memory")
+    return usage.ru_maxrss * (1024 if sys.platform == "linux" else 1)
+
+
+def bounds(case, estimate):
+    interval = estimate["confidence_interval"]
+    values = interval["lower_bound"], estimate["point_estimate"], interval["upper_bound"]
+    if (interval["confidence_level"] != 0.95
+            or not all(type(v) in (int, float) and math.isfinite(v) for v in values)
+            or not values[0] <= values[1] <= values[2]):
+        raise ValueError(f"invalid confidence interval for {case}")
+    return values
+
+
+def measurement(machine, host):
+    import tomllib
+
+    if not machine.strip():
+        raise ValueError("describe the measurement machine")
+    packages = tomllib.loads(Path("Cargo.lock").read_text())["package"]
+    versions = {}
+    for name in ("hl7-core", "er7-core", "criterion"):
+        versions[name], = [p["version"] for p in packages if p["name"] == name]
+    today = date.today()
+    return {
+        "date": today.isoformat(),
+        "date_prose": f"{today.day} {today:%B %Y}",
+        "historical": False,
+        "machine": machine.strip(),
+        "toolchain": host["rustc"].splitlines()[0] + ", bench profile",
+        "revision": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
+        "dirty": bool(subprocess.check_output(["git", "status", "--porcelain"])),
+        "criterion": versions.pop("criterion"),
+        "crates": versions,
+    }
+
+
+def display(value):
+    # Preserve trailing zeros, including 1.80 and 13.0.
+    rounded = float(f"{value:.3g}")
+    return f"{rounded:.{max(0, 2 - math.floor(math.log10(rounded)))}f}"
+
+
+def typical(case, sample, estimates):
+    iters, times = sample["iters"], sample["times"]
+    if (len(iters) != 100 or len(times) != 100
+            or not all(type(v) in (int, float) and math.isfinite(v) and v > 0
+                       for v in iters + times)):
+        raise ValueError(f"incomplete or invalid sample for {case}")
+    if sample["sampling_mode"] == "Linear":
+        # Criterion fits a line through the origin.
+        point = sum(i * t for i, t in zip(iters, times)) / sum(i * i for i in iters)
+        estimate = estimates["slope"]
+    elif sample["sampling_mode"] == "Flat":
+        point = sum(t / i for i, t in zip(iters, times)) / len(iters)
+        estimate = estimates["mean"]
+    else:
+        raise ValueError(f"unknown sampling mode for {case}")
+    low, mid, high = bounds(case, estimate)
+    if low <= 0 or not math.isclose(point, mid):
+        raise ValueError(f"invalid timing or mismatched samples for {case}")
+    return low, mid, high
+
+
+def record(directory, metadata):
+    rows = []
+    inputs = {}
+    for case in CASES:
+        folder = directory / case / "before"
+        info = json.loads((folder / "benchmark.json").read_text())
+        sample = json.loads((folder / "sample.json").read_text())
+        estimates = json.loads((folder / "estimates.json").read_text())
+        if info["full_id"] != case:
+            raise ValueError(f"wrong case in {folder}")
+        low, mid, high = typical(case, sample, estimates)
+        scale, unit = next((n, u) for n, u in ((1e9, "s"), (1e6, "ms"), (1e3, "µs"), (1, "ns"))
+                           if mid >= n or n == 1)
+        group, name = case.split("/")
+        size = name.split("_")[0]
+        label = size
+        throughput = "—"
+        if group in ("parse", "render"):
+            count = info["throughput"]["Bytes"]
+            if (type(count) is not int or count <= 0
+                    or inputs.setdefault(size + "_bytes", count) != count):
+                raise ValueError(f"inconsistent input size for {case}")
+            label += f", {count:,} B"
+            throughput = display(count * 1e9 / mid / 2**20) + " MiB/s"
+        elif group == "get":
+            label += ", " + GET[size][1]
+        rows.append({
+            "group": group, "input": label, "time": f"{display(mid / scale)} {unit}",
+            "interval": f"{display(low / scale)} – {display(high / scale)} {unit}",
+            "throughput": throughput,
+        })
+    return {**metadata, "inputs": inputs, "rows": rows}
+
+
+def verify(directory, path):
+    run = json.loads((directory / "run.json").read_text())
+    if "measurement" not in run:
+        raise ValueError("save a measurement with --machine before verifying")
+    expected = record(directory, run["measurement"])
+    actual = json.loads(path.read_text())
+    if not isinstance(actual, dict) or not isinstance(actual.get("rows"), list):
+        raise ValueError(f"{path} is not a benchmark record")
+    if actual != expected:
+        for i, case in enumerate(CASES):
+            if actual.get("rows", [])[i:i+1] != expected["rows"][i:i+1]:
+                raise ValueError(f"{path} differs from Criterion for {case}")
+        raise ValueError(f"{path} differs from the saved run metadata or row count")
+    print(f"Verified {len(CASES)} cases and run metadata in {path}")
+
+
+def check_timings(directory):
+    failed = False
+    for case in CASES:
+        path = directory / case / "change" / "estimates.json"
+        mean = json.loads(path.read_text())["mean"]
+        low, mid, high = bounds(case, mean)
+        regression = low > 0.05
+        failed |= regression
+        label = " REGRESSION" if regression else ""
+        print(f"{case:22} {mid:+.2%} [{low:+.2%}, {high:+.2%}]{label}")
+    return int(failed)
+
+
+def prepare_comparison(baseline, report, host):
+    previous = json.loads((baseline / "run.json").read_text())
+    if previous["host"] != host:
+        raise ValueError("use the same host and compiler as the baseline")
+    # Never consume a stale change estimate or modify the baseline.
+    for case in CASES:
+        shutil.copytree(baseline / case / "before", report / case / "before")
+    return previous["peak"]
+
+
+def run(action, baseline, machine=None):
+    if sys.platform not in ("darwin", "linux"):
+        raise ValueError("peak memory measurement requires Linux or macOS")
+    host = {
+        "platform": platform.platform(),
+        "host": platform.node(),
+        "rustc": subprocess.check_output(["rustc", "-Vv"], text=True),
+    }
+    if action == "save" and baseline.exists():
+        raise ValueError(f"choose a new baseline directory, {baseline} exists")
+    run_info = {"host": host}
+    if machine is not None:
+        run_info["measurement"] = measurement(machine, host)
+
+    with tempfile.TemporaryDirectory() as temp:
+        report = Path(temp)
+        env = dict(os.environ, CRITERION_HOME=temp)
+        if action == "compare":
+            previous = prepare_comparison(baseline, report, host)
+
+        executable = build()
+        peak = peak_bytes(executable, env)
+        print(f"Peak resident memory {peak:,} bytes", flush=True)
+        flag = "--save-baseline" if action == "save" else "--baseline"
+        subprocess.run([executable, "--bench", flag, "before"], env=env, check=True)
+        if action == "compare":
+            print(f"Peak resident memory {previous:,} -> {peak:,} bytes")
+            return check_timings(report)
+
+        for case in CASES:
+            if not (report / case / "before" / "sample.json").is_file():
+                raise ValueError(f"missing baseline samples for {case}")
+        if machine is not None:
+            candidate = record(report, run_info["measurement"])
+            (report / "record.json").write_text(json.dumps(candidate, ensure_ascii=False, indent=2) + "\n")
+        (report / "run.json").write_text(json.dumps({**run_info, "peak": peak}))
+        shutil.copytree(report, baseline)
+        print(f"Saved baseline in {baseline}")
+        return 0
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", choices=["save", "compare", "verify"])
+    parser.add_argument("baseline", type=Path)
+    parser.add_argument("--machine", help="save a candidate publication with this machine description")
+    parser.add_argument("--record", type=Path, help="verify this file instead of the saved record.json")
+    args = parser.parse_args()
+    if args.machine is not None and args.action != "save":
+        parser.error("--machine is for save only")
+    if args.record is not None and args.action != "verify":
+        parser.error("--record is for verify only")
+    try:
+        baseline = args.baseline.absolute()
+        if args.action == "verify":
+            sys.exit(verify(baseline, args.record or baseline / "record.json"))
+        os.chdir(Path(__file__).resolve().parent.parent)
+        sys.exit(run(args.action, baseline, args.machine))
+    except (OSError, ValueError, TypeError, KeyError, ArithmeticError, subprocess.CalledProcessError) as error:
+        parser.error(str(error))

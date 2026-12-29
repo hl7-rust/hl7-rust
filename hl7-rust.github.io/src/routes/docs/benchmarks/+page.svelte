@@ -42,9 +42,9 @@ cargo bench                       # every crate that has benchmarks
 cargo bench -p hl7-core -- parse  # one group`;
 
   const compare = `git stash
-cargo bench -p hl7-core -- --save-baseline before
+cargo bench --locked -p hl7-core --bench parse -- --save-baseline before
 git stash pop
-cargo bench -p hl7-core -- --baseline before`;
+cargo bench --locked -p hl7-core --bench parse -- --baseline before`;
 </script>
 
 <DocPage
@@ -206,8 +206,9 @@ cargo bench -p hl7-core -- --baseline before`;
       outside them, and usually they set the ceiling.
     </li>
     <li>
-      <strong>Not a memory measurement.</strong> Nothing here reports allocations or peak resident
-      size. That is a gap, and a contribution adding it would be welcome.
+      <strong>The historical table measures time.</strong> The
+      <a href={`${spec}#local-regression-and-memory-check`}>local regression check</a>
+      also reports peak resident memory on Linux and macOS.
     </li>
   </ul>
   <p>The normative version of this page, with the full rules, is <a href={spec}>spec/benchmark/index.md</a>.</p>

@@ -159,7 +159,9 @@ A `Framer` turns a byte stream into whole frames: `push` what arrived,
 `next_frame` returns `Ok(None)` when no complete frame has arrived — the
 normal state mid-message — and keeps the bytes for next time. A frame may
 be split at any point, including between `<FS>` and its `<CR>`, and any
-number of frames may arrive in one push.
+number of frames may arrive in one push. At EOF, drain complete frames
+first. Then `is_empty()` means a clean close and unread bytes mean an
+incomplete frame (§6).
 
 ### 4.2 A framing error discards the buffer
 
@@ -188,6 +190,17 @@ proportional to its length, however many reads it arrives in. Searching from
 the start block on every call would let a peer that sends a long frame in
 small pieces cost the receiver time proportional to the square of its length,
 well inside the size limit (§4.3).
+
+### 4.5 Using the framer from an async caller
+
+The [async receive example](../examples/async_receive.rs) keeps one
+`Framer` per connection outside the receive future. Drain it before
+awaiting a read. Push each successful read before the next suspension
+point. With a read that consumes no bytes while pending, dropping a
+pending receive preserves both partial and queued frames for the next
+call. EOF follows §6.1. Choose the tolerance explicitly and propagate
+framing failures as `InvalidData`. The application supplies the read
+operation and runtime. The crate's transport remains blocking.
 
 ## 5. Acknowledgement (`src/ack.rs`, feature `ack`)
 
@@ -304,6 +317,7 @@ a rule nobody is holding.
 | 4.2 | an error discards the buffer | `framer::tests::a_second_start_block_is_an_unfinished_frame_not_a_payload`, `framer::tests::a_reset_discards_a_half_read_message` |
 | 4.3 | the limit bounds allocation | `framer::tests::a_peer_that_never_ends_a_frame_cannot_exhaust_memory` |
 | 4.4 | each byte is examined once, and read size changes nothing | `framer::scan_tests::bytes_already_examined_are_not_examined_again`, `framer::scan_tests::the_size_of_the_reads_never_changes_the_frames` |
+| 4.5 | async reads preserve framing across cancellation, queued frames and EOF | `examples/async_receive.rs::cancellation_keeps_a_split_trailer_and_the_following_frame`, `examples/async_receive.rs::eof_and_errors_do_not_deliver_partial_messages`, `examples/async_receive.rs::interrupted_reads_resume_without_losing_an_empty_frame` |
 | 5.1 | the acknowledgement's shape and echo | `ack::tests::answers_a_message_with_its_own_control_id`, `ack::tests::sender_and_receiver_change_places`, `ack::tests::answers_in_the_release_the_sender_spoke` |
 | 5.1 | a framed acknowledgement preserves complete routing fields | `a_framed_acknowledgement_swaps_complete_routing_fields` |
 | 5.1 | a receiver can say why | `ack::tests::a_receiver_can_say_what_was_wrong` |

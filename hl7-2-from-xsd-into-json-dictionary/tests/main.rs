@@ -118,6 +118,8 @@ fn options_add_what_the_schemas_cannot_say() {
     assert_eq!(document.version.as_deref(), Some("2.5.1"));
     assert_eq!(document.inherits.as_deref(), Some("2.5"));
     assert_eq!(document.aliases["ADT_A40"], "ADT_A39");
+    let loaded = hl7_core::v2::Dictionary::from_json(&document.to_json(), "example").unwrap();
+    assert_eq!(loaded.structure_id("ADT", "A40"), "ADT_A39");
     assert!(document.description.unwrap().starts_with("example: "));
 }
 

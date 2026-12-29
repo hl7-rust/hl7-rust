@@ -134,14 +134,15 @@ are enforced by default in [`bin/container`](../../bin/container):
 
 ### Documented extra permissions
 
-- **Scratch writes (`/tmp`)**: pass `--read-only-tmpfs=false` (or an explicit
-  `--tmpfs /tmp:rw,noexec,nosuid,size=16m`) only when a workload needs
+- **Scratch writes (`/tmp`)**: add an explicit
+  `--tmpfs /tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777` only when a workload needs
   temporary files.
-- **Persistent output files (`-o`)**: `hl7` writes output files atomically via
-  a sibling temporary file. Mount only the target directory, for example
+- **Persistent output files (`-o`)**: `v2` and `convert` replace existing
+  regular files by renaming a sibling temporary file. They write new
+  paths directly. `fake` creates or truncates the file and streams to it. Mount only the target directory, for example
   `-v ./work:/work:rw,Z`, and pass `-o /work/out.hl7`.
-- All extra permissions are exercised in `./bin/container test`
-  (`tmpfs_and_persistent_volume`).
+- `./bin/container test` writes to `/tmp`, reads PID-8 on the volume,
+  changes it, and checks the new value on a fresh mount.
 
 ## 4. Verification, signing, publishing, and maintenance
 
@@ -149,14 +150,15 @@ Run these commands from the repository root (no registry credentials needed
 for policy checks, building, testing, scanning, or offline restoration):
 
 ```sh
-# Static policy checks and 6 offline bundle/tamper/expiry/tag-parse self-tests
+# Static policy checks and offline self-tests
 ./bin/check-container
 
 # Build, attest (CycloneDX 1.5 SBOM + SLSA v1.0 provenance), and smoke-test
 ./bin/container build --arch arm64
 ./bin/container test --arch arm64
 
-# Scan extracted OCI layout + external SBOM + cargo-deny (enforces coverage)
+# Scan extracted OCI layout and external SBOM. If installed, cargo-deny
+# also checks the current workspace. CI runs it separately in security.yml.
 ./bin/container scan --offline --arch arm64
 
 # Sign release manifest with an independently controlled Ed25519 SSH key
@@ -171,8 +173,9 @@ for policy checks, building, testing, scanning, or offline restoration):
 # Check whether quay.io/almalinuxorg/10-minimal:10.3 has a newer digest
 ./bin/container check-digests --fail-on-outdated
 
-# Rescan archived releases against current advisories
-./bin/container rescan --dir dist/container
+# Scan every retained version of both architectures with its own SBOM.
+# Default is native. No matching archive is an error. This never builds.
+./bin/container rescan --dir dist/container --arch all
 ```
 
 ### Vulnerability gates and exceptions
@@ -207,7 +210,7 @@ podman run -d --name hl7-zot -p 127.0.0.1:5000:5000 \
 
 # 3. Restore on another host from archive + verification material with no registry
 ./bin/container restore --dir transfer \
-  --allowed-signers transfer/allowed_signers \
+  --allowed-signers /path/to/independently-trusted/allowed_signers \
   --identity release@example.org \
   --arch arm64
 ```
@@ -220,7 +223,13 @@ podman run -d --name hl7-zot -p 127.0.0.1:5000:5000 \
 - [`.github/workflows/container.yml`](../../.github/workflows/container.yml)
   runs weekly (Monday 03:00 UTC) and on demand to check the pinned AlmaLinux
   digest (`./bin/container check-digests --fail-on-outdated`) and rebuild and
-  rescan `amd64` against fresh advisory databases.
+  rescan `amd64` against fresh advisory databases. A separate step fetches
+  retained CLI release archives, digests, and SBOMs for both architectures.
+  It reports a skip until the first OCI release. Digest checks identify the
+  scanned images. Deployment still requires signature verification.
+- CI sends each ephemeral verification key through a build job output,
+  separately from the transferred files. This tests cross-host transfer
+  within one workflow run. Release signers need independent authorization.
 
 ## 5. Measured independence test record (2026-12-26)
 

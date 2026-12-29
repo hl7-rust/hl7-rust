@@ -1,0 +1,29 @@
+#!/bin/sh
+# Build the same static asset the exported Pages repository serves.
+set -eu
+cd "$(dirname "$0")/.."
+case "$#:${1-}" in
+  0:|1:--check) ;;
+  *) echo "usage: bin/build-site-parser [--check]" >&2; exit 2 ;;
+esac
+
+export RUSTC_WRAPPER='' CARGO_TARGET_DIR="$PWD/target/site-parser"
+export CARGO_PROFILE_RELEASE_LTO=true CARGO_PROFILE_RELEASE_OPT_LEVEL=s
+export CARGO_PROFILE_RELEASE_STRIP=symbols CARGO_PROFILE_RELEASE_PANIC=abort
+# Encoded flags preserve spaces in checkout and registry paths. rustc
+# applies the last matching prefix, so put the workspace after HOME.
+sep=$(printf '\037')
+export CARGO_ENCODED_RUSTFLAGS="--remap-path-prefix=$HOME=~${sep}--remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=~/.cargo${sep}--remap-path-prefix=$PWD=/workspace"
+RUSTC=$(rustup which rustc)
+export RUSTC
+"$(rustup which cargo)" build --locked --release --target wasm32-wasip1 -p serde-hl7-v2 --example v2_inspect
+module="$CARGO_TARGET_DIR/wasm32-wasip1/release/examples/v2_inspect.wasm"
+asset=hl7-rust.github.io/src/lib/inspector.wasm
+if [ "${1-}" = --check ]; then
+  if ! cmp -s "$module" "$asset"; then
+    echo "$asset differs from the locked build. Run bin/build-site-parser and review the result." >&2
+    exit 1
+  fi
+else
+  install -m 644 "$module" "$asset"
+fi

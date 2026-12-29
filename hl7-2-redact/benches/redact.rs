@@ -1,6 +1,6 @@
 //! Criterion benchmark: redacting a result message with 200 observations.
 //!
-//! Run with `cargo bench -p hl7-2-redact`, and compare against a baseline with
+//! Run with `cargo bench -p hl7-2-redact --bench redact`, and save a baseline with
 //! `-- --save-baseline before`.
 
 // RCA-EXC-5: benchmark code, like test code, may use plain operators, `unwrap` and `expect`.

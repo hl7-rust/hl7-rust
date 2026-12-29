@@ -87,6 +87,55 @@ each time.
    and `tasks.md` is what an evaluator of *this process* consults, and they
    answer different questions.
 
+## Checking release tags
+
+Run [`bin/check-release-tags`](../../bin/check-release-tags) in a full
+checkout with Python 3.11 or newer. It checks that each local release
+tag is annotated under its own name and points directly to a commit
+whose crate manifest has the matching name and version. Use the manifest
+at the tagged commit since some crates have moved or been renamed.
+
+- Pass published `.crate` files as arguments to check that the expected
+  tags exist and point to the exact clean revisions in Cargo's
+  `.cargo_vcs_info.json`. The package name, version, and repository
+  path must agree. A missing local tag is invisible without an independent
+  list of expected releases, such as those archives.
+- Add `--mirrors` to compare all configured `origin` push destinations
+  with the local tags. Compare both the annotated tag object and its
+  target commit. Two annotations on the same commit can carry different
+  signatures. Report missing, extra, and differing tags separately.
+
+This is a read-only comparison. Verify the provenance of input archives
+against crates.io checksums and check signatures separately with
+`git verify-tag` under the [signing policy](../../MAINTAINERS.md).
+Run `bin/test-release-tags` to exercise the comparison on local repositories.
+
+### December 29, 2026 audit
+
+All 236 local tags matched their historical manifests. GitHub and GitLab
+matched all 236 annotations and targets. CodeFloe matched 142 and lacked
+the 94 tags through November 19. The December 3 release was present.
+Of the missing tags, 56 date from the four August 26 releases before
+signing began. The other 38 signatures verified locally. Across the full
+set, all 180 signed tags verified.
+
+The local Cargo cache held 107 archives for tagged versions. Each checksum
+matched the cached crates.io index, and each archive named its tagged commit.
+The same checksum check on the [November 15 release](../../CHANGELOG-2026-11.md#2026-11-15-ninth-release)
+identified five more archives. All five reported the clean, signed commit
+`330d339568f515c2a7c856314f804fdfd392cfa6`. Their original manifests and
+packaged sources matched that tree byte for byte. The generated manifests,
+lockfiles and Cargo VCS metadata were excluded from the byte comparison.
+All five tags were missing locally and on every mirror at audit time.
+
+| Crate | Version |
+|---|---|
+| `hl7-2` | 0.3.2 |
+| `hl7-2-from-er7-into-json` | 0.5.2 |
+| `hl7-2-from-json-into-er7` | 0.5.2 |
+| `hl7-2-from-er7-into-xml` | 0.7.2 |
+| `hl7-2-from-xml-into-er7` | 0.7.2 |
+
 ## Who may decide to release
 
 Two paths, both bound by the runbook above and the preconditions below —

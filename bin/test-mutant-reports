@@ -1,0 +1,93 @@
+#!/usr/bin/env python3
+"""Exercise the mutation runner and report comparison without compiling mutants."""
+
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import tomllib
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class MutationReports(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        for name in ("bin/test-mutants", "Cargo.toml", "Cargo.lock", ".cargo/mutants.toml",
+                     "rust-toolchain.toml"):
+            (self.root / name).parent.mkdir(exist_ok=True)
+            shutil.copy2(ROOT / name, self.root / name)
+        members = tomllib.loads((self.root / "Cargo.toml").read_text())["workspace"]["members"]
+        for member in members:
+            (self.root / member / "src").mkdir(parents=True)
+        self.crates = set(members) - {"hl7", "serde-hl7"}
+        self.xml = self.root / "hl7-2-from-xml-into-er7/src/escape.rs"
+        (self.root / "hl7-2-from-json-into-er7/src/escape.rs").write_text("// shared")
+        self.xml.symlink_to("../../hl7-2-from-json-into-er7/src/escape.rs")
+        cargo = self.root / "bin/cargo"
+        cargo.write_text("""#!/bin/sh
+set -eu
+test "$1" = mutants
+if test "$3" = hl7-2-from-xml-into-er7; then
+  test ! -L "$3/src/escape.rs"
+  test "$(cat "$3/src/escape.rs")" = '// shared'
+fi
+echo "$3" >>"$CALLS"
+while test "$1" != --output; do shift; done
+out=$2/mutants.out
+mkdir -p "$out"
+printf '%s\\n' A B B >"$out/caught.txt"
+echo C >"$out/missed.txt"
+: >"$out/timeout.txt"
+: >"$out/unviable.txt"
+exit 2
+""")
+        cargo.chmod(0o755)
+        self.reports = self.root / "target/mutants"
+        self.serial = self.root / "serial"
+
+    def run_shard(self, name):
+        calls = self.root / f"{name}-calls"
+        # The runner stages the XML crate in a different working directory.
+        env = dict(os.environ, PATH=f"{self.root}/bin:{os.environ['PATH']}", CALLS=str(calls))
+        subprocess.run([self.root / "bin/test-mutants", "--shard", name],
+                       env=env, stdout=subprocess.PIPE, check=True)
+        return calls.read_text().splitlines()
+
+    def compare(self, *paths, success=True):
+        result = subprocess.run([ROOT / "bin/check-mutant-reports", *paths],
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode == 0, success, result.stderr)
+        return result.stderr
+
+    def test_shards_and_serial_cover_the_same_crates_once(self):
+        serial = self.run_shard("serial")
+        self.assertCountEqual(serial, self.crates)
+        self.reports.rename(self.serial)
+        self.assertEqual(self.run_shard("hl7-core"), ["hl7-core"])
+        self.assertCountEqual(self.run_shard("other"), self.crates - {"hl7-core"})
+        self.assertTrue(self.xml.is_symlink())
+        self.compare(self.reports)
+        self.compare(self.reports, self.serial)
+
+        core = self.serial / "hl7-core/mutants.out"
+        caught = core / "caught.txt"
+        caught.write_text("B\nA\nB\n")
+        self.compare(self.reports, self.serial)
+        caught.write_text("B\nA\nA\n")
+        self.assertIn("only in serial", self.compare(self.reports, self.serial, success=False))
+        caught.write_text("C\nB\nB\n")
+        (core / "missed.txt").write_text("A\n")
+        self.assertIn("missed.txt", self.compare(self.reports, self.serial, success=False))
+        (core / "timeout.txt").unlink()
+        self.assertIn("timeout.txt", self.compare(self.reports, self.serial, success=False))
+        (self.reports / "hl7-core").rename(self.root / "omitted")
+        self.assertIn("hl7-core", self.compare(self.reports, success=False))
+
+
+if __name__ == "__main__":
+    unittest.main()

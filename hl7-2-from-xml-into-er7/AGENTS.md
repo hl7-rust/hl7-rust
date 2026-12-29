@@ -68,14 +68,18 @@ The command and its tests live in `hl7-cli`. See
 
 ## Working conventions
 
+- Keep the tree API's `<escape>` precondition beside `reconstruct` (§5).
 - Edit the common escape rules and tests in
   `hl7-2-from-json-into-er7/src/escape.rs`. The XML crate links to this
   file. Keep format-specific decisions in each `reconstruct.rs`. Test
   and package both crates after a change to the shared source.
+  Use `bin/test-mutants` from the workspace root for mutation tests.
+  It stages the XML crate with a regular copy of the linked module.
   `build.rs` supports workspace builds when Git checks the link out as
   text. Package from a checkout with symlinks enabled so Cargo includes
   the Rust source itself. Check the extracted crate on its own.
 
+- Check all declared delimiters for a quotation mark, including truncation.
 - Keep each explicit null at its original level, even for a composite
   component or a repetition beside a blank. Check both conversion pairs
   with `cargo test -p hl7-cli nested_nulls`.
@@ -163,7 +167,7 @@ runtime dependency rule above is unchanged.
 
 ```sh
 cargo bench -p hl7-2-from-xml-into-er7
-cargo bench -p hl7-2-from-xml-into-er7 -- --save-baseline before   # then compare a change
+cargo bench --locked -p hl7-2-from-xml-into-er7 --bench convert -- --save-baseline before   # then compare a change
 ```
 
 ## Fuzzing

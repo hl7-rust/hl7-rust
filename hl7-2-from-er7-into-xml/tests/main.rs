@@ -14,6 +14,20 @@ use hl7_2_from_er7_into_xml::{
     Options, convert, convert_with_dictionary, convert_with_options, split_messages,
 };
 
+#[test]
+fn readme_round_trip_explains_the_two_collisions() {
+    let section = include_str!("../README.md")
+        .split_once("## Round trip with the reverse crate")
+        .unwrap()
+        .1
+        .split("\n## ")
+        .next()
+        .unwrap();
+    for example in ["AA~~BB", "AA~BB", r"\E\X01\E\", r"\X01\"] {
+        assert!(section.contains(example), "missing {example}");
+    }
+}
+
 /// The spec's ORM^O01 example (with an ORC/OBR order so the message is a
 /// complete ORM_O01), checked against the exact expected v2.xml document,
 /// including the `ORM_O01.PATIENT` / `ORM_O01.ORDER` group nesting.
@@ -189,6 +203,28 @@ fn blank_repetitions_are_skipped() {
     assert!(xml.contains("<CX.1>222</CX.1>"), "{xml}");
 }
 
+#[test]
+fn blanks_keep_their_positions_beside_a_null() {
+    let xml = convert("MSH|^~\\&|APP\rZTX|~\"\"~|~A^\"\"").unwrap();
+    let elements: Vec<_> = xml
+        .lines()
+        .map(str::trim)
+        .filter(|line| line.starts_with("<ZTX."))
+        .collect();
+    assert_eq!(
+        elements,
+        [
+            "<ZTX.1/>",
+            "<ZTX.1>\"\"</ZTX.1>",
+            "<ZTX.1/>",
+            "<ZTX.2/>",
+            "<ZTX.2>",
+            "<ZTX.2.1>A</ZTX.2.1>",
+            "<ZTX.2.2>\"\"</ZTX.2.2>"
+        ]
+    );
+}
+
 /// Subcomponents of a composite component use its own type's names,
 /// e.g. the assigning authority (HD) inside a CX identifier.
 #[test]
@@ -235,12 +271,13 @@ fn field_text_preserves_cr_lf_and_crlf_through_xml_line_ending_normalization() {
 /// MSH-9.3, when present, wins as the message structure / root name.
 #[test]
 fn msh9_3_names_the_root() {
-    let er7 = "MSH|^~\\&|APP||||20260814||ADT^A08^ADT_A01|1|P|2.5\r\
+    // ADT^A08 alone resolves to ADT_A01, so use a distinct local structure.
+    let er7 = "MSH|^~\\&|APP||||20260814||ADT^A08^ZAD_A08|1|P|2.5\r\
                EVN|A08|20260814\r\
                PID|1\r\
                PV1|1|O";
     let xml = convert(er7).unwrap();
-    assert!(xml.contains("<ADT_A01 xmlns=\"urn:hl7-org:v2xml\">"));
+    assert!(xml.contains("<ZAD_A08 xmlns=\"urn:hl7-org:v2xml\">"));
 }
 
 #[test]
@@ -506,6 +543,19 @@ fn a_segment_id_never_carries_a_dot() {
     assert!(!xml.contains("<Z.1>"), "{xml}");
     // The field elements below it are still `{segment}.{position}`.
     assert!(xml.contains("<Z1.1>value1</Z1.1>"), "{xml}");
+}
+
+#[test]
+fn quote_delimiters_preserve_text_at_every_depth() {
+    for (encoding, escape) in [("^~\"&", '"'), ("^~\\&\"", '\\')] {
+        let message = format!("MSH|{encoding}|APP\rZTX|~\"\"|A^\"\"|A&\"\"\rPID|||||\"\"^A");
+        let xml = convert(&message).unwrap();
+        for name in ["ZTX.1", "ZTX.2.2", "ZTX.3.1.2", "FN.1"] {
+            let element = format!("<{name}>{escape}X2222{escape}</{name}>");
+            assert!(xml.contains(&element), "{element} missing from {xml}");
+        }
+        assert!(!xml.contains("<ZTX.1/>"), "{xml}");
+    }
 }
 
 #[test]

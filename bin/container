@@ -743,6 +743,31 @@ def hardened_run_base(arch: str | None = None, *, extra_flags: list[str] | None 
     return cmd
 
 
+def check_storage(arch: str, img_tag: str) -> None:
+    """Exercise scratch and in-place replacement in separate rootless runs."""
+    scratch = hardened_run_base(arch, extra_flags=[
+        "--tmpfs", "/tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777",
+    ])
+    run_cmd(scratch + [img_tag, "fake", "--seed", "7", "-o", "/tmp/msg.hl7"], capture=True)
+
+    vol_name = f"hl7-smoke-{arch}-{os.getpid()}"
+    run_cmd(["podman", "volume", "create", vol_name], capture=True)
+    try:
+        base = hardened_run_base(arch, extra_flags=["-v", f"{vol_name}:/work:rw,U,Z"]) + [img_tag]
+        path = "/work/msg.hl7"
+        run_cmd(base + ["fake", "--seed", "7", "-o", path], capture=True)
+        query = base + ["v2", "-q", "PID-8", path]
+        original = run_cmd(query, capture=True).stdout.strip()
+        if not original:
+            raise ContainerError("persistent volume missing original PID-8")
+        replacement = "M" if original == b"F" else "F"
+        run_cmd(base + ["v2", "-s", f"PID-8={replacement}", "-e", path, "-o", path], capture=True)
+        if run_cmd(query, capture=True).stdout.strip() != replacement.encode():
+            raise ContainerError("persistent volume did not retain the PID-8 edit")
+    finally:
+        run_cmd(["podman", "volume", "rm", "-f", vol_name], capture=True, check=False)
+
+
 def run_smoke_tests(arch: str, tag: str | None = None) -> dict[str, str]:
     require_rootless_podman()
     version = read_hl7_version()
@@ -839,35 +864,8 @@ def run_smoke_tests(arch: str, tag: str | None = None) -> dict[str, str]:
         raise ContainerError("minimal runtime check failed: /bin/sh unexpectedly executed")
     results["privilege_and_no_shell"] = "passed"
 
-    # 4. Scratch tmpfs + persistent named volume (exercises atomic in-place temp file + rename).
-    vol_name = f"hl7-smoke-{arch}-{os.getpid()}"
-    run_cmd(["podman", "volume", "create", vol_name], capture=True)
-    try:
-        mount_flags = [
-            "--tmpfs",
-            "/tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777",
-            "-v",
-            f"{vol_name}:/work:rw,U,Z",
-        ]
-        run_cmd(
-            hardened_run_base(arch, extra_flags=mount_flags)
-            + [img_tag, "fake", "--count", "1", "--seed", "7", "-o", "/work/msg.hl7"],
-            capture=True,
-        )
-        run_cmd(
-            hardened_run_base(arch, extra_flags=mount_flags)
-            + [img_tag, "v2", "-s", "PID-8=F", "-e", "/work/msg.hl7", "-o", "/work/msg.hl7"],
-            capture=True,
-        )
-        sex = run_cmd(
-            hardened_run_base(arch, extra_flags=mount_flags)
-            + [img_tag, "v2", "-q", "PID-8", "/work/msg.hl7"],
-            capture=True,
-        ).stdout.decode("utf-8").strip()
-        if sex != "F":
-            raise ContainerError(f"persistent volume round trip failed: expected PID-8='F', got {sex!r}")
-    finally:
-        run_cmd(["podman", "volume", "rm", "-f", vol_name], capture=True, check=False)
+    # 4. Scratch tmpfs and a persistent named volume.
+    check_storage(arch, img_tag)
     results["tmpfs_and_persistent_volume"] = "passed"
 
     # 5. Graceful shutdown on broken pipe (reads 1 line then closes stdout).
@@ -960,13 +958,37 @@ def _evaluate_trivy_report(
     return len(os_pkgs), len(cargo_pkgs), violations
 
 
-def scan_release(arch: str, output_dir: pathlib.Path, *, offline: bool = False) -> dict:
-    version = read_hl7_version()
+def rescan_releases(directory: pathlib.Path, arches: list[str], *, offline: bool) -> None:
+    """Select retained artifacts by filename, independently of the checkout version."""
+    matches = []
+    for archive in sorted(directory.glob("hl7-*.oci.tar")):
+        match = re.fullmatch(r"hl7-(.+)-(amd64|arm64)\.oci\.tar", archive.name)
+        if match and match[2] in arches:
+            matches.append(match.groups())
+    if not matches:
+        raise ContainerError(f"no retained OCI archives for {', '.join(arches)} in {directory}")
+    failures = []
+    for version, arch in matches:
+        try:
+            scan_release(version, arch, directory, offline=offline)
+        except ContainerError as exc:
+            failures.append(f"{version} {arch}: {exc}")
+    if failures:
+        raise ContainerError("rescan failed:\n" + "\n".join(failures))
+
+
+def scan_release(version: str, arch: str, output_dir: pathlib.Path, *, offline: bool = False) -> dict:
     paths = artifact_paths(output_dir, version, arch)
     if not paths["archive"].is_file() or not paths["sbom"].is_file():
         raise ContainerError(
-            f"missing {paths['archive'].name} or {paths['sbom'].name}; run `bin/container build` first"
+            f"missing {paths['archive'].name} or {paths['sbom'].name} in {output_dir}"
         )
+    digest, _, config, _ = read_and_verify_oci_archive(paths["archive"])
+    if config.get("architecture") != arch:
+        raise ContainerError(f"{paths['archive'].name}: OCI architecture mismatch")
+    if paths["digest"].exists() and paths["digest"].read_text().strip() != f"sha256:{digest}":
+        raise ContainerError(f"{paths['archive'].name}: retained digest mismatch")
+    print(f"scanning {paths['archive'].name} sha256:{digest}", flush=True)
     if not shutil.which("trivy"):
         raise ContainerError("trivy is required for scanning (install Trivy 0.77.0)")
 
@@ -1087,17 +1109,13 @@ def cache_inputs(arch: str, tag: str | None = None) -> str:
             shutil.copy2(src_toml, dst_dir / "Cargo.toml")
             pkg_meta = tomllib.loads(src_toml.read_text(encoding="utf-8"))
             bins = pkg_meta.get("bin", [])
-            if bins:
-                for b in bins:
-                    bp = dst_dir / b.get("path", "src/main.rs")
-                    bp.parent.mkdir(parents=True, exist_ok=True)
-                    bp.write_text("fn main() {}\n", encoding="utf-8")
-            elif member == "hl7-cli":
-                mp = dst_dir / "src" / "main.rs"
-                mp.parent.mkdir(parents=True, exist_ok=True)
-                mp.write_text("fn main() {}\n", encoding="utf-8")
-            if member != "hl7-cli" or "lib" in pkg_meta:
-                lib_path = pkg_meta.get("lib", {}).get("path", "src/lib.rs")
+            for b in bins:
+                bp = dst_dir / b.get("path", "src/main.rs")
+                bp.parent.mkdir(parents=True, exist_ok=True)
+                bp.write_text("fn main() {}\n", encoding="utf-8")
+            # Cargo discovers src/lib.rs even when the manifest also names a binary.
+            lib_path = pkg_meta.get("lib", {}).get("path", "src/lib.rs")
+            if "lib" in pkg_meta or (src_toml.parent / lib_path).is_file():
                 lp = dst_dir / lib_path
                 lp.parent.mkdir(parents=True, exist_ok=True)
                 lp.write_text("", encoding="utf-8")
@@ -1272,7 +1290,7 @@ def run_independence_test(arch: str, output_dir: pathlib.Path) -> dict:
             "toolchain_cache": tc_tag,
         }
 
-        # Step 3: Sign with ephemeral key, transfer archive + verification material + public key
+        # Step 3: Keep the ephemeral trust policy separate. Transfer the signed bundle
         # to an isolated directory, remove built tags from Podman, verify, load, and smoke-test.
         with tempfile.TemporaryDirectory(prefix="hl7-signer-") as signer_tmp, \
                 tempfile.TemporaryDirectory(prefix="hl7-transfer-") as transfer_tmp:
@@ -1283,7 +1301,7 @@ def run_independence_test(arch: str, output_dir: pathlib.Path) -> dict:
             identity = "independence-test@hl7-rust.local"
             run_cmd(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", identity, "-f", str(priv_key)])
             pub_parts = pub_key.read_text(encoding="utf-8").strip().split()
-            allowed_signers = transfer_dir / "allowed_signers"
+            allowed_signers = signer_dir / "allowed_signers"
             allowed_signers.write_text(f"{identity} {pub_parts[0]} {pub_parts[1]}\n", encoding="utf-8")
 
             src_paths = write_and_sign_manifest(output_dir, version, arch, priv_key, identity)
@@ -1437,7 +1455,19 @@ def _make_synthetic_bundle(base: pathlib.Path, version: str = "0.6.0", arch: str
     return paths, allowed, identity
 
 
+def expect_container_error(fragment, operation, *args, **kwargs):
+    try:
+        operation(*args, **kwargs)
+    except ContainerError as exc:
+        if fragment in str(exc):
+            return
+        raise ContainerError(f"self-test expected {fragment!r}, got {exc}") from exc
+    raise ContainerError(f"self-test expected failure containing {fragment!r}")
+
+
 def run_self_tests() -> None:
+    from unittest.mock import call, patch
+
     with tempfile.TemporaryDirectory(prefix="hl7-container-selftest-") as tmp:
         base = pathlib.Path(tmp)
         paths, allowed, identity = _make_synthetic_bundle(base)
@@ -1456,12 +1486,13 @@ def run_self_tests() -> None:
                     data = data[:-1] + (b"\x01" if data[-1:] == b"\x00" else b"\x00")
                 m.size = len(data)
                 dst.addfile(m, io.BytesIO(data))
-        try:
-            verify_release_bundle(tampered, "0.6.0", "arm64", allowed, identity)
-        except ContainerError:
-            pass
-        else:
-            raise ContainerError("self-test failed: tampered OCI blob was accepted")
+        # First check the outer file hash. Re-sign the changed fixture so
+        # verification also reaches the inner blob check.
+        key = base / "keys" / "id_ed25519"
+        args = ("0.6.0", "arm64", allowed, identity)
+        expect_container_error("oci.tar: SHA-256 mismatch", verify_release_bundle, tampered, *args)
+        write_and_sign_manifest(tampered, "0.6.0", "arm64", key, identity)
+        expect_container_error("blob digest mismatch", verify_release_bundle, tampered, *args)
 
         # 3. Mismatched SLSA provenance subject digest fails.
         bad_prov = base / "bad_prov"
@@ -1470,12 +1501,9 @@ def run_self_tests() -> None:
         p_obj = json.loads(bp_paths["provenance"].read_text(encoding="utf-8"))
         p_obj["subject"][0]["digest"]["sha256"] = "f" * 64
         bp_paths["provenance"].write_text(json.dumps(p_obj) + "\n", encoding="utf-8")
-        try:
-            verify_release_bundle(bad_prov, "0.6.0", "arm64", allowed, identity)
-        except ContainerError:
-            pass
-        else:
-            raise ContainerError("self-test failed: mismatched SLSA provenance digest was accepted")
+        expect_container_error("provenance.json: SHA-256 mismatch", verify_release_bundle, bad_prov, *args)
+        write_and_sign_manifest(bad_prov, "0.6.0", "arm64", key, identity)
+        expect_container_error("provenance subject digest", verify_release_bundle, bad_prov, *args)
 
         # 4. Signature from untrusted SSH key fails.
         other_priv = base / "other_ed25519"
@@ -1527,7 +1555,39 @@ def run_self_tests() -> None:
                 f"self-test failed: dynamic AlmaLinux tag parse returned {parsed!r}"
             )
 
-    print("bin/container self-test passed (6/6).")
+        # 7. Rescan the requested versions once apiece, never rebuild.
+        retained = base / "retained"
+        retained.mkdir()
+        with patch(__name__ + ".scan_release") as scan:
+            expect_container_error("no retained", rescan_releases, retained, ["arm64"], offline=True)
+            for version in ("0.6.0", "0.6.1-rc.1"):
+                for arch in ("amd64", "arm64"):
+                    pair = artifact_paths(retained, version, arch)
+                    pair["archive"].touch()
+                    pair["sbom"].touch()
+            rescan_releases(retained, ["arm64"], offline=True)
+            if scan.call_args_list != [
+                call("0.6.0", "arm64", retained, offline=True),
+                call("0.6.1-rc.1", "arm64", retained, offline=True),
+            ]:
+                raise ContainerError(f"incorrect rescan selection: {scan.call_args_list}")
+
+        # 8. A no-op edit or a failed scratch write must fail the smoke test.
+        with patch(__name__ + ".run_cmd") as run:
+            run.return_value.stdout = b"F\\n"
+            expect_container_error("did not retain", check_storage, "arm64", "test")
+            if not any("/tmp/msg.hl7" in c.args[0] and "--tmpfs" in c.args[0] for c in run.call_args_list):
+                raise ContainerError("self-test missing scratch write")
+
+            def no_scratch(cmd, **kwargs):
+                if "/tmp/msg.hl7" in cmd:
+                    raise ContainerError("scratch unavailable")
+                return run.return_value
+
+            run.side_effect = no_scratch
+            expect_container_error("scratch unavailable", check_storage, "arm64", "test")
+
+    print("bin/container self-test passed (8/8).")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -1647,7 +1707,7 @@ def main(argv: list[str] | None = None) -> int:
                 run_smoke_tests(arch, tag=ns.tag)
         elif ns.cmd == "scan":
             for arch in resolve_arches(ns.arch):
-                scan_release(arch, ns.output_dir, offline=ns.offline)
+                scan_release(version, arch, ns.output_dir, offline=ns.offline)
         elif ns.cmd == "sign":
             arch = resolve_arches(ns.arch)[0]
             write_and_sign_manifest(ns.output_dir, version, arch, ns.key, ns.identity)
@@ -1666,16 +1726,7 @@ def main(argv: list[str] | None = None) -> int:
         elif ns.cmd == "check-digests":
             return check_digests(fail_on_outdated=ns.fail_on_outdated, update=ns.update)
         elif ns.cmd == "rescan":
-            found = sorted(ns.dir.glob("hl7-*-*.oci.tar")) if ns.dir.is_dir() else []
-            if not found:
-                for arch in resolve_arches(ns.arch):
-                    build_image(arch, ns.dir)
-                    scan_release(arch, ns.dir, offline=ns.offline)
-            else:
-                for arc in found:
-                    m = re.match(r"^hl7-[^-]+-(amd64|arm64)\.oci\.tar$", arc.name)
-                    if m:
-                        scan_release(m.group(1), ns.dir, offline=ns.offline)
+            rescan_releases(ns.dir, resolve_arches(ns.arch), offline=ns.offline)
         elif ns.cmd == "test-independence":
             arch = resolve_arches(ns.arch)[0]
             run_independence_test(arch, ns.output_dir)

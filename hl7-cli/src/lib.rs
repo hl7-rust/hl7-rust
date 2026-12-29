@@ -3,7 +3,7 @@
 //! One binary, three subcommands — `hl7 v2` reads, queries, checks, and
 //! modifies messages through `hl7-core`; `hl7 fake` writes synthetic test
 //! messages through `hl7-fake`; `hl7 convert` runs the five conversion
-//! crates. The libraries themselves have no command line and no argument
+//! crates. The underlying message libraries have no command line and no argument
 //! parser, so depending on one of them never compiles `clap`. The contract
 //! is `spec/index.md`.
 //!
@@ -23,7 +23,7 @@
 //!   `--help` examples, parses, and hands the subcommand's arguments to its
 //!   module's `run`.
 //! - Each module's `run` returns `Ok(ExitCode)` or `Err(message)`; [`run`] prints
-//!   the message as `hl7: error: …` and exits 1. Usage errors never reach a
+//!   the message as `hl7: error: …` and returns status 1. Usage errors never reach a
 //!   `run`: clap prints them and exits 2 itself.
 //! - `v2` is given its `ArgMatches` as well as its parsed arguments,
 //!   because the order options appeared in decides its output and edits.

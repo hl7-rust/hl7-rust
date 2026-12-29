@@ -29,6 +29,10 @@ env:
 jobs:
   build-verify-scan:
     name: build, independence, and scan (${{ matrix.arch }})
+    # Each matrix leg supplies only its own public key, outside the artifact.
+    outputs:
+      amd64: ${{ steps.sign.outputs.amd64 }}
+      arm64: ${{ steps.sign.outputs.arm64 }}
     strategy:
       fail-fast: false
       matrix:
@@ -101,7 +105,8 @@ jobs:
         run: ./bin/container test-independence --arch "${{ matrix.arch }}"
       - name: Scan extracted OCI archive and CycloneDX SBOM (${{ matrix.arch }})
         run: ./bin/container scan --offline --arch "${{ matrix.arch }}"
-      - name: Sign release bundle with ephemeral CI verification key
+      - name: Sign transfer bundle with ephemeral CI verification key
+        id: sign
         shell: bash
         run: |
           set -euo pipefail
@@ -109,14 +114,13 @@ jobs:
           trap 'rm -rf "$signer_dir"' EXIT
           identity="ci-verification@hl7-rust.local"
           ssh-keygen -q -t ed25519 -N "" -C "$identity" -f "$signer_dir/id_ed25519"
-          awk -v id="$identity" '{print id " " $1 " " $2}' "$signer_dir/id_ed25519.pub" > dist/container/allowed_signers
+          echo "${{ matrix.arch }}=$(cut -d' ' -f1,2 "$signer_dir/id_ed25519.pub")" >> "$GITHUB_OUTPUT"
           ./bin/container sign --arch "${{ matrix.arch }}" --key "$signer_dir/id_ed25519" --identity "$identity"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: hl7-container-${{ matrix.arch }}
           path: |
             dist/container/hl7-*-${{ matrix.arch }}.*
-            dist/container/allowed_signers
             dist/container/independence-report.json
           if-no-files-found: error
           retention-days: 14
@@ -174,10 +178,15 @@ jobs:
           blocked = true
           EOF
       - name: Verify signature/digest/provenance, load OCI archive, and smoke-test offline
+        env:
+          SIGNER: ${{ needs.build-verify-scan.outputs[matrix.arch] }}
         run: |
+          set -euo pipefail
+          [[ "$SIGNER" =~ ^ssh-ed25519[[:blank:]][A-Za-z0-9+/=]+$ ]]
+          printf 'ci-verification@hl7-rust.local %s\n' "$SIGNER" > "$RUNNER_TEMP/allowed_signers"
           ./bin/container restore \
             --dir transfer \
-            --allowed-signers transfer/allowed_signers \
+            --allowed-signers "$RUNNER_TEMP/allowed_signers" \
             --identity ci-verification@hl7-rust.local \
             --arch "${{ matrix.arch }}"
 
@@ -204,6 +213,33 @@ jobs:
           tar -xzf /tmp/trivy.tar.gz -C "$HOME/.local/bin" trivy
           rm -f /tmp/trivy.tar.gz
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Rescan retained release archives against fresh advisories
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          retained="$(mktemp -d)"
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '.[] | select(.draft == false and (.tag_name | startswith("hl7-cli-v"))) |
+              .tag_name as $tag | .assets[].name | select(endswith(".oci.tar")) | [$tag, .] | @tsv' \
+            > "$retained/archives"
+          if [[ ! -s "$retained/archives" ]]; then
+            echo "::notice::No published CLI OCI archives yet. Skipping release rescan."
+            exit 0
+          fi
+          while IFS=$'\t' read -r tag archive; do
+            [[ "$tag" =~ ^hl7-cli-v[0-9][0-9A-Za-z.+-]*$ ]]
+            stem="${archive%.oci.tar}"
+            prefix="hl7-${tag#hl7-cli-v}"
+            [[ "$stem" == "$prefix-amd64" || "$stem" == "$prefix-arm64" ]]
+            gh release download "$tag" --dir "$retained" \
+              --pattern "$archive" --pattern "$stem.digest" --pattern "$stem.cdx.json"
+            for file in "$archive" "$stem.digest" "$stem.cdx.json"; do
+              test -s "$retained/$file"
+            done
+          done < "$retained/archives"
+          ./bin/container rescan --dir "$retained" --arch all
       - name: Check pinned base image digest
         run: ./bin/container check-digests --fail-on-outdated
       - name: Rebuild and rescan amd64 against fresh advisory DB

@@ -91,7 +91,8 @@ attribute or element, is that name: `classCode`, `codeSystem`,
 On the way back in, only the keys that name a thing are required —
 `classCode`, `moodCode`, `typeCode`, `root`, `code`, an element's `name`
 — and everything else defaults, matching `hl7-core`'s own rule that a missing
-wrapper reads as absent rather than failing.
+wrapper reads as absent rather than failing. Both modes reject repeated
+attribute names within an element when the format supplies both entries.
 
 ## What it does
 

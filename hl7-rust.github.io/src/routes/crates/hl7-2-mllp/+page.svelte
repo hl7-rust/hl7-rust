@@ -4,7 +4,7 @@
   import CrateMeta from '#lib/components/CrateMeta.svelte';
   import RelatedCrates from '#lib/components/RelatedCrates.svelte';
   import Callout from '#lib/components/Callout.svelte';
-  import { crateBySlug } from '#lib/data/crates.js';
+  import { REPO, crateBySlug } from '#lib/data/crates.js';
 
   const crate = crateBySlug('hl7-2-mllp');
 
@@ -174,6 +174,13 @@ cargo add hl7-2-mllp --no-default-features    # framing only, zero dependencies`
     The listener is commented with what it shows and what a production listener also needs — TLS, a
     read timeout, a connection bound, and persistence before acknowledging. Building one step by
     step: <a href="/tutorials/mllp-listener/">An MLLP listener that answers</a>.
+  </p>
+
+  <p>
+    Using an async reader? The
+    <a href={`${REPO}/blob/main/hl7-2-mllp/examples/async_receive.rs`}>async receive example</a>
+    keeps a <code>Framer</code> with the connection so a pending read can be cancelled between
+    the two trailer bytes. Use a reader that consumes no bytes when cancelled.
   </p>
 
   <h2 id="not-doing">What this crate does not do</h2>

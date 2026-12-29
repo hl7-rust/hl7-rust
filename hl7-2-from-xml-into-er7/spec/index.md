@@ -248,8 +248,8 @@ whether a sequence in it was data: `\E\H\E\` and `\H\` reach this crate as the
 same characters, as do `\E\X01\E\` and `\X01\`, and are read as the sequence. The forward crate's output
 does not distinguish them.
 
-Where a quotation mark is itself a delimiter, ER7 has no explicit null: `""`
-would be read as empty values. The text `""` is then data and is escaped.
+Where a quotation mark is any delimiter, including escape or truncation,
+ER7 has no explicit null. The text `""` is then data and is escaped.
 
 ## 4. Segment- and field-level special cases
 
@@ -331,7 +331,8 @@ crate's own philosophy:
   value cannot be rebuilt. `parse` and `convert` return an `Xml` error with the
   tag's byte offset. If the scanner cannot locate the tag, it reports
   the end of the input and conversion still fails. `reconstruct::reconstruct`,
-  which is given an element tree, does not check.
+  which is given an element tree, does not check. Callers must exclude
+  `<escape>` elements before passing a tree or risk losing field text.
 
 ## 6. Errors
 

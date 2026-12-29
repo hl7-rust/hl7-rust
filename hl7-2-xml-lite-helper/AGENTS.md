@@ -121,7 +121,7 @@ runtime dependency rule above is unchanged.
 
 ```sh
 cargo bench -p hl7-2-xml-lite-helper
-cargo bench -p hl7-2-xml-lite-helper -- --save-baseline before   # then compare a change
+cargo bench --locked -p hl7-2-xml-lite-helper --bench parse -- --save-baseline before   # then compare a change
 ```
 
 ## Fuzzing

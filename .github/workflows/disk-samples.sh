@@ -5,20 +5,26 @@ set -eu -o pipefail
 samples="$RUNNER_TEMP/disk-free-kib"
 
 sample() {
-  df -Pk . | awk 'NR == 2 { print $4 }'
+  local reading
+  if reading=$(df -Pk . | awk 'NR == 2 { print $4 }') && [[ $reading =~ ^[0-9]+$ ]]; then
+    echo "$reading"
+  else
+    # Keep a failed measurement in the series so it cannot shift the baseline.
+    echo invalid
+  fi
 }
 
 case "${1:-}" in
   start)
     rm -f "$samples.done" "$samples.pid"
     sample > "$samples"
-    env -u RUNNER_TRACKING_ID bash -c '
-      samples="$1"
-      while sleep 1 && [[ ! -e "$samples.done" ]]; do
-        df -Pk . | awk "NR == 2 { print \$4 }" >> "$samples"
-      done
-    ' _ "$samples" </dev/null >/dev/null 2>&1 &
+    env -u RUNNER_TRACKING_ID bash "$0" collect </dev/null >/dev/null 2>&1 &
     echo "$!" > "$samples.pid"
+    ;;
+  collect)
+    while sleep 1 && [[ ! -e "$samples.done" ]]; do
+      sample >> "$samples"
+    done
     ;;
   report)
     touch "$samples.done"
@@ -33,15 +39,20 @@ case "${1:-}" in
     sample >> "$samples"
     rm -f "$samples.pid" "$samples.done"
     awk '
+      !/^[0-9]+$/ { invalid = 1 }
       { val = $1 + 0 }
       NR == 1 { start = low = val }
       val < low { low = val }
       END {
+        if (invalid) {
+          print "::warning::Invalid disk sample"
+          exit
+        }
         if (NR < 3) {
           print "::warning::No intermediate disk samples"
           exit
         }
-        printf "disk KiB: start=%.0f minimum=%.0f final=%.0f samples=%d\n", start, low, val, NR
+        printf "disk KiB: start=%.0f minimum=%.0f final=%.0f samples=%d peak_used=%.0f\n", start, low, val, NR, start-low
       }
     ' "$samples"
     ;;

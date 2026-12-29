@@ -39,7 +39,7 @@ impl Node {
         separators: &Separators,
     ) -> Self {
         let mut node = Self::group(name);
-        if !sub.is_null() && !sub.is_empty() {
+        if !sub.is_empty() && (!sub.is_null() || separators.is_delimiter('"')) {
             node.text = Some(sub.value(separators).into_owned());
         }
         node
@@ -119,16 +119,19 @@ pub fn segment_to_node(seg: &Segment, separators: &Separators, dictionary: &Dict
         };
         // Dropping blank repetitions beside a null can move the deletion
         // to another position or make it apply to the entire field.
-        let keep_blanks = field.repetitions.len() > 1
-            && field
-                .repetitions
-                .iter()
-                .flat_map(|rep| &rep.components)
-                .flat_map(|comp| &comp.subcomponents)
-                .any(Subcomponent::is_null);
+        // Scan at most once, and only if we actually encounter a blank.
+        let keep_blanks = std::cell::LazyCell::new(|| {
+            !separators.is_delimiter('"')
+                && field
+                    .repetitions
+                    .iter()
+                    .flat_map(|rep| &rep.components)
+                    .flat_map(|comp| &comp.subcomponents)
+                    .any(Subcomponent::is_null)
+        });
         for rep in &field.repetitions {
             if rep.is_empty() {
-                if keep_blanks {
+                if *keep_blanks {
                     node.kids.push(Node {
                         text: Some(String::new()),
                         ..Node::group(&name)
@@ -152,7 +155,7 @@ fn repeat_node(
     dictionary: &Dictionary,
 ) -> Node {
     // Explicit null for the whole field: node with no text -> JSON null.
-    if rep.is_null() {
+    if rep.is_null() && !separators.is_delimiter('"') {
         return Node::group(name);
     }
     if let Some((dt, comps)) =
@@ -202,7 +205,7 @@ fn component_node(
     dictionary: &Dictionary,
 ) -> Node {
     // Keep a null on the component itself, even for a composite type.
-    if comp.is_null() {
+    if comp.is_null() && !separators.is_delimiter('"') {
         return Node::group(cname);
     }
     if let Some(cdt) = cdt.filter(|t| dictionary.is_composite(t)) {

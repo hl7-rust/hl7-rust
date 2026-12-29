@@ -25,8 +25,8 @@ open lives here.
 
 - **Should `Element::attributes` be strict-checked against anything?** No
   — attribute names are the document's data, not this crate's keys, so
-  `Strict<Element>` checks the four keys of the element object and leaves
-  the attribute map alone. Recorded here because the distinction surprises
+  `Strict<Element>` checks the four keys of the element object. Attribute
+  names must be unique in both modes (§5.4). Recorded here because the distinction surprises
   people (`examples/v3_catch_a_typo_with_strict.rs` shows it).
 - **Should `Message` carry the root element's tag** — the interaction's
   wire name? `hl7-core` does not currently expose it as a field (its

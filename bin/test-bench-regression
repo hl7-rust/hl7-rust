@@ -1,0 +1,159 @@
+#!/usr/bin/env python3
+"""Exercise the local benchmark gate without timing a loaded CI machine."""
+
+from contextlib import redirect_stdout
+import io
+import json
+from pathlib import Path
+import runpy
+import tempfile
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+
+bench = runpy.run_path(str(Path(__file__).with_name("bench-regression")))
+
+
+class MemoryTests(unittest.TestCase):
+    def test_peak_is_in_bytes_and_failed_children_are_rejected(self):
+        usage = SimpleNamespace(ru_maxrss=1024)
+        with patch("os.posix_spawn", return_value=42), patch("os.wait4") as wait:
+            wait.return_value = (42, 0, usage)
+            with patch("sys.platform", "darwin"):
+                self.assertEqual(bench["peak_bytes"]("bench", {}), 1024)
+            with patch("sys.platform", "linux"):
+                self.assertEqual(bench["peak_bytes"]("bench", {}), 1024 * 1024)
+            wait.return_value = (42, 256, usage)
+            with self.assertRaises(ValueError):
+                bench["peak_bytes"]("bench", {})
+
+
+class TimingTests(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.report = Path(directory.name)
+        for case in bench["CASES"]:
+            self.write(case, 0.05)
+
+    def write(self, case, lower):
+        path = self.report / case / "change" / "estimates.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        interval = {"confidence_level": 0.95, "lower_bound": lower, "upper_bound": 0.12}
+        mean = {"confidence_interval": interval, "point_estimate": 0.09}
+        path.write_text(json.dumps({"mean": mean}))
+        return path
+
+    def status(self):
+        with redirect_stdout(io.StringIO()):
+            return bench["check_timings"](self.report)
+
+    def test_the_entire_interval_must_exceed_five_percent(self):
+        self.assertEqual(self.status(), 0)
+        self.write("parse/small", 0.051)
+        self.assertEqual(self.status(), 1)
+
+    def test_incomplete_and_invalid_reports_fail(self):
+        path = self.write("tree/large", 0.15)
+        with self.assertRaises(ValueError):
+            self.status()
+        path.unlink()
+        with self.assertRaises(FileNotFoundError):
+            self.status()
+
+    def test_a_previous_change_report_cannot_hide_a_missing_result(self):
+        prepare = bench["prepare_comparison"]
+        (self.report / "run.json").write_text(json.dumps({"host": "one", "peak": 99}))
+        for case in bench["CASES"]:
+            samples = self.report / case / "before"
+            samples.mkdir()
+            (samples / "sample.json").touch()
+        with tempfile.TemporaryDirectory() as temp:
+            fresh = Path(temp)
+            with self.assertRaises(ValueError):
+                prepare(self.report, fresh, "two")
+            self.assertEqual(prepare(self.report, fresh, "one"), 99)
+            self.assertTrue((fresh / "parse/small/before/sample.json").exists())
+            self.assertFalse((fresh / "parse/small/change").exists())
+
+
+class RecordTests(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        self.meta = {"machine": "test", "revision": "example"}
+        run = {"measurement": self.meta, "host": {"host": "private-name"}}
+        (self.root / "run.json").write_text(json.dumps(run))
+        for case in bench["CASES"]:
+            folder = self.root / case / "before"
+            folder.mkdir(parents=True)
+            group, name = case.split("/")
+            small = name.startswith("small")
+            throughput = None
+            if group in ("parse", "render"):
+                throughput = {"Bytes": 177 if small else 29104}
+            info = {"full_id": case, "throughput": throughput}
+            (folder / "benchmark.json").write_text(json.dumps(info))
+            point = 1800 if small else 2_000_000
+            iters = list(range(1, 101)) if small else [5] * 100
+            sample = {"sampling_mode": "Linear" if small else "Flat",
+                      "iters": iters, "times": [i * point for i in iters]}
+            (folder / "sample.json").write_text(json.dumps(sample))
+            interval = {"confidence_level": 0.95, "lower_bound": point * 0.9,
+                        "upper_bound": point * 1.1}
+            estimate = {"point_estimate": point, "confidence_interval": interval}
+            estimates = {"slope" if small else "mean": estimate}
+            (folder / "estimates.json").write_text(json.dumps(estimates))
+        self.path = self.root / "record.json"
+
+    def test_linear_and_flat_records_match_the_input_and_preserve_precision(self):
+        result = bench["record"](self.root, self.meta)
+        self.assertEqual(result["inputs"], {"small_bytes": 177, "large_bytes": 29104})
+        rows = result["rows"]
+        self.assertEqual(len(rows), 10)
+        self.assertEqual(rows[0], {"group": "parse", "input": "small, 177 B",
+                                  "time": "1.80 µs", "interval": "1.62 – 1.98 µs",
+                                  "throughput": "93.8 MiB/s"})
+        self.assertEqual(rows[1]["time"], "2.00 ms")
+        self.assertEqual(rows[2]["input"], "small, PID-5.1")
+        self.assertEqual(rows[3]["input"], "large, OBX[200]-5")
+        self.assertEqual(rows[3]["throughput"], "—")
+        self.assertEqual(rows[-1]["input"], "large, 29,104 B")
+        self.path.write_text(json.dumps(result))
+        self.assertNotIn("private-name", self.path.read_text())
+        with redirect_stdout(io.StringIO()):
+            bench["verify"](self.root, self.path)
+        rows[3]["interval"] = "0 – 3 ms"
+        self.path.write_text(json.dumps(result))
+        with self.assertRaisesRegex(ValueError, "get/large_obx200_5"):
+            bench["verify"](self.root, self.path)
+
+    def test_wrong_revision_and_cross_run_inputs_are_detected(self):
+        result = bench["record"](self.root, self.meta)
+        self.path.write_text(json.dumps({**result, "revision": "other"}))
+        with self.assertRaisesRegex(ValueError, "metadata"):
+            bench["verify"](self.root, self.path)
+        path = self.root / "render/large/before/benchmark.json"
+        info = json.loads(path.read_text())
+        info["throughput"]["Bytes"] += 1
+        path.write_text(json.dumps(info))
+        with self.assertRaisesRegex(ValueError, "input size"):
+            bench["record"](self.root, self.meta)
+
+    def test_incomplete_and_mismatched_samples_are_rejected(self):
+        path = self.root / "parse/small/before/sample.json"
+        sample = json.loads(path.read_text())
+        sample["times"][0] *= 100
+        path.write_text(json.dumps(sample))
+        with self.assertRaisesRegex(ValueError, "mismatched samples"):
+            bench["record"](self.root, self.meta)
+        sample["times"].pop()
+        path.write_text(json.dumps(sample))
+        with self.assertRaisesRegex(ValueError, "incomplete"):
+            bench["record"](self.root, self.meta)
+
+
+if __name__ == "__main__":
+    unittest.main()

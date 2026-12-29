@@ -44,9 +44,12 @@ Serde format renders with the field's own name.
 
 ## 5.4 A duplicate key is also an error
 
-`serde::de::Error::duplicate_field` fires if the same key appears twice in
-one object, so a fixture with `"code"` twice does not silently take one of
-them.
+A repeated known field, such as `"code"`, produces
+`serde::de::Error::duplicate_field`. Both modes also reject a repeated
+name in one `Element::attributes` map. Compare decoded names exactly,
+including any prefix. Report a fixed error without quoting the name or
+either value. This requires a format that passes both entries to Serde.
+A map already collapsed by the caller cannot reveal the duplicate.
 
 ## 5.5 `NullFlavor` does not fail on a string
 

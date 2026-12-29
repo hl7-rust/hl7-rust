@@ -34,7 +34,7 @@ pins down.
    an hour, so `.github/workflows/mutation.yml` runs it weekly and on demand
    across two shards (`hl7-core` and the other 16 crates) and aggregates all 17
    reports once, failing if more mutants survive than are accepted below
-   (`ACCEPTED_MISSED`, now 10) or more than 20 time out
+   (`ACCEPTED_MISSED`, now 6) or more than 20 time out
    (`ACCEPTED_TIMEOUTS`). The score is recorded here, with
    its machine, toolchain and date, and a change that lowers a crate's score
    should say why.
@@ -47,6 +47,7 @@ pins down.
 ```sh
 make test-mutants              # every crate, results in target/mutants/<crate>/
 bin/test-mutants hl7-2-mllp    # one crate
+bin/test-mutants --shard other # all measured crates except hl7-core
 ```
 
 `bin/test-mutants` runs `cargo mutants -p <crate> -j 4` per crate with the
@@ -57,6 +58,29 @@ an outcome file cannot be read, the script reports the affected crate,
 continues with the remaining crates, and exits unsuccessfully. CI compares
 the survivor count with the accepted count only after a successful run.
 `mutants.out/missed.txt` in each crate's output directory lists what survived.
+
+The reverse XML converter shares `src/escape.rs` through a symlink to
+the reverse JSON converter. For the XML run, stage the current workspace
+in a temporary directory and copy that module as a regular file, as Cargo
+does when packaging it. Run the same mutations and tests there and write
+reports to the usual output directory. Leave the checkout link intact.
+Both crates must exercise the shared escape logic under their own tests.
+
+### Comparing serial and sharded runs
+
+Dispatch the [mutation workflow](../../.github/workflows/mutation.yml)
+with `compare_serial=true` to add a third job running all 17 crates in
+sequence on the same commit. Scheduled runs keep the two shards. Store
+the serial reports separately so they cannot overwrite missing shard
+results or contribute to the survivor and timeout counts.
+
+`bin/check-mutant-reports target/mutants` requires all four outcome files
+for every workspace member except the two re-export crates. Give it the
+serial reports as a second directory to compare each crate's caught,
+missed, timed-out and unviable mutants by description. Ignore line order
+because the four workers finish in different orders. Keep duplicate
+counts and report differences even when totals agree. A failed comparison
+needs investigation, including possible variation in test timeouts.
 
 ## The score
 
@@ -123,6 +147,47 @@ missed none.
 `hl7-2-redact`, new to the workspace: 85 caught, 0 missed. The first pass missed one,
 closed with a test.
 
+### December 27 hosted run and December 28 follow-up
+
+The [2026-12-27 run](https://github.com/hl7-rust/hl7-rust/actions/runs/52091006993)
+on `3db955b` (Ubuntu, Rust 1.100.1, cargo-mutants 27.1.0, all features,
+`-j 4`) measured `hl7-core` at 578 caught, 10 missed, 7 timeouts and
+87 unviable (**98.3%**). Across the 16 completed crates, 30 survived.
+The reverse XML run stopped when cargo-mutants refused to overwrite
+`src/escape.rs`, so there was no workspace score.
+
+The follow-up retired three of the ten historical allowances. The
+`collect_z_segments` guard is gone. Two guards previously thought
+equivalent can be distinguished by an empty repetition containing a
+component delimiter and by empty or null components beyond a type's
+definition. The test
+`empty_and_null_values_skip_format_and_component_checks` caught both
+changes independently. That left seven of the 30 survivors at that point.
+
+For the others, tests exercise the generic tree, diagnostic formatting,
+field-name expectations, dictionary aliases, the shared hex escape
+decision, terminal output, file replacement and envelope retention.
+Both forward converters check a field for explicit nulls only when a
+blank needs a decision. This removes the redundant repetition count
+guard. Each converter tests the positions of blanks beside a null.
+
+Local checks on 2026-12-28 used an Apple M4 Max, macOS 27.2.1,
+Rust 1.100.1 and cargo-mutants 27.1.0 with all features. The full
+reverse XML run caught 92 with 11 unviable. The full `serde-hl7-v3`
+run, including the new attribute reader, caught 16 with 30 unviable.
+Targeted runs in the other seven affected crates caught 27 with two
+unviable. None missed or timed out. These checks do not establish a
+new workspace score.
+
+The December 28 delimiter review removed a fourth allowance at
+`hl7-core/src/v2/validate.rs:469`. Validation now decodes subcomponents
+with the message separators and skips empty text. This removes the
+redundant raw null check and keeps literal quotes when `"` is a delimiter.
+On the same machine and toolchain, targeted runs with `-j 4` exercised
+dictionary loading, null edits, validation, the generic tree and both
+forward converters. The core tests caught 17 mutations, JSON caught 11
+and XML caught 9. Five more were unviable. None survived or timed out.
+
 ### First hosted run across two shards
 
 The [serial run](https://github.com/hl7-rust/hl7-rust/actions/runs/47644099507)
@@ -147,28 +212,16 @@ the two strategies on the same revision would isolate any remaining drift.
 
 ## Accepted mutants
 
-The December 5–7 entries below use the crate names and source paths
-from the measured revision, before the December 22 merger.
+These six entries use the source paths from the December 27 run.
+Each change is equivalent under the measured feature configuration.
 
-These survive because no input can tell them from the original, or because
-only the other feature configuration can. Each is accepted by name here
-rather than silenced in the code (rule 4).
-
-- `hl7-2/src/validate.rs:404`, `:414` and `:448` — `||` for `&&` in the
-  guards that skip an empty or explicitly null repetition, component or
-  subcomponent. Checking a null value as text yields the empty string, which
-  every data type accepts, so the guard only saves work.
-- `hl7-2/src/validate.rs:293` — `<` for `<=` in `structure`. When a message has
-  no local Z-segments its standard segments *are* all its segments, so a
-  structure that did not fit the whole message cannot fit them either, and
-  both readings report the same error.
-- `hl7-2/src/validate.rs:627` — `!time.is_empty()` replaced by `true` in
-  `split_offset`: a value that is only an offset (`-0500`) is rejected by
-  either path, one for its length and the other for its sign.
-- `hl7-2/src/validate.rs:329` — the `is_z_segment` guard in
-  `collect_z_segments` replaced by `true`: the names collected are only
-  consulted for Z-segments, since other segments are kept regardless.
-- `hl7-2/src/typed.rs:132` — the default `check_hl7_text` replaced by
+- `hl7-core/src/v2/validate.rs:299` — replacing `<` with `<=` in
+  `structure` retries the same failed grouping when no segment was
+  removed, giving the same error.
+- `hl7-core/src/v2/validate.rs:648` — `!time.is_empty()` replaced by
+  `true` in `split_offset`. A bare offset (`-0500`) fails either way,
+  for its length or its sign.
+- `hl7-core/src/v2/typed.rs:137` — the default `check_hl7_text` replaced by
   `Ok(())`, which is what its body does.
 - `hl7-2-from-er7-into-xml/src/xml.rs:218` — `>` for `>=` on a field's
   repetition count: with exactly one repetition the joined text is the

@@ -16,7 +16,7 @@
 //! |---|---|---|---|
 //! | `req T` | `T` (a Serde-native type) | `T` | `missing_field` error (S9) |
 //! | `opt T` | `Option<T>` | `T` or `null` | `None` |
-//! | `dflt T` | `T: Default` | `T` | `T::default()` |
+//! | `dflt T` | `U: Default` read via `T: Into<U>` | `U` | `U::default()` |
 //! | `reqw W` | the `hl7-core` type wrapper `W` wraps | `W`'s shape | `missing_field` error |
 //! | `optw W` | `Option<…>` | `W`'s shape or `null` | `None` |
 //! | `vecw W` | `Vec<…>` | array of `W`'s shape | `[]` |
@@ -344,7 +344,7 @@ macro_rules! field {
         $slot.flatten()
     };
     (@finish $slot:ident, $key:literal, dflt $ty:ty) => {
-        $slot.unwrap_or_default()
+        $slot.map(Into::into).unwrap_or_default()
     };
     (@finish $slot:ident, $key:literal, reqw $ty:ty) => {
         $slot.ok_or_else(|| serde::de::Error::missing_field($key))?.0
@@ -628,6 +628,31 @@ mod map_key_tests {
     use super::*;
     use serde::Deserialize as _;
     use serde::de::{IntoDeserializer, value::Error};
+
+    // A format can consult the visitor before our error redaction runs.
+    // The public wrong-type error uses a separate, fixed description.
+    #[test]
+    fn the_key_visitor_describes_the_expected_input() {
+        struct Probe;
+
+        impl<'de> Deserializer<'de> for Probe {
+            type Error = Error;
+
+            fn deserialize_any<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Error> {
+                let expected: &dyn de::Expected = &visitor;
+                assert_eq!(expected.to_string(), "a field name");
+                visitor.visit_borrowed_str("key")
+            }
+
+            serde::forward_to_deserialize_any! {
+                bool i8 i16 i32 i64 u8 u16 u32 u64 f32 f64 char str string bytes
+                byte_buf option unit unit_struct newtype_struct seq tuple tuple_struct
+                map struct enum identifier ignored_any
+            }
+        }
+
+        assert_eq!(MapKey::deserialize(Probe).unwrap().0, "key");
+    }
 
     #[test]
     fn a_key_that_is_not_text_says_what_was_expected() {

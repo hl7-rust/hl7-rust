@@ -224,7 +224,8 @@ pub use hl7_core::v3;`;
     <code>hl7-2*</code> — <code>hl7-v2</code> itself because that name was already taken on
     crates.io by an unrelated crate, and the rest for consistency. The archived repositories those
     directories came from still carry the original names. The command line is one binary,
-    <code>hl7</code>, from <code>hl7-cli</code>; no library crate ships one.
+    <code>hl7</code>, from <code>hl7-cli</code>. The umbrella’s <code>cli</code> and
+    <code>full</code> features also expose <code>hl7::cli::run()</code>.
   </p>
 
   <h2 id="table">Every crate, by layer</h2>

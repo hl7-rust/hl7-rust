@@ -287,10 +287,10 @@ fn field_node(
         path: path.to_string(),
         kind: Kind::Field,
         text,
-        null: repetition.is_null(),
+        null: repetition.is_null() && !separators.is_delimiter('"'),
         children: Vec::new(),
     };
-    if repetition.is_null() {
+    if node.null {
         return node;
     }
     if let Some((data_type, components)) = data_type.and_then(|dt| {
@@ -357,10 +357,10 @@ fn component_node(
         path: path.to_string(),
         kind: Kind::Component,
         text: component.to_text(separators),
-        null: component.is_null(),
+        null: component.is_null() && !separators.is_delimiter('"'),
         children: Vec::new(),
     };
-    if component.is_null() || component.subcomponents.len() <= 1 {
+    if component.subcomponents.len() <= 1 {
         return node;
     }
     let composite = data_type.filter(|dt| dictionary.is_composite(dt));
@@ -376,7 +376,7 @@ fn component_node(
             path: format!("{path}.{number}"),
             kind: Kind::Subcomponent,
             text: subcomponent.value(separators).into_owned(),
-            null: subcomponent.is_null(),
+            null: subcomponent.is_null() && !separators.is_delimiter('"'),
             children: Vec::new(),
         });
     }
@@ -399,8 +399,12 @@ mod tests {
         let pid = tree.find("PID").unwrap();
         let name = pid.child("PID.5").unwrap();
         assert_eq!(name.text(), "TEST^FOUAZ");
-        // XPN.1 is an FN, so its first subcomponent is named FN.1.
-        assert_eq!(name.child("XPN.1").unwrap().text(), "TEST");
+        assert!(!name.is_leaf());
+        // A single part stays on the component, even when it is an FN.
+        let family = name.child("XPN.1").unwrap();
+        assert_eq!(family.text(), "TEST");
+        assert!(family.is_leaf());
+        assert_eq!(family.children(), []);
         assert_eq!(name.child("XPN.2").unwrap().text(), "FOUAZ");
         // A Z-segment has no dictionary entry, so names stay positional and
         // nothing is lost.

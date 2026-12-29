@@ -200,6 +200,14 @@ cannot. A real dictionary nests a handful of levels.
 An object that states a name twice is a `dictionary::Error` naming the path,
 for example `segments.PID`: which of the two was meant cannot be known.
 
+All three JSON loaders reject unknown members of the document, a position
+object, or a structure item with `dictionary::Error::Field` at that member's
+path. The document accepts the seven names shown above, including the
+optional `description` metadata. A position object takes `type`, `required`
+and `repeats`. A segment item cannot have `group` or `items`. These checks
+apply recursively. Names supplied by a dialect inside the four tables
+remain open, so a vendor can define its own segments, types and structures.
+
 ### 3.2 Two forms for a type list
 
 A **list** (`["SI", "CX"]`) states the whole thing and replaces what was
@@ -210,7 +218,8 @@ and that no inherited list covers reads as unknown, not as some default. A
 position key must be a number from 1 to 10,000 (`dictionary::MAX_POSITION`);
 anything else, including a larger number, is a `dictionary::Error` naming
 the key, because the tables are sized by it and a caller's dictionary must
-not be able to decide how much is allocated.
+not be able to decide how much is allocated. Two keys for the same position
+in one object (such as `"1"` and `"01"`) are an error at the second key.
 
 ### 3.2.1 Two forms for a position
 
@@ -541,9 +550,16 @@ field it would then be emptying, which is what keeps writing an
 
 Plain-text writes encode a value of exactly two quotation marks with the
 hex escape `X2222`, so it reads back as two quotation marks. In encoded
-ER7, bare `""` denotes null. Both null and empty fields read as `Some("")`
-through `get`. The tree (§4.3) marks null nodes with `is_null()` and
+ER7, bare `""` denotes null only when `"` is not a delimiter. Both null
+and empty fields read as `Some("")` through `get`. The tree (§4.3)
+marks null nodes with `is_null()` and
 omits empty fields. `raw().query_path_raw()` also preserves the distinction.
+
+If a quotation mark is any declared delimiter, including escape or
+truncation, the message cannot express an explicit null. The tree and
+validation treat two quotation marks in a leaf as data. `set_null` returns
+`Error::UnwritablePath` without changing the message. Raw ER7 accessors such
+as `Subcomponent::is_null` check spelling alone and need the delimiter check.
 
 ### 7.3 Segments
 
@@ -620,7 +636,9 @@ diagnostics. It never fails and never changes the message.
 Only the value formats with a machine-checkable shape are checked. `ST`,
 `TX`, `ID`, `IS` and the rest are constrained by HL7 tables and lengths,
 which this crate does not model, so it says nothing about them rather than
-guessing. Empty values and explicit nulls are not checked.
+guessing. Empty values and explicit nulls are not checked. This includes
+repetitions consisting entirely of empty components and empty or null
+components beyond the type definition. Test: `validate::tests::empty_and_null_values_skip_format_and_component_checks`.
 
 **Dates and times** (`DT`, `TM`, `DTM`) are checked for calendar and clock
 validity, not only digit count: month 01-12; a day that exists in that month,
@@ -666,11 +684,16 @@ digits) is an error even when the dictionary has no grammar for the structure.
 `Severity::Error` into `Error::Invalid`, carrying the diagnostics. Warnings
 never fail a parse: a coverage gap in this crate is not the sender's error.
 
-## 9. Batches and multiple messages (`split_messages` in `src/lib.rs`)
+## 9. Batches and multiple messages (`split_messages` in `src/v2/mod.rs`)
 
-`split_messages` splits input into one string per MSH segment. Batch
-envelope segments (FHS, BHS, BTS, FTS) are dropped; each message is then
-independent, with its own delimiters and its own release.
+After normalization, each MSH starts a new message with its own delimiters
+and release. Batch envelope segments (FHS, BHS, BTS, FTS) end the current
+message and are dropped. Empty or envelope-only input yields no messages.
+
+Splitting preserves a run of body segments before the first MSH or
+immediately after an envelope as a separate string. Parsing that string
+reports the missing header. This lets callers detect malformed input
+without losing it or attaching it to another message.
 
 ## 10. Errors
 
@@ -685,7 +708,7 @@ Every failure is one `Error` variant; below MSH, reading degrades (§2.2, §4.2,
 | `BadVersion` | parsing | MSH-12.1 unreadable or `< 2.1` (§3.5) |
 | `Path` | path calls | invalid path (`PID-0`, empty segment) |
 | `NoSuchSegment` | `set`/`set_er7`/`set_null` | segment absent (§7.1) |
-| `UnwritablePath` | writes | no field, or vector write on one repetition |
+| `UnwritablePath` | writes | no field, vector write on one repetition, or unrepresentable null |
 | `MissingField` | struct mode | required field absent (§6.1) |
 | `BadValue` | struct mode | value does not fit Rust type (§6.1) |
 | `Dictionary` | dictionary load | malformed JSON or wrong shape (§3.1) |

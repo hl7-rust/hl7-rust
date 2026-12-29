@@ -1,0 +1,108 @@
+#!/usr/bin/env python3
+"""Run the release tag checks against disposable local Git repositories."""
+
+import io
+import json
+import os
+from pathlib import Path
+import subprocess
+import tarfile
+import tempfile
+import unittest
+
+CHECK = Path(__file__).with_name("check-release-tags").resolve()
+TAG = "hl7-demo-v1.0.0"
+
+
+class ReleaseTags(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        self.repo = self.root / "workspace"
+        self.repo.mkdir()
+        # Do not inherit a parent worktree, index, signing policy or hooks.
+        self.env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        self.env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1",
+                        GIT_ALLOW_PROTOCOL="file", GIT_COMMITTER_NAME="Test",
+                        GIT_COMMITTER_EMAIL="test@example.invalid")
+        self.git("init", "-q")
+        self.git("config", "user.name", "Test")
+        self.git("config", "user.email", "test@example.invalid")
+        manifest = self.repo / "hl7-demo/Cargo.toml"
+        manifest.parent.mkdir()
+        self.manifest = b'[package]\nname = "hl7-demo"\nversion = "1.0.0"\n'
+        manifest.write_bytes(self.manifest)
+        self.git("add", "hl7-demo")
+        self.git("commit", "-qm", "Release")
+        self.commit = self.git("rev-parse", "HEAD")
+        self.git("tag", "-a", TAG, "-m", "Release")
+        manifest.write_bytes(self.manifest.replace(b"1.0.0", b"2.0.0"))
+        self.git("commit", "-qam", "Next version")
+        self.archive = self.root / "hl7-demo-1.0.0.crate"
+
+    def git(self, *args, repo=None):
+        return subprocess.check_output(["git", *args], text=True, env=self.env,
+                                       cwd=repo or self.repo).strip()
+
+    def check_tags(self, *args, error=None):
+        result = subprocess.run([CHECK, *args], text=True, capture_output=True,
+                                cwd=self.repo, env=self.env)
+        self.assertEqual(result.returncode, int(error is not None), result.stderr)
+        if error is not None:
+            self.assertIn(error, result.stderr)
+        return result.stderr
+
+    def package(self, revision, dirty=False, name="hl7-demo"):
+        vcs = {"git": {"sha1": revision, "dirty": dirty}, "path_in_vcs": name}
+        with tarfile.open(self.archive, "w:gz") as archive:
+            for path, data in (("Cargo.toml", self.manifest),
+                               (".cargo_vcs_info.json", json.dumps(vcs).encode())):
+                entry = tarfile.TarInfo(f"{self.archive.stem}/{path}")
+                entry.size = len(data)
+                archive.addfile(entry, io.BytesIO(data))
+
+    def test_archive_requires_the_clean_tagged_revision(self):
+        self.package(self.commit)
+        self.check_tags(self.archive)
+        self.package(self.commit, dirty=True)
+        self.check_tags(self.archive, error="clean full Git revision")
+        self.package(self.commit, name="another-crate")
+        self.check_tags(self.archive, error="repository path disagree")
+        self.package(self.git("rev-parse", "HEAD"))
+        self.check_tags(self.archive, error="published commit is")
+        self.package(self.commit)
+        self.git("tag", "-d", TAG)
+        self.check_tags(self.archive, error=f"missing {TAG}")
+
+    def test_local_tag_kind_name_and_historical_manifest(self):
+        self.git("tag", "hl7-demo-v2.0.0")
+        self.git("tag", "-a", "hl7-demo-v3.0.0", "-m", "Wrong version")
+        self.git("update-ref", "refs/tags/hl7-demo-v4.0.0", TAG)
+        diagnostics = self.check_tags(error="v2.0.0 needs a matching annotated tag")
+        self.assertIn("v3.0.0 disagrees with its tagged manifest", diagnostics)
+        self.assertIn("v4.0.0 needs a matching annotated tag", diagnostics)
+
+    def test_all_push_destinations_and_tag_objects(self):
+        self.git("remote", "add", "origin", str(self.root / "unused-fetch-url"))
+        for name in ("first", "second"):
+            mirror = self.root / name
+            self.git("clone", "-q", "--bare", str(self.repo), str(mirror))
+            self.git("remote", "set-url", "--add", "--push", "origin", str(mirror))
+        self.check_tags("--mirrors")
+        self.git("tag", "-fa", TAG, "-m", "Changed", self.commit, repo=mirror)
+        self.check_tags("--mirrors", error="URL 2 different annotation")
+        self.git("tag", "-fa", TAG, "-m", "Changed target", "HEAD", repo=mirror)
+        self.check_tags("--mirrors", error="URL 2 different target")
+        self.git("tag", "-d", TAG, repo=mirror)
+        self.git("tag", "-a", "hl7-demo-v2.0.0", "-m", "Extra", repo=mirror)
+        diagnostics = self.check_tags("--mirrors", error=f"URL 2 missing {TAG}")
+        self.assertIn("URL 2 extra hl7-demo-v2.0.0", diagnostics)
+        self.assertNotIn("URL 1", diagnostics)
+        self.git("remote", "set-url", "--add", "--push", "origin", str(self.root / "absent"))
+        diagnostics = self.check_tags("--mirrors", error="URL 3 — git ls-remote failed")
+        self.assertNotIn(str(self.root), diagnostics)
+
+
+if __name__ == "__main__":
+    unittest.main()

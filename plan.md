@@ -1,7 +1,7 @@
 # Plan — `hl7` Rust workspace
 
 Goal: a production-grade, spec-driven Rust workspace for the HL7® v2 and v3
-standards — 18 crates covering messages, derives, MLLP, SOAP, Serde, and
+standards — 19 crates covering messages, derives, MLLP, SOAP, Serde, and
 the ER7/XML/JSON conversions — professionalized for its real audience:
 healthcare professionals and the engineers who serve them, worldwide, in
 settings where a wrong claim has clinical cost.
@@ -17,7 +17,18 @@ works — that is what the crates' specs and tests are for. Day-to-day execution
 items live in [`tasks.md`](tasks.md), where a `[x]` means verified, not
 intended.
 
-## Where the workspace stands (2026-12-22)
+## Where the workspace stands (2026-12-29)
+
+The [thirtieth release](CHANGELOG.md#2026-12-27-thirtieth-release)
+preserves nested explicit nulls and checks the JSON tree API. The latest
+published CLI is 0.6.2. The [handoff](tasks.md#work-in-progress-handoff-2026-12-28)
+tracks the unreleased CLI library, APT migration, winget review, and Rust
+toolchain decision. The December 26 audit follow-ups include round-trip
+limits for XML and checks on retained OCI archives. The December 28
+[mutation testing follow-up](spec/mutation-testing/index.md#december-27-hosted-run-and-december-28-follow-up)
+tracks the XML runner fix and the six remaining accepted mutations.
+The [CI disk measurements](spec/tests/optimizations/index.md#7-hosted-ci-disk-pilot-2026-12-29)
+set cleanup thresholds for three jobs. Coverage still needs a cold run.
 
 The twentieth release (2026-12-22) moved `hl7-2` and `hl7-3` into
 `hl7-core`, made `hl7` include every library crate by feature, renamed
@@ -34,8 +45,8 @@ binaries. Before it, the eighteenth release
 `CLAUDE.md`, and website upgrades (Lily Design System 0.23, Schema.org
 JSON-LD, `security.txt` refreshed to `2027-12-20`, FAQ typo fix) after the
 seventeenth release (twelve patch releases, `3ac1a6e`, 2026-12-15).
-Fuzz targets exist in 9 of 18 crates (`spec/rust-fuzz/index.md`), and Criterion
-benches in 6. The root document set is nearly
+Fuzz targets exist in 10 of 19 crates (`spec/rust-fuzz/index.md`), and Criterion
+benches in 7. The root document set is nearly
 complete: GOVERNANCE, SECURITY, LICENSE, CONTRIBUTING, MAINTAINERS,
 AI_STATEMENT, RFC, CODEOWNERS, CITATION.cff, NEWS, COMPARISONS, BENCHMARKS,
 INSTALL, CHANGELOG, and `.github/FUNDING.yml` all exist and are substantive.
@@ -84,7 +95,7 @@ posture. Open items for each are in `tasks.md`.
    compliance artifacts a legal review asks for are now present:
    `LICENSES/` with all seven full license texts, and
    `spec/schema-data-provenance/index.md` for the bundled
-   `hl7-2/schemas/v2.*.json` table data (2026-08-27), which traces the
+   `hl7-core/schemas/v2.*.json` table data (2026-08-27), which traces the
    tables through the `git subtree`-preserved history of the two former
    standalone repositories to their founding commit and states plainly that
    the commit cites no source. The trademark rules are checked by
@@ -92,15 +103,16 @@ posture. Open items for each are in `tasks.md`.
 
 3. **Security and supply chain.** SECURITY.md is substantive and honest. Its
    declared gaps have been the work list; closed entries include:
-   `#![forbid(unsafe_code)]` is in all 23 library and binary roots; CI exists as of
+   `#![forbid(unsafe_code)]` is in all 20 library and binary roots; CI exists as of
    2026-08-26 — `.github/workflows/ci.yml` runs the CONTRIBUTING.md gates
    (fmt, clippy, test, rustdoc, MSRV) on every push and pull request, plus
    a `site` job (added 2026-08-29) that actually builds
    `hl7-rust.github.io`, closing a gap where Dependabot's green checkmark
    on a site PR used to prove nothing; `.github/workflows/security.yml`
    runs `cargo deny` (advisories, licenses, bans, sources per `deny.toml`)
-   on push plus a weekly cron; release tags use `<crate>-v<version>` (four missing
-   converter tags are tracked in [`tasks.md`](tasks.md)). Commits and tags
+   on push plus a weekly cron. Release tags use `<crate>-v<version>`.
+   The [December 29 audit](spec/release-process/index.md#december-29-2026-audit)
+   identified five missing November 15 tags and a gap on CodeFloe. Commits and tags
    are SSH-signed as of 2026-08-27, verified
    `verification.verified: true` on GitHub and GitLab alike;
    and a CycloneDX SBOM (one document per crate) generates in CI on every

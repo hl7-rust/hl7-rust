@@ -1,0 +1,119 @@
+#!/usr/bin/env python3
+"""Exercise the hosted CI disk scripts on a simulated build volume."""
+
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import time
+import unittest
+
+WORKFLOWS = Path(__file__).resolve().parents[1] / ".github/workflows"
+GIB = 1024 * 1024  # df -Pk reports KiB
+
+
+class DiskPilot(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        self.free = self.root / "free"
+        self.calls = self.root / "calls"
+        self.samples = self.root / "disk-free-kib"
+
+        def script(name, body):
+            path = self.root / name
+            path.write_text("#!/bin/sh\nset -eu\n" + body)
+            path.chmod(0o755)
+
+        script("df", """
+test "$2" = .
+if test "$1" = -Pk; then
+  echo 'Filesystem 1024-blocks Used Available Capacity Mounted on'
+  value=$(cat free)
+  test "$value" != missing || exit 0
+  echo "volume 100000000 1 $value 1% /"
+  test ! -f fail
+fi
+""")
+        # No real installations, elevated commands, or container operations.
+        script("sudo", 'echo "sudo $*" >>calls\necho 99999999 >free\n')
+        script("docker", 'echo "docker $*" >>calls\n')
+        cleanup = (WORKFLOWS / "free-disk-space.sh").read_text()
+        self.cleanup = self.root / "cleanup.sh"
+        self.cleanup.write_text(cleanup.replace("\nfree /", "\nfree ./"))
+        for path in ("usr/local/lib/android", "usr/share/dotnet"):
+            (self.root / path).mkdir(parents=True)
+
+    def set_free(self, value):
+        # The detached sampler can read the volume while the test changes it.
+        pending = self.root / "pending"
+        pending.write_text(str(value))
+        pending.replace(self.free)
+
+    def invoke(self, script, *args, success=True):
+        result = subprocess.run(
+            ["bash", script, *args], cwd=self.root, capture_output=True, text=True,
+            env=dict(os.environ, RUNNER_TEMP=str(self.root), PATH=f"{self.root}:/usr/bin:/bin"),
+            timeout=10,
+        )
+        self.assertEqual(result.returncode == 0, success, result.stderr)
+        return result.stdout
+
+    def test_exact_limit_and_default_skip_cleanup(self):
+        for args, limit in [((), 40), (("6",), 6), (("5",), 5), (("4",), 4)]:
+            self.free.write_text(str(limit * GIB))
+            self.assertIn("skipping cleanup", self.invoke(self.cleanup, *args))
+        self.assertFalse(self.calls.exists())
+
+    def test_one_kib_short_stops_after_the_first_recovery(self):
+        self.free.write_text(str(6 * GIB - 1))
+        self.invoke(self.cleanup, "6")
+        self.assertEqual(self.calls.read_text().splitlines(), ["sudo rm -rf ./usr/local/lib/android"])
+
+    def test_bad_readings_or_bad_thresholds_never_trigger_cleanup(self):
+        for reading in ("unknown", "missing"):
+            self.set_free(reading)
+            self.invoke(self.cleanup, "6", success=False)
+        self.free.write_text("1")
+        for arg in ("", "-1", "0", "six", "4GiB"):
+            self.invoke(self.cleanup, arg, success=False)
+        self.assertFalse(self.calls.exists())
+
+    def test_failed_df_invalidates_even_numeric_output(self):
+        self.set_free(100)
+        (self.root / "fail").touch()
+        self.invoke(self.cleanup, "6", success=False)
+        self.assertFalse(self.calls.exists())
+        self.samples.write_text("1000\n400\n")
+        report = self.invoke(WORKFLOWS / "disk-samples.sh", "report")
+        self.assertIn("::warning::Invalid disk sample", report)
+        self.assertNotIn("disk KiB:", report)
+
+    def test_sampler_reports_peak_even_when_space_is_recovered(self):
+        sampler = WORKFLOWS / "disk-samples.sh"
+        self.set_free(1000)
+        self.invoke(sampler, "start")
+        try:
+            self.set_free(400)
+            deadline = time.monotonic() + 6
+            while "400" not in self.samples.read_text().splitlines() and time.monotonic() < deadline:
+                time.sleep(0.05)
+        finally:
+            self.set_free(900)
+            report = self.invoke(sampler, "report")
+        self.assertIn("start=1000 minimum=400 final=900", report)
+        self.assertIn("peak_used=600", report)
+        self.assertFalse((self.root / "disk-free-kib.pid").exists())
+
+    def test_incomplete_or_corrupt_samples_do_not_claim_a_peak(self):
+        self.free.write_text("900")
+        for data in ("1000\n", "1000\ninvalid\n"):
+            self.samples.write_text(data)
+            report = self.invoke(WORKFLOWS / "disk-samples.sh", "report")
+            self.assertIn("::warning::", report)
+            self.assertNotIn("disk KiB:", report)
+
+
+if __name__ == "__main__":
+    unittest.main()

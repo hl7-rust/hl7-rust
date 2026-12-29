@@ -2,7 +2,7 @@
 #![allow(unused_imports, reason = "importing a re-export is the check")]
 
 #[cfg(feature = "cli")]
-use hl7::cli;
+const _: fn() -> std::process::ExitCode = hl7::cli::run;
 #[cfg(feature = "convert")]
 use hl7::convert::{er7_to_json, er7_to_xml, json_to_er7, xml_to_er7};
 #[cfg(feature = "dictionary")]
@@ -87,6 +87,7 @@ fn full_leaves_mllp_framing_strict() {
         .split_once("\nfull = [")
         .expect("has a full feature");
     let (full, _) = full.split_once(']').expect("the list ends");
+    assert!(full.contains("\"cli\""), "{full}");
     assert!(full.contains("\"mllp-clock\""), "{full}");
     assert!(!full.contains("mllp-noncompliance"), "{full}");
 }

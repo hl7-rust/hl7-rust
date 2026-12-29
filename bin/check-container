@@ -251,6 +251,20 @@ def check_operational_files() -> None:
         targets.extend(sorted(wf_dir.glob("*.yml")))
         targets.extend(sorted(wf_dir.glob("*.yaml")))
 
+    workflow = wf_dir / "container.yml"
+    if workflow.is_file():
+        policy = workflow.read_text(encoding="utf-8")
+        if "transfer/allowed_signers" in policy or "dist/container/allowed_signers" in policy:
+            fail("container.yml: the transfer must not supply its own signer policy")
+        for required in ("needs.build-verify-scan.outputs[matrix.arch]",
+                         '--allowed-signers "$RUNNER_TEMP/allowed_signers"',
+                         'gh release download', '"$stem.digest"', '"$stem.cdx.json"',
+                         'container rescan --dir "$retained" --arch all'):
+            if required not in policy:
+                fail(f"container.yml: missing restore or release rescan step: {required}")
+    else:
+        fail("container.yml: missing container workflow")
+
     for path in targets:
         if not path.is_file():
             fail(f"{path.relative_to(ROOT)}: missing")

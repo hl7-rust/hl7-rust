@@ -45,6 +45,74 @@ fn generic_mode_reads_a_message_nobody_described_in_advance() {
 }
 
 #[test]
+fn dictionary_errors_identify_the_unexpected_member() {
+    use hl7_core::v2::dictionary::Error;
+
+    let base = Dictionary::from_json(
+        r#"{"description":"test","segments":{"ZPD":["PRIVATE"]},"types":{"PRIVATE":["ST"]}}"#,
+        "base",
+    )
+    .unwrap();
+    for (text, expected) in [
+        (r#"{"segements":{}}"#, "segements"),
+        (
+            r#"{"segments":{"ZPD":[{"type":"ST","repeat":true}]}}"#,
+            "segments.ZPD[0].repeat",
+        ),
+        (
+            r#"{"types":{"PRIVATE":{"2":{"typo":"ST"}}}}"#,
+            "types.PRIVATE.2.typo",
+        ),
+        (
+            r#"{"segments":{"ZPD":{"1":"ST","01":"NM"}}}"#,
+            "segments.ZPD.01",
+        ),
+        (
+            r#"{"structures":{"X":[{"segment":"MSH","group":"G"}]}}"#,
+            "structures.X[0].group",
+        ),
+        (
+            r#"{"structures":{"X":[{"segment":"PID","items":[]}]}}"#,
+            "structures.X[0].items",
+        ),
+        (
+            r#"{"structures":{"X":[{"group":"G","item":[]}]}}"#,
+            "structures.X[0].item",
+        ),
+        (
+            r#"{"structures":{"X":[{"group":"G","items":[{"segment":"ZPD","requried":true}]}]}}"#,
+            "structures.X[0].items[0].requried",
+        ),
+    ] {
+        for result in [
+            Dictionary::from_json(text, "test"),
+            Dictionary::from_json_over(text, "test", &base),
+        ] {
+            let error = result.unwrap_err();
+            assert!(
+                matches!(&error, Error::Field { path, .. } if path == expected),
+                "{error}"
+            );
+        }
+    }
+    assert_eq!(base.field_type("ZPD", 1), Some("PRIVATE"));
+}
+
+#[test]
+fn batch_splitting_keeps_headerless_fragments_for_diagnosis() {
+    use hl7_core::v2::{Error, parse, split_messages};
+
+    let ack = "MSH|^~\\&|A||||20260814||ACK|1|P|2.5\rMSA|AA|1";
+    let batch = format!("  PID|1\nNTE|1\n{ack}\rBTS|1\rPID|2\rFTS|1");
+    let parts = split_messages(&batch);
+    assert_eq!(parts, ["PID|1\rNTE|1", ack, "PID|2"]);
+    assert!(matches!(parse(&parts[0]), Err(Error::MissingMsh)));
+    assert!(parse(&parts[1]).is_ok());
+    assert!(matches!(parse(&parts[2]), Err(Error::MissingMsh)));
+    assert_eq!(split_messages("BHS|^~\\&\rBTS|0"), Vec::<String>::new());
+}
+
+#[test]
 fn schema_mode_teaches_the_parser_one_vendors_dialect() {
     let text = "MSH|^~\\&|ACME||||20260814080000||ADT^A01|1|P|2.5\r\
                 EVN|A01|20260814075900\r\
@@ -594,6 +662,26 @@ fn new_headers_declare_the_active_delimiters() {
     let second = hl7_core::v2::parse(&messages[1]).unwrap();
     assert_eq!(second.separators(), message.separators());
     assert_eq!(second.get("MSH-3").unwrap().as_deref(), Some("NEXT#APP"));
+}
+
+#[test]
+fn a_quote_delimiter_leaves_no_null_marker() {
+    for encoding in ["^~\"&", "^~\\&\""] {
+        let input = format!("MSH|{encoding}|A||||20260814||ACK|1|P|2.7\rZTX|\"\"|A^\"\"|A&\"\"");
+        let mut message = hl7_core::v2::parse(&input).unwrap();
+        let tree = message.tree();
+        for path in ["ZTX[1]-1[1]", "ZTX[1]-2[1].2", "ZTX[1]-3[1].1.2"] {
+            let node = tree.descendants().find(|n| n.path() == path).unwrap();
+            assert_eq!(node.text(), "\"\"");
+            assert!(!node.is_null(), "{path}");
+            assert_eq!(message.get(path).unwrap().as_deref(), Some("\"\""));
+        }
+        assert!(matches!(
+            message.set_null("ZTX-4"),
+            Err(hl7_core::v2::Error::UnwritablePath(_))
+        ));
+        assert_eq!(message.to_er7(), input);
+    }
 }
 
 #[test]

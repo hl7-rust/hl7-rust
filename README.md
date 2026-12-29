@@ -64,7 +64,7 @@ workspace. Everything else above is a member here.
 | [`hl7-2-from-xsd-into-json-dictionary`](hl7-2-from-xsd-into-json-dictionary) | HL7 v2.xml XSDs → the JSON dictionary `hl7-core` reads                                                                    |
 | [`hl7-2-xml-lite-helper`](hl7-2-xml-lite-helper)                             | Minimal XML reader shared by the v2.xml crates and `hl7-core`                                                             |
 | [`hl7-fake`](hl7-fake)                                                   | Seeded, synthetic HL7 v2 test messages: test traffic (MSH-11 `T`), every name and identifier made up.                  |
-| [`hl7-cli`](hl7-cli)                                                         | The one binary, `hl7`: `hl7 v2` (tree, query, check, edit), `hl7 fake`, and `hl7 convert`.                         |
+| [`hl7-cli`](hl7-cli)                                                         | The `hl7` binary runs `v2`, `fake`, and `convert`. Its Rust entry point is `hl7_cli::run()`.                         |
 | [`serde-hl7`](serde-hl7)                                                     | Serde umbrella. `serde_hl7::v2` and `serde_hl7::v3`, each behind a feature of the same name, both on by default.       |
 | [`serde-hl7-v2`](serde-hl7-v2)                                               | Serde for `hl7-core`: the message (as ER7 text plus release), the dictionary-named tree, validation findings.             |
 | [`serde-hl7-v3`](serde-hl7-v3)                                               | Serde for `hl7-core`: the envelope, the six RIM classes, the data types, and the XML element tree.                        |

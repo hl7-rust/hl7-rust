@@ -66,7 +66,8 @@ Every struct wrapper is an object. Keys are listed in serialization order;
   name order and already the shape JSON readers expect for a map;
   `children` recurses. An element's `text` and `children` are both
   present because some documents use both (`hl7-2-xml-lite-helper`'s
-  spec §3.3).
+  spec §3.3). On input each attribute name must be unique within its
+  element ([§5.4](../05-error-handling/index.md#54-a-duplicate-key-is-also-an-error)).
 
 - **S15**: all fourteen struct wrappers are produced by one
   `macro_rules!`, `object_wrapper!`, in `src/object.rs`, from a field list

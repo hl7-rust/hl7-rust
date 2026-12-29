@@ -56,6 +56,7 @@ tests/main.rs  Black-box tests, including real TCP connections.
 examples/tcp_listener.rs  A working listener that acknowledges.
 examples/tcp_sender.rs    The other end, which checks the echoed control ID.
 examples/latin1_ack.rs    Caller-managed ISO-8859-1 acknowledgement exchange.
+examples/async_receive.rs An async caller driving Framer without a runtime dependency.
 spec/index.md      Normative specification (source of truth).
 ```
 
@@ -74,6 +75,7 @@ anything needing a real socket, or crossing module boundaries, goes in
   not validating, not re-encoding. A frame carries bytes; what they mean is
   someone else's question, and a receiver that "helpfully" adjusts a
   clinical message is a bug with consequences.
+- At EOF, drain complete frames before testing `is_empty()` (§4.1).
 - **A partial frame is not an error.** `Ok(None)` means "read more", and
   confusing the two is the single easiest way to break a working interface.
 - **Strict by default.** Every relaxation goes through `Tolerance`, and the

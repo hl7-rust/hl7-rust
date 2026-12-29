@@ -20,11 +20,11 @@
   const never = [
     { not: 'No logging or tracing', check: 'No log, tracing, or any logging facade in any Cargo.toml in the workspace' },
     { not: 'No telemetry, analytics, or phone-home', check: 'No HTTP client anywhere; no network dependency of any kind' },
-    { not: 'No filesystem access from library code that touches patient messages', check: 'std::fs appears in the CLI and in one named exception, hl7-2-from-xsd-into-json-dictionary, which reads XSD schema files from disk to build a dictionary — never a patient message' },
-    { not: 'No environment variables', check: 'std::env appears in no library source, only in the CLI’s argument parsing' },
+    { not: 'No filesystem access from message parsers or converters', check: 'std::fs appears in the CLI and in one named exception, hl7-2-from-xsd-into-json-dictionary, which reads XSD schema files from disk to build a dictionary — never a patient message' },
+    { not: 'No environment variables', check: 'The CLI uses clap with its env feature disabled' },
     { not: 'No sockets opened', check: 'No library source opens a socket; MLLP is generic over a byte stream you supply (std::net appears once in hl7-2-mllp/src/lib.rs, inside a rustdoc example only)' },
-    { not: 'No subprocesses', check: 'std::process appears in no library source' },
-    { not: 'No serialization framework', check: 'No serde in any of the fifteen parsing, transport, conversion, redaction, and helper crates; the JSON reader is hand-written and reads only dictionaries. The one exception is opt-in and separate: the three serde-hl7 bridge crates depend on serde and nothing else beyond the crate each wraps, so a caller who never adds them never carries it' }
+    { not: 'No subprocesses', check: 'The CLI uses std::process for exit status and process ID' },
+    { not: 'No serialization framework', check: 'The JSON readers for dictionaries and typed messages are hand-written. The three serde-hl7 bridge crates provide opt-in Serde support.' }
   ];
 
   const redacted = `MSH|^~\\&|LAB|ACME|EHR|CLINIC|20260814080000||ORU^R01|MSG00042|P|2.5
@@ -41,7 +41,7 @@ OBX|1|NM|2093-3^Cholesterol^LN||187|mg/dL|<200|N|||F`;
 }`;
 
   const review = `cargo tree -p hl7-core                    # one dependency: er7-core, itself dependency-free
-grep -rn "std::net\\|std::fs\\|std::env" hl7-core/src/v2/   # only main.rs, the CLI
+grep -rn "std::net\\|std::fs\\|std::env" hl7-core/src/v2/   # no matches
 grep -rn "^log = \\|^tracing" --include=Cargo.toml .  # nothing`;
 </script>
 
@@ -61,9 +61,9 @@ grep -rn "^log = \\|^tracing" --include=Cargo.toml .  # nothing`;
   <h2 id="short">The short version</h2>
   <p>
     A message goes in as text, stays in memory as text, and comes back out when you ask for it.
-    Nothing is written to disk, sent over a network, logged, counted, or cached. The libraries do not
-    open files, read environment variables, spawn processes, or open sockets — not conditionally, not
-    on a feature flag, not at all.
+    The message parsers and converters work in memory. The CLI can read and write messages on
+    disk, including when called from Rust as <code>hl7_cli::run()</code> or
+    <code>hl7::cli::run()</code>. The XSD dictionary builder reads schema files.
   </p>
   <p>
     The one thing to know before you log an error: <strong>error and diagnostic messages can quote a
@@ -84,10 +84,11 @@ grep -rn "^log = \\|^tracing" --include=Cargo.toml .  # nothing`;
     </table>
   </div>
   <p>
-    The whole runtime dependency surface of the workspace is <code>er7</code>, plus
+    Runtime dependencies include <code>er7-core</code>,
     <code>jiff</code> in <a href="/crates/hl7-2-mllp/"><code>hl7-2-mllp</code></a> — optional, off
     by default, used only to stamp a generated acknowledgement with the wall clock — and
-    <code>serde</code> in the three opt-in <code>serde-hl7</code> bridge crates. The macro crates
+    <code>serde</code> in the three opt-in <code>serde-hl7</code> bridge crates. The CLI adds <code>clap</code> and the synthetic generator uses
+    <code>fake</code> and <code>rand</code>. The macro crates
     run at compile time only. Criterion, proptest, and the fuzzing harness are development
     dependencies and are never linked into anything you ship.
   </p>
@@ -229,8 +230,10 @@ grep -rn "^log = \\|^tracing" --include=Cargo.toml .  # nothing`;
   </p>
   <CodeSample language="er7" caption="Redacted, and still a usable bug report" code={redacted} />
   <p>
-    This website sets no cookies, runs no analytics, and loads no third-party script. The only
-    browser storage it uses is one key remembering a light or dark theme choice.
+    This website sets no cookies, runs no analytics, and loads no third-party script. It saves
+    your theme and text size preferences locally. The <a href="/docs/inspector/">message inspector</a>
+    runs in your browser and keeps input and results out of requests, storage and shared links.
+    Use synthetic data only. Browser extensions and people nearby may still see the message.
   </p>
   <p>
     If real patient data does reach an issue, a pull request, or a commit, say so at

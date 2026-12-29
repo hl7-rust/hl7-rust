@@ -312,9 +312,9 @@ pub fn parse_with_options(text: &str, options: &Options) -> Result<Message, Erro
     Message::parse(text, options)
 }
 
-/// Split input that may hold several messages, or an HL7 batch file, into
-/// individual messages — one per MSH segment. Batch envelope segments
-/// (FHS, BHS, BTS, FTS) are dropped.
+/// Split normalized input at each MSH and drop batch envelopes (FHS, BHS,
+/// BTS, FTS). A headerless fragment before the first MSH or after an
+/// envelope stays separate so [`parse`] can report [`Error::MissingMsh`].
 pub fn split_messages(text: &str) -> Vec<String> {
     // Normalize first: `er7::split_messages` identifies a segment by its
     // leading run of letters and digits, so a line indented for readability

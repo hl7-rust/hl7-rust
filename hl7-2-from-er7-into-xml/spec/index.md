@@ -78,8 +78,11 @@ Two consequences worth stating, because they shape §4:
   arrived; this crate decodes it with `Subcomponent::value` at the point the
   text becomes XML (`src/xml.rs`), which is why the node builders take the
   message's `Separators`.
-- **The explicit null is asked, not compared.** `Repetition::is_null`
-  replaces the old string comparison against `""`.
+- **Explicit null depends on the delimiters.** Check the raw node’s
+  `is_null()` together with `!separators.is_delimiter('"')`. When a quote
+  is a delimiter, including escape or truncation, two quotes in a leaf
+  are data at every depth. They do not preserve adjacent blanks.
+  Test: `quote_delimiters_preserve_text_at_every_depth`.
 
 ### 2.3 Errors
 
@@ -134,8 +137,8 @@ unexpected segment (e.g. a Z-segment appears where the grammar doesn't allow
 it), a required segment missing, or the caller passed `Options { flat: true
 }` (`--flat` on the CLI) — the message renders **flat**: all segments become
 direct children of the root element, in their original order, with no group
-elements at all. Flat rendering is always well-formed, lossless XML; it just
-omits the group nesting.
+elements at all. Flat rendering preserves segment order. Both forms have
+the same round-trip limitations (§6).
 
 ## 4. XML element naming and rendering (`src/xml.rs`)
 
@@ -213,6 +216,8 @@ tell the receiver the field "has been deleted".
 - When writing repetitions as siblings, keep each blank as an empty
   element if the field contains an explicit null at any level. Dropping
   a blank could move a null or turn it into a whole-field deletion.
+  `blanks_keep_their_positions_beside_a_null` checks both whole and nested
+  nulls. Schema mode preserves blank repetitions independently (§4a).
 - **Data that decodes to those two characters** (ER7 `\X2222\`) is not the
   null. It is written as the hex escape `\X2222\`, using the message's own
   escape character, which the reverse crate keeps. Characters that XML 1.0
@@ -318,6 +323,9 @@ separators are trimmed away, so `PID-9` of `^^` is absent, while `PID-13` of
 
 ## 5. Batch / multi-message input (`split_messages` in `src/lib.rs`)
 
+This crate re-exports `hl7_core::v2::split_messages` (§9 of the core v2
+specification).
+
 Input may hold one message, several concatenated messages, or an HL7 batch
 file:
 
@@ -333,10 +341,9 @@ file:
     kept. (Before 0.2.0 this crate reached the same answer by checking that
     the character after the three-letter code was not alphanumeric; the two
     rules agree on every input.)
-  - A new message starts at each `MSH` line, or at the very first surviving
-    line even if it is not `MSH` — that malformed message then fails with
-    `Hl7Error::MissingMsh` when converted, rather than being silently
-    dropped.
+  - A new message starts at each `MSH` line. A body fragment before the
+    first header or immediately after an envelope is kept separately.
+    Converting that fragment returns `Hl7Error::MissingMsh`.
 - `split_messages` returns owned `String`s, one per message, with segments
   joined by `\r`.
 
@@ -352,8 +359,13 @@ These are intentional scope boundaries, not defects:
   well-formed HL7 v2.5.
 - **Four built-in grammars.** Only `ACK`, `ADT_A01`, `ORM_O01`, and
   `ORU_R01` are grouped into message-structure elements; every other
-  structure ID renders flat (§3.3), which is still well-formed, lossless
-  XML.
+  structure ID renders flat (§3.3).
+- **Round-trip limits.** Outside schema mode, a field without an explicit
+  null loses blank repetitions (`AA~~BB` returns as `AA~BB`).
+  Literal text resembling a hex escape can change meaning. Both
+  `\E\X01\E\` and `\X01\` produce the XML text `\X01\`, which the reverse
+  converter reads as a hex escape. Keep the original ER7 for replay.
+  See [reverse conversion §5](../../hl7-2-from-xml-into-er7/spec/index.md#5-fallback-behavior-and-limitations).
 - **ORM_O01 order detail** supports the common OBR choice only; messages
   using the RQD/RQ1/RXO/ODS/ODT detail-segment alternative render flat.
 - **Formatting escape sequences** (`\.br\`, `\H\`, `\N\`, locally-defined

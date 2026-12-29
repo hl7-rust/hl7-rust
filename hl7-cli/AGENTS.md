@@ -23,7 +23,7 @@ hl7-cli (the `hl7` binary)
 **No HL7® knowledge lives here.** If a change is about what a tree, a JSON
 key, a validation result, or a generated value looks like, it belongs in
 the library and its spec; this crate only wires options to it. Conversely,
-no library may grow a binary, a `clap` dependency, or argument parsing —
+no other crate may grow a binary, a `clap` dependency, or argument parsing —
 that is what this crate is for.
 
 See `README.md` for the user-facing summary and `spec/index.md` for the
@@ -32,7 +32,8 @@ command's contract — **`spec/index.md` is the single source of truth.**
 ## Layout
 
 ```
-src/main.rs         The top-level `hl7` command, its subcommands, exit status,
+src/main.rs         The binary calls hl7_cli::run().
+src/lib.rs          The top-level `hl7` command, its subcommands, exit status,
                     and AFTER_HELP (the help text bin/check-trademarks checks).
 src/v2.rs           `hl7 v2`: options, first-output-wins, edits in
                     command-line order, strict, redact, rendering.
@@ -50,9 +51,13 @@ spec/index.md       The command's contract (source of truth).
   in sync with `tests/main/top_level.rs`. Check installed commands as well
   as Rust APIs before choosing a release version.
 
+- The umbrella's `cli` and `full` features expose `run()` with the same
+  process arguments, exit behavior, and I/O as the binary.
 - Test both conversion pairs together in `tests/main/top_level.rs` when
   a change affects the level of an explicit null.
 
+- Check quote delimiters, malformed batches and dictionary member paths
+  in `tests/main/top_level.rs` across all commands that read ER7.
 - **Exit status is part of the contract** (spec §1): 0 success, 1 a
   run-time failure (`hl7: error: …` on standard error), 2 clap's usage
   error and `hl7 v2 --check` finding a problem. Keep clap's status; do not

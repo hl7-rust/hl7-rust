@@ -204,8 +204,8 @@ in the same crate, produced the way
 [`spec/benchmark/index.md`](spec/benchmark/index.md) describes:
 
 ```sh
-git stash && cargo bench -p hl7-core -- --save-baseline before
-git stash pop && cargo bench -p hl7-core -- --baseline before
+git stash && cargo bench --locked -p hl7-core --bench parse -- --save-baseline before
+git stash pop && cargo bench --locked -p hl7-core --bench parse -- --baseline before
 ```
 
 Correctness wins over speed here every time. A faster parser that loses a

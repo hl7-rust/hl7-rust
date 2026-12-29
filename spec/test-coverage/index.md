@@ -63,7 +63,12 @@ count.
 An environment that sets a compiler cache wrapper MUST disable that wrapper
 unless the wrapper is known to preserve coverage source paths. This workspace's
 `kache` wrapper remaps cached source paths, so `bin/test-coverage` disables
-`RUSTC_WRAPPER` for the clean measurement.
+both environment and Cargo configuration wrappers by setting
+`RUSTC_WRAPPER` to the empty string for the clean measurement.
+
+If the active compiler lacks `llvm-profdata`, the script uses the
+repository's pinned rustup toolchain when available. A caller supplying
+`LLVM_PROFDATA` and `LLVM_COV` can use an external matching LLVM installation.
 
 CI runs the same clean build and threshold on every push and pull request.
 

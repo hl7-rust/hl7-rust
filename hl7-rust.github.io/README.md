@@ -67,13 +67,34 @@ pnpm install
 pnpm dev      # http://localhost:5173
 pnpm build    # static output in build/
 pnpm preview  # preview the production build
-pnpm check    # svelte-check
+pnpm check    # svelte-check and the WebAssembly inspector tests
 ```
 
 Deployment happens in two hops, and the first one is manual: `make publish`
 from the workspace root sends this directory to the `hl7-rust.github.io`
 repository (see [Publishing](#publishing)), and its `deploy.yml` then runs
 `pnpm check` and `pnpm build` and publishes `build/` to GitHub Pages.
+
+## Browser inspector
+
+The [message inspector](src/routes/docs/inspector/+page.svelte) loads a
+same-origin WebAssembly asset. Only use synthetic messages. The site ships
+`src/lib/inspector.wasm` so a standalone Pages build needs no Rust checkout.
+The module runs the workspace's `serde-hl7-v2/examples/v2_inspect.rs`
+with in-memory standard input and output. The page uses a new instance
+for each message.
+
+When changing that example, the parser, dictionaries or node serialization,
+rebuild in the **workspace root** using the pinned toolchain and include the
+updated asset in the same change. To verify it without replacing the
+file, run `bin/build-site-parser --check` from the workspace root.
+
+```sh
+rustup target add wasm32-wasip1
+bin/build-site-parser
+cd hl7-rust.github.io
+pnpm run test:inspector
+```
 
 ## Layout
 

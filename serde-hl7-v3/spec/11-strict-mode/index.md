@@ -38,8 +38,9 @@ by the same macro (S15), no type can be left out of this by accident.
 What strictness does **not** check is the contents of
 `Element::attributes`: attribute names are the document's data, and this
 crate has no way to know what attributes an element should have.
-`Strict<Element>` checks the element object's own four keys and leaves the
-attribute map alone.
+`Strict<Element>` checks the element object's own four keys. Both modes
+accept arbitrary attribute names and require each name to occur only once
+in its map (§5.4).
 
 ## 11.3 This does not change what `T::deserialize` accepts
 

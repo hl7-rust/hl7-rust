@@ -105,15 +105,18 @@ Benchmarks build under the `bench` profile: release, with debug assertions
 off. Running them under the dev profile measures the debug build and is
 meaningless.
 
+To prepare the next table, follow the [capture and verification procedure](spec/benchmark/index.md#capturing-a-run-for-review).
+It saves the raw samples and a candidate record in a fresh directory.
+
 ## Comparing a change
 
 The only comparison that means anything is the same machine, minutes apart:
 
 ```sh
 git stash
-cargo bench -p hl7-core -- --save-baseline before
+cargo bench --locked -p hl7-core --bench parse -- --save-baseline before
 git stash pop
-cargo bench -p hl7-core -- --baseline before
+cargo bench --locked -p hl7-core --bench parse -- --baseline before
 ```
 
 Criterion prints the change and whether it considers it significant. Treat
@@ -139,9 +142,9 @@ or that stops round-tripping byte for byte, is not faster.
 - **Not a throughput figure for a system.** These measure a library call.
   MLLP framing, TCP, acknowledgement round trips, disk, and the database
   behind the interface are outside them, and usually they set the ceiling.
-- **Not a memory measurement.** Nothing here reports allocations or peak
-  resident size. That is a gap, and a contribution adding it would be
-  welcome.
+- **The historical table measures time.** For peak resident memory and
+  a local timing regression test on Linux or macOS, see the
+  [comparison commands](spec/benchmark/index.md#local-regression-and-memory-check).
 
 ---
 

@@ -2,7 +2,7 @@
 //! message and a 200-observation result.
 //!
 //! The inputs are synthetic, never real patient data. Run with
-//! `cargo bench -p hl7-2-from-er7-into-json`, and compare against a
+//! `cargo bench -p hl7-2-from-er7-into-json --bench convert`, and save a
 //! baseline with `-- --save-baseline before`.
 
 // RCA-EXC-5: benchmark code, like test code, may use plain operators, `unwrap` and `expect`.

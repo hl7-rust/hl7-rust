@@ -102,7 +102,8 @@ spec/               Normative specification, one directory per section,
 
 - **An XML writer**, or XML as a Serde format.
 - **Strict-checking `Element::attributes`.** Attribute names are the
-  document's data (spec §9.2).
+  document's data (spec §9.2). Both modes enforce uniqueness within
+  each map without quoting the name or value (spec §5.4).
 - **Rejecting an unknown `NullFlavor` code.** `hl7-core` carries it; so do
   we (S6).
 - **Serde for struct-mode (`FromElement`) types.**

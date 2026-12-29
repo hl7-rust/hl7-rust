@@ -16,9 +16,9 @@ Nothing here is legal advice or a compliance certification.
 | Does this software send data anywhere? | **No.** Library code opens no socket, ever — not conditionally, not on a feature flag. The MLLP crate frames bytes on a stream *you* supply. |
 | Does it phone home, or collect telemetry or analytics? | **No.** No logging, no telemetry, no HTTP client, and no dependency that could provide any. |
 | Does it embed or call an AI model? | **No.** These crates ship no AI and perform no inference — [`AI_STATEMENT.md`](AI_STATEMENT.md) §1. |
-| Does it store PHI? | **No.** A message goes in as text, stays in memory as text, and comes back out when you ask. Nothing is written to disk, cached, or counted. |
+| Does it store PHI? | Parsing and conversion keep messages in memory. The CLI can write them to files you name, including when invoked through `hl7_cli::run()` or `hl7::cli::run()`. |
 | Does it write PHI to logs? | It writes no logs at all. **But error and diagnostic strings can quote a value from the message**, so *your* logging can — see below. |
-| Does it read files, environment variables, or spawn processes? | Message-handling library code: no. The command-line tools read the file you name and nothing else. One non-message exception: the XSD-dictionary generator's library reads the XSD schema files you point it at — its entire purpose, and never a message. |
+| Does it read files, environment variables, or spawn processes? | The message parsers and converters do none of these. The CLI reads standard input or the files you name. One non-message exception: the XSD-dictionary generator's library reads the XSD schema files you point it at — its entire purpose, and never a message. |
 | Is anything encrypted? | **No.** MLLP is plaintext framing, as MLLP is specified; if the connection should be TLS, you supply the TLS stream. |
 | Is memory zeroed after use? | **No.** Message text is freed normally, not overwritten; a core dump or swap file can contain message content. |
 | Access control, audit trail, de-identification? | **None of the three.** These are parsing libraries; all of that belongs to the system you build around them. |

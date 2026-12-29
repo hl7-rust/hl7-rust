@@ -17,7 +17,7 @@
 //! nothing about the message. See `spec/index.md` §2.1.
 
 use crate::Hl7Error;
-use crate::escape::{encode, is_structural};
+use crate::escape::encode;
 use crate::xml::Element;
 use er7::escape::Escape;
 use er7::{Component, Field, Message, Repetition, Segment, Separators, Subcomponent};
@@ -25,6 +25,12 @@ use std::collections::BTreeMap;
 
 /// Reconstruct a full [`Message`] from a parsed v2.xml document's root
 /// element.
+///
+/// The caller must exclude `<escape>` elements. The tree cannot preserve
+/// their position within text, so reconstruction can silently lose the
+/// surrounding value. Use [`crate::parse`] or [`crate::convert`] on XML
+/// text to reject such elements with a byte offset.
+///
 /// # Errors
 ///
 /// [`Hl7Error`] when the tree holds no segments, when the first is not MSH,
@@ -409,11 +415,7 @@ fn trailing_index(name: &str) -> Option<usize> {
 pub(crate) fn to_raw(text: &str, separators: &Separators) -> String {
     let mut quotes = String::new();
     Escape::Hex("2222").write_er7(&mut quotes, separators);
-    if text == quotes
-        || (text == er7::message::NULL
-            && separators.escape != '"'
-            && !is_structural('"', separators))
-    {
+    if text == quotes || (text == er7::message::NULL && !separators.is_delimiter('"')) {
         // What the forward crate writes for data that is two quotation marks,
         // and for the explicit null (spec §3.3a). `escape` would encode the
         // null as the former. Where a quotation mark is itself a delimiter
@@ -678,6 +680,9 @@ mod tests {
 
     #[test]
     fn a_null_is_not_written_where_a_quotation_mark_is_a_delimiter() {
+        let truncated = "<X><MSH><MSH.1>|</MSH.1><MSH.2>^~\\&amp;\"</MSH.2></MSH>\
+                         <PID><PID.1>\"\"</PID.1></PID></X>";
+        assert_eq!(reconstruct_er7(truncated), "MSH|^~\\&\"\rPID|\\X2222\\");
         let xml = "<X><MSH><MSH.1>|</MSH.1><MSH.2>\"~\\&amp;</MSH.2></MSH>\
                    <PID><PID.1>\"\"</PID.1></PID></X>";
         assert_eq!(reconstruct_er7(xml), "MSH|\"~\\&\rPID|\\S\\\\S\\");

@@ -1,27 +1,27 @@
 # Changelog
 
-Notable changes to this workspace, newest first.
+The nineteen crates version independently. Each entry gives the release
+date and crate versions, newest first, following
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
-loosely, with one deliberate departure: **this workspace has no single
-version number.** Nineteen crates version independently on crates.io, so
-each entry below is dated and lists the crate versions that carried it.
-`cargo` resolves per crate; a date here is what a person needs to line up
-"the release where X changed" with what is in their `Cargo.lock`.
-
-Every crate follows [Semantic Versioning](https://semver.org/). While a
-crate is `0.x`, a minor bump is the one allowed to break — including a
-raised minimum supported Rust version, which is always a breaking change
-and never lands in a patch
-([`spec/rust-msrv-n-minus-2/index.md`](spec/rust-msrv-n-minus-2/index.md)).
-The full release runbook — the inter-crate version-requirement check, the
-tag-and-sign step, and who may decide a release is warranted — is
-[`spec/release-process/index.md`](spec/release-process/index.md).
+Under [Semantic Versioning](https://semver.org/), this project reserves
+breaking changes in `0.x` for minor releases. Raising the
+[minimum supported Rust version](spec/rust-msrv-n-minus-2/index.md)
+always counts as breaking. See the
+[release process](spec/release-process/index.md) for authorization,
+dependency checks, tagging, and signing.
 
 ## Unreleased
 
-- `hl7` gains a `cli` feature: `hl7::cli`, from a new `hl7-cli` library.
-- APT files are named `hl7_*` and `hl7.asc`; `hl7-cli.asc` stays.
+- `hl7` 0.11.1 exposes `hl7-cli` 0.6.3 via `cli` or `full`.
+- APT uses `hl7_*` and `hl7.asc`, retaining `hl7-cli.asc`.
+- `serde-hl7-v3` rejects duplicate attribute names.
+- `hl7-core` rejects unknown dictionary settings and duplicate sparse
+  positions. Remove extra metadata outside the documented dictionary
+  format and correct the member at the reported path.
+- `hl7-core` and the four converters respect quotation marks used as ER7
+  delimiters. A literal quote pair in a leaf stays data. In these messages
+  `set_null` and `hl7 v2 --null` refuse the edit.
 
 ## 2026-12-27, thirtieth release
 

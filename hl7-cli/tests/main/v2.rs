@@ -244,6 +244,16 @@ fn the_cli_exercises_remaining_options_and_file_io() {
     assert!(result.status.success());
     assert_eq!(std::fs::read_to_string(&output).unwrap(), "MSG00042\n");
 
+    let result = crate::hl7(&["v2", "--check", "--set", "MSH-10=", "-o"])
+        .arg(&output)
+        .arg(&input)
+        .output()
+        .unwrap();
+    assert_eq!(result.status.code(), Some(2));
+    assert!(result.stdout.is_empty());
+    let diagnostics = std::fs::read_to_string(&output).unwrap();
+    assert!(diagnostics.contains("error: MSH-10:"), "{diagnostics}");
+
     let directory_input = std::fs::File::open(&directory).unwrap();
     let status = crate::hl7(&["v2"])
         .stdin(std::process::Stdio::from(directory_input))

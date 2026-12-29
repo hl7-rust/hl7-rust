@@ -12,10 +12,16 @@
 
 ## Evidence beside release claims
 
-- [x] **Make the MSH-7 release boundary reproducible from the conformance page.** Link its existing traceability row and give the focused command `cargo test -p hl7-2 message_timestamp_follows_the_declared_release`. Verify that it executes the named test and that the page describes the precision component's strict-parse outcome for both 2.5.1 and 2.6. [Release table](../../conformance/index.md#hl7-v2-releases) · [Test implementation](../../../hl7-core/tests/main/integration.rs)
+- [x] **Make the MSH-7 release boundary reproducible from the conformance page.** Link its existing traceability row and give the focused command `cargo test -p hl7-core message_timestamp_follows_the_declared_release`. Verify that it executes the named test and that the page describes the precision component's strict-parse outcome for both 2.5.1 and 2.6. [Release table](../../conformance/index.md#hl7-v2-releases) · [Test implementation](../../../hl7-core/tests/main/integration.rs)
 - [ ] **Identify the independently checked subset.** Once the pilot has results, link the dated B10 record from the dictionary coverage section. A reader should be able to find the exact release, field positions, unresolved rows, and evidence for each correction. Keep field-level evidence distinct from counts of supported segments and structures. [Dictionary coverage](../../conformance/index.md#hl7-v2-the-dictionary-exactly)
 
 ## Benchmark publication
+
+- [x] **Validate a candidate against the saved samples.** On 2026-12-29
+  the [capture procedure](../../benchmark/index.md#capturing-a-run-for-review)
+  verified nine linear cases and one flat case under load. The seven
+  `bin/test-bench-regression` tests include changed bounds, mismatched
+  samples, input sizes, and revision metadata. No public figures changed.
 
 - [ ] **Capture the next idle Criterion run.** Save a compact record of the ten group/input pairs with the measured revisions, machine, OS, Rust toolchain, date, input sizes, units, point estimates, confidence bounds, and throughput where measured. Validate each row against that run's Criterion output. [Benchmark method](../../benchmark/index.md) · [Pending remeasurement](../../../tasks.md)
 - [x] **Check all three published tables against the record.** Include the measured versions and date in the check. Changing one displayed confidence bound or measured version in a disposable checkout should fail the check and identify the stale publication. Restoring it should pass without rerunning a benchmark. [Root summary](../../../BENCHMARKS.md) · [Benchmark specification](../../benchmark/index.md) · [Website source](../../../hl7-rust.github.io/src/routes/docs/benchmarks/+page.svelte)

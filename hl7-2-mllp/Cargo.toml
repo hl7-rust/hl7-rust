@@ -35,6 +35,11 @@ name = "latin1_ack"
 required-features = ["ack"]
 test = true
 
+# Exercise the caller's async read loop even in the zero-dependency build.
+[[example]]
+name = "async_receive"
+test = true
+
 [features]
 default = ["ack"]
 # Generate HL7 acknowledgements from received frames.

@@ -24,6 +24,12 @@ hl7-cli (the `hl7` binary, clap)
                         hl7-2-from-xsd-into-json-dictionary
 ```
 
+The binary calls `hl7_cli::run()`, also available as `hl7::cli::run()` with
+the umbrella's `cli` or `full` feature. The function reads the process's
+arguments and uses the same files and standard streams as the command.
+It returns `std::process::ExitCode` after dispatch. Help, version, and
+usage errors exit the calling process through clap.
+
 ## 1. The command
 
 ```
@@ -79,16 +85,19 @@ escaped, because ordinary right-to-left text uses them.
 | 1 | reading, parsing, converting, editing, or writing fails, with a message on standard error prefixed `hl7: error:` |
 | 2 | a usage error — an unknown subcommand or option, a missing or malformed option value, a second input — reported by `clap` on standard error with nothing on standard output; also `hl7 v2 --check` (without `--strict`) finding an error (§2) |
 
-2 is `clap`'s own usage-error status, kept rather than remapped. A script
-that must tell a usage error from a failed `--check` looks at standard
-output, which a usage error leaves empty.
+2 is `clap`'s own usage-error status, kept rather than remapped. When `--check` writes to standard output, diagnostics there distinguish
+failed validation from a usage error. With `-o FILE`, diagnostics go to
+FILE and both cases leave standard output empty. A usage error leaves
+FILE untouched and prints the error on standard error.
 
 ## 2. `hl7 v2` (`src/v2.rs`)
 
 Read, query, check, and modify HL7 v2 messages through `hl7-core` (its
 specification is normative for the tree, paths, validation, and edits).
 Input may hold one message, several, or a batch; each is handled
-separately (`hl7-core` §9).
+separately (`hl7-core` §9). A headerless fragment is an input error,
+including after a batch trailer. The ER7 converters follow the same rule.
+If `"` is a delimiter, `--null` fails without writing output (§1).
 
 Output — the first one given wins, and the default is `--tree`; giving the
 same option twice keeps its last value and its last place in that order:
@@ -251,16 +260,17 @@ example must fail if either generation or validation fails.
 | 1 | `-o -` is standard output | `top_level::a_dash_is_standard_output` |
 | 1 | an existing output file is replaced whole or not at all | `output::tests` (in `src/output.rs`), `v2::a_file_can_be_edited_in_place` |
 | 1 | a failure is status 1 even when standard error is closed | `top_level::a_closed_standard_error_keeps_the_exit_status` |
-| 1 | a terminal gets one segment per line; a file or pipe gets ER7 | `terminal::tests` (in `src/terminal.rs`) |
+| 1 | a terminal gets one segment per line; a file or pipe gets ER7 | `terminal::tests` (in `src/terminal.rs`), `top_level::a_real_terminal_gets_separate_lines` (Linux and macOS with `script`) |
 | 1 | a message cannot control the terminal | `terminal::tests` (in `src/terminal.rs`), `v2::a_message_cannot_control_the_terminal` |
-| 1 | every command in `--help`, `EXAMPLES.md`, and `README.md` is accepted | `tests::every_documented_command_is_accepted` (in `src/main.rs`) |
+| 1 | every command in `--help`, `EXAMPLES.md`, and `README.md` is accepted | `tests::every_documented_command_is_accepted` (in `src/lib.rs`) |
 | 1 | subcommands, help, version, and usage errors at the top level | `top_level::the_command_lists_its_subcommands_and_needs_one` |
 | 1, 2 | usage errors exit 2 with nothing on standard output; run-time failures exit 1 | `v2::the_cli_reports_bad_usage_without_a_stack_trace`, `v2::the_cli_rejects_missing_or_invalid_option_values`, `v2::the_cli_reports_an_unknown_option_and_hides_paths_unless_asked` |
 | 1 | a second input is refused before anything is read or written | `v2::the_cli_rejects_a_second_input_when_one_is_stdin`, `xml_to_er7::a_second_input_is_an_error_even_when_it_is_a_dash` |
 | 2 | tree, query, check, ER7, edits, batches, dictionaries | `v2::the_cli_prints_a_tree_by_default`, `v2::the_cli_queries_sets_and_checks`, `v2::the_cli_reads_a_batch_and_a_dictionary`, `v2::the_cli_renders_a_v26_acknowledgement`, `v2::the_cli_exercises_remaining_options_and_file_io`, `v2::the_cli_takes_a_file_name_without_a_separator` |
+| 2 | failed validation writes diagnostics to the chosen file | `v2::the_cli_exercises_remaining_options_and_file_io` |
 | 2 | check uses the edited release | `v2::check_uses_the_edited_release` |
 | 2 | strict mode checks edits and header release changes | `v2::strict_mode_also_checks_what_the_edits_wrote`, `v2::strict_mode_revalidates_header_and_release_edits`, `v2::edits_are_only_validated_in_strict_mode` |
-| 2 | `--er7` warns when it leaves out batch segments | `v2::er7_output_warns_when_batch_segments_are_left_out` |
+| 2 | `--er7` warns when it leaves out batch segments | `v2::er7_output_warns_when_batch_segments_are_left_out`, `v2::tests::retained_envelope_lines_do_not_trigger_a_warning` |
 | 2 | `--redact` keeps message text out of check output and errors | `v2::redact_keeps_message_text_out_of_check_output_and_errors` |
 | 2 | `--redact` masks the tree, `--query`, and `--er7`, or prints nothing | `v2::redact_masks_the_tree_queries_and_er7`, `v2::redact_refuses_what_it_cannot_mask` |
 | 3 | the same seed gives the same output | `fake::the_cli_fakes_the_same_messages_for_the_same_seed` |
@@ -273,7 +283,10 @@ example must fail if either generation or validation fails.
 | 4.1 | Default v2.5 dictionary and typed keys | `er7_to_json::default_dictionary_names_v25_components` |
 | 4.1 | er7-to-json options, files, and errors | `er7_to_json::cli_contract_covers_success_and_argument_errors`, `er7_to_json::cli_reads_and_writes_named_files`, `er7_to_json::the_cli_takes_a_file_name_without_a_separator`, `er7_to_json::converts_against_a_supplied_dictionary_and_cli_flag` |
 | 4.1 | `--require-order` fails only when order would be lost | `er7_to_json::require_order_fails_the_cli_only_when_order_would_be_lost`, `er7_to_json::grouped_adt_roles_across_a_visit_lose_order` |
+| 4.2, 4.3 | XML round-trip limitations | `top_level::xml_round_trip_limitations` |
 | 4.2 | er7-to-xml options, files, and errors | `er7_to_xml::cli_contract_covers_success_and_argument_errors`, `er7_to_xml::cli_uses_a_dictionary_and_output_file`, `er7_to_xml::the_cli_takes_a_file_name_without_a_separator` |
+| 2, 4 | Malformed batch fragments and dictionary errors stop output | `top_level::invalid_input_does_not_replace_output` |
+| 2, 4 | Quote delimiters preclude nulls | `top_level::quote_delimiters_keep_literal_data` |
 | 4.1–4.3 | Nulls retain their level in both round trips | `top_level::nested_nulls_keep_their_level` |
 | 4.3 | json-to-er7 and xml-to-er7 options, files, and errors | `json_to_er7::cli_contract_covers_success_and_argument_errors`, `json_to_er7::cli_reads_and_writes_named_files`, `json_to_er7::the_cli_takes_a_file_name_without_a_separator`, `xml_to_er7::cli_converts_the_same_sample_from_a_file_and_stdin`, `xml_to_er7::cli_options_output_and_usage_errors_are_covered` |
 | 4.4 | xsd-to-dictionary options and errors | `xsd_to_dictionary::cli_contract_covers_conversion_and_argument_errors`, `xsd_to_dictionary::the_command_line_names_what_is_wrong_with_an_argument` |

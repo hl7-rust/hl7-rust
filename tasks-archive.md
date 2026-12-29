@@ -495,6 +495,26 @@ summary entry pushed `tasks.md` over budget again.
       overlapped between the five concurrent fix agents (verified via
       `git status` after each landed).
 
+## Done (verified 2026-08-26, the state this file starts from)
+
+- [x] All 14 crates published to crates.io; release recorded in
+      `CHANGELOG.md` with per-crate versions.
+- [x] Root document set exists and is substantive: GOVERNANCE.md, SECURITY.md,
+      LICENSE.md, CONTRIBUTING.md, MAINTAINERS.md, AI_STATEMENT.md, RFC.md,
+      CODEOWNERS, CITATION.cff, NEWS.md, COMPARISONS.md, BENCHMARKS.md,
+      INSTALL.md, CHANGELOG.md, `.github/FUNDING.yml`.
+- [x] Trademark fair-use rules implemented in prose per
+      `spec/hl7-trademarks-fair-use/index.md`: ® after first use per page and
+      the disclaimer footer in README.md, LICENSE.md, SECURITY.md,
+      GOVERNANCE.md, CONTRIBUTING.md; site footer per CHANGELOG.
+- [x] PHI analysis exists at `spec/phi/index.md` (9 sections, checkable
+      claims, explicit non-defenses).
+- [x] Outreach research exists at `help/outreach/index.md` (audiences,
+      channels, 90-day sequence, prerequisites) and correctly gates promotion
+      on trademark resolution and issue-response readiness.
+- [x] BENCHMARKS.md is measured (Criterion, machine/toolchain/date recorded),
+      not written.
+
 ## Trademarks
 
 HL7®, and FHIR® are the registered trademarks of Health Level Seven

@@ -178,7 +178,8 @@ cp "$root/Cargo.toml" "$root/Cargo.lock" "$root/dist-workspace.toml" "$tmp/proj/
 cp "$root/hl7-cli/Cargo.toml" "$root/hl7-cli/LICENSE.md" "$tmp/proj/hl7-cli/"
 python3 -c '
 p = "'"$tmp/proj/hl7-cli/Cargo.toml"'"
-t = open(p, encoding="utf-8").read().replace("version = \"0.6.2\"", "version = \"0.6.1\"", 1)
+import re
+t = re.sub(r"(?m)^version = .*", "version = \"0.6.1\"", open(p, encoding="utf-8").read(), count=1)
 open(p, "w", encoding="utf-8").write(t)
 '
 
@@ -329,6 +330,15 @@ grep -q 'https://hl7-rust.github.io/apt/hl7.asc' "$tmp/apt/README.md" || fail "R
 "$root/bin/check-apt" --skip-static --verify-repo "$tmp/apt" --fingerprint "$fpr" >/dev/null ||
     fail "check-apt --verify-repo failed after hl7-cli 0.6.1 release"
 
+# Seed the old key URL on the local remote, as on the first deployment.
+(
+    cd "$tmp/apt"
+    export GIT_CONFIG_GLOBAL="$tmp/home/.gitconfig"
+    git mv hl7.asc hl7-cli.asc
+    git commit -S -qm "Use original key URL"
+    git push -q origin main
+)
+
 # Run 2: wipe APT_DIR and bump to 0.6.2 so older 0.6.1 .debs MUST be restored from origin/main.
 rm -rf "$tmp/apt"
 python3 -c '
@@ -355,7 +365,8 @@ done
 grep -qx 'Version: 0.6.1-1' "$tmp/apt/Packages" || fail "Packages missing Version: 0.6.1-1"
 grep -qx 'Version: 0.6.2-1' "$tmp/apt/Packages" || fail "Packages missing Version: 0.6.2-1"
 commits=$(git -C "$tmp/remote-apt.git" rev-list --count main)
-[ "$commits" -eq 2 ] || fail "expected 2 commits on remote main, got $commits"
+cmp "$tmp/apt/hl7.asc" "$tmp/apt/hl7-cli.asc" || fail "legacy key URL not preserved"
+[ "$commits" -eq 3 ] || fail "expected 3 commits on remote main, got $commits"
 
 "$root/bin/check-apt" --skip-static --verify-repo "$tmp/apt" --fingerprint "$fpr" >/dev/null ||
     fail "check-apt --verify-repo failed after hl7-cli 0.6.2 release"

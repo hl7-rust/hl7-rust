@@ -15,6 +15,7 @@ shrink to a minimal failing case) in `tests/main/properties.rs`; derive tests in
 | 2.1 | input normalization | `tests::normalizes_before_parsing` |
 | 2.2 | only a bad header fails | `tests::maps_er7_errors_onto_this_crates_type` |
 | 3.1 | dictionary format, structure shorthand | `dictionary::tests::reads_structures_including_the_string_shorthand` |
+| 3.1–3.2 | dictionary member names and duplicate positions | `integration::dictionary_errors_identify_the_unexpected_member`, `dictionary::tests::a_name_stated_twice_is_an_error_naming_it` |
 | 3.2 | list replaces, object overrides positions | `dictionary::tests::a_sparse_delta_restates_one_position_and_keeps_the_rest` |
 | 3.3 | `inherits`: replace, remove, inherit | `dictionary::tests::a_delta_adds_removes_and_inherits`, `dictionary::tests::layering_over_an_explicit_base_ignores_inherits` |
 | 3.4 | every bundled release loads and reads | `version::tests::bundled_dictionaries_all_load`, `integration::every_bundled_release_reads_a_message_that_declares_it`, `integration::a_release_difference_changes_how_a_field_reads` |
@@ -42,6 +43,7 @@ shrink to a minimal failing case) in `tests/main/properties.rs`; derive tests in
 | 7.1 | refused writes change nothing | `integration::encoded_writes_cannot_create_a_sibling_on_reparse`, `integration::a_refused_write_leaves_every_byte_alone`, `integration::a_vector_cannot_rewrite_the_header_delimiters` |
 | 6 | non-finite writes refused | `integration::a_non_finite_number_is_refused_before_anything_is_written` |
 | 4.5 | required groups are filled | `integration::a_required_group_cannot_be_left_empty_by_backtracking` |
+| 4.3, 7.2, 8 | quotation mark as a delimiter | `integration::a_quote_delimiter_leaves_no_null_marker`, `validate::tests::an_explicit_null_is_not_checked_as_a_value_at_any_level` |
 | 7.2 | empty, null, and literal quotes | `message::tests::distinguishes_clearing_from_nulling`, `integration::two_quotation_marks_round_trip_as_text` |
 | 7.1, 7.2 | replacing, nulling, and clearing repeating fields | `integration::whole_field_edits_replace_all_repetitions`, `integration::encoded_field_edits_use_the_declared_separators` |
 | 7.3 | segment edits and header delimiters | `message::tests::adds_and_removes_segments`, `integration::new_headers_declare_the_active_delimiters` |
@@ -50,11 +52,12 @@ shrink to a minimal failing case) in `tests/main/properties.rs`; derive tests in
 | 7.4 | builder write selection | `integration::builder_setters_fill_the_appended_segment`, `integration::whole_message_encoding_ends_the_builders_segment_selection` |
 | 7.4 | reply routing, processing ID, and dictionary | `builder::tests::swaps_complete_routing_fields`, `integration::acknowledgements_copy_the_complete_processing_id`, `integration::acknowledgements_use_the_received_messages_dictionary` |
 | 8 | every diagnostic kind | `validate::tests::*` |
+| 8 | skip empty repetitions and null components | `validate::tests::empty_and_null_values_skip_format_and_component_checks` |
 | 8.1 | a segment the dictionary lacks is a warning | `validate::tests::a_segment_the_dictionary_lacks_is_not_the_senders_error` |
 | 8.1 | malformed IDs with and without a grammar | `validate::tests::segment_id_syntax_is_independent_of_the_grammar` |
 | 8.1 | Z-segment leniency | `validate::tests::unknown_segments_and_fields_are_warnings_not_errors`, `integration::the_samples_parse_and_report_what_they_should`, `integration::strict_mode_checks_z_segments_named_in_the_structure` |
 | 8.2 | strict mode | `tests::strict_mode_turns_diagnostics_into_a_failure`, `integration::strict_mode_is_the_difference_between_reporting_and_refusing` |
-| 9 | batch splitting | `tests::splits_batches_into_messages`, `integration::a_batch_file_becomes_one_message_each` |
+| 9 | batch splitting | `tests::splits_batches_into_messages`, `integration::a_batch_file_becomes_one_message_each`, `integration::batch_splitting_keeps_headerless_fragments_for_diagnosis` |
 | 10 | error variants | `message::tests::reads_values_by_path`, `message::tests::writes_values_creating_what_is_missing`, `dictionary::tests::reports_where_a_malformed_dictionary_is_wrong` |
 | 2, 7 | round trip after parse and after edit | `message::tests::round_trips_an_unmodified_message`, `integration::reading_modifying_and_writing_round_trips`, `properties::rendered_er7_is_a_fixed_point` |
 | 2.1 | leading and trailing Unicode whitespace is trimmed from each line | `tests::normalizes_before_parsing`, `properties::line_trimming_drops_unicode_whitespace_at_a_segment_end` |

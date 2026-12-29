@@ -15,7 +15,7 @@ enforces it. A rule with no test is a bug in this table.
 | S4 | `an_empty_message_is_all_nulls_and_reads_back`, `ivl_pq_and_ed_round_trip_and_default_to_empty`, `only_name_is_required` | `src/message.rs`, `src/vocabulary.rs`, `src/element.rs` |
 | S5 | `required_codes_are_required`, `ii_round_trips_and_requires_root`, `control_act_requires_its_codes` | `src/rim.rs`, `src/vocabulary.rs`, `src/message.rs` |
 | S6 | `round_trips_every_named_code`, `an_unrecognized_code_is_carried_not_rejected` | `src/null_flavor.rs` |
-| S7 | `round_trips_a_tree`, `serializes_four_keys_in_order` | `src/element.rs` |
+| S7 | `round_trips_a_tree`, `serializes_four_keys_in_order`, `attribute_names_are_unique_per_element`, `attribute_errors_withhold_input` | `src/element.rs` |
 | S8 | `ignores_unknown_fields`, `ignores_unknown_fields_but_strict_does_not` | `src/element.rs`, `src/vocabulary.rs` |
 | S9 | `only_name_is_required`, `required_codes_are_required`, `error_messages_still_name_the_missing_field` | `src/element.rs`, `src/rim.rs`, `tests/main.rs` |
 | S10 | `the_sample_message_serializes_to_the_documented_shape` and every shape test above | `tests/main.rs` |

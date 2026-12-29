@@ -27,6 +27,11 @@ The winget package is not available yet: Microsoft has to accept it first. Until
 then, Windows users can download `hl7-<version>-x86_64-pc-windows-msvc.zip` (or `aarch64` for
 Arm) from the [releases page](https://github.com/hl7-rust/hl7-rust/releases).
 
+Starting with 0.6.3, the binary calls `hl7_cli::run()`. The same function
+is available as `hl7::cli::run()` with the umbrella's `cli` or `full` feature.
+It reads the process's arguments, uses the command's files and streams, and
+returns an exit code. Help, version, and usage errors exit the process.
+
 From a clone of the repository, you can also build and run `hl7` in a static
 `FROM scratch` OCI container via rootless Podman (no Docker or Google
 dependencies):

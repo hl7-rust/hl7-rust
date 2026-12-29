@@ -517,6 +517,31 @@ mod map_key_tests {
     use super::*;
     use serde::de::{IntoDeserializer, value::Error};
 
+    // A format can consult the visitor before our error redaction runs.
+    // The public wrong-type error uses a separate, fixed description.
+    #[test]
+    fn the_key_visitor_describes_the_expected_input() {
+        struct Probe;
+
+        impl<'de> Deserializer<'de> for Probe {
+            type Error = Error;
+
+            fn deserialize_any<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Error> {
+                let expected: &dyn de::Expected = &visitor;
+                assert_eq!(expected.to_string(), "a field name");
+                visitor.visit_borrowed_str("key")
+            }
+
+            serde::forward_to_deserialize_any! {
+                bool i8 i16 i32 i64 u8 u16 u32 u64 f32 f64 char str string bytes
+                byte_buf option unit unit_struct newtype_struct seq tuple tuple_struct
+                map struct enum identifier ignored_any
+            }
+        }
+
+        assert_eq!(MapKey::deserialize(Probe).unwrap().0, "key");
+    }
+
     #[test]
     fn a_key_that_is_not_text_says_what_was_expected() {
         let number: serde::de::value::U32Deserializer<Error> = 7_u32.into_deserializer();

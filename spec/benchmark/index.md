@@ -13,6 +13,8 @@ method comes first and the figures come last.
 - [The inputs](#the-inputs)
 - [Running them](#running-them)
 - [Comparing a change](#comparing-a-change)
+- [Local regression and memory check](#local-regression-and-memory-check)
+- [Capturing a run for review](#capturing-a-run-for-review)
 - [Measured figures](#measured-figures)
 - [Reading those figures](#reading-those-figures)
 - [What these numbers are not](#what-these-numbers-are-not)
@@ -99,15 +101,73 @@ same sitting, minutes apart:
 
 ```sh
 git stash
-cargo bench -p hl7-core -- --save-baseline before
+cargo bench --locked -p hl7-core --bench parse -- --save-baseline before
 git stash pop
-cargo bench -p hl7-core -- --baseline before
+cargo bench --locked -p hl7-core --bench parse -- --baseline before
 ```
 
 Criterion prints the change and whether it considers it significant. Treat
 anything under about 5% on a laptop as noise: thermal state, other
 processes, and allocator behavior move numbers by that much between runs
 that changed nothing.
+
+## Local regression and memory check
+
+On Linux or macOS with Python 3, run the following on one idle host with
+the same toolchain, minutes apart. Choose an unused baseline directory.
+
+```sh
+bin/bench-regression save target/before
+# Apply the change, preserving the baseline directory.
+bin/bench-regression compare target/before
+```
+
+Both commands build the locked `hl7-core` parse benchmark in the bench
+profile and run all ten synthetic cases with Criterion defaults. The
+comparison reads a copy of the saved samples in a fresh report directory.
+It exits 1 if any case's 95% confidence interval for the relative change
+in mean time lies entirely above +5%. Review the interval and repeat on
+an idle host before attributing a slowdown to code. An incomplete run,
+missing case or incompatible host or compiler is an error (exit 2).
+
+Each command also runs the same executable separately in Criterion test
+mode, once through all ten cases. The operating system reports peak
+resident bytes for that child, including setup, dictionaries, allocator
+and harness. This excludes Cargo, compilation and statistical analysis.
+It measures the process as a whole. It cannot attribute allocations to
+individual operations. Memory changes are reported for inspection and
+do not fail the timing check. Neither command updates published figures.
+Run `bin/test-bench-regression` to check the threshold, incomplete results,
+and baseline isolation using synthetic reports.
+
+## Capturing a run for review
+
+On an idle machine, give `save` the CPU model, memory, OS version, and
+architecture. Use a fresh directory and Python 3.11 or later.
+
+```sh
+bin/bench-regression save target/measurement --machine "Apple M4 Max, 128 GB, macOS 27.2.1, arm64"
+bin/bench-regression verify target/measurement
+```
+
+This saves a candidate `record.json` alongside the raw results. It records
+the date, compiler, locked crate and Criterion versions, Git revision,
+and whether the checkout had local changes. The private `run.json` also
+contains the hostname. Keep it local.
+
+Use Criterion's slope for linear samples and its mean for flat samples.
+Check the point against all 100 iteration counts and elapsed times.
+Take the point estimate and both 95% bounds from the same statistic. Show
+three significant digits, with one time unit per row. Compute MiB/s from
+unrounded nanoseconds and the byte counts in the parse and render reports.
+The byte counts must agree for each input.
+
+`verify` reconstructs the ten rows and metadata from the saved run and
+checks the candidate without timing anything. Check a proposed replacement
+with `bin/bench-regression verify target/measurement --record spec/benchmark/record.json`.
+Review the host load and source revision before publishing. Update the
+three tables and their interpretation together, then run `bin/check-docs`.
+Neither command replaces a publication.
 
 ## Measured figures
 
@@ -205,9 +265,8 @@ useful than omitting the row.
   MLLP framing, TCP, acknowledgement round trips, disk, and the database
   behind the interface are all outside them, and in a real deployment they
   are usually what sets the ceiling.
-- **Not a memory measurement.** Nothing here reports allocations or peak
-  resident size. That is a gap, and a contribution that adds it would be
-  welcome.
+- **The historical table measures time.** The [local check](#local-regression-and-memory-check)
+  reports peak resident memory separately.
 
 ---
 

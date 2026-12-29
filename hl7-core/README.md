@@ -100,7 +100,9 @@ assert_eq!(message.tree().find("XPN.2").unwrap().text(), "JOHN");
 ```
 
 The same format describes the bundled releases, so a schema can inherit one
-and state only its dialect.
+and state only its dialect. The loader reports misspelled settings by
+path. For example, `segments.ZAC[0].repeat` should use `repeats`.
+Vendor-defined segment and type names are still allowed.
 
 ### Struct-based — for the feed that does not change
 
@@ -227,7 +229,9 @@ message and swaps the complete sending and receiving application and facility
 fields. In schema mode, `build_valid()` checks the reply against that dialect.
 
 An unmodified message writes back byte for byte — that guarantee is `er7`'s,
-and this crate does not weaken it.
+and this crate does not weaken it. If `"` is a delimiter, two quotes in
+an encoded leaf are data. In that case `set_null` returns `UnwritablePath`
+and leaves the message unchanged.
 
 Struct mode above is decode and encode of *your* structs. Serde for this
 crate's own `Message`, `Node`, and `Diagnostic` is the opt-in

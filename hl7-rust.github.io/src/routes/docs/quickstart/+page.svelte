@@ -2,6 +2,7 @@
   import DocPage from '#lib/components/DocPage.svelte';
   import CodeSample from '#lib/components/CodeSample.svelte';
   import Callout from '#lib/components/Callout.svelte';
+  import { message } from '#lib/data/oru.js';
 
   const contents = [
     { id: 'the-message', label: 'The message' },
@@ -13,15 +14,6 @@
     { id: 'convert', label: '6. Convert it' },
     { id: 'next', label: 'Where to go next' }
   ];
-
-  const message = `MSH|^~\\&|LAB|ACME|EHR|CLINIC|20260814080000||ORU^R01|MSG00042|P|2.5
-PID|1||444333222^^^ACME&1.2.3.4&ISO^MR||EVERYWOMAN^EVE^E||19620320|F|||2222 HOME ST^^ANN ARBOR^MI^48104
-PV1|1|O|OP^^^ACME
-ORC|RE|ORD776655
-OBR|1|ORD776655|LAB2233|24331-1^Lipid Panel^LN|||20260813071500
-NTE|1||Fasting sample.
-OBX|1|NM|2093-3^Cholesterol^LN||187|mg/dL|<200|N|||F
-OBX|2|NM|2085-9^HDL Cholesterol^LN||55|mg/dL|>40|N|||F`;
 
   const cliTree = `$ cargo install hl7-cli --locked
 $ hl7 v2 oru_r01.hl7
@@ -131,8 +123,8 @@ $ hl7 convert er7-to-xml oru_r01.hl7 | hl7 convert xml-to-er7`;
 
   <h2 id="look-at-it">1. Look at it, without writing code</h2>
   <p>
-    Start with the tool, not with a project. The first question about any message is “what is
-    actually in here”, and the tree answers it.
+    <a href="/docs/inspector/">Inspect this example in your browser</a> or use the command
+    line to print its tree.
   </p>
   <CodeSample language="sh" code={cliTree} />
   <p>

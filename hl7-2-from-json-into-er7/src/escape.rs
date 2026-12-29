@@ -183,6 +183,16 @@ mod tests {
     }
 
     #[test]
+    fn the_caller_selects_which_hex_sequences_to_retain() {
+        let separators = Separators::default();
+        let text = r"\X01\ and \X41\";
+        assert_eq!(
+            encode(text, &separators, |decoded| decoded == "\x01"),
+            r"\X01\ and \E\X41\E\"
+        );
+    }
+
+    #[test]
     fn a_selector_that_is_a_delimiter_cannot_divide_a_value() {
         for separators in [
             Separators {

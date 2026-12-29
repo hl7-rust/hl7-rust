@@ -1,0 +1,55 @@
+#!/usr/bin/env python3
+"""Validate all mutation reports and optionally compare a serial run."""
+
+import argparse
+from collections import Counter
+from pathlib import Path
+import sys
+import tomllib
+
+
+def reports(root, crates):
+    actual = {path.name for path in root.iterdir() if path.is_dir()}
+    if actual != crates:
+        raise ValueError(
+            f"{root} missing {sorted(crates - actual)}, unexpected {sorted(actual - crates)}"
+        )
+    results = {}
+    for crate in sorted(crates):
+        for outcome in ("caught", "missed", "timeout", "unviable"):
+            path = Path(crate, "mutants.out", outcome + ".txt")
+            results[path] = Counter((root / path).read_text().splitlines())
+    return results
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("sharded", type=Path)
+    parser.add_argument("serial", type=Path, nargs="?")
+    args = parser.parse_args()
+    manifest = Path(__file__).resolve().parents[1] / "Cargo.toml"
+    members = tomllib.loads(manifest.read_text())["workspace"]["members"]
+    crates = set(members) - {"hl7", "serde-hl7"}
+    sharded = reports(args.sharded, crates)
+    print(f"Verified reports for {len(crates)} crates")
+    if args.serial is None:
+        return 0
+
+    serial = reports(args.serial, crates)
+    differences = 0
+    for path, rows in sharded.items():
+        for label, extra in (("sharded", rows - serial[path]), ("serial", serial[path] - rows)):
+            for mutant, count in sorted(extra.items()):
+                print(f"{path} only in {label} ({count}x) {mutant}", file=sys.stderr)
+                differences += count
+    if differences:
+        return 1
+    print(f"All {sum(rows.total() for rows in sharded.values())} mutant outcomes match")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (OSError, ValueError) as error:
+        sys.exit(str(error))

@@ -396,6 +396,7 @@ fn check_segment(
         .variable_type(segment, separators)
         .map(str::to_string)
         .or_else(|| checkable_primitive(segment, separators));
+    let null_allowed = !separators.is_delimiter('"');
     let defined = fields.len();
     for (number, field) in (1_usize..).zip(&segment.fields) {
         if field.is_empty() {
@@ -422,7 +423,7 @@ fn check_segment(
             continue;
         };
         for (repeat, repetition) in (1_usize..).zip(&field.repetitions) {
-            if repetition.is_empty() || repetition.is_null() {
+            if repetition.is_empty() || (null_allowed && repetition.is_null()) {
                 continue;
             }
             let path = format!("{base}-{number}[{repeat}]");
@@ -432,7 +433,7 @@ fn check_segment(
                     for (number, (index, component)) in
                         (1_usize..).zip(repetition.components.iter().enumerate())
                     {
-                        if component.is_empty() || component.is_null() {
+                        if component.is_empty() || (null_allowed && component.is_null()) {
                             continue;
                         }
                         let path = format!("{path}.{number}");
@@ -461,19 +462,15 @@ fn check_segment(
                             Some(subtypes) => {
                                 // `zip` with `subtypes` stops where the type does,
                                 // so a subcomponent past its declaration is skipped.
-                                for ((subcomponent, number), subtype) in component
-                                    .subcomponents
-                                    .iter()
-                                    .zip(1_usize..)
-                                    .zip(subtypes)
-                                    .filter(|((value, _), _)| !value.is_empty() && !value.is_null())
+                                for ((subcomponent, number), subtype) in
+                                    component.subcomponents.iter().zip(1_usize..).zip(subtypes)
                                 {
-                                    check_value(
-                                        subtype,
-                                        &subcomponent.value(separators),
-                                        &format!("{path}.{number}"),
-                                        found,
-                                    );
+                                    // value() distinguishes a null from quotes used as delimiters.
+                                    let text = subcomponent.value(separators);
+                                    if text.is_empty() {
+                                        continue;
+                                    }
+                                    check_value(subtype, &text, &format!("{path}.{number}"), found);
                                 }
                             }
                         }
@@ -679,6 +676,10 @@ mod tests {
             let findings = value_findings(NUMBERS, &format!("{ZHEAD}{body}"));
             assert_eq!(findings, [], "{body}");
         }
+        // When the escape character is a quote, these are three bad numbers.
+        let quoted = ZHEAD.replace('\\', "\"");
+        let findings = value_findings(NUMBERS, &format!("{quoted}ZZZ|\"\"|\"\"^5|1&\"\""));
+        assert_eq!(findings.len(), 3, "{findings:?}");
         // ...while a real bad value at the same places is found.
         for body in ["ZZZ|x", "ZZZ||x^5", "ZZZ|||1&x"] {
             let findings = value_findings(NUMBERS, &format!("{ZHEAD}{body}"));
@@ -849,6 +850,17 @@ mod tests {
     }
 
     #[test]
+    fn empty_and_null_values_skip_format_and_component_checks() {
+        // MSA-4 is numeric. A repetition made of empty components is
+        // empty even though rendering it as text would produce "^".
+        // MSA-6 has six components. Of the extras, only component nine has data.
+        let found = diagnostics(&format!("{ACK}||1~^~\"\"||a^b^c^d^e^f^\"\"^^x"));
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(found[0].kind, Kind::ComponentUnknown);
+        assert_eq!(found[0].path, "MSA[1]-6[1].9");
+    }
+
+    #[test]
     fn checks_the_formats_that_have_one() {
         let found = diagnostics("MSH|^~\\&|A||||NOT-A-DATE||ACK^A01|1|P|2.5\rMSA|AA|1||x");
         let formats: Vec<&Diagnostic> = found
@@ -956,6 +968,9 @@ mod tests {
         assert_eq!(unknown.redacted(), "error segment-unknown ?[1]");
         let whole = Diagnostic::error(Kind::StructureMismatch, "", "x");
         assert_eq!(whole.redacted(), "error structure-mismatch");
+        assert_eq!(whole.to_string(), "error: x");
+        let field = Diagnostic::error(Kind::ValueFormat, "PID[1]-7[1]", "invalid date");
+        assert_eq!(field.to_string(), "error: PID[1]-7[1]: invalid date");
         let kinds = [
             Kind::Header,
             Kind::StructureUnknown,

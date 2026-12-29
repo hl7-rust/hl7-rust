@@ -66,15 +66,16 @@ export const CRATES: Crate[] = [
     slug: 'hl7',
     tagline: 'The one crate to add: everything else is a feature',
     summary:
-      'A thin wrapper and nothing else. `hl7::v2` and `hl7::v3` are on by default; fake messages, MLLP, SOAP, conversions, dictionaries, and Serde are opt-in features, and `full` takes them all. The `hl7` command is the separate `hl7-cli` crate.',
+      'A thin wrapper and nothing else. `hl7::v2` and `hl7::v3` are on by default; fake messages, MLLP, SOAP, conversions, dictionaries, and Serde are opt-in features, and `full` takes them all. The `cli` and `full` features expose `hl7::cli::run()`. Install the command with `cargo install hl7-cli`.',
     category: 'core',
-    version: '0.11.0',
+    version: '0.11.1',
     spec: false,
     features: [
       { name: 'v2', default: true, effect: '`hl7::v2`, from `hl7-core`.' },
       { name: 'v3', default: true, effect: '`hl7::v3`, from `hl7-core`.' },
       { name: 'derive', default: false, effect: 'The v2 derive macros.' },
       { name: 'derive-v3', default: false, effect: 'The v3 derive macro, `#[derive(FromElement)]`.' },
+      { name: 'cli', default: false, effect: '`hl7::cli::run()` runs the command with the current process arguments.' },
       { name: 'fake', default: false, effect: '`hl7::fake`: synthetic test messages.' },
       { name: 'mllp', default: false, effect: '`hl7::mllp`; also `mllp-clock` and `mllp-noncompliance`.' },
       { name: 'redact', default: false, effect: '`hl7::redact`: mask a message before logging it.' },
@@ -305,9 +306,9 @@ export const CRATES: Crate[] = [
     slug: 'hl7-cli',
     tagline: 'The hl7 command: v2, convert, and fake',
     summary:
-      'The one binary in the workspace. `hl7 v2` reads, queries, checks, and edits messages; `hl7 convert` runs the five conversions; `hl7 fake` writes synthetic test messages. The libraries have no command line, so depending on one never compiles an argument parser.',
+      'The one binary in the workspace. `hl7 v2` reads, queries, checks, and edits messages; `hl7 convert` runs the five conversions; `hl7 fake` writes synthetic test messages. The binary calls `hl7_cli::run()`. The underlying message libraries remain independent of clap.',
     category: 'tooling',
-    version: '0.6.2',
+    version: '0.6.3',
     spec: true,
     binary: 'hl7',
     dependencies: [

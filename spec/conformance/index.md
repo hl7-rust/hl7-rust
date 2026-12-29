@@ -184,7 +184,9 @@ The following rules apply to ER7 parsing and rendering.
   level, and stays distinct through parsing, mutation, and rendering. This
   is the single most commonly botched detail in HL7 tooling, and it is the
   difference between "the patient has no middle name" and "delete the
-  middle name we have on file".
+  middle name we have on file". If `"` is a declared delimiter, the
+  message cannot represent explicit null. A quote pair in a leaf is data,
+  and `Message::set_null` refuses the edit.
 - **Byte-for-byte round trip**: a message parsed and not modified renders
   back identically, after documented input normalization (a leading BOM is
   dropped, line endings are normalized to `\r`, blank lines are dropped,
@@ -268,7 +270,8 @@ directions. What matters for conformance:
   reverse converters (`hl7-2-from-xml-into-er7` and `hl7-2-from-json-into-er7`)
   carry no dictionary tables and rebuild ER7 from the numeric suffix of each
   element or key name.
-- The round trip ER7 → XML → ER7 is a test, not an aspiration.
+- ER7 → XML → ER7 can omit blank repetitions and reinterpret literal
+  hex escapes. [XML round-trip limits](../../hl7-2-from-er7-into-xml/spec/index.md#6-limitations)
 - The typed JSON → ER7 converter preserves multilingual text written
   literally or as Unicode escapes, including supplementary characters
   and decomposed accents. An unpaired surrogate returns a JSON error.

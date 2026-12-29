@@ -224,6 +224,47 @@ fn explicit_null_becomes_json_null() {
 }
 
 #[test]
+fn blanks_keep_their_positions_only_beside_a_null() {
+    let json = convert_with_options(
+        "MSH|^~\\&|APP\rZTX|~\"\"~|A~~B|~A^\"\"",
+        Options {
+            flat: true,
+            compact: true,
+        },
+    )
+    .unwrap();
+    assert!(json.contains(r#""ZTX.1":["",null,""]"#), "{json}");
+    assert!(json.contains(r#""ZTX.2":["A","B"]"#), "{json}");
+    assert!(
+        json.contains(r#""ZTX.3":["",{"ZTX.3.1":"A","ZTX.3.2":null}]"#),
+        "{json}"
+    );
+}
+
+#[test]
+fn quote_delimiters_preserve_text_at_every_depth() {
+    for encoding in ["^~\"&", "^~\\&\""] {
+        let message = format!("MSH|{encoding}|APP\rZTX|~\"\"|A^\"\"|A&\"\"\rPID|||||\"\"^A");
+        let json = convert_with_options(
+            &message,
+            Options {
+                compact: true,
+                flat: true,
+            },
+        )
+        .unwrap();
+        for expected in [
+            r#""ZTX.1":"\"\"""#,
+            r#""ZTX.2.2":"\"\"""#,
+            r#""ZTX.3.1.2":"\"\"""#,
+            r#""FN.1":"\"\"""#,
+        ] {
+            assert!(json.contains(expected), "{expected} missing from {json}");
+        }
+    }
+}
+
+#[test]
 fn escaped_quote_pairs_stay_text_at_every_leaf_depth() {
     let message = concat!(
         "MSH|^~\\&|APP\r",
@@ -262,12 +303,13 @@ fn er7_escapes_decode() {
 /// MSH-9.3, when present, wins as the message structure / root key.
 #[test]
 fn msh9_3_names_the_root() {
-    let er7 = "MSH|^~\\&|APP||||20260814||ADT^A08^ADT_A01|1|P|2.5\r\
+    // ADT^A08 alone resolves to ADT_A01, so use a distinct local structure.
+    let er7 = "MSH|^~\\&|APP||||20260814||ADT^A08^ZAD_A08|1|P|2.5\r\
                EVN|A08|20260814\r\
                PID|1\r\
                PV1|1|O";
     let json = convert(er7).unwrap();
-    assert!(json.contains("\"ADT_A01\": {"));
+    assert!(json.contains("\"ZAD_A08\": {"));
 }
 
 #[test]

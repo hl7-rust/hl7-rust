@@ -47,7 +47,7 @@ is the same one (S1, S2, S8–S13).
 | S4 | An `Option` field serializes as its value or `null` and reads `None` when absent; a `Vec` field serializes as an array and reads empty when absent; `Element`'s `attributes` and `text` read empty when absent | [§2](02-wire-shapes/index.md) |
 | S5 | A non-`Option`, non-`Vec` field (`root`, `code`, `classCode`, `moodCode`, `typeCode`, `name`) is required on deserialize | [§2](02-wire-shapes/index.md), [§5](05-error-handling/index.md) |
 | S6 | `NullFlavor` serializes as its code, a bare string, and deserializes any string — an unknown code is `Unrecognized`, never an error | [§2](02-wire-shapes/index.md) |
-| S7 | `Element` serializes as `{"name", "attributes", "text", "children"}`, attributes as an object in name order, children as an array of elements | [§2](02-wire-shapes/index.md) |
+| S7 | `Element` serializes as `{"name", "attributes", "text", "children"}`, attributes as an object in name order with unique names, children as an array of elements | [§2](02-wire-shapes/index.md) |
 | S8 | Deserializing an object ignores unknown fields rather than rejecting them | [§5](05-error-handling/index.md) |
 | S9 | A missing required field is a `missing_field` error naming that field | [§5](05-error-handling/index.md) |
 | S10 | The wire shape in [§2](02-wire-shapes/index.md) is part of this crate's public API and its SemVer contract | [§8](08-versioning-and-compatibility/index.md) |

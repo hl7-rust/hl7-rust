@@ -17,8 +17,19 @@
 //! other release is expressed as a delta of it via `"inherits"`.
 
 use crate::v2::json::{self, Value};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
+
+/// The fixed document vocabulary. Each table supplies its own keys.
+const DOCUMENT_MEMBERS: &[&str] = &[
+    "version",
+    "description",
+    "inherits",
+    "types",
+    "segments",
+    "aliases",
+    "structures",
+];
 
 /// The data type this crate uses for a field whose real type is carried in
 /// another field: OBX-5, whose type OBX-2 names. Callers that look up a
@@ -305,7 +316,9 @@ impl Dictionary {
     ///
     /// This is schema mode's entry point: write the shape of the vendor's
     /// messages as JSON, load it at runtime, and no recompile is needed
-    /// when the business adds a field.
+    /// when the business adds a field. The loader reports unknown settings
+    /// by path, including settings on individual fields and structure items.
+    /// Segment, type, alias, and structure names are supplied by the dialect.
     ///
     /// ```
     /// let dictionary = hl7_core::v2::Dictionary::from_json(r#"{
@@ -317,10 +330,10 @@ impl Dictionary {
     /// ```
     /// # Errors
     ///
-    /// [`Error::Json`] when the text is not valid JSON, [`Error::Field`] or
-    /// [`Error::Missing`] when a member is the wrong shape or absent, and
-    /// [`Error::UnknownBase`] when `inherits` names a release this crate has
-    /// no dictionary for.
+    /// [`Error::Json`] for invalid JSON, [`Error::Field`] for unknown,
+    /// repeated or malformed members and [`Error::Missing`] for missing ones.
+    /// [`Error::UnknownBase`] when the base dictionary named by `inherits`
+    /// cannot be resolved.
     pub fn from_json(text: &str, name: impl Into<String>) -> Result<Dictionary, Error> {
         Dictionary::from_json_resolving(text, name, |version| {
             crate::v2::Version::parse(version).and_then(|version| version.dictionary().ok())
@@ -331,10 +344,8 @@ impl Dictionary {
     /// over a bundled release. An `"inherits"` member is ignored.
     /// # Errors
     ///
-    /// [`Error::Json`] when the text is not valid JSON, [`Error::Field`] or
-    /// [`Error::Missing`] when a member is the wrong shape or absent, and
-    /// [`Error::UnknownBase`] when `inherits` names a release this crate has
-    /// no dictionary for.
+    /// [`Error::Json`] for invalid JSON, [`Error::Field`] for unknown,
+    /// repeated or malformed members and [`Error::Missing`] for missing ones.
     pub fn from_json_over(
         text: &str,
         name: impl Into<String>,
@@ -355,10 +366,10 @@ impl Dictionary {
     /// available to callers who keep their own set of base dictionaries.
     /// # Errors
     ///
-    /// [`Error::Json`] when the text is not valid JSON, [`Error::Field`] or
-    /// [`Error::Missing`] when a member is the wrong shape or absent, and
-    /// [`Error::UnknownBase`] when `inherits` names a release this crate has
-    /// no dictionary for.
+    /// [`Error::Json`] for invalid JSON, [`Error::Field`] for unknown,
+    /// repeated or malformed members and [`Error::Missing`] for missing ones.
+    /// [`Error::UnknownBase`] when the base dictionary named by `inherits`
+    /// cannot be resolved.
     pub fn from_json_resolving(
         text: &str,
         name: impl Into<String>,
@@ -398,6 +409,7 @@ impl Dictionary {
                 found: "a second one".to_string(),
             });
         }
+        check_names(value, "", DOCUMENT_MEMBERS)?;
         if let Some(version) = value.get("version") {
             match version.as_str() {
                 Some(text) => self.version = Some(text.to_string()),
@@ -496,7 +508,7 @@ fn repeated_key(value: &Value, path: &str) -> Option<String> {
             .enumerate()
             .find_map(|(index, item)| repeated_key(item, &format!("{path}[{index}]")));
     }
-    let mut seen = std::collections::BTreeSet::new();
+    let mut seen = BTreeSet::new();
     value.as_object()?.iter().find_map(|(key, entry)| {
         let path = if path.is_empty() {
             key.clone()
@@ -543,6 +555,7 @@ fn positions(
         .ok_or_else(|| Error::field(path, "an array, or an object of position overrides", value))?;
     let mut names = inherited;
     let mut cardinality = inherited_cardinality;
+    let mut assigned = BTreeSet::new();
     for (key, entry) in members {
         let path = format!("{path}.{key}");
         let slot = key
@@ -555,6 +568,13 @@ fn positions(
                 expected: format!("a 1-based position number up to {MAX_POSITION}"),
                 found: format!("{key:?}"),
             })?;
+        if !assigned.insert(slot) {
+            return Err(Error::Field {
+                path,
+                expected: "one entry for each position".to_string(),
+                found: "a second one".to_string(),
+            });
+        }
         let (name, card) = entry_of(entry, &path)?;
         set_slot(&mut names, slot, name, || UNSTATED.to_string());
         set_slot(&mut cardinality, slot, card, Cardinality::default);
@@ -600,6 +620,7 @@ fn entry_of(value: &Value, path: &str) -> Result<(String, Cardinality), Error> {
     if value.as_object().is_none() {
         return Err(Error::field(path, "a data type name", value));
     }
+    check_names(value, path, &["type", "required", "repeats"])?;
     let name = value
         .get("type")
         .ok_or_else(|| Error::missing(&format!("{path}.type")))?
@@ -639,6 +660,12 @@ fn parse_items(value: &Value, path: &str) -> Result<Vec<Item>, Error> {
             });
             continue;
         }
+        let allowed: &[&str] = if entry.get("segment").is_some() {
+            &["segment", "required", "repeats"]
+        } else {
+            &["group", "items", "required", "repeats"]
+        };
+        check_names(entry, &path, allowed)?;
         let required = flag(entry, "required", &path)?;
         let repeats = flag(entry, "repeats", &path)?;
         if let Some(name) = entry.get("segment") {
@@ -674,6 +701,25 @@ fn parse_items(value: &Value, path: &str) -> Result<Vec<Item>, Error> {
     Ok(items)
 }
 
+/// Check only objects with a fixed vocabulary. The keys in a dialect's
+/// tables are its own names. The caller checks the value's shape.
+fn check_names(value: &Value, path: &str, allowed: &[&str]) -> Result<(), Error> {
+    for (key, _) in value.as_object().unwrap_or_default() {
+        if !allowed.contains(&key.as_str()) {
+            return Err(Error::Field {
+                path: if path.is_empty() {
+                    key.clone()
+                } else {
+                    format!("{path}.{key}")
+                },
+                expected: format!("one of {}", allowed.join(", ")),
+                found: "unknown member".to_string(),
+            });
+        }
+    }
+    Ok(())
+}
+
 /// Read an optional boolean member, defaulting to false.
 fn flag(entry: &Value, name: &str, path: &str) -> Result<bool, Error> {
     match entry.get(name) {
@@ -689,7 +735,7 @@ fn flag(entry: &Value, name: &str, path: &str) -> Result<bool, Error> {
 pub enum Error {
     /// The text is not valid JSON.
     Json(json::Error),
-    /// A member is present but the wrong shape.
+    /// A member is unknown, repeated or the wrong shape.
     Field {
         /// Where in the document, e.g. `segments.PID[3]`.
         path: String,

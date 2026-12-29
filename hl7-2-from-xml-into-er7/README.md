@@ -143,7 +143,8 @@ failing (`spec/index.md` §5).
   reconstructs as an *empty* value ("nothing was sent"). The XML Encoding
   Rules give the two opposite meanings, so this crate keeps them apart —
   padding an XSD-shaped document with empty elements does not turn it into
-  a message full of deletion markers.
+  a message full of deletion markers. If `"` is a delimiter, the pair
+  of quotation marks is text and is escaped.
 
 ## Limitations
 

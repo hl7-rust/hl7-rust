@@ -158,7 +158,8 @@ loaded dictionary.
   (`<PID.2>""</PID.2>`). An *empty* element means "not sent" instead —
   the XML Encoding Rules give the two opposite meanings, so they do not
   share an encoding. Blank repetitions beside a null keep their places
-  as empty elements.
+  as empty elements. When `"` is a delimiter, two quotes in a leaf are
+  data and use the hex escape `X2222`.
 - **Message-structure groups**: for known structures the segments are nested
   into their official groups, e.g. `<ORM_O01.PATIENT>` or
   `<ORU_R01.ORDER_OBSERVATION>`. The `hl7-core` dictionary bundles grammars
@@ -181,7 +182,7 @@ Fidelity degrades gracefully instead of failing:
 - Not a validator: no XSD validation, cardinality, or table checking is
   performed; the input is assumed to be sensible HL7 v2.5.
 - Only the four message structures listed above are grouped; everything
-  else renders flat (which is still well-formed, lossless XML).
+  else renders flat, preserving segment order.
 - ORM_O01 order detail supports the common OBR choice; RQD/RQ1/RXO/ODS/ODT
   detail segments cause a flat rendering.
 - Formatting escape sequences are preserved as literal text rather than
@@ -222,17 +223,21 @@ encoding layer, cover ER7's two directions against both target formats:
 
 ## Round trip with the reverse crate
 
-Because [`hl7-2-from-xml-into-er7`](https://github.com/hl7-rust/hl7-rust/tree/main/hl7-2-from-xml-into-er7)
-reads back exactly what this crate writes, the two compose into a lossless
-round trip you can run from the shell — both crates live in this workspace,
-so no `cd` is needed:
+Keep the original ER7 for replay. Without `--schema-shape`, grouped and flat XML
+omit blank repetitions unless the field contains an explicit null, so
+`AA~~BB` comes back as `AA~BB`. Literal hex escapes can change meaning.
+Both `\E\X01\E\` and `\X01\` become `\X01\` in XML, which the
+[reverse converter](https://github.com/hl7-rust/hl7-rust/blob/main/hl7-2-from-xml-into-er7/spec/index.md#5-fallback-behavior-and-limitations)
+reads as an escape for byte 01.
+
+Run this example from the workspace root.
 
 ```sh
 cargo run -p hl7-cli --bin hl7 -- convert er7-to-xml samples/orm_o01.hl7 \
   | cargo run -p hl7-cli --bin hl7 -- convert xml-to-er7
 ```
 
-The output is the original ER7 message, canonicalized (see
+For this sample the output is the original ER7 message, canonicalized (see
 [`spec/index.md`](spec/index.md) §2.1) — a good smoke test after changing
 either crate's naming rules, since a drift in one breaks the other's
 assumptions (`AGENTS.md` explains why).

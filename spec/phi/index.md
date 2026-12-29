@@ -25,11 +25,12 @@ under `spec/`, a change to the code that contradicts it is a bug.
 
 ## The short version
 
-A message goes in as text, stays in memory as text, and comes back out when
-you ask for it. Nothing is written to disk, sent over a network, logged,
-counted, or cached. The libraries do not open files, read environment
-variables, spawn processes, or open sockets — not conditionally, not on a
-feature flag, not at all.
+The message parsers and converters work in memory. They do not store
+messages, log them, or open sockets. The XSD dictionary builder reads
+schema files. The [command-line tools](#the-command-line-tools) can read
+and write messages on disk. This includes calling `hl7_cli::run()` or
+`hl7::cli::run()` from Rust. Throughout this document the CLI includes
+both entry points.
 
 The one thing to know before you log an error: **error and diagnostic
 messages can quote a value from the message.** See
@@ -45,7 +46,8 @@ messages can quote a value from the message.** See
   with `include_str!` from `hl7-core/schemas/` and parsed on first use. No file
   is opened for them at run time.
 - Read a dictionary you supply, from a string or from bytes you read
-  yourself. The crate does not fetch it.
+  yourself. The crate does not fetch it. Errors for unknown settings
+  include the dictionary key path. Keep patient data out of these keys.
 - Return values, trees, diagnostics, and rendered text to the caller.
 
 ## What the libraries never do
@@ -56,23 +58,21 @@ Verifiable by reading the manifests and grepping the sources:
 |---|---|
 | No logging or tracing | No `log`, `tracing`, or any logging facade in any `Cargo.toml` in the workspace |
 | No telemetry, analytics, or phone-home | No HTTP client anywhere; no network dependency of any kind |
-| No filesystem access from message-handling library code | `std::fs` and `File::open` appear in no message-handling library source, only in the `hl7-cli` binary (`src/v2.rs`, `src/convert.rs`, `src/fake.rs`) — and in one deliberate exception that touches no messages: `hl7-2-from-xsd-into-json-dictionary`'s library reads the XSD schema files you name (`src/lib.rs`, `structure_files` and `read_xml`), because reading them is that crate's entire purpose |
-| No environment variables | `std::env` appears in no library source, only in the `hl7` binary's argument parsing (through `clap`) and in `hl7-fake`'s runnable examples, which read their own command-line arguments |
+| No filesystem access from message parsers or converters | `std::fs` and `File::open` appear in the `hl7-cli` command implementation (`src/v2.rs`, `src/convert.rs`, `src/fake.rs`, `src/output.rs`) — and in one deliberate exception that touches no messages: `hl7-2-from-xsd-into-json-dictionary`'s library reads the XSD schema files you name (`src/lib.rs`, `structure_files` and `read_xml`), because reading them is that crate's entire purpose |
+| No environment variables | The CLI uses clap with its `env` feature disabled |
 | No sockets opened | No library source opens a socket; the MLLP crate is generic over a byte stream you supply. `std::net` does appear once, in `hl7-2-mllp/src/lib.rs`, but only inside a rustdoc usage example (`//! use std::net::TcpListener;`) — not runtime library code, and worth knowing about before you go looking, since it is the one `std::net` hit a source grep turns up |
-| No subprocesses | `std::process` appears in no library source |
+| No subprocesses | The CLI uses `std::process` for exit status and process ID. It launches no child process |
 | No global or ambient state | Nothing is cached across calls except the lazily parsed bundled dictionaries, which contain no message data |
-| No serialization framework | No `serde` in any of the fifteen parsing, transport, conversion, redaction, and helper crates; the JSON reader is hand-written and reads only dictionaries. The one exception is opt-in and separate: the three `serde-hl7` bridge crates (`serde-hl7`, `serde-hl7-v2`, `serde-hl7-v3`) depend on `serde` and nothing else beyond the crate each wraps, so a caller who never adds them never carries it |
+| No serialization framework | The message parsers and converters use hand-written JSON readers for dictionaries and typed messages. The three `serde-hl7` bridge crates (`serde-hl7`, `serde-hl7-v2`, `serde-hl7-v3`) provide opt-in Serde support |
 
-The whole runtime dependency surface of the workspace is `er7-core`, plus
+Runtime dependencies include `er7-core`, plus
 `jiff` in `hl7-2-mllp` — optional, off by default, and used only to stamp
 a generated acknowledgement with the wall clock — and `serde` in the three
-`serde-hl7` bridge crates, which nothing else here depends on. `hl7-2-redact`
-depends on nothing. Two crates outside that surface touch no patient message by
-design: `hl7-fake` adds `fake` (word lists for made-up names and
+`serde-hl7` bridge crates, enabled through the umbrella's `serde` feature. `hl7-2-redact`
+depends on nothing. `hl7-fake` adds `fake` (word lists for made-up names and
 addresses) and `rand` (the seeded ChaCha8 generator), which also links
-`getrandom`, although a seeded generator never calls it; and `hl7-cli`, the
-one binary, adds `clap` for argument parsing. Neither is a dependency of
-any library here. The `syn`,
+`getrandom`, although a seeded generator never calls it. `hl7-cli` adds `clap` for argument parsing.
+The umbrella's `cli` and `full` features include both crates. The `syn`,
 `quote`, and `proc-macro2` crates appear in the two `*-derive` crates and
 run at compile time only (and, through `clap_derive`, while compiling
 `hl7-cli`). `criterion` and `libfuzzer-sys` are development dependencies and
@@ -112,7 +112,9 @@ three".
 Three crates write their errors without message text. A `serde-hl7-v2` or
 `serde-hl7-v3` error is a Serde string that a caller could not redact, so no
 type in either crate quotes the value or the key it refused (§5.1 of each
-spec); a container or a format the caller chose may still add its own words. An
+spec). A duplicate name in a v3 Serde attribute map yields the fixed text
+`duplicate attribute (name withheld)`. A container or format the caller
+chose may still add its own words. An
 `hl7-2-xml-lite-helper` error gives a reason and a byte offset, never an
 element name, because a sender chooses those (its spec §3.6).
 
@@ -265,8 +267,15 @@ which is where a reviewer should look.
   reproduces a parsing bug; names and identifiers are not.
 - **The website sets no cookies, runs no analytics, and loads no
   third-party script.** It is a static site on GitHub Pages; its stylesheets
-  and fonts are served from the same origin. The only browser storage it
-  uses is one `localStorage` key remembering a light or dark theme choice.
+  and fonts are served from the same origin. The two `localStorage` keys
+  remember the theme (`hl7-rust-theme`) and text size (`hl7-rust-text-size`).
+- **The browser inspector is for synthetic input only.** Load the static
+  WebAssembly module from this site. No message or result goes into a
+  request, URL, log, storage API or share action. Disable spell checking
+  and form autocomplete. Bind values as text and report parse failures
+  without echoing input. Editing discards the previous result and clearing
+  removes the input as well. These controls do not protect against browser
+  extensions, screenshots or someone looking at the screen.
 
 If real patient data does reach an issue, a pull request, or a commit, say
 so at <joel@joelparkerhenderson.com> and it will be handled as an incident:
@@ -280,7 +289,7 @@ The five things a review usually wants, with where to check each:
    dependency-free. Add `--all-features` to see what `derive` pulls in at
    compile time. `cargo tree -p serde-hl7` shows the one crate the opt-in
    Serde bridges add, `serde`.
-2. **No network or filesystem access from message-handling library code.**
+2. **No network or filesystem access from message parsers or converters.**
    Grep the sources for `std::net`, `std::fs`, and `std::env`; they appear
    only in the CLI (`hl7-cli`), with two exceptions that touch no messages: a
    `std::net::TcpListener` inside a rustdoc usage example in

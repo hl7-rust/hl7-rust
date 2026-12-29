@@ -1,0 +1,126 @@
+#!/usr/bin/env python3
+"""Compare annotated release tags, published Cargo archives and optional mirrors."""
+
+import argparse
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tarfile
+import tomllib
+
+
+# Include retired crates and the two umbrella crates.
+RELEASE = re.compile(r"((?:serde-)?hl7(?:-[a-z0-9-]+)?)-v(\d+\.\d+\.\d+)")
+
+
+def git(*args):
+    command = subprocess.run(["git", *args], text=True, capture_output=True)
+    if command.returncode:
+        # Keep the remote URL and any embedded credentials out of diagnostics.
+        raise ValueError(f"git {args[0]} failed with status {command.returncode}")
+    return command.stdout
+
+
+def local_tags(problems):
+    fields = "%(refname:strip=2) %(objectname) %(tag) %(*objecttype) %(*objectname)"
+    tags = {}
+    for line in git("for-each-ref", "--format=" + fields, "refs/tags").splitlines():
+        name, tag_id, annotation, kind, commit = line.split(" ")
+        match = RELEASE.fullmatch(name)
+        if not match:
+            continue
+        tags[name] = (tag_id, commit)
+        if annotation != name or kind != "commit":
+            problems.append(f"{name} needs a matching annotated tag on a commit")
+            continue
+        crate, version = match.groups()
+        try:
+            manifest = git("show", f"{commit}:{crate}/Cargo.toml")
+            package = tomllib.loads(manifest)["package"]
+            if (package["name"], package["version"]) != (crate, version):
+                problems.append(f"{name} disagrees with its tagged manifest at {commit}")
+        except (KeyError, ValueError) as error:
+            problems.append(f"{name} cannot read tagged manifest at {commit} ({error})")
+    if not tags:
+        problems.append("no local release tags found")
+    return tags
+
+
+def check_archive(path, tags):
+    with tarfile.open(path, "r:gz") as archive:
+        def metadata(name):
+            member = archive.getmember(f"{path.stem}/{name}")
+            if not member.isfile():
+                raise ValueError(f"expected a regular file for {name}")
+            return archive.extractfile(member).read()
+
+        package = tomllib.loads(metadata("Cargo.toml").decode())["package"]
+        vcs = json.loads(metadata(".cargo_vcs_info.json"))
+    crate, version = package["name"], package["version"]
+    name = f"{crate}-v{version}"
+    if path.name != f"{crate}-{version}.crate" or vcs["path_in_vcs"] != crate:
+        raise ValueError("package, archive name and repository path disagree")
+    revision = vcs["git"]["sha1"]
+    if vcs["git"].get("dirty", False) is not False or not re.fullmatch("[0-9a-f]{40}", revision):
+        raise ValueError("expected a clean full Git revision")
+    if name not in tags:
+        raise ValueError(f"missing {name} for published commit {revision}")
+    if tags[name][1] != revision:
+        raise ValueError(f"{name} points to {tags[name][1]}, published commit is {revision}")
+
+
+def mirror_tags(url):
+    refs = {}
+    for line in git("ls-remote", "--tags", "--", url).splitlines():
+        oid, ref = line.split()
+        refs[ref.removeprefix("refs/tags/")] = oid
+    return {name: (oid, refs.get(name + "^{}")) for name, oid in refs.items()
+            if RELEASE.fullmatch(name)}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--mirrors", action="store_true", help="query each origin push URL")
+    parser.add_argument("archives", nargs="*", type=Path, metavar="PACKAGE.crate")
+    args = parser.parse_args()
+    problems = []
+    tags = local_tags(problems)
+    print(f"Local release tags checked: {len(tags)}")
+    for path in args.archives:
+        try:
+            check_archive(path, tags)
+        except (OSError, ValueError, KeyError, TypeError, tarfile.TarError) as error:
+            problems.append(f"{path.name} — {error}")
+    if args.archives:
+        print(f"Published archives checked: {len(args.archives)}")
+    if args.mirrors:
+        urls = git("remote", "get-url", "--push", "--all", "origin").splitlines()
+        for index, url in enumerate(urls, 1):
+            label = f"origin push URL {index}"
+            try:
+                mirror = mirror_tags(url)
+            except ValueError as error:
+                problems.append(f"{label} — {error}")
+                continue
+            print(f"{label} — {len(mirror)} release tags")
+            for name in sorted(tags.keys() | mirror.keys()):
+                if name not in mirror:
+                    problems.append(f"{label} missing {name}")
+                elif name not in tags:
+                    problems.append(f"{label} extra {name}")
+                elif tags[name][1] != mirror[name][1]:
+                    problems.append(f"{label} different target for {name}")
+                elif tags[name][0] != mirror[name][0]:
+                    problems.append(f"{label} different annotation for {name}")
+    for problem in problems:
+        print(problem, file=sys.stderr)
+    return int(bool(problems))
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (OSError, ValueError) as error:
+        sys.exit(str(error))

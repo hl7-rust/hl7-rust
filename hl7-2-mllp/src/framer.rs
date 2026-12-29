@@ -168,9 +168,8 @@ impl Framer {
         self.unread().len()
     }
 
-    /// Whether anything is buffered. A connection closing while this is
-    /// true means the peer hung up mid-frame — worth logging, because the
-    /// message it was sending is lost.
+    /// Whether there are no unread bytes. At EOF, drain complete frames
+    /// first. A false result then means the peer closed mid-frame.
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.unread().is_empty()

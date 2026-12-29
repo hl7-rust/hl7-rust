@@ -157,7 +157,8 @@ loaded dictionary.
   ...) names the OBX-5 keys.
 - **HL7 null**: the explicit null `""` becomes JSON `null`; a field with no
   value at all is simply omitted. Blank repetitions beside a null stay
-  in the array as empty strings.
+  in the array as empty strings. When `"` is a delimiter, a pair of
+  quotes in a leaf is text.
 - **All scalars are JSON strings**, never numbers or booleans — HL7 numeric
   text (leading zeros, explicit signs, trailing precision) is never
   silently coerced.

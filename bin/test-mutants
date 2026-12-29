@@ -11,13 +11,54 @@ cd "$(dirname "$0")/.."
 unset RUSTC_WRAPPER
 export CARGO_BUILD_RUSTC_WRAPPER=
 
-crates=${*:-"hl7-2-derive hl7-3-derive serde-hl7-v3 hl7-2-from-xml-into-er7 hl7-3-soap hl7-2-soap hl7-2-from-er7-into-xml hl7-2-xml-lite-helper serde-hl7-v2 hl7-2-mllp hl7-2-redact hl7-2-from-xsd-into-json-dictionary hl7-2-from-json-into-er7 hl7-2-from-er7-into-json hl7-fake hl7-cli hl7-core"}
+other="hl7-2-derive hl7-3-derive serde-hl7-v3 hl7-2-from-xml-into-er7 hl7-3-soap hl7-2-soap hl7-2-from-er7-into-xml hl7-2-xml-lite-helper serde-hl7-v2 hl7-2-mllp hl7-2-redact hl7-2-from-xsd-into-json-dictionary hl7-2-from-json-into-er7 hl7-2-from-er7-into-json hl7-fake hl7-cli"
+if [ "${1:-}" = --shard ]; then
+  case "${2:-}" in
+    hl7-core) crates=hl7-core ;;
+    other) crates=$other ;;
+    serial) crates="$other hl7-core" ;;
+    *) echo "usage: bin/test-mutants --shard hl7-core|other|serial" >&2; exit 1 ;;
+  esac
+else
+  crates=${*:-"$other hl7-core"}
+fi
+
+run_mutants() (
+  crate=$1
+  output="$PWD/target/mutants/$crate"
+  if [ "$crate" = hl7-2-from-xml-into-er7 ]; then
+    # cargo-mutants refuses to rewrite a symlink, even in its scratch tree.
+    # Materialize the shared module only in a private copy of this workspace.
+    stage=$(mktemp -d) || exit 1
+    trap 'rm -rf "$stage"' EXIT
+    python3 - "$stage" <<'PY' || exit 1
+import pathlib
+import shutil
+import sys
+import tomllib
+
+stage = pathlib.Path(sys.argv[1])
+for path in ("Cargo.toml", "Cargo.lock", ".cargo/mutants.toml", "rust-toolchain.toml"):
+    (stage / path).parent.mkdir(exist_ok=True)
+    shutil.copy2(path, stage / path)
+for member in tomllib.loads(pathlib.Path("Cargo.toml").read_text())["workspace"]["members"]:
+    shutil.copytree(member, stage / member, symlinks=True, ignore=shutil.ignore_patterns("target", "fuzz"))
+module = pathlib.Path("hl7-2-from-xml-into-er7/src/escape.rs")
+# Git can also check out the link as a one-line path (core.symlinks=false).
+if module.is_symlink() or module.read_text().strip() == "../../hl7-2-from-json-into-er7/src/escape.rs":
+    (stage / module).unlink()
+    shutil.copy2("hl7-2-from-json-into-er7/src/escape.rs", stage / module)
+PY
+    cd "$stage" || exit 1
+  fi
+  cargo mutants -p "$crate" -j 4 --no-shuffle --output "$output"
+)
 
 failed=0
 for crate in $crates; do
   mkdir -p "target/mutants/$crate"
   status=0
-  cargo mutants -p "$crate" -j 4 --no-shuffle --output "target/mutants/$crate" || status=$?
+  run_mutants "$crate" || status=$?
   case "$status" in
     0|2|3) ;; # Completed with all caught, some missed, or some timed out.
     *)

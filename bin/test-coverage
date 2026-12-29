@@ -10,12 +10,21 @@ cd "$(dirname "$0")/.."
 coverage_target=target/llvm-cov-target
 report=$coverage_target/workspace.lcov
 
-unset RUSTC_WRAPPER
+# An unset variable still lets Cargo use build.rustc-wrapper from config.
+export RUSTC_WRAPPER=
 # A shared target directory (CARGO_TARGET_DIR or build.target-dir in a user
 # cargo config) holds other projects' profile data, which would be reported
 # as this workspace's lines; pin everything under ./target.
 export CARGO_TARGET_DIR="$PWD/target"
 unset CARGO_TARGET_AARCH64_APPLE_DARWIN_RUNNER
+# Homebrew rustc can precede rustup on PATH and lack the LLVM tools.
+# Use the pinned toolchain for both compilation and reporting in that case.
+if [ -z "${LLVM_PROFDATA:-}" ] && command -v rustup >/dev/null 2>&1 &&
+   [ ! -x "$(rustc --print target-libdir)/../bin/llvm-profdata" ] &&
+   pinned_cargo=$(rustup which cargo 2>/dev/null); then
+    export PATH="${pinned_cargo%/*}:$PATH"
+fi
+
 cargo clean --target-dir "$coverage_target"
 cargo llvm-cov --workspace --all-features --lcov --output-path "$report" \
   --ignore-filename-regex '/(tests|benches|examples)/'

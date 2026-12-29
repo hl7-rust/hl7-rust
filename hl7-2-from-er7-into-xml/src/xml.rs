@@ -59,7 +59,7 @@ impl Node {
         sub: &Subcomponent,
         separators: &Separators,
     ) -> Self {
-        if sub.is_null() {
+        if sub.is_null() && !separators.is_delimiter('"') {
             Node::leaf(name, er7::message::NULL)
         } else {
             Node::leaf(name, &leaf_text(&sub.value(separators), separators))
@@ -231,16 +231,19 @@ pub fn segment_to_node(
 
         // Dropping blank repetitions beside a null can move the deletion
         // to another position or make it apply to the entire field.
-        let keep_blanks = field.repetitions.len() > 1
-            && field
-                .repetitions
-                .iter()
-                .flat_map(|rep| &rep.components)
-                .flat_map(|comp| &comp.subcomponents)
-                .any(Subcomponent::is_null);
+        // Scan at most once, and only if we actually encounter a blank.
+        let keep_blanks = std::cell::LazyCell::new(|| {
+            !separators.is_delimiter('"')
+                && field
+                    .repetitions
+                    .iter()
+                    .flat_map(|rep| &rep.components)
+                    .flat_map(|comp| &comp.subcomponents)
+                    .any(Subcomponent::is_null)
+        });
         for rep in &field.repetitions {
             if rep.is_empty() && !schema_shape {
-                if keep_blanks {
+                if *keep_blanks {
                     node.kids.push(Node::group(&name));
                 }
                 continue;
@@ -319,7 +322,7 @@ fn repeat_node(
     // Explicit null for the whole field: the null keeps its literal text,
     // which is what distinguishes "delete this" from an empty element's
     // "nothing was sent" (§4.4).
-    if rep.is_null() {
+    if rep.is_null() && !separators.is_delimiter('"') {
         return Ok(Node::leaf(name, er7::message::NULL));
     }
     if let Some((dt, comps)) =
@@ -395,7 +398,7 @@ fn component_node(
     padding: &mut usize,
 ) -> Result<Node, Hl7Error> {
     // Keep a null on the component itself, even for a composite type.
-    if comp.is_null() {
+    if comp.is_null() && !separators.is_delimiter('"') {
         return Ok(Node::leaf(cname, er7::message::NULL));
     }
     if let Some(cdt) = cdt.filter(|t| dictionary.is_composite(t)) {

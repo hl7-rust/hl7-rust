@@ -12,7 +12,7 @@
 A thin wrapper crate: `src/lib.rs` holds only re-exports and their docs. It
 exists so a caller can `cargo add hl7` and pick everything else by feature,
 with one module per HL7® standard or layer. `v2` and `v3` are on by
-default; `full` turns on every feature.
+default; `full` turns on everything except `mllp-noncompliance`.
 
 Today that's `hl7::v2` and `hl7::v3`. Room is left for `hl7::fhir` as that
 standard gets implemented, its own crate, re-exported here the same way.
@@ -41,7 +41,8 @@ crate only re-exports them.
   re-exported instead.
 - Each feature only turns on a dependency (or its feature). Every new
   library crate in the workspace gets a feature here and joins `full`.
-  `hl7-cli` is a binary, so it has none.
+  `cli` re-exports `hl7-cli`'s library. Its minimum version must include
+  the library target (0.6.3 or later).
 - Behavior gets tested where it lives; `tests/main.rs` only checks wiring.
 - Adding a new standard (`hl7::fhir`, ...) means adding a new sibling
   crate with its own dictionary, tests, and spec, then one `pub use` line

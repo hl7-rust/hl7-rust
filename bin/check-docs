@@ -251,8 +251,15 @@ def check_benchmarks():
         rec = json.load(handle)
 
     expected_rows = rec["rows"]
-    hl7_2_ver = rec["crates"]["hl7-2"]
-    er7_ver = rec["crates"]["er7"]
+    packages = rec["crates"]
+    if set(packages) == {"hl7-2", "er7"}:
+        core, encoding = "hl7-2", "er7"
+    elif set(packages) == {"hl7-core", "er7-core"}:
+        core, encoding = "hl7-core", "er7-core"
+    else:
+        problems.append(f"{record_path}: expected the measured library and encoding packages")
+        return
+    core_ver, encoding_ver = packages[core], packages[encoding]
     small_b = rec["inputs"]["small_bytes"]
     large_b = rec["inputs"]["large_bytes"]
     date = rec["date"]
@@ -264,9 +271,9 @@ def check_benchmarks():
         stxt = handle.read()
     if f"**Date:** {date}" not in stxt:
         problems.append(f"{spec_bench}: missing or stale Date (expected {date})")
-    if f"**Crates:** `hl7-2` {hl7_2_ver}, `er7` {er7_ver}." not in stxt:
+    if f"**Crates:** `{core}` {core_ver}, `{encoding}` {encoding_ver}." not in stxt:
         problems.append(
-            f"{spec_bench}: missing or stale Crates (expected hl7-2 {hl7_2_ver}, er7 {er7_ver})"
+            f"{spec_bench}: missing or stale Crates (expected {core} {core_ver}, {encoding} {encoding_ver})"
         )
     if f"**{small_b} bytes**" not in stxt or f"**{large_b:,} bytes**" not in stxt:
         problems.append(
@@ -300,9 +307,9 @@ def check_benchmarks():
         rtxt = handle.read()
     if f"**Date:** {date}" not in rtxt:
         problems.append(f"{root_bench}: missing or stale Date (expected {date})")
-    if f"**Crates:** `hl7-2` {hl7_2_ver} over `er7` {er7_ver}" not in rtxt:
+    if f"**Crates:** `{core}` {core_ver} over `{encoding}` {encoding_ver}" not in rtxt:
         problems.append(
-            f"{root_bench}: missing or stale Crates (expected hl7-2 {hl7_2_ver} over er7 {er7_ver})"
+            f"{root_bench}: missing or stale Crates (expected {core} {core_ver} over {encoding} {encoding_ver})"
         )
     if f"**small — {small_b} bytes.**" not in rtxt or f"**large — {large_b:,} bytes.**" not in rtxt:
         problems.append(
@@ -327,9 +334,9 @@ def check_benchmarks():
         wtxt = handle.read()
     if f"<strong>Date:</strong> {date_prose}" not in wtxt:
         problems.append(f"{web_bench}: missing or stale Date (expected {date_prose})")
-    if f"<code>hl7-2</code> {hl7_2_ver} over <code>er7</code> {er7_ver}" not in wtxt:
+    if f"<code>{core}</code> {core_ver} over <code>{encoding}</code> {encoding_ver}" not in wtxt:
         problems.append(
-            f"{web_bench}: missing or stale Crates (expected hl7-2 {hl7_2_ver} over er7 {er7_ver})"
+            f"{web_bench}: missing or stale Crates (expected {core} {core_ver} over {encoding} {encoding_ver})"
         )
     if (
         f"<dt>small — {small_b} bytes</dt>" not in wtxt

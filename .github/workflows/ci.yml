@@ -47,6 +47,12 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+    inputs:
+      cold_tools:
+        description: Measure coverage and SBOM disk use without restoring the Rust tool caches
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -69,13 +75,16 @@ jobs:
         with:
           persist-credentials: false
       - name: Free preinstalled runner bloat
-        run: .github/workflows/free-disk-space.sh
+        run: .github/workflows/free-disk-space.sh 6
       - name: Start disk sampling
         run: .github/workflows/disk-samples.sh start
       - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
         with:
           toolchain: "1.100.1"
           components: rustfmt, clippy
+          targets: wasm32-wasip1
+      - name: Verify the browser inspector matches the Rust sources
+        run: ./bin/build-site-parser --check
       - name: Check production arithmetic (RCA-ENF-5)
         run: ./bin/check-arithmetic
       - name: cargo fmt --check
@@ -102,7 +111,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Free preinstalled runner bloat
-        run: .github/workflows/free-disk-space.sh
+        run: .github/workflows/free-disk-space.sh 5
       - name: Start disk sampling
         run: .github/workflows/disk-samples.sh start
       - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
@@ -122,13 +131,14 @@ jobs:
         with:
           persist-credentials: false
       - name: Free preinstalled runner bloat
-        run: .github/workflows/free-disk-space.sh
+        run: .github/workflows/free-disk-space.sh 40
       - name: Start disk sampling
         run: .github/workflows/disk-samples.sh start
       - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
         with:
           toolchain: "1.100.1"
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - if: github.event_name != 'workflow_dispatch' || !inputs.cold_tools
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           key: cargo-llvm-cov-0.9.1
           cache-targets: false
@@ -174,7 +184,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Free preinstalled runner bloat
-        run: .github/workflows/free-disk-space.sh
+        run: .github/workflows/free-disk-space.sh 4
       - name: Start disk sampling
         run: .github/workflows/disk-samples.sh start
       - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
@@ -184,7 +194,8 @@ jobs:
       # below is a no-op after the first run rather than a 2-4 minute
       # build. A distinct key keeps this off the caches the checks/msrv
       # jobs write.
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - if: github.event_name != 'workflow_dispatch' || !inputs.cold_tools
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           key: cargo-cyclonedx-0.5.10
       - name: Install cargo-cyclonedx
@@ -220,6 +231,14 @@ jobs:
           persist-credentials: false
       - name: bin/check-docs
         run: ./bin/check-docs
+      - name: Test benchmark records and regression thresholds
+        run: ./bin/test-bench-regression
+      - name: Test CI disk sampling and cleanup decisions
+        run: ./bin/test-ci-disk
+      - name: Test mutation report aggregation and comparison
+        run: ./bin/test-mutant-reports
+      - name: Test release tags with local Git mirrors
+        run: ./bin/test-release-tags
       - name: bin/test-ci-local
         run: ./bin/test-ci-local
 

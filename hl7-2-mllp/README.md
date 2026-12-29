@@ -177,6 +177,19 @@ The listener is commented with what it shows and what a production listener
 also needs — TLS, a read timeout, a connection bound, and persistence
 before acknowledging.
 
+For an async reader, run the [receive example](examples/async_receive.rs).
+
+```sh
+cargo run -p hl7-2-mllp --no-default-features --example async_receive
+```
+
+The application supplies the async read operation. Keep one `Framer` per
+connection and check it for a complete frame before awaiting another read.
+The example cancels a receive between `<FS>` and `<CR>`, then recovers
+both that frame and the next one. This works when a cancelled read leaves
+the stream untouched. If your reader cannot promise that, close the
+connection on cancellation. `IoTransport` remains blocking.
+
 ## Features
 
 | feature | default | effect |

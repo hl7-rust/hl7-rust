@@ -2,7 +2,7 @@
 //! over a short ADT and a 200-observation lab result.
 //!
 //! The inputs are synthetic, never real patient data — see the workspace's
-//! `spec/phi/index.md`. Run with `cargo bench -p hl7-core`, and compare against a
+//! `spec/phi/index.md`. Run with `cargo bench -p hl7-core --bench parse`, and save a
 //! baseline with `-- --save-baseline before`.
 //!
 //! The five are deliberately separate rather than one end-to-end number,

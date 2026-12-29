@@ -500,8 +500,14 @@ impl Message {
     /// # Errors
     ///
     /// [`Error::Path`] when `path` is not a valid HL7 path, or names a
-    /// position that cannot be written.
+    /// position that cannot be written. [`Error::UnwritablePath`] when a
+    /// quotation mark is a delimiter and no null marker can be written.
     pub fn set_null(&mut self, path: &str) -> Result<(), Error> {
+        if self.separators().is_delimiter('"') {
+            return Err(Error::UnwritablePath(
+                "a quotation mark is a delimiter, so this message cannot encode null".into(),
+            ));
+        }
         self.set_er7(path, er7::message::NULL)
     }
 

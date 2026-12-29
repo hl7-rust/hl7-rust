@@ -1,7 +1,7 @@
 //! Criterion benchmarks for the reader, over the two document shapes this
 //! crate exists to read: a v2.xml message and a SOAP envelope.
 //!
-//! Run with `cargo bench -p hl7-2-xml-lite-helper`, and compare against a
+//! Run with `cargo bench -p hl7-2-xml-lite-helper --bench parse`, and save a
 //! baseline with `-- --save-baseline before`.
 
 // RCA-EXC-5: benchmark code, like test code, may use plain operators, `unwrap` and `expect`.

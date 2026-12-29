@@ -10,7 +10,8 @@
     "dev": "vite dev",
     "build": "vite build",
     "preview": "vite preview",
-    "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json"
+    "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json && pnpm run test:inspector",
+    "test:inspector": "node --test tests/inspector.mjs"
   },
   "dependencies": {
     "@lilydesignsystem/svelte-headless": "^0.24.0",

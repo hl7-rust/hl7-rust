@@ -116,6 +116,10 @@ round trips, the CLI contract — goes in `tests/main.rs` instead.
   aliases, per-release differences, and vendor dialects are data. If you
   find yourself writing a `match` on a segment name in Rust, ask whether it
   belongs in JSON.
+- Check `Separators::is_delimiter` before treating a raw quote pair as
+  an explicit null. See §7.2 for reads, validation and writes.
+- Reject misspelled dictionary settings at their JSON paths. Keep dialect
+  names open. Preserve malformed batch fragments for the parser (§9).
 - Every public item must have a doc comment; `src/v2/mod.rs` carries
   `#![warn(missing_docs)]` to enforce it.
 - Match the existing doc style: a one-paragraph summary of *what* and,
@@ -211,8 +215,12 @@ dependency rule above is unchanged.
 
 ```sh
 cargo bench -p hl7-core
-cargo bench -p hl7-core -- --save-baseline before   # then compare a change
+cargo bench --locked -p hl7-core --bench parse -- --save-baseline before   # then compare a change
 ```
+
+For a local timing regression check and whole-process peak memory, follow
+the [workspace benchmark procedure](../spec/benchmark/index.md#local-regression-and-memory-check).
+It runs this same target in two separate processes.
 
 ## Fuzzing
 

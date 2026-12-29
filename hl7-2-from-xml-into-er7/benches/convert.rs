@@ -6,7 +6,7 @@
 //! the short document is the crate's own golden sample, and the long one is
 //! the same shape repeated. Both are synthetic, never real patient data.
 //!
-//! Run with `cargo bench -p hl7-2-from-xml-into-er7`, and compare against a
+//! Run with `cargo bench -p hl7-2-from-xml-into-er7 --bench convert`, and save a
 //! baseline with `-- --save-baseline before`.
 
 // RCA-EXC-5: benchmark code, like test code, may use plain operators, `unwrap` and `expect`.

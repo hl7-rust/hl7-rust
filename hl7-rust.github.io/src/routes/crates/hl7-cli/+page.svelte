@@ -37,8 +37,9 @@ hl7 convert er7-to-json message.hl7`;
   <h2 id="what">What it is</h2>
   <p>
     The one crate in the workspace that ships a binary. Every subcommand parses its arguments with
-    <code>clap</code>, calls one library, and writes what the library returns; the libraries have no
-    command line, so depending on one never compiles an argument parser.
+    <code>clap</code>, calls one library, and writes what the library returns.
+    Calling <code>hl7_cli::run()</code> or <code>hl7::cli::run()</code> uses the same process
+    arguments, files, and streams. Help, version, and usage errors exit the process.
   </p>
   <CodeSample language="sh" code={install} />
   <p>

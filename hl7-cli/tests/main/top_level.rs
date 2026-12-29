@@ -102,6 +102,38 @@ fn a_dash_is_standard_output() {
     std::fs::remove_dir_all(directory).unwrap();
 }
 
+/// Exercise stdout detection with a pseudoterminal even when CI is piped.
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[test]
+fn a_real_terminal_gets_separate_lines() {
+    let mut script = std::process::Command::new("script");
+    #[cfg(target_os = "linux")]
+    script.env("HL7_BIN", env!("CARGO_BIN_EXE_hl7")).args([
+        "-qec",
+        r#""$HL7_BIN" fake --seed 7"#,
+        "/dev/null",
+    ]);
+    #[cfg(target_os = "macos")]
+    script.args([
+        "-q",
+        "/dev/null",
+        env!("CARGO_BIN_EXE_hl7"),
+        "fake",
+        "--seed",
+        "7",
+    ]);
+    let result = match script.output() {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return,
+        result => result.unwrap(),
+    };
+    assert!(result.status.success(), "{result:?}");
+    let shown = String::from_utf8(result.stdout)
+        .unwrap()
+        .replace("\r\n", "\n");
+    assert!(shown.contains("\nPID|"), "{shown:?}");
+    assert!(shown.ends_with("\n\n"), "{shown:?}");
+}
+
 #[test]
 fn a_closed_standard_error_keeps_the_exit_status() {
     let (reader, writer) = std::io::pipe().unwrap();
@@ -113,16 +145,98 @@ fn a_closed_standard_error_keeps_the_exit_status() {
     assert_eq!(status.code(), Some(1));
 }
 
-#[test]
-fn nested_nulls_keep_their_level() {
+fn convert(command: &str, flat: bool, input: &str) -> String {
     use std::io::Write;
     use std::process::Stdio;
 
-    fn convert(command: &str, flat: bool, input: &str) -> String {
-        let mut child = crate::hl7(&["convert", command])
-            .args(flat.then_some("--flat"))
+    let mut child = crate::hl7(&["convert", command])
+        .args(flat.then_some("--flat"))
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(input.as_bytes())
+        .unwrap();
+    let output = child.wait_with_output().unwrap();
+    assert!(output.status.success(), "{command}");
+    String::from_utf8(output.stdout).unwrap()
+}
+
+#[test]
+fn invalid_input_does_not_replace_output() {
+    let dir = std::env::temp_dir().join(format!("hl7-bad-input-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("out"), "original").unwrap();
+    std::fs::write(
+        dir.join("dict.json"),
+        r#"{"segments":{"ZTX":[{"type":"ST","repeat":true}]}}"#,
+    )
+    .unwrap();
+    let ack = "MSH|^~\\&|A||||20260814||ACK|1|P|2.5\rMSA|AA|1";
+    let batch = format!("{ack}\rBTS|1\rPID|2");
+    for command in [
+        &["v2"][..],
+        &["convert", "er7-to-json"],
+        &["convert", "er7-to-xml"],
+    ] {
+        for (text, options, problem) in [
+            (
+                ack,
+                &["--dictionary", "dict.json"][..],
+                "segments.ZTX[0].repeat",
+            ),
+            (batch.as_str(), &[][..], "message 2"),
+        ] {
+            std::fs::write(dir.join("input"), text).unwrap();
+            let result = crate::hl7(command)
+                .current_dir(&dir)
+                .args(options)
+                .args(["-o", "out", "input"])
+                .output()
+                .unwrap();
+            assert_eq!(result.status.code(), Some(1), "{result:?}");
+            assert!(
+                String::from_utf8_lossy(&result.stderr).contains(problem),
+                "{result:?}"
+            );
+            assert_eq!(
+                std::fs::read_to_string(dir.join("out")).unwrap(),
+                "original"
+            );
+        }
+    }
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn quote_delimiters_keep_literal_data() {
+    use std::io::Write;
+    use std::process::Stdio;
+
+    for encoding in ["^~\"&", "^~\\&\""] {
+        let input =
+            format!("MSH|{encoding}|A||||20260814||ACK|1|P|2.7\rMSA|AA|1\rZTX|\"\"|A^\"\"|A&\"\"");
+        for (forward, reverse) in [("er7-to-json", "json-to-er7"), ("er7-to-xml", "xml-to-er7")] {
+            let document = convert(forward, true, &input);
+            let output = convert(reverse, false, &document);
+            let message = hl7_core::v2::parse(&output).unwrap();
+            for path in ["ZTX-1", "ZTX-2.2", "ZTX-3.1.2"] {
+                assert_eq!(
+                    message.get(path).unwrap().as_deref(),
+                    Some("\"\""),
+                    "{output:?}"
+                );
+            }
+        }
+
+        let mut child = crate::hl7(&["v2", "--er7", "--null", "ZTX-2"])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
             .spawn()
             .unwrap();
         child
@@ -131,11 +245,32 @@ fn nested_nulls_keep_their_level() {
             .unwrap()
             .write_all(input.as_bytes())
             .unwrap();
-        let output = child.wait_with_output().unwrap();
-        assert!(output.status.success(), "{command}");
-        String::from_utf8(output.stdout).unwrap()
+        let result = child.wait_with_output().unwrap();
+        assert_eq!(result.status.code(), Some(1), "{result:?}");
+        assert!(result.stdout.is_empty());
+        assert!(String::from_utf8_lossy(&result.stderr).contains("cannot encode null"));
     }
+}
 
+#[test]
+fn xml_round_trip_limitations() {
+    let message = |id: &str| {
+        format!(
+            "MSH|^~\\&|A|B|C|D|20261226||ADT^A01|1|T|2.5\r\
+             EVN|A01|20261226\rPID|1||{id}||A^B\rPV1|1|O"
+        )
+    };
+    for flat in [false, true] {
+        for (original, returned) in [("AA~~BB", "AA~BB"), (r"\E\X01\E\", r"\X01\")] {
+            let xml = convert("er7-to-xml", flat, &message(original));
+            assert_eq!(xml, convert("er7-to-xml", flat, &message(returned)));
+            assert_eq!(convert("xml-to-er7", false, &xml), message(returned));
+        }
+    }
+}
+
+#[test]
+fn nested_nulls_keep_their_level() {
     for (forward, reverse) in [("er7-to-json", "json-to-er7"), ("er7-to-xml", "xml-to-er7")] {
         for flat in [false, true] {
             for (component, sub) in [('^', '&'), ('%', '@')] {

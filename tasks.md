@@ -4,25 +4,9 @@ Execution checklist; rationale and workstreams live in [`plan.md`](plan.md).
 A `[x]` here means the work is **verified done**, not intended — check items
 off in the same change that completes them, with the evidence named.
 
-## Done (verified 2026-08-26, the state this file starts from)
-
-- [x] All 14 crates published to crates.io; release recorded in
-      `CHANGELOG.md` with per-crate versions.
-- [x] Root document set exists and is substantive: GOVERNANCE.md, SECURITY.md,
-      LICENSE.md, CONTRIBUTING.md, MAINTAINERS.md, AI_STATEMENT.md, RFC.md,
-      CODEOWNERS, CITATION.cff, NEWS.md, COMPARISONS.md, BENCHMARKS.md,
-      INSTALL.md, CHANGELOG.md, `.github/FUNDING.yml`.
-- [x] Trademark fair-use rules implemented in prose per
-      `spec/hl7-trademarks-fair-use/index.md`: ® after first use per page and
-      the disclaimer footer in README.md, LICENSE.md, SECURITY.md,
-      GOVERNANCE.md, CONTRIBUTING.md; site footer per CHANGELOG.
-- [x] PHI analysis exists at `spec/phi/index.md` (9 sections, checkable
-      claims, explicit non-defenses).
-- [x] Outreach research exists at `help/outreach/index.md` (audiences,
-      channels, 90-day sequence, prerequisites) and correctly gates promotion
-      on trademark resolution and issue-response readiness.
-- [x] BENCHMARKS.md is measured (Criterion, machine/toolchain/date recorded),
-      not written.
+The [August 26 baseline](tasks-archive.md#done-verified-2026-08-26-the-state-this-file-starts-from)
+records the first 14 published crates, documentation, trademark checks, PHI analysis,
+outreach prerequisites, and measurements.
 
 ## Next up
 
@@ -35,14 +19,18 @@ Completed — archived verbatim in
 
 ### Other [December 26 audit](docs/audits/2026-12-26.md) follow-ups
 
-- [ ] **A3–A6** Rescan retained releases by version and architecture,
-      trust the restore signer independently, test the inner archive
-      checks, and verify actual volume edits and scratch writes.
-- [ ] **A9, A15** Qualify XML fidelity for blank repetitions and literal
-      hex escapes. Document the tree API's `<escape>` precondition.
-- [ ] **A10, A12–A14** Correct the CLI output and framer EOF guidance,
-      and describe atomic file replacement and optional local cargo-deny
-      accurately in the container guide.
+- [x] **A3–A6** (2026-12-28) `bin/check-container` and eight self-tests
+      passed, including wrong signer, blob and provenance checks, archive
+      selection, and failed writes. CI receives ephemeral public keys via
+      job outputs. Offline Trivy rescans of 0.6.0 passed on both archives
+      (31 Cargo packages on amd64, 30 on arm64). The arm64 Podman test
+      wrote to tmpfs and verified a changed PID-8 after remounting.
+- [x] **A9, A15** Documented XML fidelity limits and the tree API's
+      `<escape>` precondition. `xml_round_trip_limitations` reproduces the
+      blank repetition and literal hex collisions in grouped and flat XML.
+- [x] **A10, A12–A14** Corrected the CLI diagnostics destination, framer
+      EOF, file replacement, and optional cargo-deny guidance. The CLI
+      file test checks status 2 and the MLLP examples exchanged an AA.
 
 ### Security and supply chain
 
@@ -153,12 +141,10 @@ Completed — archived verbatim in
       bundles with `./bin/container verify` and `./bin/container restore`
       (hosted CI currently uses ephemeral per-run
       `ci-verification@hl7-rust.local` keys).
-- [ ] **Extend weekly container rescans to released OCI archives**: wire
-      [`.github/workflows/container.yml`](.github/workflows/container.yml)'s
-      `scheduled-rescan-and-digests` job to fetch and run
-      `./bin/container rescan` against published OCI release bundles once the
-      first tagged OCI bundle ships (currently rebuilds and rescans `main`
-      weekly against fresh advisory databases).
+- [ ] **Verify the first hosted release rescan.** The [weekly workflow](.github/workflows/container.yml)
+      now downloads retained archives, SBOMs, and digests. Local workflow
+      fixtures covered both architectures, missing digest, and empty
+      inventory. None of the nine CLI releases had OCI assets on 2026-12-28.
 
 ### Governance
 
@@ -378,27 +364,28 @@ exist). Items not already covered above or elsewhere in this file:
       (2026-11-28). `the_cli_renders_a_v26_acknowledgement` checks the full
       tree and edited ER7 output. `message_timestamp_follows_the_declared_release`
       checks MSH-7 type, validation, and round trips across all 14 releases.
-- [ ] Performance regression tests and memory-usage benchmarks (record in
-      `spec/benchmark/`).
+- [x] [Timing and peak memory](spec/benchmark/index.md#local-regression-and-memory-check).
+      Ten cases compared under load on December 28. Seven self-tests
+      and 25 Criterion smoke cases passed on December 29.
 - [x] Security review checklist for new features (2026-12-03,
       `CONTRIBUTING.md`). (`cargo-deny` and SBOM
       generation already run in CI; `security.txt` landed 2026-11-27 at
       `hl7-rust.github.io/static/.well-known/security.txt`, **expiring
       2027-12-20 — refreshed 2026-12-20** — and verified served on
       2026-12-03.)
-- [x] **Website selection guide and FAQ.** On 2026-12-15, linked the existing
-      concepts glossary from `/docs/#which-crate`, organized the choices by
-      input and task, and expanded `/help/faq/#formats` with the JSON order
-      check and XML-only schema shape flag. Site check and build passed.
-      Verified local links and anchors on all six changed pages.
-- [ ] Website demo to paste a synthetic message and inspect the parse in the browser.
+- [x] **Website selection guide and FAQ** (2026-12-15). Checked the build,
+      links and anchors for `/docs/#which-crate`, the concepts glossary
+      and `/help/faq/#formats` on JSON order and XML schema shape.
+- [x] Browser inspector and WebAssembly pilot (2026-12-28).
+      `pnpm run test:inspector` and desktop and mobile Chromium checks passed.
 - [x] README badges (CI, crates.io, docs.rs, license) on each crate
       (2026-12-03).
 - [x] Maintainer onboarding checklist (2026-12-03, `MAINTAINERS.md`).
 - [x] ADRs for major design choices (2026-12-15,
       [`spec/architecture-decisions/index.md`](spec/architecture-decisions/index.md):
       ADR-001 through ADR-009).
-- [ ] Async MLLP and WebAssembly exploration (low priority).
+- [x] Async MLLP exploration (2026-12-28). `async_receive` tests cancellation,
+      interrupted reads and EOF without adding a runtime dependency.
 - Promotion items (outreach, curated lists, Show HN, etc.) stay gated on
   trademark resolution per `help/outreach/index.md`; not re-listed here.
 
@@ -418,9 +405,11 @@ The audit's findings are fixed and released in the twelfth release. Left:
       `THIRD-PARTY-NOTICES.md`, adds `Hl7Error::Dictionary`,
       `convert_with_dictionary`, `convert_preserving_order_with_dictionary`,
       `preserves_segment_order_with_dictionary`, and CLI `--dictionary`).
-- [ ] Re-measure `BENCHMARKS.md` on an idle machine. The 2026-12-03
-      `make test-benchmarks` run passed, but under load, so no figure moved.
-- [ ] Four converter versions published 2026-11-15 have no tags.
+- [ ] Re-measure `BENCHMARKS.md` on an idle machine. The December 29
+      [capture trial](spec/benchmark/index.md#capturing-a-run-for-review)
+      verified ten cases under load. Published figures are unchanged.
+- [ ] Sign and publish the [five November 15 tags](spec/release-process/index.md#december-29-2026-audit)
+      at `330d339`, including `hl7-2` 0.3.2.
 - [x] TypeScript 7 on the site (2026-12-23): `svelte-check` still calls it
       experimental, but the check and build pass, as on the `er7` site.
 
@@ -485,7 +474,8 @@ Completed items — archived verbatim in
 Completed items — archived verbatim in
 [`tasks-archive-2026-12.md`](tasks-archive-2026-12.md#thirteenth-release-2026-12-05).
 
-- [ ] CodeFloe lacks some tags from before this release.
+- [ ] Restore 94 missing tags on CodeFloe. Preserve the original objects.
+      Check with `bin/check-release-tags --mirrors`.
 
 ### Audit of 2026-12-03
 
@@ -522,28 +512,25 @@ verbatim in
 Follow-ups (the audit files were deleted once their content lived here;
 priority order):
 
-- [ ] **Measure the disk-space pilot.** Over five comparable CI runs, record
-      starting, minimum, and final free space for the SBOM, coverage, MSRV,
-      and stable jobs, warm and cold cache; set each job's threshold from its
-      measured peak plus headroom (40 GiB is the starting guess). Compare the
-      median time to the last required check, total runner-seconds, and any
-      disk-space failure against the 6 December sample (median cleanup 438 s
-      per run; stable job 160 s).
-      Three 10 December runs (`48523613575`, `48526254798`, `48540944942`)
-      skipped cleanup in all four jobs. Stable took 57, 59, and 47 s.
-      Locally verified start, minimum, final, and stop behaviour.
-      Five instrumented runs (2026-12-15 to 12-21: `49640227143`,
-      `50597588047`, `50603936957`, `50878025646`, `50879459755`) peaked at
-      1.64 GiB (`checks`), 1.57 (`msrv`), 1.52 (`coverage`), and 0.97
-      (`sbom`), from 86 GiB or more free, so none cleaned up; the stable job
-      took a median 50 s. Still open: a cold-cache `coverage` and `sbom` run
-      (all five restored a cache), then choosing each threshold.
-- [ ] Verify identical outcomes for both strategies on the same revision.
-- [ ] **Lessons from FerroTERM.** Run the B10 four-field pilot (MRG-6/7
-      controls, SPM-22/25) once v2.5 schemas are available, and capture the
-      next idle Criterion run. The MSH-7 evidence link (2026-12-10,
-      `spec/conformance/index.md`) and three-table benchmark record check
-      (`spec/benchmark/record.json` via `bin/check-docs`, 2026-12-15) are done.
+- [x] **Measure the disk-space pilot.** Three December 10 runs
+      (`48523613575`, `48526254798`, `48540944942`) skipped cleanup.
+      The first five instrumented runs (December 15–21, `49640227143`,
+      `50597588047`, `50603936957`, `50878025646`, `50879459755`) all
+      restored both tools. [December 29 measurements and comparison](spec/tests/optimizations/index.md#7-hosted-ci-disk-pilot-2026-12-29)
+      add five warm runs and one cold SBOM run. Set stable, MSRV and SBOM
+      targets to 6, 5 and 4 GiB. `bin/test-ci-disk` covers the sampler and
+      simulated cleanup.
+- [ ] **Finish cold coverage measurement.** Once the workflow is on main,
+      dispatch CI with `cold_tools=true`. Confirm cargo-llvm-cov was absent
+      before installation. Compare with a warm run on the same revision,
+      replace the provisional 40 GiB coverage target using §7 and check
+      stable disk use with the WebAssembly build.
+- [ ] Verify [serial and sharded mutation outcomes](spec/mutation-testing/index.md#comparing-serial-and-sharded-runs)
+      on one revision with `compare_serial=true`. `bin/test-mutant-reports`
+      checks the comparison with simulated reports.
+- [ ] [Lessons from FerroTERM](spec/lessons/ferrohealth/tasks.md).
+      Run B10 (MRG-6/7 controls, SPM-22/25) with v2.5 schemas and
+      capture the next idle Criterion run.
 
 ### Audit of 2026-11-30, rechecked
 
@@ -614,7 +601,26 @@ Per `spec/post-quantum-cryptography/`.
       and all the forges can verify one.
 - [ ] Review the inventory by 2027-12-04.
 
-## Work in progress (handoff 2026-12-27)
+## Work in progress (handoff 2026-12-28)
+
+- [x] Reviewed `596fba9` and `fcedf94`. The local `hl7` 0.11.1
+      requires `hl7-cli` 0.6.3 for the library target. Checked packaging,
+      CLI-only and full builds, both container prefetch targets and the
+      legacy URL with `bin/apt-selftest --require-gpg-agent`.
+      Clean coverage reached 15,741/15,741 source lines.
+      Rust 1.98 checked all targets with all features.
+      Winget submission still open on 2026-12-29.
+- [ ] After maintainer PHI review and release checks, publish `hl7-cli`
+      0.6.3, then `hl7` 0.11.1. Neither was published for `596fba9`.
+      Set `date-released` in `CITATION.cff` on publication.
+- [ ] After release, publish APT with
+      `bin/cargo-dist-apt --gpg-key-id 82BF111F447042D14B08AF68D2724C1A0E3153FD`
+      (needs the key passphrase). Verify the live key before moving install
+      docs from `hl7-cli.asc` to `hl7.asc`.
+- [x] The December 27 [mutation run](spec/mutation-testing/index.md#the-record)
+      measured `hl7-core` at 578 caught and 10 missed. The XML shard failed
+      on the shared symlink. Local checks are in the record.
+- [ ] Verify the next hosted mutation run aggregates all 17 crate reports.
 
 - [x] Previous handoff and twentieth release recorded in
       [the December archive](tasks-archive-2026-12.md#completed-handoff-items-through-december-26).
@@ -656,25 +662,22 @@ Per `spec/post-quantum-cryptography/`.
       [`spec/release-process/index.md`](spec/release-process/index.md)).
 - [x] Releases 21–29 are archived verbatim in
       [the December task archive](tasks-archive-2026-12.md#releases-2129-2026-12-23-to-2026-12-26).
-- [x] **Audit of 2026-12-22**: every finding is fixed or tracked here, so its
-      file was deleted. Still open from it: B10, the fuzz job, the benchmark re-measurement, a mutation run on `hl7-core`, and
-      small gaps: misspelled dictionary members and duplicate v3 derive keys
-      are ignored, `""` is null even where `"` is a delimiter, and
-      `split_messages` returns text that is not a message.
-- Next evidence needed for the audit follow-ups above includes instrumented
-  CI runs, licensed v2.5 schemas from the maintainer, and an idle benchmark
-  host. The [mutation record](spec/mutation-testing/index.md) distinguishes
-  the hosted comparison from the local baseline.
+- [x] **A21 (December 22 audit)**. `attribute_errors_withhold_input`
+      checks duplicate Serde v3 attribute names. The derive already
+      rejects duplicate annotations. XML parsing keeps its §3.4 rule.
+      `invalid_input_does_not_replace_output` checks dictionary typos and
+      headerless batch fragments in all three ER7 commands. Splitting keeps
+      malformed fragments for diagnosis (§9). `quote_delimiters_keep_literal_data`
+      checks both conversion pairs and refused null edits.
+- [x] **Audit of 2026-12-22**. All findings were fixed or tracked here before
+      the file was deleted. B10, the fuzz job and remeasurement remain open.
+- The remaining measurements need a cold coverage run, licensed v2.5
+  schemas from the maintainer and an idle benchmark host. The
+  [mutation record](spec/mutation-testing/index.md) separates hosted
+  results from the local baseline.
 
 ## Trademarks
 
 HL7®, and FHIR® are the registered trademarks of Health Level Seven
 International and their use of these trademarks does not constitute an
 endorsement by HL7.
-
-## Handoff from Claude (2026-12-28)
-
-Codex was editing this repository at handoff; its uncommitted changes were left as they were.
-
-- [ ] Bump and publish `hl7-cli` (now a library and a binary), then `hl7` (its new `cli` feature needs that library). Neither was published for `596fba9`.
-- [ ] After that release, publish APT with `bin/cargo-dist-apt --gpg-key-id 82BF111F447042D14B08AF68D2724C1A0E3153FD` (needs the key passphrase), then move the install docs from `hl7-cli.asc` to `hl7.asc`.

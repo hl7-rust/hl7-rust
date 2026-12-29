@@ -252,8 +252,8 @@ whether a sequence in it was data: `\E\H\E\` and `\H\` reach this crate as the
 same characters, and are read as the sequence. The forward crate's output
 does not distinguish them.
 
-Where a quotation mark is itself a delimiter, ER7 has no explicit null: `""`
-would be read as empty values. A JSON `null` is then written as an empty value.
+Where a quotation mark is any delimiter, including escape or truncation,
+ER7 has no explicit null. A JSON `null` is then written as an empty value.
 
 ## 4. Segment- and field-level special cases
 

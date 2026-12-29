@@ -49,10 +49,11 @@ cargo add hl7 --features full     # everything but mllp-noncompliance
 `convert`, `dictionary`, `serde`, `cli`, and `full`. The `hl7` command is
 installed by the separate
 [`hl7-cli`](https://github.com/hl7-rust/hl7-rust/tree/main/hl7-cli) crate; the
-`cli` feature re-exports its library as `hl7::cli`.
+`cli` and `full` features expose `hl7::cli::run()` from `hl7` 0.11.1.
+It uses the process's arguments and streams. Help, version, and usage
+errors exit the process.
 
-Depend on [`hl7-core`](https://github.com/hl7-rust/hl7-rust/tree/main/hl7-core) (or
-[`hl7-core`](https://github.com/hl7-rust/hl7-rust/tree/main/hl7-core)) directly
+Depend on [`hl7-core`](https://github.com/hl7-rust/hl7-rust/tree/main/hl7-core) directly
 instead if you specifically want one standard with no umbrella indirection —
 this crate is nothing but thin re-exports (`pub use hl7_core::v2 as v2;`,
 `pub use hl7_core::v3 as v3;`) plus room for future standards.

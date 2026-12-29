@@ -410,3 +410,17 @@ fn write_node(node: &Node, indent: &str, show_paths: bool, text: &mut String) {
         write_node(child, &child_indent, show_paths, text);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn retained_envelope_lines_do_not_trigger_a_warning() {
+        let message = "MSH|^~\\&|APP\rBTS|1";
+        let retained = [message.to_string()];
+        assert!(!super::drops_envelope(message, &retained));
+        assert!(super::drops_envelope(
+            &format!("BHS|^~\\&\r{message}"),
+            &retained
+        ));
+    }
+}

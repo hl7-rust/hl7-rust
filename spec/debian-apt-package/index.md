@@ -43,8 +43,8 @@ repository for `hl7`, the workspace's sole command-line binary (built from
   - `hl7-cli.asc`, the same key under the name first published, kept up to date
     so that existing client setup keeps working
   - `hl7_<version>_amd64.deb` and `hl7_<version>_arm64.deb` (previous releases,
-    including the `hl7-cli_0.6.2` files, restored automatically from
-    `origin/main`)
+    including `hl7-cli_0.6.2` files, restored automatically from
+    `origin/main` unless the same version is republished under `hl7`)
   - `Packages` and `Packages.gz` generated with
     `dpkg-scanpackages --multiversion . /dev/null`
   - `Release`, `Release.gpg` (detached armored signature), and `InRelease`
@@ -131,7 +131,7 @@ remove with `sudo apt remove hl7` (or `sudo apt purge hl7`).
   absence of `PRIVATE KEY` markers, and `.deb` sizes and checksums.
 - [`bin/apt-selftest`](../../bin/apt-selftest) tests static negative mutations,
   CLI/preflight exit code `69`, and an end-to-end two-version publish +
-  verify cycle using an ephemeral OpenPGP Ed25519 key and local bare Git remote
+  verify cycle covering the legacy key URL and using an ephemeral OpenPGP Ed25519 key and local bare Git remote
   (enforced with `--require-gpg-agent` in CI).
 - [`.github/workflows/apt-test.yml`](../../.github/workflows/apt-test.yml)
   installs `hl7` from `https://hl7-rust.github.io/apt` on Ubuntu using the

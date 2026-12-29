@@ -91,8 +91,11 @@ Two consequences worth stating, because they shape §4:
   arrived; this crate decodes it with `Subcomponent::value` at the point the
   text becomes JSON (`src/json.rs`), which is why the node builders take the
   message's `Separators`.
-- **The explicit null is asked, not compared.** `Repetition::is_null`
-  replaces the old string comparison against `""`.
+- **Explicit null depends on the delimiters.** Check the raw node’s
+  `is_null()` together with `!separators.is_delimiter('"')`. When a quote
+  is a delimiter, including escape or truncation, two quotes in a leaf
+  are data at every depth. They do not preserve adjacent blanks.
+  Test: `quote_delimiters_preserve_text_at_every_depth`.
 
 ### 2.3 Errors
 
@@ -260,6 +263,8 @@ the primitive/generic rules in §4.2.
 - Omit blank repetitions unless the field contains an explicit null at
   any level. In that case keep each blank as an empty string in the array.
   Dropping a blank could move a null or turn it into a whole-field deletion.
+  `blanks_keep_their_positions_only_beside_a_null` checks both whole and
+  nested nulls and a field with no null.
 - A segment with no fields at all (`EVN` alone) is an empty array,
   `"EVN": []`, and one such occurrence among several is an inner `[]`.
 
@@ -302,12 +307,16 @@ default (indented XML) and is far more readable for manual inspection.
 
 ## 5. Batch / multi-message input (`split_messages` in `src/lib.rs`)
 
+This crate re-exports `hl7_core::v2::split_messages` (§9 of the core v2
+specification).
+
 Identical to the sibling crate (see its spec §5). Input is normalized
 (§2.1) and then split by `er7::split_messages` (`er7` spec §9, rule R21):
 batch envelope segments (`FHS`, `BHS`, `BTS`, `FTS`) are dropped, matched
 by exact name so a longer local segment such as `BTSX` is kept; a new
-message starts at each `MSH` line, or at the first surviving line even if
-it is not `MSH`; segments are rejoined with `\r`.
+message starts at each `MSH` line. A body fragment before the first header
+or immediately after an envelope is kept separately for error reporting.
+Segments are rejoined with `\r`.
 
 Each resulting message converts to its own, independent JSON document
 (never merged into one array or one object).

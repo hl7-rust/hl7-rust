@@ -125,7 +125,8 @@ padding. See [the error table](spec/index.md#6-errors).
   while formatting sequences the forward crate never decoded (`\.br\`,
   `\H\`, …) are written back exactly as they were.
 - **HL7 null**: JSON `null` reconstructs as the explicit null `""` at that
-  position.
+  position. If `"` is a delimiter, the output value is empty because
+  ER7 cannot encode an explicit null with those delimiters.
 - **Malformed nesting** causes an error before reconstruction can discard
   values. Text callers get a byte offset. Callers passing a parsed tree to
   `reconstruct::reconstruct` get `Hl7Error::MisplacedValue`.

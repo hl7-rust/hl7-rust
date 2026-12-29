@@ -15,6 +15,11 @@ on:
     # Weekly, Sunday 03:00 UTC.
     - cron: '0 3 * * 0'
   workflow_dispatch:
+    inputs:
+      compare_serial:
+        description: Also run every crate in sequence and compare individual mutant outcomes
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -24,7 +29,7 @@ env:
   # The number of mutants spec/mutation-testing/index.md accepts by name. Lower
   # it when one is closed; raise it only by adding the mutant and its reason
   # to that spec in the same change.
-  ACCEPTED_MISSED: 10
+  ACCEPTED_MISSED: 6
   ACCEPTED_TIMEOUTS: 20
 
 jobs:
@@ -33,16 +38,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - shard: hl7-core
-            crates: hl7-core
-          - shard: other
-            crates: >-
-              hl7-2-derive hl7-3-derive serde-hl7-v3
-              hl7-2-from-xml-into-er7 hl7-3-soap hl7-2-soap
-              hl7-2-from-er7-into-xml hl7-2-xml-lite-helper serde-hl7-v2
-              hl7-2-mllp hl7-2-redact hl7-2-from-xsd-into-json-dictionary
-              hl7-2-from-json-into-er7 hl7-2-from-er7-into-json hl7-fake hl7-cli
+        shard: ${{ fromJSON(inputs.compare_serial && '["hl7-core","other","serial"]' || '["hl7-core","other"]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -61,12 +57,12 @@ jobs:
       - name: Install cargo-mutants
         run: cargo install cargo-mutants --version 27.1.0 --locked
       - name: Run cargo mutants
-        run: ./bin/test-mutants ${{ matrix.crates }}
-      - name: Upload shard results
+        run: ./bin/test-mutants --shard ${{ matrix.shard }}
+      - name: Upload mutation results
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: mutants-${{ matrix.shard }}
+          name: ${{ matrix.shard == 'serial' && 'serial' || format('mutants-{0}', matrix.shard) }}
           path: target/mutants/*/mutants.out
           retention-days: 7
 
@@ -75,25 +71,16 @@ jobs:
     needs: mutants
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: mutants-*
           merge-multiple: true
           path: target/mutants
       - name: Verify all 17 crate reports are present
-        run: |
-          set -eu
-          for crate in \
-            hl7-2-derive hl7-3-derive serde-hl7-v3 \
-            hl7-2-from-xml-into-er7 hl7-3-soap hl7-2-soap \
-            hl7-2-from-er7-into-xml hl7-2-xml-lite-helper serde-hl7-v2 \
-            hl7-2-mllp hl7-2-redact hl7-2-from-xsd-into-json-dictionary \
-            hl7-2-from-json-into-er7 hl7-2-from-er7-into-json hl7-fake hl7-cli hl7-core
-          do
-            test -d "target/mutants/$crate/mutants.out"
-            test -f "target/mutants/$crate/mutants.out/missed.txt"
-            test -f "target/mutants/$crate/mutants.out/timeout.txt"
-          done
+        run: ./bin/check-mutant-reports target/mutants
       - name: Check the survivors against the accepted count
         run: |
           cat target/mutants/*/mutants.out/missed.txt > "$RUNNER_TEMP/missed.txt"
@@ -111,6 +98,14 @@ jobs:
             echo "::error::$timeouts mutants timed out; spec/mutation-testing/index.md records $ACCEPTED_TIMEOUTS"
             exit 1
           fi
+      - if: ${{ !cancelled() && inputs.compare_serial }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: serial
+          path: target/serial
+      - name: Compare serial and sharded outcomes
+        if: ${{ !cancelled() && inputs.compare_serial }}
+        run: ./bin/check-mutant-reports target/mutants target/serial
       - name: Upload the combined results
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

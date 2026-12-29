@@ -84,6 +84,19 @@ mod tests {
     }
 
     #[test]
+    fn an_occupied_temporary_path_preserves_both_files() {
+        let directory = directory("occupied");
+        let path = directory.join("m.hl7");
+        let temporary = directory.join(format!(".hl7-{}.tmp", std::process::id()));
+        fs::write(&path, "original").unwrap();
+        fs::write(&temporary, "existing").unwrap();
+        assert!(write(path.to_str().unwrap(), "replacement").is_err());
+        assert_eq!(fs::read_to_string(path).unwrap(), "original");
+        assert_eq!(fs::read_to_string(temporary).unwrap(), "existing");
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
     fn a_failed_replacement_leaves_the_old_file_and_no_temporary_one() {
         let directory = directory("failure");
         // A file cannot be renamed over a directory, so the last step fails.

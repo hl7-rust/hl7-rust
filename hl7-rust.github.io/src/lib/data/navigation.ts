@@ -41,6 +41,11 @@ export const SECTIONS: NavSection[] = [
         blurb: 'A real message parsed, queried, edited, and answered, in about five minutes.'
       },
       {
+        href: '/docs/inspector/',
+        label: 'Message inspector',
+        blurb: 'Explore a synthetic v2 message with the Rust parser in your browser.'
+      },
+      {
         href: '/docs/concepts/',
         label: 'Concepts',
         blurb: 'ER7, v2.xml, the dictionary, names versus paths, and the HL7 null.'

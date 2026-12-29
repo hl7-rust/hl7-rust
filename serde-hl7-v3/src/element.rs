@@ -1,6 +1,48 @@
 //! [`Element`]: one XML element, serialized as an object.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, btree_map::Entry};
+
+/// Read each name before the map can silently overwrite an earlier value.
+/// Names are document data, so the diagnostic must never include the key.
+struct Attributes(BTreeMap<String, String>);
+
+impl From<Attributes> for BTreeMap<String, String> {
+    fn from(attributes: Attributes) -> Self {
+        attributes.0
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for Attributes {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct AttributeVisitor;
+
+        impl<'de> serde::de::Visitor<'de> for AttributeVisitor {
+            type Value = Attributes;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                formatter.write_str("a map of attribute names to strings")
+            }
+
+            fn visit_map<A: serde::de::MapAccess<'de>>(
+                self,
+                mut map: A,
+            ) -> Result<Attributes, A::Error> {
+                let mut attributes = BTreeMap::new();
+                while let Some(name) = map.next_key::<String>()? {
+                    let Entry::Vacant(entry) = attributes.entry(name) else {
+                        return Err(serde::de::Error::custom(
+                            "duplicate attribute (name withheld)",
+                        ));
+                    };
+                    entry.insert(map.next_value()?);
+                }
+                Ok(Attributes(attributes))
+            }
+        }
+
+        deserializer.deserialize_map(AttributeVisitor)
+    }
+}
 
 object_wrapper! {
     /// A Serde-enabled [`hl7_core::v3::xml::Element`]: the raw XML tree `hl7-core`
@@ -10,7 +52,7 @@ object_wrapper! {
     ///
     /// Serializes as an object with four keys: `"name"` (the tag as
     /// written, prefix included), `"attributes"` (an object, keyed by
-    /// attribute name, in name order), `"text"` (entity-decoded, `""` when
+    /// unique attribute name, in name order), `"text"` (entity-decoded, `""` when
     /// none), and `"children"` (an array of elements, `[]` at a leaf).
     /// Only `"name"` is required on the way back in; the other three
     /// default to empty, so a hand-written fixture can say `{"name":
@@ -39,7 +81,7 @@ object_wrapper! {
     derive [Eq, Default],
     fields {
         name: req String => "name",
-        attributes: dflt BTreeMap<String, String> => "attributes",
+        attributes: dflt Attributes => "attributes",
         text: dflt String => "text",
         children: vecw Element => "children",
     }
@@ -83,6 +125,55 @@ mod tests {
         assert_eq!(back.children.len(), 0);
         let err = serde_json::from_str::<Element>(r#"{"text":"x"}"#).unwrap_err();
         assert!(err.to_string().contains("name"), "{err}");
+    }
+
+    #[test]
+    fn attribute_names_are_unique_per_element() {
+        let input = r#"{"name":"a","attributes":{"x":"1","p:x":"2"},"children":[{"name":"b","attributes":{"x":"3"}}]}"#;
+        let tree = serde_json::from_str::<Strict<Element>>(input).unwrap().0;
+        assert_eq!(tree.attributes["x"], "1");
+        assert_eq!(tree.attributes["p:x"], "2");
+        assert_eq!(tree.children[0].attributes["x"], "3");
+    }
+
+    #[test]
+    fn attribute_errors_withhold_input() {
+        // The format sees the visitor's description before error redaction.
+        let error = serde_json::from_str::<Attributes>("false").err().unwrap();
+        assert!(
+            error
+                .to_string()
+                .contains("a map of attribute names to strings")
+        );
+        let duplicate = r#"{"name":"a","attributes":{"private":"first","priv\u0061te":"second"}}"#;
+        for input in [
+            duplicate.to_string(),
+            format!(r#"{{"name":"outer","children":[{duplicate}]}}"#),
+            r#"["a",{"private":"first","private":"second"},"",[]]"#.to_string(),
+        ] {
+            for error in [
+                serde_json::from_str::<Element>(&input).unwrap_err(),
+                serde_json::from_str::<Strict<Element>>(&input).unwrap_err(),
+            ] {
+                let message = error.to_string();
+                assert!(message.contains("duplicate attribute"), "{message}");
+                for text in ["private", "first", "second"] {
+                    assert!(!message.contains(text), "{message}");
+                }
+            }
+        }
+        for input in [
+            r#"{"name":"a","attributes":"private"}"#,
+            r#"{"name":"a","attributes":{"x":123456}}"#,
+        ] {
+            let error = serde_json::from_str::<Element>(input)
+                .unwrap_err()
+                .to_string();
+            assert!(
+                !error.contains("private") && !error.contains("123456"),
+                "{error}"
+            );
+        }
     }
 
     #[test]

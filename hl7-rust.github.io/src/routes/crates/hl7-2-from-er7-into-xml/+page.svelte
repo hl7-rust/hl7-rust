@@ -213,13 +213,15 @@ for message in split_messages(batch) {
 
   <h2 id="round-trip">Round trip with the reverse crate</h2>
   <p>
-    Because <a href="/crates/hl7-2-from-xml-into-er7/"><code>hl7-2-from-xml-into-er7</code></a> reads
-    back exactly what this crate writes, the two compose into a lossless round trip you can run from
-    the shell:
+    Keep the original ER7 for replay. Without <code>--schema-shape</code>, grouped and flat XML
+    omit blank repetitions unless the field contains an explicit null. For example,
+    <code>AA~~BB</code> returns as <code>AA~BB</code>.
+    The <a href="/crates/hl7-2-from-xml-into-er7/">reverse converter</a> can also interpret literal
+    text such as <code>\X01\</code> as a hex escape.
   </p>
   <CodeSample language="sh" code={roundTrip} />
   <p>
-    The output is the original ER7 message, canonicalized — a good smoke test after changing either
+    For this sample, the output is the original ER7 message, canonicalized — a good smoke test after changing either
     crate's naming rules, since a drift in one breaks the other's assumptions. See
     <a href="/tutorials/round-trip/">A lossless round trip</a>.
   </p>

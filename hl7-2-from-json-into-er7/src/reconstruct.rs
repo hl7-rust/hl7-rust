@@ -17,7 +17,7 @@
 //! `occurrences` helper instead of grouping same-named XML siblings.
 
 use crate::Hl7Error;
-use crate::escape::{encode, is_structural};
+use crate::escape::encode;
 use crate::json::Value;
 use er7::escape::Escape;
 use er7::message::NULL;
@@ -525,7 +525,7 @@ fn null_component(separators: &Separators) -> Component {
 /// The explicit null, or an empty value where a quotation mark is itself a
 /// delimiter: ER7 has no null there, and writing one would add fields.
 fn null(separators: &Separators) -> Subcomponent {
-    if separators.escape == '"' || is_structural('"', separators) {
+    if separators.is_delimiter('"') {
         Subcomponent::default()
     } else {
         Subcomponent::new(NULL)
@@ -817,6 +817,9 @@ mod tests {
 
     #[test]
     fn a_null_is_not_written_where_a_quotation_mark_is_a_delimiter() {
+        let truncated =
+            r#"{"X":{"MSH":{"MSH.1":"|","MSH.2":"^~\\&\""},"PID":{"PID.1":null,"PID.2":"x"}}}"#;
+        assert_eq!(reconstruct_er7(truncated), "MSH|^~\\&\"\rPID||x");
         let json = r#"{"X":{"MSH":{"MSH.1":"|","MSH.2":"\"~\\&"},"PID":{"PID.1":null,"PID.2":{"CX.1":null,"CX.2":{"X.1":null,"X.2":[]}},"PID.3":"\"\""}}}"#;
         assert_eq!(reconstruct_er7(json), "MSH|\"~\\&\rPID||\"&|\\X2222\\");
     }

@@ -245,19 +245,8 @@ fn normalize(text: &str) -> String {
         .join("\r")
 }
 
-/// Split input that may hold several messages (or an HL7 batch file) into
-/// individual ER7 messages, one per MSH segment. Batch envelope segments
-/// (FHS, BHS, BTS, FTS) are dropped.
-pub fn split_messages(text: &str) -> Vec<String> {
-    // Normalize first: `er7::split_messages` identifies a segment by its
-    // leading run of letters and digits, so a line indented for readability
-    // would not be recognized as the `MSH` that starts a message.
-    let normalized = normalize(text);
-    er7::split_messages(&normalized)
-        .into_iter()
-        .map(str::to_string)
-        .collect()
-}
+#[doc(inline)]
+pub use hl7_core::v2::split_messages;
 
 /// Derive the message structure ID (and root element name) from MSH-9:
 /// MSH-9.3 when present, otherwise the structure the dictionary says carries

@@ -65,9 +65,12 @@ The command and its tests live in `hl7-cli`. See
 
 ## Working conventions
 
+- Test raw null markers against the active delimiters (§2.2), including
+  escape and truncation. Preserve headerless fragments for diagnosis (§5).
 - Keep each explicit null at its original level, even for a composite
   component or a repetition beside a blank. Check both conversion pairs
-  with `cargo test -p hl7-cli nested_nulls`.
+  with `cargo test -p hl7-cli nested_nulls`. Run this crate’s
+  `blanks_keep_their_positions` tests for the field-level rules.
 
 - **Rust edition 2024**, two runtime dependencies:
   [`er7-core`](https://crates.io/crates/er7-core) for the ER7 encoding layer (which has
@@ -160,7 +163,7 @@ runtime dependency rule above is unchanged.
 
 ```sh
 cargo bench -p hl7-2-from-er7-into-json
-cargo bench -p hl7-2-from-er7-into-json -- --save-baseline before   # then compare a change
+cargo bench --locked -p hl7-2-from-er7-into-json --bench convert -- --save-baseline before   # then compare a change
 ```
 
 ---

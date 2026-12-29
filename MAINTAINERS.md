@@ -75,8 +75,10 @@ lands; `tasks.md` tracks it.
 
 **Release tags use `<crate>-v<version>`; commits and tags are signed from 2026-08-27
 onward.** Annotated `<crate>-v<version>` tags were backdated onto the
-first three releases and are cut on releases going forward (four untagged
-converter versions from 2026-11-15 are tracked in [`tasks.md`](tasks.md)).
+first three releases. The [December 29 audit](spec/release-process/index.md#december-29-2026-audit)
+found missing tags for `hl7-2` and four converters from 2026-11-15.
+Run `bin/check-release-tags --mirrors` from a full checkout to compare
+the local annotations and commits with every push destination of `origin`.
 A tag alone is not proof of anything by itself — anyone with
 push access could retarget one — which is what signing adds.
 
