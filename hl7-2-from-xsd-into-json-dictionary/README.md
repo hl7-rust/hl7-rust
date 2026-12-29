@@ -60,6 +60,10 @@ dictionary leaves that type blank. Field positions and cardinality stay
 intact. The workspace's `compare_fields --pilot` example reports those
 fields as missing.
 
+The converter checks both parts of a numbered reference. For example,
+`hl7:MRG.6` identifies MRG-6. A reference to `ZED.6` inside the MRG
+sequence is skipped. The same rule applies to composite components.
+
 ```sh
 hl7 convert xsd-to-dictionary schemas/paris -o paris.json
 ```

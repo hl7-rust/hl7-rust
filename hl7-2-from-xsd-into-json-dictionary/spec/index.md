@@ -139,6 +139,12 @@ types. Declaration order does not shift components. Refs without a usable
 position are skipped. A type with no numbered components is omitted from
 the composite table.
 
+For both components and segment fields, strip the XML namespace prefix
+from the ref, then require the exact enclosing type or segment name, a
+single dot, and a position written in ASCII decimal digits. For example,
+`hl7:CX.4` can fill component 4 of `CX`. Skip `HD.4`, `CX.1.4`, and
+`CX.+4` there. Skipped refs neither extend a list nor replace an entry.
+
 ### 3.3 Segments (`segments` — `schema::segments`)
 
 Every `<SEG>.CONTENT` complexType in the segments schema becomes one entry.
@@ -149,6 +155,10 @@ entries are unstated. A field number outside 1–10,000
 is skipped like a ref with no numeric suffix: the list is sized by the field
 number, so a malformed ref must not decide how much is allocated, and no
 HL7 segment comes near the bound.
+
+The name check in §3.2 uses the segment name without `.CONTENT`.
+A ref to `ZED.6` in `MRG.CONTENT` contributes neither a type nor
+cardinality to MRG-6, even when `ZED.6` is declared in the fields schema.
 
 A `.CONTENT` name that still contains a dot is not a segment and is skipped.
 A segment whose sequence is empty is left out entirely: `Hxx.CONTENT` is

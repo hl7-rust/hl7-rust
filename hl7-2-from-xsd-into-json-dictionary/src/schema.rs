@@ -199,7 +199,7 @@ impl Types {
             .filter_map(|(name, refs)| {
                 let mut components = Vec::new();
                 for reference in refs {
-                    if let Some(slot) = numbered_slot(reference) {
+                    if let Some(slot) = numbered_slot(name, reference) {
                         set_slot(&mut components, slot, self.data_type(reference).to_string());
                     }
                 }
@@ -227,7 +227,7 @@ pub fn segments(root: &Element, types: &Types) -> BTreeMap<String, Vec<Field>> {
         }
         let mut fields: Vec<Field> = Vec::new();
         for reference in sequence_references(complex_type) {
-            let Some(slot) = numbered_slot(&reference.name) else {
+            let Some(slot) = numbered_slot(name, &reference.name) else {
                 continue;
             };
             let field = Field {
@@ -254,11 +254,16 @@ fn set_slot<T: Default>(entries: &mut Vec<T>, slot: usize, value: T) {
     }
 }
 
-/// The zero-based slot of a numbered field or component ref (spec §§3.2–3.3).
-fn numbered_slot(reference: &str) -> Option<usize> {
-    reference
-        .rsplit_once('.')
-        .and_then(|(_, tail)| tail.parse::<usize>().ok())
+/// The zero-based slot of a ref belonging to this segment or composite.
+/// The XML namespace prefix was already stripped by `sequence_references`.
+fn numbered_slot(owner: &str, reference: &str) -> Option<usize> {
+    let (name, digits) = reference.split_once('.')?;
+    if name != owner || !digits.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    digits
+        .parse::<usize>()
+        .ok()
         .filter(|position| *position <= MAX_POSITION)
         .and_then(|position| position.checked_sub(1))
 }
@@ -373,13 +378,23 @@ mod tests {
 
     #[test]
     fn a_field_number_outside_one_to_the_maximum_has_no_slot() {
-        assert_eq!(numbered_slot("PID.1"), Some(0));
-        assert_eq!(numbered_slot("PID.5"), Some(4));
-        assert_eq!(numbered_slot("PID.10000"), Some(9_999));
-        assert_eq!(numbered_slot("PID.10001"), None);
-        assert_eq!(numbered_slot("PID.99999999999999999999"), None);
-        assert_eq!(numbered_slot("PID.0"), None);
-        assert_eq!(numbered_slot("PID"), None);
+        assert_eq!(numbered_slot("PID", "PID.1"), Some(0));
+        assert_eq!(numbered_slot("PID", "PID.5"), Some(4));
+        assert_eq!(numbered_slot("PID", "PID.10000"), Some(9_999));
+        for reference in [
+            "PID.10001",
+            "PID.99999999999999999999",
+            "PID.0",
+            "PID",
+            "PID.",
+            "PID.+1",
+            "PID.2.1",
+            "PIDX.1",
+            "pid.1",
+            "ZED.1",
+        ] {
+            assert_eq!(numbered_slot("PID", reference), None, "{reference}");
+        }
     }
 
     #[test]
@@ -464,6 +479,35 @@ mod tests {
         let composites = types.composites();
         assert_eq!(composites["LOCAL"], ["ST", "", "HD"]);
         assert!(!composites.contains_key("EMPTY"));
+    }
+
+    #[test]
+    fn foreign_refs_cannot_replace_or_extend_fields_and_components() {
+        let root = parse(
+            r#"<schema xmlns:h="urn:hl7-org:v2xml">
+                <element name="LOCAL.1" type="ST"/>
+                <element name="ZED.1" type="LOCAL"/>
+                <element name="OTHER.1" type="ID"/>
+                <element name="OTHER.2" type="IS"/>
+                <complexType name="LOCAL"><sequence>
+                    <element ref="h:LOCAL.1"/>
+                    <element ref="OTHER.1"/><element ref="h:OTHER.2"/>
+                </sequence></complexType>
+                <complexType name="ZED.CONTENT"><sequence>
+                    <element ref="h:ZED.1" minOccurs="0" maxOccurs="unbounded"/>
+                    <element ref="OTHER.1"/><element ref="h:OTHER.2"/>
+                </sequence></complexType>
+            </schema>"#,
+        )
+        .unwrap();
+        let mut types = Types::default();
+        types.absorb(&root);
+        assert_eq!(types.composites()["LOCAL"], ["ST"]);
+        let fields = segments(&root, &types);
+        assert_eq!(fields["ZED"].len(), 1);
+        let field = &fields["ZED"][0];
+        assert_eq!(field.data_type, "LOCAL");
+        assert!(!field.required && field.repeats);
     }
 
     #[test]

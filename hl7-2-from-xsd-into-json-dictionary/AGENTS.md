@@ -90,6 +90,8 @@ and not worth a dependency, per spec/index.md §5–§6.
   first.
 - Keep unresolved types unstated in their original slots (§3.2). Check
   both the generated dictionary and the four-field comparison (§7.1).
+- Use the same owner and position checks for field and component refs
+  (§§3.2–3.3). Preserve namespace-qualified refs to the enclosing name.
 - Before finishing a change, run:
   ```sh
   cargo test -p hl7-2-from-xsd-into-json-dictionary

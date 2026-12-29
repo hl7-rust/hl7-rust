@@ -4,6 +4,13 @@
 
 ## Independent v2.5 dictionary check
 
+- [x] **Check the field name as well as its position.** On 2026-12-29,
+  a synthetic `MRG.CONTENT` referencing `ZED.6` incorrectly confirmed MRG-6
+  and exited 0. After the fix the [pilot](../../../hl7-2-from-xsd-into-json-dictionary/spec/index.md#71-comparing-field-types)
+  reported MRG-6 missing and three matches, with exit 1. Both `MRG.6` and
+  `h:MRG.6` still matched. `pilot_needs_a_reference_to_the_actual_field`
+  changes only the ref. `foreign_refs_cannot_replace_or_extend_fields_and_components`
+  checks type, list length, and cardinality.
 - [x] **Keep unresolved types out of the pilot evidence.** On 2026-12-29,
   a synthetic `CX` → `LOOP` → `CX` extension chain produced a false
   MRG-6 match and exit 0. The [converter](../../../hl7-2-from-xsd-into-json-dictionary/spec/index.md#32-data-types-types--schematypes)

@@ -1,13 +1,12 @@
 # Changelog
 
-The nineteen crates version independently. Each entry gives the release
-date and crate versions, newest first, following
+The 19 crates version independently. Entries list dates and versions,
+newest first, following
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-Under [Semantic Versioning](https://semver.org/), this project reserves
-breaking changes in `0.x` for minor releases. Raising the
-[minimum supported Rust version](spec/rust-msrv-n-minus-2/index.md)
-always counts as breaking. See the
+For `0.x`, only minor releases may break compatibility, including raising
+the [MSRV](spec/rust-msrv-n-minus-2/index.md). See
+[Semantic Versioning](https://semver.org/) and the
 [release process](spec/release-process/index.md) for authorization,
 dependency checks, tagging, and signing.
 
@@ -16,7 +15,9 @@ dependency checks, tagging, and signing.
 - `hl7` 0.11.1 exposes `hl7-cli` 0.6.3 via `cli` or `full`.
 - APT uses `hl7_*` and `hl7.asc`, retaining `hl7-cli.asc`.
 - `serde-hl7-v3` rejects duplicate attribute names.
-- `hl7-2-from-xsd-into-json-dictionary` leaves cyclic and unresolved dotted types unstated.
+- `hl7-2-from-xsd-into-json-dictionary` leaves cyclic and unresolved dotted
+  types unstated. It skips field and component references that name a
+  different segment or composite.
 - `hl7-core` rejects unknown dictionary settings and duplicate sparse
   positions. Remove extra metadata outside the documented dictionary
   format and correct the member at the reported path.

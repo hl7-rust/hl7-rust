@@ -129,13 +129,56 @@ mod tests {
         Ok(())
     }
 
-    #[test]
-    fn cyclic_types_cannot_confirm_a_pilot_control() -> Result<(), Box<dyn Error>> {
+    fn synthetic_dictionary(source: &str) -> Result<Dictionary, Box<dyn Error>> {
         use hl7_2_from_xsd_into_json_dictionary::{Document, schema, xml};
 
+        let root = xml::parse(source)?;
+        let mut types = schema::Types::default();
+        types.absorb(&root);
+        let document = Document {
+            version: Some("2.5".into()),
+            segments: schema::segments(&root, &types),
+            ..Document::default()
+        };
+        Ok(Dictionary::from_json(&document.to_json(), "generated")?)
+    }
+
+    #[test]
+    fn pilot_needs_a_reference_to_the_actual_field() -> Result<(), Box<dyn Error>> {
+        // Both declarations have the expected type. Only the ref changes.
+        let source = r#"<schema xmlns:h="urn:hl7-org:v2xml">
+            <element name="MRG.6" type="CX"/><element name="ZED.6" type="CX"/>
+            <element name="MRG.7" type="XPN"/>
+            <element name="SPM.22" type="A"/><element name="SPM.25" type="B"/>
+            <complexType name="MRG.CONTENT"><sequence>
+                <element ref="h:MRG.6"/><element ref="h:MRG.7"/>
+            </sequence></complexType>
+            <complexType name="SPM.CONTENT"><sequence>
+                <element ref="SPM.22"/><element ref="SPM.25"/>
+            </sequence></complexType>
+        </schema>"#;
+        let expected = synthetic_dictionary(source)?;
+        assert!(compare(&expected, &expected, true)?.1);
+        let changed = synthetic_dictionary(&source.replace("h:MRG.6", "h:ZED.6"))?;
+        let (rows, agree) = compare(&expected, &changed, true)?;
+        assert!(!agree);
+        assert_eq!(
+            rows,
+            [
+                "MRG-6 missing bundled=CX generated=-",
+                "MRG-7 match bundled=XPN generated=XPN",
+                "SPM-22 match bundled=A generated=A",
+                "SPM-25 match bundled=B generated=B",
+            ]
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn cyclic_types_cannot_confirm_a_pilot_control() -> Result<(), Box<dyn Error>> {
         // The cycle starts with the expected type. Returning the first
         // repeated name would falsely confirm MRG-6.
-        let root = xml::parse(
+        let generated = synthetic_dictionary(
             r#"<schema>
                 <element name="MRG.6" type="CX"/>
                 <element name="MRG.7" type="XPN"/>
@@ -146,14 +189,6 @@ mod tests {
                 </sequence></complexType>
             </schema>"#,
         )?;
-        let mut types = schema::Types::default();
-        types.absorb(&root);
-        let document = Document {
-            version: Some("2.5".into()),
-            segments: schema::segments(&root, &types),
-            ..Document::default()
-        };
-        let generated = Dictionary::from_json(&document.to_json(), "generated")?;
         let bundled = Version::V2_5.dictionary()?;
         let (rows, agree) = compare(&bundled, &generated, true)?;
         assert!(!agree);
