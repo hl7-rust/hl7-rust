@@ -17,10 +17,13 @@ Grouped by `plan.md` workstream. Order within a group is priority order.
 Completed — archived verbatim in
 [`tasks-archive-2026-12.md`](tasks-archive-2026-12.md#conversion-audit-and-december-1226-code-review-2026-12-27).
 
-### Other [December 26 audit](docs/audits/2026-12-26.md) follow-ups
+### Other December 26 audit follow-ups
 
 Completed (A3–A6, A9–A10, A12–A15) — archived verbatim in
 [`tasks-archive-2026-12-late.md`](tasks-archive-2026-12-late.md#other-december-26-audit-follow-ups).
+The two completed audit reports (`docs/audits/2026-12-25.md` and
+`docs/audits/2026-12-26.md`) were removed on 2026-12-30 after verifying all
+findings and optimizations were closed and recorded.
 
 ### Security and supply chain
 

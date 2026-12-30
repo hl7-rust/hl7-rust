@@ -599,7 +599,7 @@ Moved verbatim from `tasks.md` on 2026-12-23.
 
 ### Conversion audit and December 12–26 code review (2026-12-27)
 
-The [December 26 audit](docs/audits/2026-12-26.md) gives reproductions
+The December 26 audit gives reproductions
 for A1 and A2. Both also reproduced with the December 20 converters.
 
 - [x] **P0 · A1** Preserved explicit nulls at field, repetition, component

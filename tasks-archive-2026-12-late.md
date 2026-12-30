@@ -2,7 +2,7 @@
 
 Completed entries moved verbatim out of [`tasks.md`](tasks.md) on 2026-12-29 to keep it inside its size budget ([`spec/docs-budget-and-links/`](spec/docs-budget-and-links/index.md)). Earlier entries are in [`tasks-archive.md`](tasks-archive.md), [`tasks-archive-2026-11.md`](tasks-archive-2026-11.md), and [`tasks-archive-2026-12.md`](tasks-archive-2026-12.md).
 
-### Other [December 26 audit](docs/audits/2026-12-26.md) follow-ups
+### Other December 26 audit follow-ups
 
 - [x] **A3–A6** (2026-12-28) `bin/check-container` and eight self-tests
       passed, including wrong signer, blob and provenance checks, archive
