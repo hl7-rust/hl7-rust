@@ -621,10 +621,13 @@ Per `spec/post-quantum-cryptography/`.
       Created [`hl7-rust/scoop-bucket`](https://github.com/hl7-rust/scoop-bucket)
       and published signed commit `2aa7c62` (`bucket/hl7.json` for
       `hl7-cli-v0.7.0`, verified live).
-- [ ] Add `CHOCOLATEY_API_KEY` repository secret (from Chocolatey Community
-      Repository account) and dispatch `release-windows-packages.yml` with
-      `tag=hl7-cli-v0.7.0` and `publish_choco=true` to push `hl7.0.7.0.nupkg`
-      to `https://push.chocolatey.org/`.
+- [x] Published `hl7` `0.7.0` to the Chocolatey Community Repository on
+      2026-12-30 via `release-windows-packages.yml` (`52792291986`,
+      `windows-latest`): verified Windows zip SHA-256 checksums, packed
+      `hl7.0.7.0.nupkg`, smoke-tested `choco install` + `hl7 --version` +
+      `choco uninstall`, attached `hl7.0.7.0.nupkg` and `hl7.json` to the
+      `hl7-cli-v0.7.0` GitHub Release, and pushed `hl7.0.7.0.nupkg` to
+      `https://push.chocolatey.org/`.
 - [x] The December 27 [mutation run](spec/mutation-testing/index.md#the-record)
       measured `hl7-core` at 578 caught and 10 missed. The XML shard failed
       on the shared symlink. Local checks are in the record.
