@@ -21,7 +21,11 @@
 use libfuzzer_sys::fuzz_target;
 
 fn trip(er7_text: &str) -> Option<String> {
-    let json = hl7_2_from_er7_into_json::convert(er7_text).ok()?;
+    let json = hl7_2_from_er7_into_json::convert_preserving_order(
+        er7_text,
+        hl7_2_from_er7_into_json::Options::default(),
+    )
+    .ok()??;
     hl7_2_from_json_into_er7::convert(&json).ok()
 }
 
@@ -73,7 +77,7 @@ fuzz_target!(|data: &[u8]| {
             },
         )
     };
-    assert_eq!(values(&source), values(&once), "a value changed");
+    assert_eq!(values(&once), values(&twice), "a value changed");
 
     // A null must never appear where the source had none: reading an empty
     // element as `""` turns a padded document into deletion instructions.

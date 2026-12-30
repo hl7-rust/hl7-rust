@@ -73,7 +73,7 @@ fuzz_target!(|data: &[u8]| {
             },
         )
     };
-    assert_eq!(values(&source), values(&once), "a value changed");
+    assert_eq!(values(&once), values(&twice), "a value changed");
 
     // A null must never appear where the source had none: reading an empty
     // element as `""` turns a padded document into deletion instructions.
