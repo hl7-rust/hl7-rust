@@ -314,9 +314,41 @@ fn segment_order_is_preserved(nodes: &[json::Node]) -> bool {
 /// noise, and where an indented first line would otherwise turn a readable
 /// message into a `MissingMsh` error. So the trimming this crate has always
 /// documented happens here instead.
+/// Trim leading BOM/whitespace and trailing whitespace on a segment line,
+/// without trimming into a header segment's field-1 or field-2 delimiter
+/// declarations (so whitespace delimiters round-trip cleanly).
+fn trim_segment(line: &str) -> &str {
+    let line = line.trim_start_matches('\u{feff}').trim_start();
+    let Some(rest) = line
+        .strip_prefix("MSH")
+        .or_else(|| line.strip_prefix("FHS"))
+        .or_else(|| line.strip_prefix("BHS"))
+    else {
+        return line.trim_end();
+    };
+    let mut chars = rest.chars();
+    let Some(sep) = chars.next() else {
+        return line.trim_end();
+    };
+    let after_sep = chars.as_str();
+    let Some((encoding, _)) = after_sep.split_once(sep) else {
+        return line;
+    };
+    let trimmed = line.trim_end();
+    let header_end = 3usize
+        .checked_add(sep.len_utf8())
+        .and_then(|n| n.checked_add(encoding.len()))
+        .unwrap_or(line.len());
+    if trimmed.len() < header_end {
+        line.get(..header_end).unwrap_or(line)
+    } else {
+        trimmed
+    }
+}
+
 fn normalize(text: &str) -> String {
     text.split(['\r', '\n'])
-        .map(|line| line.trim_start_matches('\u{feff}').trim())
+        .map(trim_segment)
         .filter(|line| !line.is_empty())
         .collect::<Vec<&str>>()
         .join("\r")
@@ -356,6 +388,12 @@ mod tests {
         // The crate's own §2.1: any terminator, trimmed lines, no blanks.
         assert_eq!(normalize("MSH|A\r\n\r\n  PID|1  \n"), "MSH|A\rPID|1");
         assert_eq!(normalize("\u{feff}MSH|A"), "MSH|A");
+        // Header delimiter declarations (field 1 and field 2) survive trailing
+        // whitespace trimming so whitespace encoding characters round-trip.
+        assert_eq!(normalize("FHS\0\u{c}"), "FHS\0\u{c}");
+        assert_eq!(normalize("MSH|^~\\ "), "MSH|^~\\ ");
+        assert_eq!(normalize("MSH  "), "MSH ");
+        assert_eq!(normalize("MSH|^~\\&|APP  "), "MSH|^~\\&|APP");
         // Which means an indented message still converts, where the `er7`
         // parser alone would report a missing header.
         assert!(convert("  MSH|^~\\&|APP||||1||ACK|1|P|2.5\r  MSA|AA|1").is_ok());
