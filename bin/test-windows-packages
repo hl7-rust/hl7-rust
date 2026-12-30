@@ -1,0 +1,144 @@
+#!/usr/bin/env python3
+"""Self-tests for bin/choco-package and bin/scoop-manifest."""
+
+import hashlib
+import json
+import pathlib
+import subprocess
+import tempfile
+import unittest
+import xml.etree.ElementTree as ET
+import zipfile
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+
+
+def crate_field(name: str) -> str:
+    manifest = (ROOT / "hl7-cli" / "Cargo.toml").read_text(encoding="utf-8")
+    for line in manifest.splitlines():
+        prefix = f'{name} = "'
+        if line.startswith(prefix) and line.endswith('"'):
+            return line[len(prefix) : -1]
+    raise AssertionError(f"missing {name} in hl7-cli/Cargo.toml")
+
+
+def make_synthetic_zips(directory: pathlib.Path, version: str) -> dict[str, str]:
+    hashes = {}
+    for target in ("x86_64-pc-windows-msvc", "aarch64-pc-windows-msvc"):
+        archive = directory / f"hl7-{version}-{target}.zip"
+        with zipfile.ZipFile(archive, "w") as zf:
+            zf.writestr("hl7.exe", f"synthetic-{target}-{version}".encode("utf-8"))
+            zf.writestr("LICENSE.md", b"synthetic license")
+        hashes[target] = hashlib.sha256(archive.read_bytes()).hexdigest()
+    return hashes
+
+
+class WindowsPackagesTest(unittest.TestCase):
+    def test_choco_package_generates_valid_nuspec_and_scripts(self) -> None:
+        version = crate_field("version")
+        license_expr = crate_field("license")
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = pathlib.Path(tmp)
+            zips_dir = tmp_path / "dist"
+            out_dir = tmp_path / "choco"
+            zips_dir.mkdir()
+            hashes = make_synthetic_zips(zips_dir, version)
+
+            res = subprocess.run(
+                [str(ROOT / "bin" / "choco-package"), str(zips_dir), str(out_dir)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(res.returncode, 0, res.stderr)
+
+            nuspec = out_dir / "hl7.nuspec"
+            ps1 = out_dir / "tools" / "chocolateyinstall.ps1"
+            verification = out_dir / "tools" / "VERIFICATION.txt"
+            license_txt = out_dir / "tools" / "LICENSE.txt"
+            for path in (nuspec, ps1, verification, license_txt):
+                self.assertTrue(path.is_file(), f"missing {path}")
+
+            ns = {"nu": "http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd"}
+            tree = ET.parse(nuspec)
+            meta = tree.find("nu:metadata", ns)
+            self.assertIsNotNone(meta)
+            assert meta is not None
+            self.assertEqual(meta.findtext("nu:id", namespaces=ns), "hl7")
+            self.assertEqual(meta.findtext("nu:version", namespaces=ns), version)
+            desc = meta.findtext("nu:description", namespaces=ns) or ""
+            self.assertIn("HL7®", desc)
+            self.assertIn("Health Level Seven International", desc)
+            self.assertIn(license_expr, desc)
+
+            ps1_text = ps1.read_text(encoding="utf-8")
+            self.assertIn("Install-ChocolateyZipPackage", ps1_text)
+            self.assertIn(hashes["x86_64-pc-windows-msvc"].upper(), ps1_text)
+            self.assertIn(hashes["aarch64-pc-windows-msvc"].upper(), ps1_text)
+            self.assertIn(f"hl7-cli-v{version}", ps1_text)
+
+            ver_text = verification.read_text(encoding="utf-8")
+            self.assertIn(hashes["x86_64-pc-windows-msvc"].upper(), ver_text)
+            self.assertIn(hashes["aarch64-pc-windows-msvc"].upper(), ver_text)
+            self.assertIn("SHA256SUMS", ver_text)
+            self.assertEqual(
+                license_txt.read_bytes(),
+                (ROOT / "hl7-cli" / "LICENSE.md").read_bytes(),
+            )
+
+    def test_scoop_manifest_generates_valid_json(self) -> None:
+        version = crate_field("version")
+        license_expr = crate_field("license")
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = pathlib.Path(tmp)
+            zips_dir = tmp_path / "dist"
+            out_file = tmp_path / "bucket" / "hl7.json"
+            zips_dir.mkdir()
+            hashes = make_synthetic_zips(zips_dir, version)
+
+            res = subprocess.run(
+                [str(ROOT / "bin" / "scoop-manifest"), str(zips_dir), str(out_file)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(res.returncode, 0, res.stderr)
+            data = json.loads(out_file.read_text(encoding="utf-8"))
+            self.assertEqual(data["version"], version)
+            self.assertIn("HL7®", data["description"])
+            self.assertEqual(data["license"]["identifier"], license_expr)
+            self.assertEqual(data["bin"], "hl7.exe")
+            self.assertEqual(
+                data["architecture"]["64bit"]["hash"],
+                hashes["x86_64-pc-windows-msvc"].lower(),
+            )
+            self.assertEqual(
+                data["architecture"]["arm64"]["hash"],
+                hashes["aarch64-pc-windows-msvc"].lower(),
+            )
+            self.assertIn(
+                f"hl7-cli-v{version}/hl7-{version}-x86_64-pc-windows-msvc.zip",
+                data["architecture"]["64bit"]["url"],
+            )
+            self.assertIn("SHA256SUMS", data["autoupdate"]["hash"]["url"])
+
+    def test_missing_archive_fails_cleanly(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = pathlib.Path(tmp)
+            empty_dir = tmp_path / "empty"
+            empty_dir.mkdir()
+            for script, target in (
+                ("choco-package", tmp_path / "choco"),
+                ("scoop-manifest", tmp_path / "hl7.json"),
+            ):
+                res = subprocess.run(
+                    [str(ROOT / "bin" / script), str(empty_dir), str(target)],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(res.returncode, 2, f"{script}: {res.stderr}")
+
+
+if __name__ == "__main__":
+    unittest.main()

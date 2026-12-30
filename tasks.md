@@ -317,70 +317,10 @@ All done; the entries are in
 
 #### Generic quality list (condensed; skip anything already done)
 
-The third audit predates current state in places (it cites 95.25% coverage;
-coverage is 100%, and fuzzing, Dependabot, and the threat model already
-exist). Items not already covered above or elsewhere in this file:
-
-- [x] Property-based round-trip tests (proptest) for the v2 parser
-      (2026-11-26: `hl7-2/tests/main/properties.rs`, `proptest` as a
-      dev-dependency with default features off, cargo-deny and MSRV 1.98 clean;
-      four properties in spec §13 — set/get returns the text written, rendered
-      ER7 is a fixed point, reading arbitrary text never panics, redacted
-      diagnostics carry no message text. The first run found the item below.)
-- [x] **Decide whether parsing should keep a segment's trailing spaces**
-      (decided 2026-11-27 by the maintainer: keep trimming each line of
-      leading and trailing whitespace, all Unicode `White_Space`, after
-      research found HL7 v2 treats trailing blanks as insignificant — ST/ID/IS
-      "trailing blanks optional", TX "Trailing spaces should be removed", v2.5
-      2.A.74/2.A.78. Spec §2.1 states the rule and the mid-segment asymmetry;
-      `normalizes_before_parsing` covers non-ASCII whitespace; the
-      round-trip properties now generate tab, no-break and ideographic spaces
-      and assert equality up to trailing whitespace.)
-- [x] Mutation testing (`cargo-mutants`) baseline and score tracking
-      (2026-11-26: `.cargo/mutants.toml`, `bin/test-mutants`,
-      `make test-mutants`; method, score definition, and the baseline —
-      1,247 caught, 81 missed, **93.9%** — in
-      [`spec/mutation-testing/index.md`](spec/mutation-testing/index.md)).
-- [x] **Close or accept the 81 surviving mutants** (2026-11-27: 73 closed with
-      tests — CLI unknown-option messages, pretty-printer and boundary
-      cases, `clock`-feature paths, schema-mode shapes, validator date and
-      value checks, sibling-depth tests for every reader — and the other 8
-      accepted by name, with reasons, in `spec/mutation-testing/index.md`.
-      Workspace score 99.4% (1,322 caught, 8 missed). `--all-features` is now
-      part of the mutation run so feature-gated code is measured.)
-- [x] **Add mutation testing to CI as a non-blocking report, or on a schedule**
-      (2026-11-27: `.github/workflows/mutation.yml`, weekly and on demand,
-      uploads every crate's `mutants.out` and fails if more than the 8
-      accepted mutants survive. See the December comparison below for the
-      subsequent runs and updated limit.)
-- [x] Snapshot tests for message rendering and cross-version compatibility
-      (2026-11-28). `the_cli_renders_a_v26_acknowledgement` checks the full
-      tree and edited ER7 output. `message_timestamp_follows_the_declared_release`
-      checks MSH-7 type, validation, and round trips across all 14 releases.
-- [x] [Timing and peak memory](spec/benchmark/index.md#local-regression-and-memory-check).
-      Ten cases compared under load on December 28. Seven self-tests
-      and 25 Criterion smoke cases passed on December 29.
-- [x] Security review checklist for new features (2026-12-03,
-      `CONTRIBUTING.md`). (`cargo-deny` and SBOM
-      generation already run in CI; `security.txt` landed 2026-11-27 at
-      `hl7-rust.github.io/static/.well-known/security.txt`, **expiring
-      2027-12-20 — refreshed 2026-12-20** — and verified served on
-      2026-12-03.)
-- [x] **Website selection guide and FAQ** (2026-12-15). Checked the build,
-      links and anchors for `/docs/#which-crate`, the concepts glossary
-      and `/help/faq/#formats` on JSON order and XML schema shape.
-- [x] Browser inspector and WebAssembly pilot (2026-12-28).
-      `pnpm run test:inspector` and desktop and mobile Chromium checks passed.
-- [x] README badges (CI, crates.io, docs.rs, license) on each crate
-      (2026-12-03).
-- [x] Maintainer onboarding checklist (2026-12-03, `MAINTAINERS.md`).
-- [x] ADRs for major design choices (2026-12-15,
-      [`spec/architecture-decisions/index.md`](spec/architecture-decisions/index.md):
-      ADR-001 through ADR-009).
-- [x] Async MLLP exploration (2026-12-28). `async_receive` tests cancellation,
-      interrupted reads and EOF without adding a runtime dependency.
-- Promotion items (outreach, curated lists, Show HN, etc.) stay gated on
-  trademark resolution per `help/outreach/index.md`; not re-listed here.
+Completed — archived verbatim in
+[`tasks-archive-2026-12-late.md`](tasks-archive-2026-12-late.md#generic-quality-list-archived-2026-12-30).
+Promotion items (outreach, curated lists, Show HN, etc.) stay gated on
+trademark resolution per `help/outreach/index.md`; not re-listed here.
 
 ### Follow-ups from the 2026-11-30 audit and 2026-12-03 update
 
@@ -668,6 +608,23 @@ Per `spec/post-quantum-cryptography/`.
       then updated install docs (`INSTALL.md`, `SECURITY.md`,
       `MAINTAINERS.md`, `spec/debian-apt-package/index.md`, `llms.json`,
       and the website) from `hl7-cli.asc` to `hl7.asc`.
+- [x] Added Windows Chocolatey (`choco`) and Scoop (`scoop`) package manager
+      publishing on 2026-12-30:
+      [`spec/windows-chocolatey-package/index.md`](spec/windows-chocolatey-package/index.md),
+      [`spec/windows-scoop-package/index.md`](spec/windows-scoop-package/index.md),
+      [`bin/choco-package`](bin/choco-package),
+      [`bin/scoop-manifest`](bin/scoop-manifest),
+      [`bin/publish-scoop`](bin/publish-scoop),
+      [`bin/test-windows-packages`](bin/test-windows-packages) (wired into
+      `ci.yml`), and
+      [`.github/workflows/release-windows-packages.yml`](.github/workflows/release-windows-packages.yml).
+      Created [`hl7-rust/scoop-bucket`](https://github.com/hl7-rust/scoop-bucket)
+      and published signed commit `2aa7c62` (`bucket/hl7.json` for
+      `hl7-cli-v0.7.0`, verified live).
+- [ ] Add `CHOCOLATEY_API_KEY` repository secret (from Chocolatey Community
+      Repository account) and dispatch `release-windows-packages.yml` with
+      `tag=hl7-cli-v0.7.0` and `publish_choco=true` to push `hl7.0.7.0.nupkg`
+      to `https://push.chocolatey.org/`.
 - [x] The December 27 [mutation run](spec/mutation-testing/index.md#the-record)
       measured `hl7-core` at 578 caught and 10 missed. The XML shard failed
       on the shared symlink. Local checks are in the record.

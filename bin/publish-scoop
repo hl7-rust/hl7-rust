@@ -1,0 +1,135 @@
+#!/bin/sh
+# Publishes bucket/hl7.json to the hl7-rust/scoop-bucket repository for a
+# released hl7-cli-v<version> GitHub Release.
+#
+# Usage: bin/publish-scoop [--tag hl7-cli-v<version>] [--dry-run]
+#
+# Environment variables:
+#   SCOOP_REPO_URL  Git remote URL (default: git@github.com:hl7-rust/scoop-bucket.git)
+#   SCOOP_DIR       Local staging clone directory (default: target/scoop-bucket)
+set -eu
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+field() { tr -d '\r' < "$root/hl7-cli/Cargo.toml" | sed -n "s/^$1 = \"\(.*\)\"\$/\1/p"; }
+version=$(field version)
+[ -n "$version" ] || { echo "publish-scoop: no version in hl7-cli/Cargo.toml" >&2; exit 1; }
+
+tag="hl7-cli-v$version"
+dry_run=0
+
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --tag)
+            [ "$#" -ge 2 ] || { echo "publish-scoop: --tag requires a value" >&2; exit 2; }
+            tag=$2
+            shift 2
+            ;;
+        --tag=*)
+            tag=${1#--tag=}
+            shift
+            ;;
+        --dry-run)
+            dry_run=1
+            shift
+            ;;
+        -h|--help)
+            echo "usage: bin/publish-scoop [--tag hl7-cli-v<version>] [--dry-run]"
+            exit 0
+            ;;
+        *)
+            echo "publish-scoop: unknown argument: $1" >&2
+            exit 2
+            ;;
+    esac
+done
+
+tag_version=${tag#hl7-cli-v}
+if [ "$tag_version" != "$version" ]; then
+    echo "publish-scoop: tag $tag does not match hl7-cli/Cargo.toml version $version" >&2
+    exit 1
+fi
+
+for cmd in gh git; do
+    command -v "$cmd" >/dev/null 2>&1 || { echo "publish-scoop: missing required command: $cmd" >&2; exit 69; }
+done
+
+repo_url=${SCOOP_REPO_URL:-git@github.com:hl7-rust/scoop-bucket.git}
+scoop_dir=${SCOOP_DIR:-"$root/target/scoop-bucket"}
+dl_dir=$(mktemp -d "${TMPDIR:-/tmp}/hl7-scoop-XXXXXX")
+trap 'rm -rf "$dl_dir"' EXIT
+
+x64="hl7-$version-x86_64-pc-windows-msvc.zip"
+arm64="hl7-$version-aarch64-pc-windows-msvc.zip"
+
+gh release download "$tag" -R hl7-rust/hl7-rust -D "$dl_dir" \
+    -p "$x64" -p "$arm64" -p SHA256SUMS
+
+checksum() {
+    if command -v shasum > /dev/null; then shasum -a 256 "$1"; else sha256sum "$1"; fi |
+        cut -d ' ' -f 1 | tr A-F a-f
+}
+
+for archive in "$x64" "$arm64"; do
+    actual=$(checksum "$dl_dir/$archive")
+    expected=$(awk -v f="$archive" '$2 == f { print tolower($1) }' "$dl_dir/SHA256SUMS")
+    [ -n "$expected" ] || { echo "publish-scoop: $archive missing from SHA256SUMS" >&2; exit 1; }
+    if [ "$actual" != "$expected" ]; then
+        echo "publish-scoop: SHA-256 mismatch for $archive (got $actual, expected $expected)" >&2
+        exit 1
+    fi
+done
+
+if [ -d "$scoop_dir/.git" ]; then
+    git -C "$scoop_dir" fetch origin main
+    git -C "$scoop_dir" checkout -B main origin/main
+else
+    rm -rf "$scoop_dir"
+    mkdir -p "$(dirname "$scoop_dir")"
+    if git clone "$repo_url" "$scoop_dir" 2>/dev/null; then
+        git -C "$scoop_dir" checkout -B main origin/main 2>/dev/null || git -C "$scoop_dir" checkout -B main
+    else
+        git init -b main "$scoop_dir"
+        git -C "$scoop_dir" remote add origin "$repo_url"
+    fi
+fi
+
+"$root/bin/scoop-manifest" "$dl_dir" "$scoop_dir/bucket/hl7.json"
+cp "$root/hl7-cli/LICENSE.md" "$scoop_dir/LICENSE.md"
+
+cat <<'MD' > "$scoop_dir/README.md"
+# hl7-rust Scoop bucket
+
+Official [Scoop](https://scoop.sh/) bucket for the `hl7` CLI from
+[`hl7-rust/hl7-rust`](https://github.com/hl7-rust/hl7-rust).
+
+## Install
+
+```powershell
+scoop bucket add hl7-rust https://github.com/hl7-rust/scoop-bucket
+scoop install hl7-rust/hl7
+```
+
+## Upgrade / Uninstall
+
+```powershell
+scoop update hl7-rust/hl7
+scoop uninstall hl7
+```
+
+---
+
+HL7®, and FHIR® are the registered trademarks of Health Level Seven International and their use of these trademarks does not constitute an endorsement by HL7.
+MD
+
+if [ "$dry_run" -eq 1 ]; then
+    echo "publish-scoop: dry-run complete; staged manifest at $scoop_dir/bucket/hl7.json"
+    exit 0
+fi
+
+git -C "$scoop_dir" add bucket/hl7.json README.md LICENSE.md
+if git -C "$scoop_dir" diff --cached --quiet; then
+    echo "publish-scoop: bucket already up to date at $version"
+    exit 0
+fi
+git -C "$scoop_dir" commit -S -m "Publish hl7 $version Scoop manifest"
+git -C "$scoop_dir" push -u origin main

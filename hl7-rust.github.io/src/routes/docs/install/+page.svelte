@@ -66,6 +66,13 @@ Signed-By: /etc/apt/keyrings/hl7.asc
 SOURCES
 sudo apt update && sudo apt install hl7
 
+# Windows, with Scoop
+scoop bucket add hl7-rust https://github.com/hl7-rust/scoop-bucket
+scoop install hl7-rust/hl7
+
+# Windows, with Chocolatey
+choco install hl7
+
 # Windows, with winget
 winget install hl7
 

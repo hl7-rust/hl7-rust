@@ -1,0 +1,107 @@
+# Build, smoke-test, and publish the Windows Chocolatey (.nupkg) and Scoop
+# (hl7.json) packages for an existing hl7-cli-v<version> GitHub Release.
+# See spec/windows-chocolatey-package/index.md and
+# spec/windows-scoop-package/index.md.
+
+name: release-windows-packages
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: An existing hl7-cli-v<version> tag whose Windows zip archives are already published
+        required: true
+      publish_choco:
+        description: Push hl7.<version>.nupkg to Chocolatey Community Repository (requires CHOCOLATEY_API_KEY secret)
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+env:
+  TAG: ${{ inputs.tag }}
+
+jobs:
+  windows-packages:
+    name: pack, verify, and attach Chocolatey and Scoop packages
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          persist-credentials: false
+      - name: Fetch Windows package scripts from main if tag predates them
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ ! -x bin/choco-package ] || [ ! -x bin/scoop-manifest ]; then
+            git fetch --depth=1 "https://github.com/${GITHUB_REPOSITORY}.git" "${GITHUB_SHA}"
+            git checkout FETCH_HEAD -- bin/choco-package bin/scoop-manifest
+            chmod +x bin/choco-package bin/scoop-manifest
+          fi
+      - name: Download and verify Windows release archives
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          version=${TAG#hl7-cli-v}
+          grep -qx "version = \"$version\"" hl7-cli/Cargo.toml
+          mkdir -p dist/in dist/choco dist/scoop
+          x64="hl7-$version-x86_64-pc-windows-msvc.zip"
+          arm64="hl7-$version-aarch64-pc-windows-msvc.zip"
+          gh release download "$TAG" --repo "$REPO" -D dist/in \
+            -p "$x64" -p "$arm64" -p SHA256SUMS
+          for archive in "$x64" "$arm64"; do
+            actual=$(sha256sum "dist/in/$archive" | cut -d ' ' -f 1 | tr A-F a-f)
+            expected=$(awk -v f="$archive" '$2 == f { print tolower($1) }' dist/in/SHA256SUMS)
+            [ -n "$expected" ] || { echo "$archive missing from SHA256SUMS" >&2; exit 1; }
+            if [ "$actual" != "$expected" ]; then
+              echo "SHA-256 mismatch for $archive: got $actual, expected $expected" >&2
+              exit 1
+            fi
+          done
+      - name: Generate Chocolatey package files and Scoop manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./bin/choco-package dist/in dist/choco
+          ./bin/scoop-manifest dist/in dist/scoop/hl7.json
+      - name: Pack and smoke-test Chocolatey package on Windows
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = $env:TAG -replace '^hl7-cli-v', ''
+          choco pack dist/choco/hl7.nuspec --outputdirectory dist/choco
+          $nupkg = "dist/choco/hl7.$version.nupkg"
+          if (-not (Test-Path $nupkg)) { throw "Missing $nupkg" }
+          choco install hl7 --source="dist/choco" --version="$version" -y --no-progress
+          $env:Path = [System.Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [System.Environment]::GetEnvironmentVariable('Path', 'User')
+          $out = & hl7 --version
+          if ($out -ne "hl7 $version") { throw "Unexpected hl7 --version output: $out" }
+          choco uninstall hl7 -y --no-progress
+      - name: Attach Chocolatey .nupkg and Scoop manifest to GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          version=${TAG#hl7-cli-v}
+          gh release upload "$TAG" --repo "$REPO" --clobber \
+            "dist/choco/hl7.$version.nupkg" \
+            "dist/scoop/hl7.json"
+      - name: Push to Chocolatey Community Repository
+        if: ${{ inputs.publish_choco }}
+        shell: pwsh
+        env:
+          CHOCOLATEY_API_KEY: ${{ secrets.CHOCOLATEY_API_KEY }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ([string]::IsNullOrEmpty($env:CHOCOLATEY_API_KEY)) {
+            throw "CHOCOLATEY_API_KEY repository secret is not configured"
+          }
+          $version = $env:TAG -replace '^hl7-cli-v', ''
+          choco push "dist/choco/hl7.$version.nupkg" --source https://push.chocolatey.org/ --api-key "$env:CHOCOLATEY_API_KEY"

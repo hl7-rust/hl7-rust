@@ -79,8 +79,14 @@ each time.
    (`https://hl7-rust.github.io/apt`) with
    `PATH="$HOME/.cargo/bin:$PATH" ./bin/cargo-dist-apt --gpg-key-id 82BF111F447042D14B08AF68D2724C1A0E3153FD --tag hl7-cli-v<version>`
    and verify with `./bin/check-apt --verify-repo target/apt`
-   ([`spec/debian-apt-package/index.md`](../debian-apt-package/index.md)), and
-   submit the new winget manifest to `microsoft/winget-pkgs`.
+   ([`spec/debian-apt-package/index.md`](../debian-apt-package/index.md)),
+   publish Scoop with `./bin/publish-scoop --tag hl7-cli-v<version>`
+   ([`spec/windows-scoop-package/index.md`](../windows-scoop-package/index.md)),
+   dispatch `release-windows-packages.yml` (`-f tag=hl7-cli-v<version>`) to
+   pack, smoke-test, attach, and (with `-f publish_choco=true` and
+   `CHOCOLATEY_API_KEY`) push the Chocolatey `.nupkg`
+   ([`spec/windows-chocolatey-package/index.md`](../windows-chocolatey-package/index.md)),
+   and submit the new winget manifest to `microsoft/winget-pkgs`.
 8. **Record it.** A `tasks.md` entry or a `CHANGELOG.md` entry alone is not
    sufficient on its own for a release this document governs — both,
    because `CHANGELOG.md` is what a downstream `Cargo.lock` reader consults

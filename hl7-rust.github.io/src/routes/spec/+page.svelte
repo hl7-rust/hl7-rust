@@ -222,7 +222,7 @@
   <h2 id="workspace">The workspace's own specs</h2>
   <p>
     Several specs sit outside any crate, because what they state is true of the whole workspace
-    rather than of one member. Thirty today. The spec is the normative version in every case; the
+    rather than of one member. 32 today. The spec is the normative version in every case; the
     entries below summarise them and link back.
   </p>
   <dl>
@@ -316,7 +316,7 @@
   </dl>
   <p>
     The ten above are about what the crates do (plus their architecture and the cryptography around
-    them). The twenty below are about how this repository runs itself — its own practice, not the
+    them). The 22 below are about how this repository runs itself — its own practice, not the
     code's behavior — but the same rule applies: the spec is the source of truth, and a root
     document that disagrees with one is the bug.
   </p>
@@ -514,6 +514,26 @@
       GPG-signed flat APT repository in <code>hl7-rust/apt</code> served at
       <code>https://hl7-rust.github.io/apt</code> via <code>bin/cargo-dist-apt</code> (OpenPGP key
       <code>82BF111F447042D14B08AF68D2724C1A0E3153FD</code>).
+    </dd>
+    <dt>
+      <a href={`${REPO}/blob/main/spec/windows-chocolatey-package/index.md`}
+        ><code>spec/windows-chocolatey-package/index.md</code></a
+      >
+    </dt>
+    <dd>
+      Windows Chocolatey (<code>choco</code>) package generation (<code>bin/choco-package</code>),
+      Windows CI packing and install smoke test (<code>release-windows-packages.yml</code>), and
+      publishing to the Chocolatey Community Repository.
+    </dd>
+    <dt>
+      <a href={`${REPO}/blob/main/spec/windows-scoop-package/index.md`}
+        ><code>spec/windows-scoop-package/index.md</code></a
+      >
+    </dt>
+    <dd>
+      Windows Scoop (<code>scoop</code>) manifest generation (<code>bin/scoop-manifest</code>) and
+      signed publishing (<code>bin/publish-scoop</code>) to the
+      <code>hl7-rust/scoop-bucket</code> bucket repository.
     </dd>
   </dl>
 </DocPage>

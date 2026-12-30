@@ -1,0 +1,83 @@
+#!/bin/sh
+# Writes the Scoop bucket manifest (hl7.json) for the current hl7-cli version,
+# installing the prebuilt Windows binaries of its GitHub release.
+#
+# Usage: bin/scoop-manifest DIR OUTFILE
+#   DIR      holds the release's hl7-<version>-<target>.zip archives
+#   OUTFILE  receives the Scoop JSON manifest (for example bucket/hl7.json)
+set -eu
+
+[ "$#" -eq 2 ] || { echo "usage: bin/scoop-manifest DIR OUTFILE" >&2; exit 2; }
+dir=$1
+out=$2
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+# A Windows checkout may have CRLF line endings.
+field() { tr -d '\r' < "$root/hl7-cli/Cargo.toml" | sed -n "s/^$1 = \"\(.*\)\"\$/\1/p"; }
+version=$(field version)
+license=$(field license)
+[ -n "$version" ] || { echo "scoop-manifest: no version in hl7-cli/Cargo.toml" >&2; exit 1; }
+[ -n "$license" ] || { echo "scoop-manifest: no license in hl7-cli/Cargo.toml" >&2; exit 1; }
+
+# checksum FILE: its SHA-256, in lowercase (Scoop convention).
+checksum() {
+    if command -v shasum > /dev/null; then shasum -a 256 "$1"; else sha256sum "$1"; fi |
+        cut -d ' ' -f 1 | tr A-F a-f
+}
+
+x64_archive="hl7-$version-x86_64-pc-windows-msvc.zip"
+arm64_archive="hl7-$version-aarch64-pc-windows-msvc.zip"
+
+for archive in "$x64_archive" "$arm64_archive"; do
+    path="$dir/$archive"
+    [ -s "$path" ] || { echo "scoop-manifest: no such file, or empty: $path" >&2; exit 2; }
+    sha=$(checksum "$path")
+    [ "${#sha}" -eq 64 ] || { echo "scoop-manifest: cannot compute the SHA-256 of $path" >&2; exit 1; }
+done
+
+x64_sha=$(checksum "$dir/$x64_archive")
+arm64_sha=$(checksum "$dir/$arm64_archive")
+
+repository=https://github.com/hl7-rust/hl7-rust
+tag="hl7-cli-v$version"
+mkdir -p "$(dirname "$out")"
+
+cat <<JSON > "$out"
+{
+  "version": "$version",
+  "description": "Read, query, check, edit, convert, and fake HL7® v2 messages",
+  "homepage": "https://hl7-rust.github.io/",
+  "license": {
+    "identifier": "$license",
+    "url": "$repository/blob/$tag/hl7-cli/LICENSE.md"
+  },
+  "architecture": {
+    "64bit": {
+      "url": "$repository/releases/download/$tag/$x64_archive",
+      "hash": "$x64_sha"
+    },
+    "arm64": {
+      "url": "$repository/releases/download/$tag/$arm64_archive",
+      "hash": "$arm64_sha"
+    }
+  },
+  "bin": "hl7.exe",
+  "checkver": {
+    "url": "$repository/releases",
+    "regex": "hl7-cli-v([\\\\d.]+)"
+  },
+  "autoupdate": {
+    "architecture": {
+      "64bit": {
+        "url": "$repository/releases/download/hl7-cli-v\$version/hl7-\$version-x86_64-pc-windows-msvc.zip"
+      },
+      "arm64": {
+        "url": "$repository/releases/download/hl7-cli-v\$version/hl7-\$version-aarch64-pc-windows-msvc.zip"
+      }
+    },
+    "hash": {
+      "url": "\$baseurl/SHA256SUMS"
+    }
+  }
+}
+JSON

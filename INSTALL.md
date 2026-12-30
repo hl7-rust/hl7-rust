@@ -73,6 +73,25 @@ the multi-version index. See
 [`spec/debian-apt-package/index.md`](spec/debian-apt-package/index.md) for the
 repository contract and verification checks.
 
+On Windows with [Scoop](https://scoop.sh/) (x64 and ARM64):
+
+```powershell
+scoop bucket add hl7-rust https://github.com/hl7-rust/scoop-bucket
+scoop install hl7-rust/hl7
+```
+
+See [`spec/windows-scoop-package/index.md`](spec/windows-scoop-package/index.md).
+
+On Windows with [Chocolatey](https://chocolatey.org/) (x64 and ARM64; works
+once the `hl7` package is pushed to the Chocolatey Community Repository, or
+install directly from the `.nupkg` attached to each GitHub Release):
+
+```powershell
+choco install hl7
+```
+
+See [`spec/windows-chocolatey-package/index.md`](spec/windows-chocolatey-package/index.md).
+
 `hl7 v2` reads, queries, checks, and edits; `hl7 fake` writes
 synthetic test messages; `hl7 convert` runs the five conversions
 (`er7-to-json`, `er7-to-xml`, `json-to-er7`, `xml-to-er7`,

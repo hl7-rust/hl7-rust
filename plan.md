@@ -8,7 +8,7 @@ settings where a wrong claim has clinical cost.
 
 Method: **specification-driven development.** Behavior is written down in the
 per-crate `spec/` directories before it is implemented, and repository-level
-policy lives in the workspace `spec/` (30 workspace specifications, including
+policy lives in the workspace `spec/` (32 workspace specifications, including
 [`spec/hl7-trademarks-fair-use/`](spec/hl7-trademarks-fair-use/index.md),
 [`spec/phi/`](spec/phi/index.md),
 [`spec/containerization-with-podman/`](spec/containerization-with-podman/index.md),

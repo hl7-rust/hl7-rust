@@ -8,6 +8,8 @@
       { "with": "APT", "platforms": ["Debian", "Ubuntu"], "run": "sudo apt install hl7", "note": "Add https://hl7-rust.github.io/apt (hl7.asc, Suites: ./) signed by OpenPGP key 82BF111F447042D14B08AF68D2724C1A0E3153FD; see INSTALL.md" },
       { "with": "cargo-dist (shell)", "platforms": ["macOS", "Linux"], "run": "curl --proto '=https' --tlsv1.2 -LsSf https://github.com/hl7-rust/hl7-rust/releases/latest/download/hl7-cli-installer.sh | sh" },
       { "with": "cargo-dist (PowerShell)", "platforms": ["Windows"], "run": "powershell -ExecutionPolicy ByPass -c \"irm https://github.com/hl7-rust/hl7-rust/releases/latest/download/hl7-cli-installer.ps1 | iex\"" },
+      { "with": "Scoop", "platforms": ["Windows"], "run": "scoop bucket add hl7-rust https://github.com/hl7-rust/scoop-bucket && scoop install hl7-rust/hl7" },
+      { "with": "Chocolatey", "platforms": ["Windows"], "run": "choco install hl7", "note": "Built and attached as hl7.<version>.nupkg on GitHub Releases; works from Chocolatey Community Repository once pushed with CHOCOLATEY_API_KEY" },
       { "with": "winget", "platforms": ["Windows"], "run": "winget install hl7", "note": "Works once Microsoft accepts the package. Until then, download it from https://github.com/hl7-rust/hl7-rust/releases" },
       { "with": "Cargo", "platforms": ["any with Rust"], "run": "cargo install hl7-cli" },
       { "with": "Rootless Podman", "platforms": ["Linux", "macOS", "Windows (Podman VM)"], "run": "./bin/container build && ./bin/container run -- --version", "note": "Static FROM scratch OCI image built from a repository clone; no Docker or Google dependencies" }

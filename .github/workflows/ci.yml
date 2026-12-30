@@ -241,6 +241,8 @@ jobs:
         run: ./bin/test-mutant-reports
       - name: Test release tags with local Git mirrors
         run: ./bin/test-release-tags
+      - name: Test Windows Chocolatey and Scoop packages
+        run: ./bin/test-windows-packages
       - name: bin/test-ci-local
         run: ./bin/test-ci-local
 
