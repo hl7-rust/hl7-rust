@@ -1,0 +1,102 @@
+# Scheduled and on-demand fuzzing across all 13 targets in the 10 fuzz crates.
+# Fuzz crates live outside the main Cargo workspace (each has its own empty
+# `[workspace]` table) because libfuzzer-sys requires a nightly toolchain — see
+# spec/rust-fuzz/index.md.
+#
+# Not part of `ci.yml`: fuzzing is open-ended and requires nightly. It runs
+# weekly and on demand, bounds each target by `-max_total_time`, and uploads
+# any crashing input as an artifact on failure.
+
+name: fuzz
+
+on:
+  schedule:
+    # Weekly, Sunday 05:00 UTC (two hours after mutation.yml).
+    - cron: '0 5 * * 0'
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: Max seconds per fuzz target
+        type: string
+        default: '120'
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  fuzz:
+    name: cargo fuzz (${{ matrix.crate }}::${{ matrix.target }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - crate: hl7-2-xml-lite-helper
+            target: parse
+          - crate: hl7-2-from-xml-into-er7
+            target: convert
+          - crate: hl7-2-from-xml-into-er7
+            target: roundtrip
+          - crate: hl7-2-from-json-into-er7
+            target: convert
+          - crate: hl7-2-from-json-into-er7
+            target: roundtrip
+          - crate: hl7-core
+            target: dictionary
+          - crate: hl7-core
+            target: parse
+          - crate: hl7-2-mllp
+            target: framer
+          - crate: hl7-2-redact
+            target: redact
+          - crate: hl7-2-soap
+            target: soap
+          - crate: hl7-3-soap
+            target: soap
+          - crate: serde-hl7-v2
+            target: deserialize
+          - crate: serde-hl7-v3
+            target: deserialize
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: nightly
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: cargo-fuzz-0.13.2
+          cache-targets: false
+      - name: Install cargo-fuzz
+        run: cargo install cargo-fuzz --version 0.13.2 --locked
+      - name: Run ${{ matrix.crate }}::${{ matrix.target }}
+        env:
+          FUZZ_SECONDS: ${{ inputs.seconds || '120' }}
+        run: |
+          case "$FUZZ_SECONDS" in
+            ''|*[!0-9]*) echo "seconds must be a positive integer" >&2; exit 2 ;;
+          esac
+          if [ "$FUZZ_SECONDS" -le 0 ]; then
+            echo "seconds must be > 0" >&2
+            exit 2
+          fi
+          mkdir -p "$RUNNER_TEMP/corpus" "$RUNNER_TEMP/artifacts"
+          cd "${{ matrix.crate }}/fuzz"
+          cargo +nightly fuzz run "${{ matrix.target }}" "$RUNNER_TEMP/corpus" -- \
+            -max_total_time="$FUZZ_SECONDS" \
+            -rss_limit_mb=2048 \
+            -timeout=25 \
+            -artifact_prefix="$RUNNER_TEMP/artifacts/"
+      - name: Upload crashing inputs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-crash-${{ matrix.crate }}-${{ matrix.target }}
+          path: ${{ runner.temp }}/artifacts
+          retention-days: 14
+          if-no-files-found: ignore

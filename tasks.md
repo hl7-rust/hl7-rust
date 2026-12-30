@@ -392,7 +392,12 @@ The audit's findings are fixed and released in the twelfth release. Left:
 - [x] Fuzz targets for the MLLP framer, `hl7_2::parse`/`validate`, both SOAP
       crates, and the Serde crates (2026-12-04; each ran clean for one to four
       minutes).
-- [ ] Longer fuzz campaigns, and a scheduled CI job for them if wanted.
+- [x] Longer fuzz campaigns, and a scheduled CI job for them (2026-12-30):
+      ran all 13 targets across all 10 fuzz crates locally for 60 s each
+      (47,680,853 total executions, 0 crashes/panics/timeouts; recorded in
+      [`spec/rust-fuzz/index.md`](spec/rust-fuzz/index.md#local-campaign-record-2026-12-30)),
+      and added weekly scheduled + `workflow_dispatch` CI workflow
+      [`.github/workflows/fuzz.yml`](.github/workflows/fuzz.yml).
 - [x] Move `hl7-2-from-er7-into-json` onto `hl7_2::Dictionary` (2026-12-07;
       reads v2.5 types and grammars from `hl7-2`, removes `src/types.rs` and
       `THIRD-PARTY-NOTICES.md`, adds `Hl7Error::Dictionary`,

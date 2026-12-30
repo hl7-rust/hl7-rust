@@ -57,10 +57,35 @@ Thirteen targets across ten crates: the surfaces that take untrusted input,
 which are the hand-rolled XML and JSON readers, the conversions built on
 them, ER7 parsing, validation, and encoded writes in `hl7-core`, its JSON
 dictionary reader, MLLP framing, SOAP requests and responses, the Serde
-deserializers, and redaction. The targets added on 2026-12-04 were each run for one to four
-minutes, which is a smoke test and not a campaign. No CI job runs any of
-them. The ER7 layer is the `er7` dependency's own to fuzz; it is exercised
+deserializers, and redaction. [`.github/workflows/fuzz.yml`](../../.github/workflows/fuzz.yml)
+runs all thirteen targets weekly (Sunday 05:00 UTC) and on demand with
+`cargo-fuzz` 0.13.2 on nightly, uploading any crashing input on failure.
+The ER7 layer is the `er7` dependency's own to fuzz; it is exercised
 here only through `hl7-core`.
+
+## Local campaign record (2026-12-30)
+
+On 2026-12-30 (`bcfb0b4`, macOS arm64, `cargo-fuzz 0.13.2`, nightly,
+60 s per target, `-rss_limit_mb=2048 -timeout=25`), all 13 targets ran
+**47,680,853** total executions with **0 crashes, panics, OOMs, or
+timeouts**:
+
+| Crate | Target | Runs (60 s) | Crashes |
+|---|---|---:|---:|
+| `hl7-2-xml-lite-helper` | `parse` | 5,943,375 | 0 |
+| `hl7-2-from-xml-into-er7` | `convert` | 4,435,191 | 0 |
+| `hl7-2-from-xml-into-er7` | `roundtrip` | 5,996,196 | 0 |
+| `hl7-2-from-json-into-er7` | `convert` | 4,491,457 | 0 |
+| `hl7-2-from-json-into-er7` | `roundtrip` | 6,567,668 | 0 |
+| `hl7-core` | `dictionary` | 5,494,502 | 0 |
+| `hl7-core` | `parse` | 4,494,654 | 0 |
+| `hl7-2-mllp` | `framer` | 2,203,024 | 0 |
+| `hl7-2-redact` | `redact` | 1,892,497 | 0 |
+| `hl7-2-soap` | `soap` | 1,537,730 | 0 |
+| `hl7-3-soap` | `soap` | 1,657,316 | 0 |
+| `serde-hl7-v2` | `deserialize` | 1,684,832 | 0 |
+| `serde-hl7-v3` | `deserialize` | 1,282,411 | 0 |
+| **Total** | **13 targets** | **47,680,853** | **0** |
 
 ## Running a fuzz target
 
