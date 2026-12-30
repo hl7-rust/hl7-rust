@@ -241,7 +241,7 @@ pub fn convert_with_dictionary(
 /// without trimming into a header segment's field-1 or field-2 delimiter
 /// declarations (so whitespace delimiters round-trip cleanly).
 fn trim_segment(line: &str) -> &str {
-    let line = line.trim_start_matches('\u{feff}').trim_start();
+    let line = line.trim_start_matches(|c: char| c == '\u{feff}' || c.is_whitespace());
     let Some(rest) = line
         .strip_prefix("MSH")
         .or_else(|| line.strip_prefix("FHS"))

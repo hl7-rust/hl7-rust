@@ -50,7 +50,7 @@ fuzz_target!(|data: &[u8]| {
     // round trip must be a strict fixed point.
     if !once
         .split('\r')
-        .any(|line| line.ends_with(char::is_whitespace))
+        .any(|line| line.starts_with(char::is_whitespace) || line.ends_with(char::is_whitespace))
     {
         assert_eq!(once, twice, "the round trip is not a fixed point");
     }

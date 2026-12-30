@@ -343,7 +343,10 @@ pub fn split_messages(text: &str) -> Vec<String> {
 /// message.
 pub(crate) fn normalize(text: &str) -> String {
     text.split(['\r', '\n'])
-        .map(|line| line.trim_start_matches('\u{feff}').trim())
+        .map(|line| {
+            line.trim_start_matches(|c: char| c == '\u{feff}' || c.is_whitespace())
+                .trim_end()
+        })
         .filter(|line| !line.is_empty())
         .collect::<Vec<&str>>()
         .join("\r")
@@ -357,6 +360,8 @@ mod tests {
     fn normalizes_before_parsing() {
         assert_eq!(normalize("MSH|A\r\n\r\n  PID|1  \n"), "MSH|A\rPID|1");
         assert_eq!(normalize("\u{feff}MSH|A"), "MSH|A");
+        // Whitespace before a BOM is stripped in the same pass as the BOM.
+        assert_eq!(normalize("MSH|A\r\u{b}\u{feff}\u{b}PID|1"), "MSH|A\rPID|1");
         // Leading and trailing whitespace in the Unicode sense, not only ASCII.
         assert_eq!(
             normalize("\u{3000}\t MSH|A\rPID|1|SMITH\u{a0}\u{2003}\t"),
