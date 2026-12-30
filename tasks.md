@@ -620,13 +620,26 @@ Per `spec/post-quantum-cryptography/`.
       Clean coverage reached 15,741/15,741 source lines.
       Rust 1.98 checked all targets with all features.
       Winget submission still open on 2026-12-29.
-- [ ] After maintainer PHI review and release checks, publish the next
-      breaking minor release across all 19 workspace crates (`hl7-core` 0.3.0,
-      `hl7-cli` 0.7.0, `hl7` 0.12.0, and siblings in dependency order) for
-      the MSRV `1.99` bump and unreleased fixes. Set `date-released` in
-      `CITATION.cff` on publication.
-- [ ] After release, publish APT with
-      `bin/cargo-dist-apt --gpg-key-id 82BF111F447042D14B08AF68D2724C1A0E3153FD`
+- [x] Published the thirty-first release across all 19 workspace crates on
+      2026-12-29 from `034bacb` (MSRV `1.99`, toolchain `1.101.0`,
+      `CITATION.cff` `0.12.0` / `2026-12-29`) after green hosted `ci`
+      (`52605573395`, all 12 jobs), `security` (`52605573327`), and
+      `container` (`52605573364`): `hl7-2-xml-lite-helper` 0.3.0,
+      `hl7-2-derive` 0.5.0, `hl7-3-derive` 0.5.0, `hl7-2-redact` 0.3.0,
+      `hl7-2-from-json-into-er7` 0.11.0, `hl7-2-soap` 0.5.0,
+      `hl7-3-soap` 0.6.0, `hl7-2-from-xml-into-er7` 0.12.0,
+      `hl7-core` 0.3.0, `hl7-2-from-xsd-into-json-dictionary` 0.3.0,
+      `hl7-fake` 0.3.0, `hl7-2-mllp` 0.9.0,
+      `hl7-2-from-er7-into-json` 0.12.0, `hl7-2-from-er7-into-xml` 0.14.0,
+      `serde-hl7-v2` 0.8.0, `serde-hl7-v3` 0.6.0, `serde-hl7` 0.8.0,
+      `hl7-cli` 0.7.0, and `hl7` 0.12.0. Pushed all 19 SSH-signed
+      `<crate>-v<version>` tags to GitHub, GitLab, and CodeFloe,
+      dispatched `release-binaries.yml` (`52646039426`) and `release.yml`
+      (`52646057776`) for `hl7-cli-v0.7.0`, and deployed `hl7-rust.github.io`
+      (`a8ed6be`) via `make github-pages`.
+- [ ] After `release-binaries.yml` (`52646039426`) finishes for
+      `hl7-cli-v0.7.0`, publish APT with
+      `bin/cargo-dist-apt --gpg-key-id 82BF111F447042D14B08AF68D2724C1A0E3153FD --tag hl7-cli-v0.7.0`
       (needs the key passphrase). Verify the live key before moving install
       docs from `hl7-cli.asc` to `hl7.asc`.
 - [x] The December 27 [mutation run](spec/mutation-testing/index.md#the-record)
