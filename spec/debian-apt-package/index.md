@@ -70,18 +70,18 @@ deprecated `apt-key` or global `/etc/apt/trusted.gpg`):
 
 ```sh
 sudo install -d -m 0755 /etc/apt/keyrings
-curl -fsSL https://hl7-rust.github.io/apt/hl7-cli.asc \
-  | sudo tee /etc/apt/keyrings/hl7-cli.asc >/dev/null
-sudo chmod 644 /etc/apt/keyrings/hl7-cli.asc
+curl -fsSL https://hl7-rust.github.io/apt/hl7.asc \
+  | sudo tee /etc/apt/keyrings/hl7.asc >/dev/null
+sudo chmod 644 /etc/apt/keyrings/hl7.asc
 
 # Verify fingerprint: 82BF111F447042D14B08AF68D2724C1A0E3153FD
-gpg --show-keys /etc/apt/keyrings/hl7-cli.asc
+gpg --show-keys /etc/apt/keyrings/hl7.asc
 
-cat <<SOURCES | sudo tee /etc/apt/sources.list.d/hl7-cli.sources >/dev/null
+cat <<SOURCES | sudo tee /etc/apt/sources.list.d/hl7.sources >/dev/null
 Types: deb
 URIs: https://hl7-rust.github.io/apt
 Suites: ./
-Signed-By: /etc/apt/keyrings/hl7-cli.asc
+Signed-By: /etc/apt/keyrings/hl7.asc
 SOURCES
 
 sudo apt update

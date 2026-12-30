@@ -650,11 +650,16 @@ Per `spec/post-quantum-cryptography/`.
       dispatched `release-binaries.yml` (`52646039426`, succeeded) and
       `release.yml` (`52646057776`, succeeded) for `hl7-cli-v0.7.0`, and
       deployed `hl7-rust.github.io` (`a8ed6be`) via `make github-pages`.
-- [ ] Publish APT for `hl7-cli-v0.7.0` with
+- [x] Published APT for `hl7-cli-v0.7.0` on 2026-12-30 with
       `bin/cargo-dist-apt --gpg-key-id 82BF111F447042D14B08AF68D2724C1A0E3153FD --tag hl7-cli-v0.7.0`
-      (needs the key passphrase; `release-binaries.yml` `52646039426` has
-      already published the binaries). Verify the live key before moving
-      install docs from `hl7-cli.asc` to `hl7.asc`.
+      (`hl7-rust/apt` signed commit `855049b`: `hl7_0.7.0_amd64.deb`,
+      `hl7_0.7.0_arm64.deb`, `hl7.asc`, and legacy `hl7-cli.asc`, 4 entries
+      in `Packages`). Verified with `bin/check-apt --verify-repo target/apt`
+      and confirmed `https://hl7-rust.github.io/apt/hl7.asc` live (`HTTP/2
+      200`, Ed25519 fingerprint `82BF111F447042D14B08AF68D2724C1A0E3153FD`),
+      then updated install docs (`INSTALL.md`, `SECURITY.md`,
+      `MAINTAINERS.md`, `spec/debian-apt-package/index.md`, `llms.json`,
+      and the website) from `hl7-cli.asc` to `hl7.asc`.
 - [x] The December 27 [mutation run](spec/mutation-testing/index.md#the-record)
       measured `hl7-core` at 578 caught and 10 missed. The XML shard failed
       on the shared symlink. Local checks are in the record.

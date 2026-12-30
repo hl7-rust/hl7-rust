@@ -32,10 +32,9 @@ The December 30 [mutation run](spec/mutation-testing/index.md#december-30-2026-h
 (`52648843617`) verified all 17 crates on `7b5502f` at **99.7%** (1,910
 caught, 6 accepted missed, 13 timed out, 332 unviable) with all 2,261
 outcomes identical between serial and sharded strategies. Remaining open
-items in [`tasks.md`](tasks.md) are maintainer-gated or external (APT GPG
-passphrase publish for `hl7-cli-v0.7.0`, winget PR review, HL7 trademark
-reply, maintainer-supplied v2.5 XSD schemas for B10, clinical review, and
-an idle-host Criterion benchmark capture).
+items in [`tasks.md`](tasks.md) are maintainer-gated or external (winget
+PR review, HL7 trademark reply, maintainer-supplied v2.5 XSD schemas for
+B10, clinical review, and an idle-host Criterion benchmark capture).
 
 The twentieth release (2026-12-22) moved `hl7-2` and `hl7-3` into
 `hl7-core`, made `hl7` include every library crate by feature, renamed

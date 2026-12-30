@@ -5,7 +5,7 @@
   "install": {
     "command": [
       { "with": "Homebrew", "platforms": ["macOS", "Linux"], "run": "brew install hl7-rust/tap/hl7" },
-      { "with": "APT", "platforms": ["Debian", "Ubuntu"], "run": "sudo apt install hl7", "note": "Add https://hl7-rust.github.io/apt (hl7-cli.asc, Suites: ./) signed by OpenPGP key 82BF111F447042D14B08AF68D2724C1A0E3153FD; see INSTALL.md" },
+      { "with": "APT", "platforms": ["Debian", "Ubuntu"], "run": "sudo apt install hl7", "note": "Add https://hl7-rust.github.io/apt (hl7.asc, Suites: ./) signed by OpenPGP key 82BF111F447042D14B08AF68D2724C1A0E3153FD; see INSTALL.md" },
       { "with": "cargo-dist (shell)", "platforms": ["macOS", "Linux"], "run": "curl --proto '=https' --tlsv1.2 -LsSf https://github.com/hl7-rust/hl7-rust/releases/latest/download/hl7-cli-installer.sh | sh" },
       { "with": "cargo-dist (PowerShell)", "platforms": ["Windows"], "run": "powershell -ExecutionPolicy ByPass -c \"irm https://github.com/hl7-rust/hl7-rust/releases/latest/download/hl7-cli-installer.ps1 | iex\"" },
       { "with": "winget", "platforms": ["Windows"], "run": "winget install hl7", "note": "Works once Microsoft accepts the package. Until then, download it from https://github.com/hl7-rust/hl7-rust/releases" },

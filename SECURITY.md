@@ -163,7 +163,7 @@ Each one is checkable in a few minutes, which is the point:
   indexed and signed locally with Ed25519 OpenPGP key
   `82BF111F447042D14B08AF68D2724C1A0E3153FD` in the dedicated `hl7-rust/apt`
   repository (`git commit -S`, flat DEB822 `Suites: ./`, `Signed-By:
-  /etc/apt/keyrings/hl7-cli.asc`), and verified by `bin/check-apt`,
+  /etc/apt/keyrings/hl7.asc`), and verified by `bin/check-apt`,
   `bin/apt-selftest`, and `.github/workflows/apt-test.yml` (see
   [`spec/debian-apt-package/index.md`](spec/debian-apt-package/index.md)).
 
