@@ -238,6 +238,39 @@ three differed, in order of caught / missed / timed out / unviable.
 All three new counts agree with the local reruns recorded above. Comparing
 the two strategies on the same revision would isolate any remaining drift.
 
+### December 30, 2026 hosted comparison across all 17 crates
+
+The [2026-12-30 `compare_serial=true` run](https://github.com/hl7-rust/hl7-rust/actions/runs/52648843617)
+on `7b5502f` (Ubuntu, Rust 1.101.0, cargo-mutants 27.1.0, all features,
+`-j 4`) ran both the sharded and serial strategies on one revision. The
+`hl7-core` shard finished in 20 min 18 s (1,218 s), the other-16 shard in
+19 min 41 s (1,181 s), the serial job in 36 min 05 s (2,165 s), and
+aggregation in 13 s. `bin/check-mutant-reports` verified that **all 2,261
+mutant outcomes match** identically between the serial and sharded runs
+across all 17 crates, with 6 missed (matching the 6 accepted equivalent
+mutants) and 13 timed out.
+
+| Crate | Caught | Missed | Timed out | Unviable | Score |
+|---|---:|---:|---:|---:|---:|
+| `hl7-core` | 593 | 3 | 7 | 87 | 99.5% |
+| `hl7-2-from-json-into-er7` | 169 | 0 | 1 | 25 | 100.0% |
+| `hl7-2-from-xsd-into-json-dictionary` | 126 | 0 | 0 | 3 | 100.0% |
+| `hl7-2-soap` | 126 | 0 | 0 | 11 | 100.0% |
+| `hl7-3-soap` | 122 | 0 | 0 | 12 | 100.0% |
+| `hl7-2-mllp` | 113 | 2 | 5 | 13 | 98.3% |
+| `hl7-cli` | 113 | 0 | 0 | 5 | 100.0% |
+| `hl7-2-xml-lite-helper` | 108 | 0 | 0 | 2 | 100.0% |
+| `hl7-2-from-er7-into-xml` | 90 | 1 | 0 | 13 | 98.9% |
+| `hl7-2-from-xml-into-er7` | 90 | 0 | 0 | 11 | 100.0% |
+| `hl7-2-redact` | 85 | 0 | 0 | 4 | 100.0% |
+| `hl7-2-from-er7-into-json` | 82 | 0 | 0 | 17 | 100.0% |
+| `serde-hl7-v2` | 44 | 0 | 0 | 65 | 100.0% |
+| `hl7-fake` | 27 | 0 | 0 | 6 | 100.0% |
+| `serde-hl7-v3` | 16 | 0 | 0 | 30 | 100.0% |
+| `hl7-2-derive` | 5 | 0 | 0 | 20 | 100.0% |
+| `hl7-3-derive` | 1 | 0 | 0 | 8 | 100.0% |
+| **workspace (17 crates)** | **1,910** | **6** | **13** | **332** | **99.7%** |
+
 ## Accepted mutants
 
 These six entries use the source paths from the December 27 run.

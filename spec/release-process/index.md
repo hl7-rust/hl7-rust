@@ -136,6 +136,13 @@ All five tags were missing locally and on every mirror at audit time.
 | `hl7-2-from-er7-into-xml` | 0.7.2 |
 | `hl7-2-from-xml-into-er7` | 0.7.2 |
 
+**Resolution (2026-12-30):** All five November 15 tags were created as
+SSH-signed annotated tags at `330d339568f515c2a7c856314f804fdfd392cfa6`
+and pushed to GitHub, GitLab, and CodeFloe, and the 94 missing original
+tag objects were restored on CodeFloe. `bin/check-release-tags --mirrors`
+then passed with 260 matching release tags across local and all three
+mirrors.
+
 ## Who may decide to release
 
 Two paths, both bound by the runbook above and the preconditions below —

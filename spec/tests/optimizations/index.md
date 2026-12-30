@@ -104,6 +104,8 @@ Its installation took 59 seconds. All 24 jobs skipped cleanup.
 | [52370326508](https://github.com/hl7-rust/hl7-rust/actions/runs/52370326508) | 90040324 / 88226924 / 88226924 | 90040252 / 88388784 / 88388784 | 90030084 / 88361212 / 88361212 | 90020668 / 89091472 / 89091472 |
 | [52374481727](https://github.com/hl7-rust/hl7-rust/actions/runs/52374481727) | 90040232 / 88226760 / 88226760 | 90040308 / 88388844 / 88388844 | 90013448 / 88344452 / 88344452 | 90003948 / 89032860 / 89074748 |
 | [51627785352](https://github.com/hl7-rust/hl7-rust/actions/runs/51627785352) | 90040820 / 88248916 / 88248916 | 90040828 / 88394252 / 88394252 | 90030672 / 88388504 / 88388504 | 90021136 / 88687432 / 89044544 |
+| [52646449601](https://github.com/hl7-rust/hl7-rust/actions/runs/52646449601) (`7b5502f`, warm) | 93610992 / 91714168 / 91714168 | 90039648 / 88409468 / 88409468 | 90024376 / 88392992 / 88392992 | 90019988 / 89109724 / 89109724 |
+| [52648826133](https://github.com/hl7-rust/hl7-rust/actions/runs/52648826133) (`7b5502f`, cold) | 90039680 / 88142856 / 88142856 | 90034472 / 88404336 / 88404336 | 90029512 / 88365560 / 88365560 | 89998080 / 88718516 / 89040424 |
 
 For each run, elapsed time goes from workflow creation to the last CI job
 completion. Runner-seconds sum the job durations, including parallel jobs.
@@ -141,14 +143,17 @@ Coverage and SBOM need both warm and cold tool measurements.
 
 | Job | Peak GiB | Free space target |
 |---|---:|---:|
-| Stable | 1.729 | 6 GiB |
+| Stable | 1.809 (with WASM inspector) | 6 GiB |
 | MSRV | 1.575 | 5 GiB |
 | SBOM | 1.272 cold, 0.956 warm | 4 GiB |
-| Coverage | 1.592 warm | Retain 40 GiB pending a cold run |
+| Coverage | 1.587 cold, 1.592 warm | 5 GiB |
 
-The mutation workflow keeps its separate 40 GiB default. Recheck stable
-after the first hosted build of the WebAssembly inspector, which came
-after these measurements.
+The mutation workflow keeps its separate 40 GiB default. On 2026-12-30,
+cold run `52648826133` on `7b5502f` confirmed both `cargo-llvm-cov` and
+`cargo-cyclonedx` absent before installation and confirmed the stable job
+with the WebAssembly inspector build (`1.809 GiB`, matching warm run
+`52646449601`), replacing the provisional 40 GiB coverage target with
+5 GiB.
 
 For a cold run, dispatch `ci.yml` with `cold_tools=true`. Only the
 coverage and SBOM Rust cache actions are skipped. All checks still run.

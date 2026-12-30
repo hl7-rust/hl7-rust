@@ -133,7 +133,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Free preinstalled runner bloat
-        run: .github/workflows/free-disk-space.sh 40
+        run: .github/workflows/free-disk-space.sh 5
       - name: Start disk sampling
         run: .github/workflows/disk-samples.sh start
       - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master

@@ -17,18 +17,25 @@ works — that is what the crates' specs and tests are for. Day-to-day execution
 items live in [`tasks.md`](tasks.md), where a `[x]` means verified, not
 intended.
 
-## Where the workspace stands (2026-12-29)
+## Where the workspace stands (2026-12-30)
 
-The [thirtieth release](CHANGELOG.md#2026-12-27-thirtieth-release)
-preserves nested explicit nulls and checks the JSON tree API. The latest
-published CLI is 0.6.2. The [handoff](tasks.md#work-in-progress-handoff-2026-12-28)
-tracks the unreleased CLI library, APT migration, winget review, and Rust
-toolchain decision. The December 26 audit follow-ups include round-trip
-limits for XML and checks on retained OCI archives. The December 28
-[mutation testing follow-up](spec/mutation-testing/index.md#december-27-hosted-run-and-december-28-follow-up)
-tracks the XML runner fix and the six remaining accepted mutations.
-The [CI disk measurements](spec/tests/optimizations/index.md#7-hosted-ci-disk-pilot-2026-12-29)
-set cleanup thresholds for three jobs. Coverage still needs a cold run.
+The [thirty-first release](CHANGELOG.md#2026-12-29-thirty-first-release)
+shipped all 19 workspace crates (`hl7` 0.12.0, `hl7-cli` 0.7.0, `hl7-core`
+0.3.0, and siblings) on Rust `1.101.0` with MSRV raised to `1.99` (N-2),
+rebuilt `inspector.wasm` with cross-host JSON parity verification, and
+deployed `hl7-rust.github.io` (`a8ed6be`). All 260 release tags now match
+across local, GitHub, GitLab, and CodeFloe (`bin/check-release-tags
+--mirrors`). The [CI disk measurements](spec/tests/optimizations/index.md#7-hosted-ci-disk-pilot-2026-12-29)
+completed the cold coverage run (`52648826133`) and set cleanup targets
+for all four jobs (Stable 6 GiB, MSRV 5 GiB, Coverage 5 GiB, SBOM 4 GiB).
+The December 30 [mutation run](spec/mutation-testing/index.md#december-30-2026-hosted-comparison-across-all-17-crates)
+(`52648843617`) verified all 17 crates on `7b5502f` at **99.7%** (1,910
+caught, 6 accepted missed, 13 timed out, 332 unviable) with all 2,261
+outcomes identical between serial and sharded strategies. Remaining open
+items in [`tasks.md`](tasks.md) are maintainer-gated or external (APT GPG
+passphrase publish for `hl7-cli-v0.7.0`, winget PR review, HL7 trademark
+reply, maintainer-supplied v2.5 XSD schemas for B10, clinical review, and
+an idle-host Criterion benchmark capture).
 
 The twentieth release (2026-12-22) moved `hl7-2` and `hl7-3` into
 `hl7-core`, made `hl7` include every library crate by feature, renamed
@@ -112,7 +119,9 @@ posture. Open items for each are in `tasks.md`.
    runs `cargo deny` (advisories, licenses, bans, sources per `deny.toml`)
    on push plus a weekly cron. Release tags use `<crate>-v<version>`.
    The [December 29 audit](spec/release-process/index.md#december-29-2026-audit)
-   identified five missing November 15 tags and a gap on CodeFloe. Commits and tags
+   identified five missing November 15 tags and 94 missing tags on CodeFloe,
+   all restored and verified on 2026-12-30 (`260` matching tags across all
+   three mirrors). Commits and tags
    are SSH-signed as of 2026-08-27, verified
    `verification.verified: true` on GitHub and GitLab alike;
    and a CycloneDX SBOM (one document per crate) generates in CI on every

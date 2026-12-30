@@ -398,8 +398,10 @@ The audit's findings are fixed and released in the twelfth release. Left:
 - [ ] Re-measure `BENCHMARKS.md` on an idle machine. The December 29
       [capture trial](spec/benchmark/index.md#capturing-a-run-for-review)
       verified ten cases under load. Published figures are unchanged.
-- [ ] Sign and publish the [five November 15 tags](spec/release-process/index.md#december-29-2026-audit)
-      at `330d339`, including `hl7-2` 0.3.2.
+- [x] Sign and publish the [five November 15 tags](spec/release-process/index.md#december-29-2026-audit)
+      at `330d339`, including `hl7-2` 0.3.2 (2026-12-30: SSH-signed annotated
+      tags pushed to GitHub, GitLab, and CodeFloe; verified with
+      `bin/check-release-tags --mirrors`).
 - [x] TypeScript 7 on the site (2026-12-23): `svelte-check` still calls it
       experimental, but the check and build pass, as on the `er7` site.
 
@@ -464,8 +466,11 @@ Completed items — archived verbatim in
 Completed items — archived verbatim in
 [`tasks-archive-2026-12.md`](tasks-archive-2026-12.md#thirteenth-release-2026-12-05).
 
-- [ ] Restore 94 missing tags on CodeFloe. Preserve the original objects.
-      Check with `bin/check-release-tags --mirrors`.
+- [x] Restore 94 missing tags on CodeFloe. Preserve the original objects.
+      Check with `bin/check-release-tags --mirrors` (2026-12-30: all 94
+      original tag objects pushed to CodeFloe; `bin/check-release-tags
+      --mirrors` reports 260 matching release tags across local and all
+      three mirrors).
 
 ### Audit of 2026-12-03
 
@@ -510,11 +515,16 @@ priority order):
       add five warm runs and one cold SBOM run. Set stable, MSRV and SBOM
       targets to 6, 5 and 4 GiB. `bin/test-ci-disk` covers the sampler and
       simulated cleanup.
-- [ ] **Finish cold coverage measurement.** Once the workflow is on main,
-      dispatch CI with `cold_tools=true`. Confirm cargo-llvm-cov was absent
-      before installation. Compare with a warm run on the same revision,
-      replace the provisional 40 GiB coverage target using §7 and check
-      stable disk use with the WebAssembly build.
+- [x] **Finish cold coverage measurement.** Dispatched CI with
+      `cold_tools=true` on `7b5502f` (`52648826133`, 2026-12-30) and compared
+      against warm run `52646449601` on `7b5502f`: confirmed
+      `cargo-llvm-cov absent before installation` (cold peak `1.587 GiB`,
+      warm `1.556 GiB`, max `1.592 GiB` → replaced provisional `40 GiB`
+      coverage target with `5 GiB` in `.github/workflows/ci.yml`), confirmed
+      `cargo-cyclonedx absent before installation` (cold peak `1.220 GiB`,
+      `4 GiB` target holds), and confirmed stable with the WebAssembly
+      inspector build (`1.809 GiB`, `6 GiB` target holds). Recorded in
+      [`spec/tests/optimizations/index.md`](spec/tests/optimizations/index.md#7-hosted-ci-disk-pilot-2026-12-29).
 - See the [December 29 handoff](#handoff-update-2026-12-29) for mutation
   comparisons, B10 and the idle benchmark run.
 
@@ -597,10 +607,13 @@ Per `spec/post-quantum-cryptography/`.
       outcomes. All five `bin/test-mutant-reports` tests passed. The checker
       accepted [14 local reports](spec/mutation-testing/index.md#december-29-report-checks)
       covering 228 outcomes across revisions.
-- [ ] Once the workflows reach main, run `mutation.yml` with
-      `compare_serial=true`. Verify [all 17 crates](spec/mutation-testing/index.md#comparing-serial-and-sharded-runs)
-      on one revision. Run cold and warm CI as described in the
-      [disk follow-up](#audit-and-test-automation-of-2026-12-07).
+- [x] Ran `mutation.yml` with `compare_serial=true` on `7b5502f`
+      (`52648843617`, 2026-12-30): all 17 crates passed (**99.7%**, 1,910
+      caught, 6 accepted missed, 13 timed out, 332 unviable), and
+      `bin/check-mutant-reports` confirmed all 2,261 outcomes match
+      identically between serial (36 min 05 s) and sharded (20 min 18 s).
+      Cold and warm CI disk measurements (`52648826133` vs `52646449601`)
+      also completed (see [disk follow-up](#audit-and-test-automation-of-2026-12-07)).
 - [x] `a183319` and `8e7e629` fixed false MRG-6 matches from cyclic types
       and foreign refs. `5870c4d` rejects mixed releases. All five synthetic
       `bin/test-v25-pilot` tests passed. Bundled types are unchanged.
@@ -634,14 +647,14 @@ Per `spec/post-quantum-cryptography/`.
       `serde-hl7-v2` 0.8.0, `serde-hl7-v3` 0.6.0, `serde-hl7` 0.8.0,
       `hl7-cli` 0.7.0, and `hl7` 0.12.0. Pushed all 19 SSH-signed
       `<crate>-v<version>` tags to GitHub, GitLab, and CodeFloe,
-      dispatched `release-binaries.yml` (`52646039426`) and `release.yml`
-      (`52646057776`) for `hl7-cli-v0.7.0`, and deployed `hl7-rust.github.io`
-      (`a8ed6be`) via `make github-pages`.
-- [ ] After `release-binaries.yml` (`52646039426`) finishes for
-      `hl7-cli-v0.7.0`, publish APT with
+      dispatched `release-binaries.yml` (`52646039426`, succeeded) and
+      `release.yml` (`52646057776`, succeeded) for `hl7-cli-v0.7.0`, and
+      deployed `hl7-rust.github.io` (`a8ed6be`) via `make github-pages`.
+- [ ] Publish APT for `hl7-cli-v0.7.0` with
       `bin/cargo-dist-apt --gpg-key-id 82BF111F447042D14B08AF68D2724C1A0E3153FD --tag hl7-cli-v0.7.0`
-      (needs the key passphrase). Verify the live key before moving install
-      docs from `hl7-cli.asc` to `hl7.asc`.
+      (needs the key passphrase; `release-binaries.yml` `52646039426` has
+      already published the binaries). Verify the live key before moving
+      install docs from `hl7-cli.asc` to `hl7.asc`.
 - [x] The December 27 [mutation run](spec/mutation-testing/index.md#the-record)
       measured `hl7-core` at 578 caught and 10 missed. The XML shard failed
       on the shared symlink. Local checks are in the record.
