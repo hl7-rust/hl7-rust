@@ -91,7 +91,18 @@ assert_eq!(refused.reason(), Refusal::UnusableDelimiters);
 
 The error holds a reason and a length, and none of the text.
 
+A header is damaged if its delimiters cannot be trusted: for example, a stray
+character after `MSH`, a separator too many before `MSH-3`, or a control
+character anywhere in the line. Spec §3 has the rules.
+
 Remove MLLP framing before redacting, and redact messages one at a time.
+
+## Lines that run together
+
+Only `\r` and `\n` end a line. If a field holds a control character or a line
+separator, or ends in a segment name after a space or a `\r` written as text,
+it is masked, and so is the rest of its line. Other ways of running segments
+together are not seen (spec §5.2 and §8).
 
 ## Moving from 0.1
 

@@ -223,7 +223,8 @@ cargo install hl7-cli                  # command-line tool: hl7 v2`;
   <p>
     v2.5 is the complete base dictionary; every other release is a delta of it covering the
     differences this crate models today, and inherits the rest. That incompleteness is bounded by
-    design: an unmodelled difference costs a typed name, never a rejected message or a lost value.
+    design: a segment or field that a table lacks costs a typed name, not a value. A data type that a
+    table states wrongly is different, and strict mode can reject a message for it.
     See <a href="/docs/versions/">Versions and compatibility</a>.
   </p>
 

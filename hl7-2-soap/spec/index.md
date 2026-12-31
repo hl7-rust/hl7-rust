@@ -148,6 +148,11 @@ A rejected structure or interaction fault lists the accepted ones. A 403
 names only the authority the sender claimed, never the accepted list, which
 would tell a rejected caller who the other senders are.
 
+Both of those faults quote the message: the structure ID is the payload
+element's name, and the authority is a value read from it. A `Fault`'s
+`reason`, `Display` and `Debug` carry that text, so treat them as message
+content; `code` and `status` are safe to log (`spec/phi/index.md`).
+
 ## 5. Faults (`src/fault.rs`)
 
 A fault is a code, a reason, and an HTTP status. The pairing is the point:
@@ -181,7 +186,9 @@ A sender reads a response by these rules, in order:
 An `Envelope` with more than one `Body` is rejected under any status, because
 the one that was meant cannot be known. So is a body that holds one document
 and then anything but white space, comments, or processing instructions: what
-follows may be the refusal.
+follows may be the refusal. So is a body whose first character, after any
+byte order mark and white space, is `<` and which is not a well-formed XML
+document: what cannot be read may be a refusal cut short.
 
 1. A status outside 2xx is a rejection. The transport already said no.
 2. A `Fault` element anywhere is a rejection, **even under HTTP 200** —
@@ -191,7 +198,9 @@ follows may be the refusal.
    accepted; anything else is a rejection naming the value.
 4. Otherwise accepted. A bare 200 with an empty or unrecognised body is what
    a minimal endpoint returns, and treating that as failure would resend
-   every message forever.
+   every message forever. An unrecognised body is text that is not markup, or
+   well-formed XML with none of the elements above. An HTML page that is not
+   well-formed XML is therefore rejected, not accepted.
 
 Rule 3 accepts **both** conventions on purpose. An implementation that
 echoes the HL7 acknowledgement code and one that writes a word are both in

@@ -132,7 +132,7 @@ let name = fields[5];`;
         <tr>
           <td>Dependency tree</td>
           <td>Substantial, and audited as such</td>
-          <td>One crate, itself dependency-free</td>
+          <td>Two crates, neither with dependencies of its own</td>
         </tr>
         <tr>
           <td>Track record</td>
@@ -229,8 +229,9 @@ let name = fields[5];`;
   <p>Stated without adjectives, so you can check each one:</p>
   <ul>
     <li>
-      <strong>One dependency.</strong> <code>hl7-core</code> depends on <code>er7</code>, which depends
-      on nothing. That is the whole tree, which matters where dependency trees get audited.
+      <strong>Two dependencies.</strong> <code>hl7-core</code> depends on <code>er7-core</code> for v2 and
+      <code>hl7-2-xml-lite-helper</code> for v3, and neither depends on anything. That is the whole
+      tree, which matters where dependency trees get audited.
     </li>
     <li>
       <strong>No runtime.</strong> A static binary, no JVM, no GC pause, and a command-line tool an

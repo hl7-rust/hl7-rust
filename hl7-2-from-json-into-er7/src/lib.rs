@@ -51,13 +51,16 @@ use std::fmt;
 /// Errors that can occur while turning JSON into an [`er7::Message`].
 ///
 /// Unknown segments, unnumbered keys and scalar coercions follow
-/// `spec/index.md` §5. Misplaced containers are rejected before building
-/// the message, since replacing them with a null could delete a value.
+/// `spec/index.md` §5. Misplaced values are rejected before building the
+/// message, since leaving them out or replacing them with a null could delete
+/// a value.
 #[derive(Debug)]
 pub enum Hl7Error {
-    /// The JSON text is malformed or contains a misplaced list or object.
+    /// The JSON text is malformed or contains a misplaced value.
     Json(json::JsonError),
-    /// A parsed tree contains a list or object where one value belongs.
+    /// A parsed tree contains a value where it has no place: a list or object
+    /// where one value belongs, or a plain value or list where a segment or
+    /// group belongs.
     /// The tree carries no source byte offsets.
     MisplacedValue,
     /// The document isn't shaped like a converted message: not a
@@ -75,7 +78,10 @@ impl fmt::Display for Hl7Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Hl7Error::Json(e) => write!(f, "malformed JSON: {e}"),
-            Hl7Error::MisplacedValue => f.write_str("a list or object where one value belongs"),
+            Hl7Error::MisplacedValue => f.write_str(
+                "a value where it has no place, such as a list where one value belongs \
+                 or a plain value where a segment or group belongs",
+            ),
             Hl7Error::Empty => write!(f, "document contains no HL7 segments"),
             Hl7Error::MissingMsh => write!(f, "document does not start with an MSH segment"),
             Hl7Error::BadMshHeader(detail) => write!(f, "malformed MSH header: {detail}"),
@@ -103,6 +109,8 @@ impl From<json::JsonError> for Hl7Error {
 /// is not an HL7 message: no segments, or a first segment that is not MSH.
 /// Also when a list or object stands where one value belongs, such as
 /// `"PID.10": [["a", "b"]]`: its values have no place in ER7 (spec §3.3).
+/// Also when a segment or group is not an object, such as `"PID": "SMITH"`
+/// (spec §3.1).
 pub fn parse(json_text: &str) -> Result<er7::Message, Hl7Error> {
     let document = json::parse_document(json_text)?;
     reconstruct::reconstruct_with(&document, |value| {

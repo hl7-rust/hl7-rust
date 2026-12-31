@@ -1,0 +1,25 @@
+# Mutants the weekly gate accepts, by name. Line and column are left out, so
+# that unrelated edits to a file do not move them. A name listed twice accepts
+# two mutants. Reasons: index.md, "Accepted mutants".
+# Format: "missed <name>" or "timeout <name>".
+
+missed hl7-2-from-er7-into-xml/src/xml.rs: replace > with >= in segment_to_node
+missed hl7-2-mllp/src/framer.rs: replace > with >= in Framer::push
+missed hl7-2-mllp/src/framer.rs: replace Tolerance::lenient -> Tolerance with Default::default()
+missed hl7-core/src/v2/typed.rs: replace ToHl7Text::check_hl7_text -> Result<(), Error> with Ok(())
+missed hl7-core/src/v2/validate.rs: replace < with <= in structure
+missed hl7-core/src/v2/validate.rs: replace match guard !time.is_empty() with true in split_offset
+
+timeout hl7-2-from-json-into-er7/src/json.rs: replace Cursor<'_>::advance_char with ()
+timeout hl7-2-mllp/src/framer.rs: replace Framer::advance with ()
+timeout hl7-2-mllp/src/framer.rs: replace Framer::next_frame -> Result<Option<Vec<u8>>, Error> with Ok(Some(vec![]))
+timeout hl7-2-mllp/src/framer.rs: replace Framer::next_frame -> Result<Option<Vec<u8>>, Error> with Ok(Some(vec![0]))
+timeout hl7-2-mllp/src/framer.rs: replace Framer::next_frame -> Result<Option<Vec<u8>>, Error> with Ok(Some(vec![1]))
+timeout hl7-2-mllp/src/transport.rs: replace match guard err.kind() == io::ErrorKind::Interrupted with true in <impl Transport for IoTransport<S>>::receive
+timeout hl7-core/src/v2/json.rs: replace Reader<'_>::next_char -> Option<char> with None
+timeout hl7-core/src/v2/json.rs: replace Reader<'_>::next_char -> Option<char> with Some(Default::default())
+timeout hl7-core/src/v2/json.rs: replace == with != in Value::get
+timeout hl7-core/src/v2/structure.rs: replace Visited::insert -> Option<bool> with Some(true)
+timeout hl7-core/src/v2/structure.rs: replace |= with &= in Visited::insert
+timeout hl7-core/src/v2/structure.rs: replace match guard visited.insert(pc, pos, non_empty)? with true in group
+timeout hl7-core/src/v2/version.rs: replace == with != in Version::parse

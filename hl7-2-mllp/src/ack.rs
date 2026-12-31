@@ -187,14 +187,24 @@ pub fn acknowledge(
 /// ```
 /// # Errors
 ///
-/// [`v2::Error`] when the acknowledgement cannot be assembled — a message
-/// whose header is missing what an acknowledgement has to echo back.
+/// [`v2::Error::MissingField`] for `MSH-10` when the message carries no
+/// control ID (absent, blank, or the explicit null `""`): there is nothing
+/// for MSA-2 to echo, so no sender could match the answer. Otherwise
+/// [`v2::Error`] when the acknowledgement cannot be assembled.
 pub fn acknowledge_message(
     message: &v2::Message,
     code: AckCode,
     control_id: &str,
     timestamp: &str,
 ) -> Result<v2::Message, v2::Error> {
+    // `hl7-core` echoes whatever MSH-10 holds, so this crate has to refuse
+    // an empty one itself.
+    let echoed = message.get("MSH[1]-10")?.unwrap_or_default();
+    if matches!(echoed.trim(), "" | "\"\"") {
+        return Err(v2::Error::MissingField {
+            path: "MSH-10".to_string(),
+        });
+    }
     v2::builder::acknowledge(message, code.as_str(), control_id, timestamp)?.build()
 }
 
@@ -335,6 +345,29 @@ mod tests {
             (Error::from(FrameError::Incomplete), "incomplete"),
         ] {
             assert!(error.to_string().contains(fragment), "{error}");
+        }
+    }
+
+    #[test]
+    fn a_message_with_no_control_id_is_not_acknowledged() {
+        for control_id in ["", "\"\"", "  "] {
+            let received = format!(
+                "MSH|^~\\&|LAB|ACME|EHR|CLINIC|20260814||ORU^R01|{control_id}|P|2.5\rPID|1"
+            );
+            let message = v2::parse(&received).unwrap();
+            for code in [AckCode::Accept, AckCode::Error, AckCode::Reject] {
+                assert_eq!(
+                    acknowledge_message(&message, code, "1", "20260814").map(|ack| ack.to_er7()),
+                    Err(v2::Error::MissingField {
+                        path: "MSH-10".to_string()
+                    }),
+                    "MSH-10 {control_id:?}"
+                );
+                assert!(matches!(
+                    acknowledge(received.as_bytes(), code, "1", "20260814"),
+                    Err(Error::Build(v2::Error::MissingField { .. }))
+                ));
+            }
         }
     }
 

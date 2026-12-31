@@ -213,13 +213,18 @@ impl Pq {
 
 impl Ed {
     /// Read an `ED` from an element's `mediaType`/`representation`
-    /// attributes and its own text.
+    /// attributes and its own text. Text that holds markup reads as `None`,
+    /// never with words left out; see
+    /// [`element_text`](crate::v3::typed::element_text).
     #[must_use]
     pub fn from_element(element: &hl7_2_xml_lite_helper::Element) -> Ed {
         Ed {
             media_type: element.attribute("mediaType").map(str::to_string),
             representation: element.attribute("representation").map(str::to_string),
-            text: element.text_opt().map(str::to_string),
+            text: crate::v3::typed::element_text(element)
+                .ok()
+                .flatten()
+                .map(str::to_string),
         }
     }
 }

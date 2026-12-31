@@ -21,8 +21,9 @@ case "$mode" in
 esac
 
 # Capture pushed refs from stdin (<local ref> <local oid> <remote ref> <remote oid>).
+pushed=$(cat)
 refs=$(
-  awk '
+  printf '%s\n' "$pushed" | awk '
     NF >= 2 && $2 !~ /^0+$/ {
       print $1 "=" $2
     }
@@ -52,7 +53,29 @@ if [ "${CI_PRE_PUSH_DRY_RUN:-0}" = "1" ]; then
   exit 0
 fi
 
+# bin/ci-local reads the working tree, so a pass says nothing about a commit
+# that the tree differs from.
+require_pushed_tree() {
+  head=$(git rev-parse HEAD)
+  for oid in $(printf '%s\n' "$pushed" | awk 'NF >= 2 && $2 !~ /^0+$/ { print $2 }'); do
+    if [ "$(git rev-parse --verify -q "$oid^{commit}")" != "$head" ]; then
+      echo "[pre-push] $oid is not the checked out commit; check it out to push it." >&2
+      exit 1
+    fi
+  done
+  changes=$(git status --porcelain --untracked-files=normal)
+  if [ -n "$changes" ]; then
+    echo "[pre-push] the working tree differs from the commit being pushed:" >&2
+    printf '%s\n' "$changes" >&2
+    echo "[pre-push] commit these or move them aside, then push again." >&2
+    exit 1
+  fi
+}
+
+require_pushed_tree
 bin/ci-local "--$mode"
+# A change made while the checks ran must not be recorded as checked.
+require_pushed_tree
 
 tmp_stamp="$stamp_file.tmp.$$"
 printf '%s\n' "$stamp_key" > "$tmp_stamp"

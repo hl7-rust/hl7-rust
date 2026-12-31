@@ -126,7 +126,7 @@ here, and so the boundary is honest rather than convenient:
 Each one is checkable in a few minutes, which is the point:
 
 - **No `unsafe` code, enforced by the compiler.** Every crate root —
-  eighteen libraries and one binary — carries
+  nineteen libraries and one binary — carries
   `#![forbid(unsafe_code)]`. `forbid` outranks any `allow` further down, so
   a crate here cannot regain the ability to write `unsafe` without someone
   deleting that line in a diff you can see.
@@ -138,8 +138,9 @@ Each one is checkable in a few minutes, which is the point:
   entire purpose — see `spec/phi/index.md` for the full carve-out.
 - **No logging, telemetry, or analytics**, and no dependency that could
   provide any.
-- **One runtime dependency.** `hl7-core` depends on `er7-core`, which depends
-  on nothing. `cargo tree` is short enough to read. Serde support is three
+- **Two runtime dependencies.** By default `hl7-core` depends on `er7-core`
+  (HL7 v2) and `hl7-2-xml-lite-helper` (HL7 v3, a crate in this repository),
+  and neither depends on anything. `cargo tree` is short enough to read. Serde support is three
   separate opt-in crates (`serde-hl7`, `serde-hl7-v2`, `serde-hl7-v3`)
   whose only addition is `serde` itself; no parsing, transport, or
   conversion crate depends on them, or on it.
@@ -148,7 +149,10 @@ Each one is checkable in a few minutes, which is the point:
   overflow ([`spec/threat-model/index.md`](spec/threat-model/index.md)).
 - **Fuzzing** on the parsing surfaces that take untrusted structured input:
   thirteen targets across ten crates, listed in
-  [`spec/rust-fuzz/index.md`](spec/rust-fuzz/index.md). None runs in CI.
+  [`spec/rust-fuzz/index.md`](spec/rust-fuzz/index.md).
+  `.github/workflows/fuzz.yml` runs them weekly and on demand, not on each
+  push or pull request. All five hosted runs of it through 2026-12-31 failed,
+  so do not read these targets as a passing check.
 - **A published threat model** covering input integrity, resource exhaustion,
   confidentiality, transport boundaries, and supply-chain residual risks:
   [`spec/threat-model/index.md`](spec/threat-model/index.md).
@@ -171,7 +175,8 @@ Each one is checkable in a few minutes, which is the point:
 
 A security policy that lists no gaps is a security policy nobody checked.
 
-- **Fuzzing covers 10 of 19 crates, in short runs.** The ER7 parsing surface
+- **Fuzzing covers 10 of 19 crates, in short runs, and no hosted run has
+  passed yet** (as of 2026-12-31). The ER7 parsing surface
   in `er7-core` itself — a dependency, not a crate this repository publishes — is
   reached only through `hl7-core`.
 - **CI is new, and narrow.** Since 2026-08-26,
@@ -190,7 +195,7 @@ A security policy that lists no gaps is a security policy nobody checked.
   SBOM (one document per crate) has been generated in CI on every push and
   pull request since 2026-09-01 (`.github/workflows/ci.yml`'s `sbom` job),
   but it is a CI artifact, not something attached to a crates.io release —
-  a release itself is still an unsigned, untagged-workflow, manual act,
+  a crates.io release itself is still an unsigned, untagged-workflow, manual act,
   though see the next bullet for what "manual" no longer fully means.
 - **An agentic AI tool, not only the maintainer, can now decide to
   publish.** Since 2026-09-02, within

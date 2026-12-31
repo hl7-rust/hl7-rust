@@ -98,7 +98,7 @@ assert_eq!(message.query("PID-5.1")?.as_deref(), Some("TEST"));
 
 `convert`, `convert_with_options` and `parse` return
 `Result<_, hl7_2_from_json_into_er7::Hl7Error>`. They reject invalid JSON,
-unusable message structure or delimiters, misplaced containers and excessive
+unusable message structure or delimiters, misplaced values and excessive
 padding. See [the error table](spec/index.md#6-errors).
 
 ## What it does
@@ -128,7 +128,8 @@ padding. See [the error table](spec/index.md#6-errors).
   position. If `"` is a delimiter, the output value is empty because
   ER7 cannot encode an explicit null with those delimiters.
 - **Malformed nesting** causes an error before reconstruction can discard
-  values. Text callers get a byte offset. Callers passing a parsed tree to
+  values: a list or object where one value belongs, or a segment or group that
+  is not an object (`"PID": "SMITH"`). Text callers get a byte offset. Callers passing a parsed tree to
   `reconstruct::reconstruct` get `Hl7Error::MisplacedValue`.
 
 ### Upgrading from 0.9

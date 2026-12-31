@@ -13,8 +13,8 @@ The `#[derive(FromHl7)]` and `#[derive(ToHl7)]` macros for the
 [`hl7-core`](https://github.com/hl7-rust/hl7-rust/tree/main/hl7-core) crate, which re-exports them
 behind its optional `derive` feature. Nobody depends on this crate directly.
 
-It exists as a separate crate for one reason: `hl7-core` advertises exactly
-one runtime dependency, and a proc-macro crate cannot be conditionally
+It exists as a separate crate for one reason: `hl7-core` advertises one small
+runtime dependency per half, and a proc-macro crate cannot be conditionally
 compiled inside it. `syn` and `quote` are compiled only for callers who ask
 for the macros. **Do not add dependencies here, and do not move anything
 into `hl7-core` that would make its default build pull them in.**

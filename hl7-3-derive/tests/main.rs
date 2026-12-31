@@ -101,3 +101,17 @@ fn a_malformed_value_is_an_error_naming_the_field() {
         }
     );
 }
+
+#[test]
+fn child_text_that_holds_markup_is_an_error_not_a_shorter_string() {
+    use hl7_core::v3::typed::FromElement;
+    for body in ["dose <b>not</b> given", "<b>not given</b>"] {
+        let xml = format!("<observation><note>{body}</note></observation>");
+        let element = hl7_core::v3::xml::parse(&xml).unwrap();
+        let result = Observation::from_element(&element);
+        assert!(
+            matches!(&result, Err(hl7_core::v3::Error::InvalidValue { name, .. }) if name == "note"),
+            "{body}: {result:?}"
+        );
+    }
+}

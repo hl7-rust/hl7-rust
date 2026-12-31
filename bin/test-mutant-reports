@@ -4,10 +4,12 @@
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import textwrap
 import tomllib
 import unittest
 
@@ -139,6 +141,56 @@ class MutationReports(unittest.TestCase):
                 self.assertIn(filename, self.compare(self.reports, success=False))
         write_report(directory, "hl7-cli")
         self.assertIn("unexpected package", self.compare(self.reports, success=False))
+
+    def gate(self):
+        """The hosted job's own step that judges the survivors."""
+        workflow = (ROOT / ".github/workflows/mutation.yml").read_text()
+        step = workflow.split("- name: Check the survivors", 1)[1].split("\n      - ", 1)[0]
+        body = step.split("run: |\n", 1)[1]
+        (self.root / "spec/mutation-testing").mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT / "spec/mutation-testing/accepted.txt",
+                     self.root / "spec/mutation-testing/accepted.txt")
+        return subprocess.run(["bash", "-eo", "pipefail", "-c", textwrap.dedent(body)],
+                              cwd=self.root, capture_output=True, text=True,
+                              env=dict(os.environ, RUNNER_TEMP=str(self.root)))
+
+    def accepted(self, kind):
+        """One accepted mutant per entry, as cargo-mutants would name it."""
+        entries = (ROOT / "spec/mutation-testing/accepted.txt").read_text().splitlines()
+        rows = [line.split(" ", 1)[1] for line in entries if line.startswith(f"{kind} ")]
+        return [re.sub(r"^([^:]+):", r"\1:7:9:", row) for row in rows]
+
+    def write_accepted_run(self, extra_missed=(), dropped=0, extra_timeout=()):
+        missed, timeout = self.accepted("missed"), self.accepted("timeout")
+        missed = missed[dropped:] + list(extra_missed)
+        for crate in self.crates:
+            write_report(self.reports / crate / "mutants.out", crate, missed=tuple(
+                row for row in missed if row.startswith(f"{crate}/")), timeout=tuple(
+                row for row in [*timeout, *extra_timeout] if row.startswith(f"{crate}/")))
+
+    def test_the_gate_passes_the_accepted_mutants_at_any_line(self):
+        self.write_accepted_run()
+        result = self.gate()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_a_new_survivor_cannot_take_the_place_of_an_accepted_one(self):
+        new = "hl7-core/src/v2/validate.rs:1:1: replace validate -> bool with true"
+        self.write_accepted_run(extra_missed=[new], dropped=1)
+        result = self.gate()
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("replace validate -> bool with true", result.stdout + result.stderr)
+
+    def test_a_new_timeout_needs_to_be_accepted_by_name(self):
+        new = "hl7-core/src/v2/validate.rs:1:1: replace validate -> bool with false"
+        self.write_accepted_run(extra_timeout=[new])
+        result = self.gate()
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("replace validate -> bool with false", result.stdout + result.stderr)
+
+    def test_a_second_mutant_of_the_same_name_is_new(self):
+        first = self.accepted("missed")[0]
+        self.write_accepted_run(extra_missed=[first])
+        self.assertNotEqual(self.gate().returncode, 0)
 
     def test_empty_text_files_alone_do_not_establish_a_measurement(self):
         for crate in self.crates:

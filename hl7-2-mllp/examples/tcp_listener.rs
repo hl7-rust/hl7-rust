@@ -91,23 +91,18 @@ fn serve(stream: TcpStream) -> io::Result<()> {
         // forever, which is worse for everyone than a clear rejection.
         let reply = match ack::parse(&payload) {
             Ok(message) => {
-                println!(
-                    "{peer}: {} {} ({} segments)",
-                    message.structure_id(),
-                    message.get("MSH-10").ok().flatten().unwrap_or_default(),
-                    message.segments().count()
-                );
+                println!("{peer}: {}", received(&message));
                 // An `AA` says "this is safely mine now", so in a real
                 // listener everything that makes that true — writing to a
                 // queue, a database, a file — happens here, before the
                 // acknowledgement is sent.
                 ack::acknowledge_message(&message, AckCode::Accept, &control_id, &timestamp)
                     .map(|ack| hl7_2_mllp::encode(ack.to_er7().as_bytes()))
-                    .map_err(|error| error.to_string())
+                    .map_err(|_| "could not build the acknowledgement".to_string())
             }
             Err(error) => {
-                eprintln!("{peer}: unreadable message: {error}");
-                Err(error.to_string())
+                eprintln!("{peer}: unreadable message: {}", unreadable(&error));
+                Err(unreadable(&error))
             }
         };
 
@@ -119,6 +114,19 @@ fn serve(stream: TcpStream) -> io::Result<()> {
         }
     }
     Ok(())
+}
+
+/// What to log about a message that was read. Every value in a message is
+/// potentially patient data, the structure ID and control ID included, so
+/// this takes none of them.
+fn received(message: &hl7_core::v2::Message) -> String {
+    format!("{} segments", message.segments().count())
+}
+
+/// What to say about a payload that could not be read, in words that never
+/// quote it.
+fn unreadable(error: &ack::Error) -> String {
+    error.redacted().to_string()
 }
 
 /// The acknowledgement built above is already framed; `Transport::send`
@@ -171,4 +179,23 @@ fn timestamp() -> String {
     };
     let year = year + i64::from(month <= 2);
     format!("{year:04}{month:02}{day:02}{hour:02}{minute:02}{second:02}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn log_lines_hold_no_message_text() {
+        let message =
+            ack::parse(b"MSH|^~\\&|LAB||||20260814||QQMARK^A01|QQMARK|P|2.5\rPID|1").unwrap();
+        assert_eq!(received(&message), "2 segments");
+
+        let error = ack::parse(b"MSH|^~\\&|LAB||||20260814||ORU^R01|1|P|QQMARK").unwrap_err();
+        assert!(
+            !unreadable(&error).contains("QQMARK"),
+            "{}",
+            unreadable(&error)
+        );
+    }
 }

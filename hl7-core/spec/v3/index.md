@@ -161,6 +161,16 @@ never fails — a missing optional attribute or child reads as `None` or an
 empty `Vec`, not an error, matching `hl7-core`'s "degrade, don't reject"
 philosophy for generic reading.
 
+**Text with markup is not read as a string.** An element keeps its own text and
+its children apart, so it cannot say where a child stood among the words. An
+`Act`'s `text`, an `Entity`'s `name`, and an `Ed`'s `text` are `None` when the
+element they come from has child elements: never a string with words left out,
+such as "dose  given" for `<text>dose <b>not</b> given</text>`.
+`typed::element_text` tells the cases apart: `Ok(None)` for no words, and
+`Error::InvalidValue`, which quotes nothing, for words together with markup.
+Read such an element's parts from the `xml::Element`, which still does not
+hold their order; to keep the order, read the XML itself.
+
 | type | required attributes | optional children read |
 |---|---|---|
 | `Act` | `classCode`, `moodCode` | `id`* (0 or more), `code`, `statusCode`, `effectiveTime/@value`, `text` |
@@ -270,6 +280,7 @@ actually defines.
 | §8 struct mode reads attributes, child text, and nested types | `typed::tests::reads_attributes_child_text_and_nested_types` |
 | §8 struct mode degrades to defaults, total like §4/§5 | `typed::tests::missing_attributes_and_children_degrade_to_defaults` |
 | §8 numbers and `bool` reject malformed input and default only when absent | `typed::tests::numbers_and_bool_reject_malformed_input_and_default_only_when_absent` |
+| §4, §8.1 text with markup is never read with words missing | `typed::tests::text_that_holds_markup_is_never_read_with_words_missing`, `typed::tests::markup_that_carries_no_words_is_not_an_error`, and `hl7-3-derive`'s `child_text_that_holds_markup_is_an_error_not_a_shorter_string` |
 
 ## 8. Struct mode (`src/typed.rs`, feature `derive`)
 
@@ -279,7 +290,7 @@ onto a plain Rust struct instead. This is off by default: enabling it
 (`hl7-core = { version = "...", features = ["derive"] }`) is what pulls in
 `hl7-3-derive`, the only way `syn` and `quote` enter this crate's
 dependency tree — without the feature, `hl7-2-xml-lite-helper` is this
-crate's one dependency, unchanged.
+only dependency for v3, unchanged.
 
 ### 8.1 The traits
 
@@ -306,6 +317,11 @@ six RIM backbone types (`Act`, `Entity`, `Role`, `Participation`,
 `ActRelationship`, `RoleLink`), each just calling that type's own
 `from_element` — so a struct field typed as one of them nests without
 writing a wrapper impl.
+
+Text with markup (§4) is malformed for a struct field: `FromElement` for `Act`
+(its `text` child) and for `Ed`, and a derived `child = "..."` field of any
+type, give `Error::InvalidValue` rather than a shorter string or a default.
+`Entity`'s structured `name` stays `None` in both modes.
 
 An element that carries only a `nullFlavor` has no `value` attribute, so a
 plain number reads it as `0`; `Option` keeps it apart from a real zero.

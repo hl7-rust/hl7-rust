@@ -16,8 +16,8 @@ on this crate directly. Sibling of `hl7-2-derive`, adapted to `hl7-core`'s
 element-and-attribute shape instead of `hl7-core`'s path strings.
 
 It exists as a separate crate for the same reason `hl7-2-derive` does:
-`hl7-core` advertises exactly one runtime dependency, and a proc-macro crate
-cannot be conditionally compiled inside it. `syn` and `quote` are compiled
+`hl7-core` advertises one small runtime dependency per half, and a proc-macro
+crate cannot be conditionally compiled inside it. `syn` and `quote` are compiled
 only for callers who ask for the macro. **Do not add dependencies here,
 and do not move anything into `hl7-core` that would make its default build
 pull them in.**

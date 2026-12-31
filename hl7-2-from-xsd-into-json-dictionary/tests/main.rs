@@ -303,3 +303,105 @@ fn reports_each_schema_directory_failure_with_context() {
     ));
     std::fs::remove_dir_all(missing_structure).unwrap();
 }
+
+/// Write each file into a new directory named for `label`.
+fn schema_set(label: &str, files: &[(&str, &str)]) -> PathBuf {
+    let directory = temporary_directory(label);
+    for (name, body) in files {
+        std::fs::write(directory.join(name), format!("<schema>{body}</schema>")).unwrap();
+    }
+    directory
+}
+
+/// The layout of the published v2.xml schemas (spec §2): the fields schema
+/// includes its types from `datatypes.xsd`, `messages.xsd` only gathers the
+/// structures, and `batch.xsd` describes the batch envelope.
+#[test]
+fn converts_the_published_file_layout() {
+    let directory = schema_set(
+        "published-layout",
+        &[
+            (
+                "datatypes.xsd",
+                r#"<complexType name="HD"><sequence><element ref="HD.1"/></sequence></complexType>
+                   <complexType name="HD.1.CONTENT"><simpleContent><extension base="IS"/></simpleContent></complexType>
+                   <element name="HD.1" type="HD.1.CONTENT"/>"#,
+            ),
+            (
+                "fields.xsd",
+                r#"<include schemaLocation="datatypes.xsd"/>
+                   <element name="MSH.1" type="HD"/>"#,
+            ),
+            (
+                "segments.xsd",
+                r#"<include schemaLocation="fields.xsd"/>
+                   <complexType name="MSH.CONTENT"><sequence><element ref="MSH.1"/></sequence></complexType>"#,
+            ),
+            (
+                "ACK.xsd",
+                r#"<include schemaLocation="segments.xsd"/>
+                   <complexType name="ACK.CONTENT"><sequence><element ref="MSH"/></sequence></complexType>"#,
+            ),
+            (
+                "messages.xsd",
+                r#"<include schemaLocation="ACK.xsd"/>
+                   <group name="ALLMESSAGES.CONTENT"><choice><element ref="ACK"/></choice></group>"#,
+            ),
+            (
+                "batch.xsd",
+                r#"<include schemaLocation="segments.xsd"/>
+                   <complexType name="BATCH.CONTENT"><sequence><element ref="MSH"/></sequence></complexType>"#,
+            ),
+        ],
+    );
+    let document = convert_directory(&directory, &Options::default()).unwrap();
+    assert_eq!(document.types["HD"], ["IS"]);
+    assert_eq!(document.segments["MSH"][0].data_type, "HD");
+    assert_eq!(document.structures.keys().collect::<Vec<_>>(), ["ACK"]);
+    std::fs::remove_dir_all(directory).unwrap();
+}
+
+/// A structure past the depth or size limit is reported as such, not as one
+/// the schema does not declare.
+#[test]
+fn a_structure_past_the_limits_says_which_limit() {
+    let chain: String = (0..=64)
+        .map(|i| {
+            format!(
+                r#"<complexType name="ACK.G{i}.CONTENT"><sequence><element ref="ACK.G{}"/></sequence></complexType>"#,
+                i + 1
+            )
+        })
+        .collect();
+    let structure = format!(
+        r#"<include schemaLocation="segments.xsd"/>
+           <complexType name="ACK.CONTENT"><sequence><element ref="ACK.G0"/></sequence></complexType>{chain}"#
+    );
+    let directory = schema_set(
+        "past-limits",
+        &[
+            ("types.xsd", ""),
+            ("fields.xsd", ""),
+            ("segments.xsd", ""),
+            ("ACK.xsd", &structure),
+        ],
+    );
+    let error = convert_directory(&directory, &Options::default())
+        .unwrap_err()
+        .to_string();
+    assert!(!error.contains("declares no"), "{error}");
+    assert!(error.contains("64 levels"), "{error}");
+    assert!(error.contains("50000 items"), "{error}");
+    std::fs::remove_dir_all(directory).unwrap();
+}
+
+/// A message names a file or an option value on one line.
+#[test]
+fn error_messages_escape_control_characters() {
+    use hl7_2_from_xsd_into_json_dictionary::Error;
+
+    assert_eq!(
+        Error::UnknownStructure("a\nb".into()).to_string(),
+        r"no schema for structure a\nb"
+    );
+}

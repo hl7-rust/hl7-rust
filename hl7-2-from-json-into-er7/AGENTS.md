@@ -127,8 +127,8 @@ The command and its tests live in `hl7-cli`. See
 - Keep a JSON string containing two quotation marks distinct from JSON
   `null` when encoding ER7 leaves (spec §3.5).
 - Preserve fallback for unknown segments, unparseable positions and scalar
-  coercion (§5). Reject misplaced lists and objects on both the tree and
-  text paths (§3.3). Only the text path can report a source byte offset.
+  coercion (§5). Reject misplaced values, including a segment or group that
+  is not an object (§3.1), on both the tree and text paths (§3.3). Only the text path can report a source byte offset.
   Test positional fallback with out-of-order keys. Its starting point is
   the highest sibling position assigned so far.
 - **Regenerating samples**: `samples/*.json` are the literal output of

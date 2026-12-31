@@ -195,7 +195,9 @@ Before filing, check whether it is a gap at all. What each release does and
 does not claim is stated precisely in
 [`spec/conformance/index.md`](spec/conformance/index.md); an unmodelled
 difference shows up as a positional name instead of a typed one, or as a
-missing warning, never as a rejected message or a lost value.
+missing warning, and never as a lost value. A data type that a table gets
+wrong is different: strict mode can reject a message for it, so report that as
+a bug.
 
 ## Performance changes
 
@@ -292,11 +294,12 @@ You may. This repository is largely built with them and says so in
 
 If a contribution contains **ai-generated** content (that document's §3
 vocabulary), say so in the pull-request description — which tool, and what
-it did. An agentic Claude Code session's own commits already carry that
+it did. An agentic Claude Code session's own commits are meant to carry that
 disclosure as a `Co-Authored-By:`/`Claude-Session:` trailer, per
-[`AI_STATEMENT.md`](AI_STATEMENT.md) §4 and §10 — that trailer is fine as
-it stands, and deliberately names the tool using git's own co-authorship
-convention rather than avoiding the word; for any other tool, put the
+[`AI_STATEMENT.md`](AI_STATEMENT.md) §4 and §10. Many commits in the history
+lack it (§10), so check your own. That trailer is fine as it stands, and
+deliberately names the tool using git's own co-authorship convention rather
+than avoiding the word; for any other tool, put the
 disclosure in the description rather than inventing a one-off trailer
 format for it. You remain fully responsible for the submission: understood,
 explained on request, tested, and honest, exactly as if you had typed every

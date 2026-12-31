@@ -136,7 +136,15 @@ pub fn parse(xml_text: &str) -> Result<er7::Message, Hl7Error> {
             escape_offset(xml_text),
         )));
     }
-    reconstruct::reconstruct(&root)
+    // Build first: a document that fails for another reason keeps that error.
+    let message = reconstruct::reconstruct(&root)?;
+    if let Some((element, reason)) = reconstruct::dropped_text(&root) {
+        return Err(Hl7Error::Xml(xml::Error::Malformed(
+            format!("{reason}, which this crate cannot convert without losing text,"),
+            element_offset(xml_text, &root, element),
+        )));
+    }
+    Ok(message)
 }
 
 /// The element some v2.xml producers write for a formatting sequence:
@@ -147,35 +155,64 @@ fn has_escape_element(element: &xml::Element) -> bool {
     element.local_name() == ESCAPE || element.children.iter().any(has_escape_element)
 }
 
-/// Where the first `<escape>` tag starts, in bytes, in a document that has
-/// one: for the error message only.
-fn escape_offset(xml_text: &str) -> usize {
+/// Every start tag in `xml_text`, in document order: where it starts, in bytes,
+/// and its name as written. For error messages only.
+fn start_tags(xml_text: &str) -> impl Iterator<Item = (usize, &str)> {
     let mut rest = xml_text;
-    while let Some((_, tail)) = rest.split_once('<') {
-        // Markup inside these is text.
-        let hidden = [("!--", "-->"), ("![CDATA[", "]]>"), ("?", "?>")]
-            .iter()
-            .find(|(open, _)| tail.starts_with(open));
-        if let Some((_, close)) = hidden {
-            rest = tail.split_once(close).map_or("", |(_, after)| after);
-            continue;
-        }
-        let name = tail
-            .split(|c: char| c.is_whitespace() || c == '/' || c == '>')
-            .next();
-        if name.and_then(|name| name.rsplit(':').next()) == Some(ESCAPE) {
+    std::iter::from_fn(move || {
+        while let Some((_, tail)) = rest.split_once('<') {
+            // Markup inside these is text.
+            let hidden = [("!--", "-->"), ("![CDATA[", "]]>"), ("?", "?>")]
+                .iter()
+                .find(|(open, _)| tail.starts_with(open));
+            if let Some((_, close)) = hidden {
+                rest = tail.split_once(close).map_or("", |(_, after)| after);
+                continue;
+            }
+            rest = tail;
+            // An end tag, or a `DOCTYPE`.
+            if tail.starts_with(['/', '!']) {
+                continue;
+            }
+            let name = tail
+                .split(|c: char| c.is_whitespace() || c == '/' || c == '>')
+                .next()
+                .unwrap_or_default();
             // The tag starts at the `<`, one byte before `tail`.
             // The split proves both differences exist. As for a missing
             // tag below, use the end of the input if no offset is available.
-            return xml_text
+            let at = xml_text
                 .len()
                 .checked_sub(tail.len())
                 .and_then(|after| after.checked_sub(1))
                 .unwrap_or(xml_text.len());
+            return Some((at, name));
         }
-        rest = tail;
-    }
-    xml_text.len()
+        None
+    })
+}
+
+/// Where the first `<escape>` tag starts, in bytes, in a document that has
+/// one: for the error message only.
+fn escape_offset(xml_text: &str) -> usize {
+    start_tags(xml_text)
+        .find(|(_, name)| name.rsplit(':').next() == Some(ESCAPE))
+        .map_or(xml_text.len(), |(at, _)| at)
+}
+
+/// Where `target`, an element of `root`, starts in bytes: the `n`th element in
+/// document order opens at the `n`th start tag.
+fn element_offset(xml_text: &str, root: &xml::Element, target: &xml::Element) -> usize {
+    let mut open = vec![root];
+    let mut elements = std::iter::from_fn(|| {
+        let element = open.pop()?;
+        open.extend(element.children.iter().rev());
+        Some(element)
+    });
+    elements
+        .position(|element| std::ptr::eq(element, target))
+        .and_then(|n| start_tags(xml_text).nth(n))
+        .map_or(xml_text.len(), |(at, _)| at)
 }
 
 /// Convert one v2.xml document to ER7 text, with default rendering:

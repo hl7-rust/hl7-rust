@@ -1,31 +1,29 @@
-//! Loads dictionaries generated from a local NHS Wales corpus, when one is
-//! present.
+//! Loads dictionaries generated from a local NHS Wales corpus.
 //!
-//! The corpus is not part of this repository and is not public, so this test
-//! **skips** rather than fails when the directory is absent — which is the
-//! case for CI, for every contributor, and for the maintainer on a different
-//! machine. It previously read the path unconditionally and panicked, which
-//! passed on exactly one computer.
-//!
-//! Point `HL7_2_NHS_DICTIONARIES` at a directory of `<flow>/dictionary.json`
-//! files to run it.
+//! The corpus is not part of this repository and is not public, so the test is
+//! ignored by default: it is reported as not run, rather than passing without
+//! having looked at anything. Point `HL7_2_NHS_DICTIONARIES` at a directory of
+//! `<flow>/dictionary.json` files and run
+//! `cargo test -p hl7-core nhs_dictionaries -- --ignored`. Asked to run without
+//! a corpus, it fails.
 
 use std::fs;
 use std::path::PathBuf;
 
-/// Where the corpus lives, if it is anywhere on this machine.
-fn corpus() -> Option<PathBuf> {
-    let path = PathBuf::from(std::env::var("HL7_2_NHS_DICTIONARIES").ok()?);
-    path.is_dir().then_some(path)
+/// Where the corpus lives.
+fn corpus() -> PathBuf {
+    let path = std::env::var_os("HL7_2_NHS_DICTIONARIES")
+        .map(PathBuf::from)
+        .expect("set HL7_2_NHS_DICTIONARIES to a dictionary corpus");
+    assert!(path.is_dir(), "HL7_2_NHS_DICTIONARIES is not a directory");
+    path
 }
 
 #[test]
+#[ignore = "needs a private corpus: set HL7_2_NHS_DICTIONARIES"]
 fn nhs_dictionaries_load() {
-    let Some(root) = corpus() else {
-        eprintln!("skipping: set HL7_2_NHS_DICTIONARIES to a dictionary corpus to run this");
-        return;
-    };
-
+    let root = corpus();
+    let mut loaded = 0;
     for flow in ["chemo", "mosaiq", "paris", "phw", "pims", "wds"] {
         let file = root.join(flow).join("dictionary.json");
         if !file.is_file() {
@@ -47,5 +45,7 @@ fn nhs_dictionaries_load() {
             dictionary.field_cardinality("MSH", 7),
         );
         assert!(!structures.is_empty(), "{flow}: no structures");
+        loaded += 1;
     }
+    assert!(loaded > 0, "no dictionary under any known flow directory");
 }

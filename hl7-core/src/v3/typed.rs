@@ -34,6 +34,10 @@
 //! type's range, a boolean that is not a boolean) is not replaced: it is
 //! [`crate::v3::Error::InvalidValue`], naming the field.
 //!
+//! Text that holds markup, such as `<text>dose <b>not</b> given</text>`, is
+//! treated the same way, because no string built from it would say what it
+//! says; see [`element_text`].
+//!
 //! `<value nullFlavor="UNK"/>` has no `value` attribute, so a plain number
 //! reads it as 0. Where a sender may mark a value unknown, use an `Option`,
 //! which reads as `None`, and [`NullFlavor::of`](crate::v3::vocabulary::NullFlavor::of)
@@ -41,6 +45,40 @@
 
 use crate::v3::Error;
 use crate::v3::xml::Element;
+
+/// The text of `element`, when one string can say what the document says.
+///
+/// An [`Element`] keeps its own text and its children apart, so it does not
+/// say where each child stood among the words. A string built from either part
+/// alone would be missing words, and joining them would put words in the wrong
+/// order: `<text>dose <b>not</b> given</text>` has no faithful value here.
+///
+/// `Ok(None)` when the element has no text, including one whose children
+/// carry none, such as `<text><reference value="#a"/></text>`.
+///
+/// # Errors
+///
+/// [`Error::InvalidValue`], naming the element and quoting nothing from it,
+/// when the element has child elements and also has words, its own or theirs.
+pub fn element_text(element: &Element) -> Result<Option<&str>, Error> {
+    if element.children.is_empty() {
+        return Ok(element.text_opt());
+    }
+    // Walked with a list rather than by recursion: the depth of a tree built
+    // by hand is not limited.
+    let mut pending = vec![element];
+    while let Some(next) = pending.pop() {
+        if !next.text.trim().is_empty() {
+            return Err(Error::InvalidValue {
+                name: element.local_name().to_string(),
+                value: String::new(),
+                expected: "text without markup",
+            });
+        }
+        pending.extend(&next.children);
+    }
+    Ok(None)
+}
 
 /// A type that can be read out of an XML element — struct mode's entry
 /// point. Implement it by hand, or derive it with `#[derive(FromElement)]`
@@ -273,12 +311,16 @@ impl FromElement for crate::v3::vocabulary::Pq {
 
 impl FromElement for crate::v3::vocabulary::Ed {
     fn from_element(element: &Element) -> Result<Self, Error> {
+        element_text(element)?;
         Ok(crate::v3::vocabulary::Ed::from_element(element))
     }
 }
 
 impl FromElement for crate::v3::rim::Act {
     fn from_element(element: &Element) -> Result<Self, Error> {
+        if let Some(text) = element.child("text") {
+            element_text(text)?;
+        }
         Ok(crate::v3::rim::Act::from_element(element))
     }
 }
@@ -531,12 +573,14 @@ mod tests {
                 .as_deref(),
             Some("mg")
         );
+        // Not `element`, whose words and child elements together have no one
+        // string (spec §8.1).
+        let prose = crate::v3::xml::parse("<value>body</value>").unwrap();
         assert_eq!(
-            <crate::v3::vocabulary::Ed as FromElement>::from_element(&element)
+            <crate::v3::vocabulary::Ed as FromElement>::from_element(&prose)
                 .unwrap()
                 .text
-                .as_deref()
-                .map(str::trim),
+                .as_deref(),
             Some("body")
         );
         assert_eq!(
@@ -575,6 +619,51 @@ mod tests {
                 .type_code,
             "COMP"
         );
+    }
+
+    #[test]
+    fn text_that_holds_markup_is_never_read_with_words_missing() {
+        use crate::v3::rim::Entity;
+        use crate::v3::vocabulary::Ed;
+        for body in [
+            "dose <b>not</b> given",
+            "dose <br/>given",
+            "<b>not given</b>",
+            "<p><b>not given</b></p>",
+        ] {
+            let xml = format!(
+                r#"<act classCode="ACT" moodCode="EVN"><text>{body}</text><name>{body}</name></act>"#
+            );
+            let element = crate::v3::xml::parse(&xml).unwrap();
+            let text = element.child("text").unwrap();
+            assert_eq!(Act::from_element(&element).text, None, "{body}");
+            assert_eq!(Entity::from_element(&element).name, None, "{body}");
+            assert_eq!(Ed::from_element(text).text, None, "{body}");
+            assert!(element_text(text).is_err(), "{body}");
+            for error in [
+                <Act as FromElement>::from_element(&element).unwrap_err(),
+                <Ed as FromElement>::from_element(text).unwrap_err(),
+            ] {
+                assert!(matches!(error, Error::InvalidValue { .. }));
+                assert!(!error.to_string().contains("given"), "{error}");
+            }
+        }
+    }
+
+    #[test]
+    fn markup_that_carries_no_words_is_not_an_error() {
+        use crate::v3::vocabulary::Ed;
+        for (body, expected) in [
+            ("", None),
+            ("plain", Some("plain")),
+            (r##"<reference value="#a"/>"##, None),
+            ("a<!-- c -->b", Some("ab")),
+        ] {
+            let element = crate::v3::xml::parse(&format!("<text>{body}</text>")).unwrap();
+            assert_eq!(element_text(&element).unwrap(), expected, "{body}");
+            let ed = <Ed as FromElement>::from_element(&element).unwrap();
+            assert_eq!(ed.text.as_deref(), expected, "{body}");
+        }
     }
 }
 

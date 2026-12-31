@@ -306,6 +306,42 @@ fn nesting_past_the_limit_is_an_error_not_a_stack_overflow() {
     ));
 }
 
+fn nested(depth: usize) -> String {
+    format!("{}x{}", "<a>".repeat(depth), "</a>".repeat(depth))
+}
+
+/// §3.7: the limit is 256 itself, not merely some limit.
+#[test]
+fn elements_nest_to_exactly_the_stated_depth() {
+    hl7_2_xml_lite_helper::parse(&nested(256)).unwrap();
+    hl7_2_xml_lite_helper::parse_single(&nested(256)).unwrap();
+    for deep in [
+        nested(257),
+        format!("{}<b/>{}", "<a>".repeat(256), "</a>".repeat(256)),
+    ] {
+        assert!(matches!(
+            hl7_2_xml_lite_helper::parse(&deep),
+            Err(hl7_2_xml_lite_helper::Error::Malformed(..))
+        ));
+    }
+}
+
+/// §3.7: reading a document at the limit does not depend on the caller having
+/// a large stack, so a small thread can do it.
+#[test]
+fn a_document_at_the_limit_reads_on_a_small_stack() {
+    let xml = nested(256);
+    std::thread::Builder::new()
+        .stack_size(96 * 1024)
+        .spawn(move || {
+            hl7_2_xml_lite_helper::parse(&xml).unwrap();
+            hl7_2_xml_lite_helper::parse_single(&xml).unwrap();
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
 /// The limit is far above anything the documents this crate is for reach:
 /// a v2.xml message needs six levels, a SOAP envelope about the same.
 #[test]

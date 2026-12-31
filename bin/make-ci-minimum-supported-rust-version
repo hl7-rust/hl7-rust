@@ -39,13 +39,28 @@ for version in "$msrv" "$n_minus_1"; do
     echo "error: install a native toolchain for Rust $version with rustup toolchain install $version" >&2
     exit 1
   fi
+  # Name every tool by its path. `rustup run` leaves PATH alone, so a cargo or
+  # rustc that another installer put first would otherwise answer.
+  cargo=$(rustup which --toolchain "$toolchain" cargo)
+  RUSTC=$(rustup which --toolchain "$toolchain" rustc)
+  RUSTDOC=$(rustup which --toolchain "$toolchain" rustdoc)
+  export RUSTC RUSTDOC
+  found=$("$RUSTC" --version)
+  echo "==> $toolchain: $found ($RUSTC)"
+  case "$found" in
+    "rustc $version."*) ;;
+    *)
+      echo "error: toolchain $toolchain does not provide Rust $version" >&2
+      exit 1
+      ;;
+  esac
   echo "==> $toolchain: workspace"
-  rustup run "$toolchain" cargo check --locked --workspace --all-targets
-  rustup run "$toolchain" cargo test --locked --workspace
+  "$cargo" check --locked --workspace --all-targets
+  "$cargo" test --locked --workspace
 
   for manifest in */fuzz/Cargo.toml; do
     echo "==> $toolchain: ${manifest%/Cargo.toml}"
-    (cd "${manifest%/Cargo.toml}" && rustup run "$toolchain" cargo check --all-targets)
+    (cd "${manifest%/Cargo.toml}" && "$cargo" check --all-targets)
   done
 done
 echo "OK: MSRV $msrv and N-1 $n_minus_1 pass"

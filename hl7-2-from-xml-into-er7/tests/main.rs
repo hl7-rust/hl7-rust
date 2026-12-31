@@ -223,3 +223,80 @@ fn hex_escapes_written_by_the_forward_crate_are_kept() {
         }
     }
 }
+
+/// Spec §5: text that building the message would drop is an error that points
+/// at its element, and never repeats the text.
+#[test]
+fn text_that_would_be_dropped_is_refused() {
+    use hl7_2_from_xml_into_er7::{Hl7Error, xml};
+
+    let msh = r"<MSH><MSH.1>|</MSH.1><MSH.2>^~\&amp;</MSH.2></MSH>";
+    let refused = |document: &str, at: usize| {
+        let error = convert(document).unwrap_err();
+        assert!(
+            matches!(&error, Hl7Error::Xml(xml::Error::Malformed(_, found)) if *found == at),
+            "{document}: {error}"
+        );
+        assert!(!error.to_string().contains("SMITH"), "{error}");
+    };
+    // The tag the error points at is the first place `at` occurs.
+    for (body, at) in [
+        ("<PID>SMITH</PID>", "<PID>"),
+        ("<X.G>SMITH</X.G>", "<X.G>"),
+        ("<PID>SMITH<PID.1>1</PID.1></PID>", "<PID>"),
+        ("<X.G>SMITH<NTE/></X.G>", "<X.G>"),
+        (
+            "<PID><!-- <PID.5> --><PID.5><XPN.1>A</XPN.1>SMITH</PID.5></PID>",
+            "<PID.5><XPN.1>",
+        ),
+        (
+            "<PID><PID.5><XPN.1><FN.1><Z.1>SMITH</Z.1></FN.1></XPN.1></PID.5></PID>",
+            "<FN.1>",
+        ),
+        (
+            "<PID><PID.5><XPN.1>A</XPN.1><XPN.1>SMITH</XPN.1></PID.5></PID>",
+            "<XPN.1>SMITH",
+        ),
+        (
+            "<PID><PID.5><XPN.1><FN.1>A</FN.1><FN.1>SMITH</FN.1></XPN.1></PID.5></PID>",
+            "<FN.1>SMITH",
+        ),
+    ] {
+        let document = format!("<X>{msh}{body}</X>");
+        refused(&document, document.find(at).unwrap());
+    }
+    // Beside the segments themselves.
+    refused(&format!("<X>SMITH{msh}</X>"), 0);
+    // A header's delimiter fields hold one value each.
+    for (fields, at) in [
+        (
+            r"<MSH.2>^~\&amp;</MSH.2><MSH.2>SMITH</MSH.2>",
+            "<MSH.2>SMITH",
+        ),
+        (r"<MSH.2><Z.1>SMITH</Z.1></MSH.2>", "<MSH.2>"),
+        (r"<MSH.2>^~\&amp;</MSH.2><Z.1>SMITH</Z.1>", "<Z.1>"),
+    ] {
+        let document = format!("<X><MSH><MSH.1>|</MSH.1>{fields}</MSH></X>");
+        refused(&document, document.find(at).unwrap());
+    }
+}
+
+/// What holds no text loses nothing: padding below a subcomponent, as a
+/// schema-shaped document has, an empty second component, and white space.
+#[test]
+fn empty_elements_and_white_space_are_not_text_that_would_be_dropped() {
+    let document = r"<X>
+      <MSH> <MSH.1>|</MSH.1> <MSH.2>^~\&amp;</MSH.2> </MSH>
+      <X.G> </X.G>
+      <NTE> </NTE>
+      <PID>
+        <PID.5>
+          <XPN.1><FN.1><Z.1/><Z.2> </Z.2></FN.1></XPN.1>
+          <XPN.2>A</XPN.2>
+          <XPN.2/>
+        </PID.5>
+        <PID.5><XPN.1><![CDATA[B]]></XPN.1></PID.5>
+      </PID>
+    </X>";
+    assert_eq!(convert(document).unwrap(), "MSH|^~\\&\rNTE\rPID|||||^A~B");
+}

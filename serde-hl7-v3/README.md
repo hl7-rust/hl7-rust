@@ -54,7 +54,7 @@ implements against.
 
 HL7 v3's own serialization is XML, and `hl7-core` deliberately reads it
 without writing it back — so once a message is decoded, the value has no
-way out except code you write. `hl7-core` also has one runtime dependency and
+way out except code you write. The v3 half of `hl7-core` also has one runtime dependency and
 no Serde support, on purpose. This crate is the bridge: two dependencies,
 `serde` and `hl7-core`, and every `Serialize`/`Deserialize` impl written
 against Serde's low-level traits — by one `macro_rules!` for the fourteen

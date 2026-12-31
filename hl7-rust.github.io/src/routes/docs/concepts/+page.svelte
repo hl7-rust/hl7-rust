@@ -304,8 +304,7 @@ JSON   null                key omitted`;
     <li>A local Z-segment does not make an otherwise conformant message fail strict mode.</li>
   </ul>
   <p>
-    The cost of that choice is a lost typed <em>name</em>, never a lost <em>value</em> and never a
-    rejected message. That is the trade these crates make deliberately, and it is what makes the
+    The cost of that choice is a lost typed <em>name</em>, never a lost <em>value</em>. That is the trade these crates make deliberately, and it is what makes the
     three-stage workflow in <a href="/tutorials/vendor-dialect/">Taming a vendor dialect</a>
     possible.
   </p>

@@ -40,7 +40,7 @@ OBX|1|NM|2093-3^Cholesterol^LN||187|mg/dL|<200|N|||F`;
     Ok(patient) => { /* ... */ }
 }`;
 
-  const review = `cargo tree -p hl7-core                    # one dependency: er7-core, itself dependency-free
+  const review = `cargo tree -p hl7-core                    # er7-core and hl7-2-xml-lite-helper, neither with its own
 grep -rn "std::net\\|std::fs\\|std::env" hl7-core/src/v2/   # no matches
 grep -rn "^log = \\|^tracing" --include=Cargo.toml .  # nothing`;
 </script>

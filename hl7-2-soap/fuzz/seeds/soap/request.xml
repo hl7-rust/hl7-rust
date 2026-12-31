@@ -1,0 +1,1 @@
+<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/"><soapenv:Body><Hl7Message><message>MSH|^~\&amp;|LAB||||20260101||ACK|SEED1|P|2.5</message></Hl7Message></soapenv:Body></soapenv:Envelope>

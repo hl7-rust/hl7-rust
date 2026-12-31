@@ -127,6 +127,14 @@ pub trait ToHl7Text {
     /// The text to write, or `None` to leave the field empty.
     fn to_hl7_text(&self) -> Option<String>;
 
+    /// Whether `text`, as read from a message, already stands for this
+    /// value, so that writing the value would only respell it. Such a write
+    /// is skipped (spec §6.1). The default compares the spelling; a type
+    /// that reads several spellings as one value should compare values.
+    fn matches_hl7_text(&self, text: &str) -> bool {
+        self.to_hl7_text().as_deref() == Some(text)
+    }
+
     /// Refuse a value that must not be written, before anything is changed.
     /// `path` is for the error message only. The default accepts every value.
     /// # Errors
@@ -162,6 +170,10 @@ impl<T: ToHl7Text + ?Sized> ToHl7Text for &T {
         (**self).to_hl7_text()
     }
 
+    fn matches_hl7_text(&self, text: &str) -> bool {
+        (**self).matches_hl7_text(text)
+    }
+
     fn check_hl7_text(&self, path: &str) -> Result<(), Error> {
         (**self).check_hl7_text(path)
     }
@@ -188,6 +200,10 @@ impl ToHl7Text for bool {
     fn to_hl7_text(&self) -> Option<String> {
         Some(if *self { "Y" } else { "N" }.to_string())
     }
+
+    fn matches_hl7_text(&self, text: &str) -> bool {
+        bool::from_hl7_text(text, "").is_ok_and(|read| read == *self)
+    }
 }
 
 /// Numbers parse with their own `FromStr`, reported against the path.
@@ -206,6 +222,10 @@ macro_rules! numbers {
         impl ToHl7Text for $type {
             fn to_hl7_text(&self) -> Option<String> {
                 Some(self.to_string())
+            }
+
+            fn matches_hl7_text(&self, text: &str) -> bool {
+                text.trim().parse::<$type>().is_ok_and(|read| read == *self)
             }
         }
     )*};
@@ -238,6 +258,12 @@ macro_rules! floats {
                 Some(self.to_string())
             }
 
+            fn matches_hl7_text(&self, text: &str) -> bool {
+                text.trim()
+                    .parse::<$type>()
+                    .is_ok_and(|read| read.total_cmp(self).is_eq())
+            }
+
             fn check_hl7_text(&self, path: &str) -> Result<(), Error> {
                 if self.is_finite() {
                     return Ok(());
@@ -267,31 +293,61 @@ impl<T: FromHl7Text> FromHl7Value for T {
 impl<T: ToHl7Text> ToHl7Value for T {
     fn to_hl7_value(&self, message: &mut Message, path: &str) -> Result<(), Error> {
         self.check_hl7_text(path)?;
-        let Some(text) = self.to_hl7_text() else {
-            return message.clear(path);
-        };
-        // The one place a write to an open path goes to.
-        let mut target = er7::Path::parse(path)?;
-        target.segment_occurrence = target.segment_occurrence.or(Some(1));
-        if target.component.is_some() {
-            target.repetition = target.repetition.or(Some(1));
-        }
-        if !text.is_empty() {
-            if message.raw().query_path(&target).first() == Some(&text) {
-                return Ok(());
+        let target = position(path)?;
+        let text = self.to_hl7_text();
+        match text.as_deref() {
+            // Writing no value over an explicit null would withdraw the
+            // instruction the null gives.
+            None | Some("") if is_null_at(message, &target) => return Ok(()),
+            None => return message.clear(path),
+            Some("") => {}
+            Some(text) => {
+                if read_at(message, &target).is_some_and(|read| self.matches_hl7_text(&read)) {
+                    return Ok(());
+                }
+                let separators = message.separators();
+                let levels = [
+                    separators.repetition,
+                    separators.component,
+                    separators.subcomponent,
+                ];
+                check_not_flattened(message, text, path, || has_parts(message, &target, &levels))?;
             }
-            let separators = message.separators();
-            let levels = [
-                separators.repetition,
-                separators.component,
-                separators.subcomponent,
-            ];
-            check_not_flattened(message, &text, path, || {
-                has_parts(message, &target, &levels)
-            })?;
         }
-        message.set(path, &text)
+        message.set(path, text.as_deref().unwrap_or_default())
     }
+}
+
+/// The one position a scalar path names: the first occurrence of the segment
+/// and, under a component, the first repetition, unless the path says which.
+/// Struct mode reads and writes a scalar here and nowhere else (spec §6.1).
+fn position(path: &str) -> Result<er7::Path, Error> {
+    let mut target = er7::Path::parse(path)?;
+    target.segment_occurrence = target.segment_occurrence.or(Some(1));
+    if target.component.is_some() {
+        target.repetition = target.repetition.or(Some(1));
+    }
+    Ok(target)
+}
+
+/// The value at `target`, or `None` when it is absent, empty, or null.
+fn read_at(message: &Message, target: &er7::Path) -> Option<String> {
+    message
+        .raw()
+        .query_path(target)
+        .into_iter()
+        .next()
+        .filter(|text| !text.is_empty())
+}
+
+/// Whether `target` holds the explicit null.
+fn is_null_at(message: &Message, target: &er7::Path) -> bool {
+    !message.separators().is_delimiter('"')
+        && message
+            .raw()
+            .query_path_raw(target)
+            .first()
+            .is_some_and(|raw| raw == er7::message::NULL)
 }
 
 /// Whether a value at `target` is divided by one of `levels`. In raw text a
@@ -332,9 +388,7 @@ fn check_not_flattened(
 /// Absent, empty, and explicit-null values all read as `None`.
 impl<T: FromHl7Text> FromHl7Value for Option<T> {
     fn from_hl7_value(message: &Message, path: &str) -> Result<Self, Error> {
-        message
-            .get(path)?
-            .filter(|text| !text.is_empty())
+        read_at(message, &position(path)?)
             .map(|text| T::from_hl7_text(&text, path))
             .transpose()
     }
@@ -344,6 +398,8 @@ impl<T: ToHl7Text> ToHl7Value for Option<T> {
     fn to_hl7_value(&self, message: &mut Message, path: &str) -> Result<(), Error> {
         match self {
             Some(value) => value.to_hl7_value(message, path),
+            // An explicit null reads as `None`; writing that back keeps it.
+            None if is_null_at(message, &position(path)?) => Ok(()),
             None => message.clear(path),
         }
     }
@@ -470,30 +526,36 @@ fn write_list<T: ToHl7Text>(
     ];
     // Every edit checks the same open repetition path before any writes.
     let divided = has_parts(message, &target, &parts);
+    let nulls = nulls_by_repetition(message, &target, existing.len());
     // The list as it was read, without the repetitions that have no value.
-    // Closing those gaps would put a value with parts in another's place.
+    // Closing those gaps would put a value with parts in another's place, or
+    // remove an explicit null.
     if positions == Positions::Unknown
-        && divided
-        && texts
-            .iter()
-            .flatten()
-            .eq(existing.iter().filter(|text| !text.is_empty()))
+        && (divided || nulls.contains(&true))
+        && is_as_read(values, &existing)
     {
         return Ok(());
     }
-    let unchanged = |repetition: Option<&String>, text: &Option<String>| {
-        text.as_ref()
-            .is_some_and(|text| !text.is_empty() && repetition == Some(text))
+    // Whether the repetition at `index` already says what would be written.
+    let unchanged = |index: usize| {
+        let value = values.get(index).copied().flatten();
+        let text = texts.get(index).and_then(Option::as_deref);
+        match (value, text) {
+            (Some(value), Some(text)) if !text.is_empty() => existing
+                .get(index)
+                .is_some_and(|read| !read.is_empty() && value.matches_hl7_text(read)),
+            _ => nulls.get(index) == Some(&true),
+        }
     };
     for (index, text) in texts.iter().enumerate() {
         if let Some(new) = text
-            && !unchanged(existing.get(index), text)
+            && !unchanged(index)
         {
             check_not_flattened(message, new, path, || divided)?;
         }
     }
     for (index, text) in texts.iter().enumerate() {
-        if !unchanged(existing.get(index), text) {
+        if !unchanged(index) {
             target.repetition = index.checked_add(1);
             message.write_value(&target, text.as_deref())?;
         }
@@ -515,6 +577,29 @@ fn write_list<T: ToHl7Text>(
         }
     }
     Ok(())
+}
+
+/// Which of the first `count` repetitions at `target` hold the explicit null.
+fn nulls_by_repetition(message: &Message, target: &er7::Path, count: usize) -> Vec<bool> {
+    let mut at = target.clone();
+    (1..=count)
+        .map(|repetition| {
+            at.repetition = Some(repetition);
+            is_null_at(message, &at)
+        })
+        .collect()
+}
+
+/// Whether `values` are the ones a `Vec<T>` reads from `existing`: as many as
+/// there are repetitions with a value, each standing for that one's text.
+fn is_as_read<T: ToHl7Text>(values: &[Option<&T>], existing: &[String]) -> bool {
+    let listed = || existing.iter().filter(|text| !text.is_empty());
+    values.iter().flatten().count() == listed().count()
+        && values
+            .iter()
+            .flatten()
+            .zip(listed())
+            .all(|(value, text)| value.matches_hl7_text(text))
 }
 
 /// Refuse a list that would put a value on data it does not belong to (spec
@@ -578,10 +663,14 @@ fn check_list_positions<T: ToHl7Text>(
     let count = |texts: &[String]| texts.iter().filter(|text| !text.is_empty()).count();
     let shifted = count(existing) != count(&new)
         && siblings.contains(&true)
-        && existing
-            .iter()
-            .zip(&new)
-            .any(|(old, new)| !new.is_empty() && old != new && existing.contains(new));
+        && existing.iter().zip(values).any(|(old, value)| {
+            value.is_some_and(|value| {
+                !value.matches_hl7_text(old)
+                    && existing
+                        .iter()
+                        .any(|other| !other.is_empty() && value.matches_hl7_text(other))
+            })
+        });
     if fills || shifted {
         return Err(Error::UnwritablePath(format!(
             "{path}: the list does not say which repetition each value belongs to, and \
@@ -895,5 +984,86 @@ mod tests {
                 "{bad}"
             );
         }
+    }
+
+    const HEADER: &str = "MSH|^~\\&|A||||1||ORU^R01|1|P|2.5";
+
+    #[test]
+    fn a_scalar_reads_only_the_position_it_writes_to() {
+        let text = format!(
+            "{HEADER}\rPID|1||111~222^^^HOSPB^MR\rOBX|1|NM|GLU^Glucose\r\
+             OBX|2|NM|K^Potassium||6.9|mmol/L||HH"
+        );
+        let mut message = crate::v2::parse(&text).unwrap();
+        for path in ["OBX-5", "OBX-6", "OBX-8", "PID-3.4", "PID-3.5", "PID-3.4.1"] {
+            let value = Option::<String>::from_hl7_value(&message, path).unwrap();
+            assert_eq!(value, None, "{path}");
+            assert!(matches!(
+                String::from_hl7_value(&message, path),
+                Err(Error::MissingField { .. })
+            ));
+            value.to_hl7_value(&mut message, path).unwrap();
+        }
+        assert_eq!(message.to_er7(), text);
+        // An index in the path still selects, and no component keeps the field.
+        let read = |path| Option::<String>::from_hl7_value(&message, path).unwrap();
+        assert_eq!(read("OBX[2]-5").as_deref(), Some("6.9"));
+        assert_eq!(read("PID-3[2].4").as_deref(), Some("HOSPB"));
+        assert_eq!(read("PID-3").as_deref(), Some("111~222^^^HOSPB^MR"));
+        assert_eq!(read("PID-3.1").as_deref(), Some("111"));
+    }
+
+    #[test]
+    fn writing_back_what_was_read_keeps_how_it_was_written() {
+        fn same<T: FromHl7Value + ToHl7Value>(pid: &str, path: &str) {
+            let after = rewrite::<T>(pid, path, |_| {}).unwrap();
+            assert_eq!(after, pid, "{path}");
+        }
+        let pid = r#"007|7.40|1|||||""|0.0"#;
+        same::<u32>(pid, "PID-1");
+        same::<i64>(pid, "PID-1");
+        same::<Option<u32>>(pid, "PID-1");
+        same::<f64>(pid, "PID-2");
+        same::<Option<f32>>(pid, "PID-2");
+        same::<bool>(pid, "PID-3");
+        same::<Option<bool>>(pid, "PID-3");
+        same::<Option<String>>(pid, "PID-8");
+        same::<Vec<String>>(pid, "PID-8");
+        same::<Vec<Option<String>>>(pid, "PID-8");
+        same::<Option<String>>(r#"A^"""#, "PID-1.2");
+        same::<Vec<u32>>("007~008", "PID-1");
+        same::<Vec<Option<u32>>>(r#"007~""~008"#, "PID-1");
+        same::<Vec<u32>>(r#"007~""~008"#, "PID-1");
+        same::<Vec<String>>(r#"A~""~B"#, "PID-1");
+        same::<Vec<String>>(r#"A^x~""^y"#, "PID-1.1");
+        same::<Vec<Option<f64>>>("7.40^a~8.50^b", "PID-1.1");
+    }
+
+    #[test]
+    fn an_edited_value_is_still_written() {
+        let edit = |value: &mut u32| *value = 8;
+        assert_eq!(rewrite::<u32>("007", "PID-1", edit).unwrap(), "8");
+        let empty = |value: &mut Option<String>| *value = None;
+        assert_eq!(
+            rewrite::<Option<String>>("x|y", "PID-1", empty).unwrap(),
+            "|y"
+        );
+        let edit = |values: &mut Vec<u32>| values[1] = 9;
+        assert_eq!(
+            rewrite::<Vec<u32>>("007~008", "PID-1", edit).unwrap(),
+            "007~9"
+        );
+    }
+
+    #[test]
+    fn a_shortened_list_of_numbers_keeps_each_value_with_its_own_data() {
+        let shrink = |values: &mut Vec<u32>| {
+            values.remove(0);
+        };
+        let result = rewrite::<Vec<u32>>("001^^^A~002^^^B", "PID-1.1", shrink);
+        assert!(
+            matches!(result, Err(Error::UnwritablePath(_))),
+            "{result:?}"
+        );
     }
 }

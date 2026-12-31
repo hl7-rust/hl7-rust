@@ -154,7 +154,7 @@ impl<'de> Visitor<'de> for NodeVisitor {
         let mut children: Option<Vec<Node>> = None;
 
         while let Some(key) = map.next_key::<crate::diagnostic::MapKey<'de>>()? {
-            match key.0.as_ref() {
+            match key.name(FIELDS) {
                 "name" => read_once(&mut name, "name", &mut map)?,
                 "path" => read_once(&mut path, "path", &mut map)?,
                 "kind" => read_once(&mut kind, "kind", &mut map)?,

@@ -31,6 +31,7 @@
 //! allows — see `spec/index.md` §6 for why that is future work, not a
 //! missing check.
 
+use crate::v3::typed::element_text;
 use crate::v3::vocabulary::{Cd, Ii};
 use hl7_2_xml_lite_helper::Element;
 
@@ -56,7 +57,8 @@ pub struct Act {
     /// with [`Ivl::from_element`](crate::v3::vocabulary::Ivl::from_element).
     pub effective_time: Option<String>,
     /// Free text describing the act, when the message carries one
-    /// alongside or instead of `code`.
+    /// alongside or instead of `code`. Text that holds markup reads as
+    /// `None`, never with words left out; see [`element_text`].
     pub text: Option<String>,
 }
 
@@ -160,7 +162,7 @@ impl Act {
                 .map(str::to_string),
             text: element
                 .child("text")
-                .and_then(Element::text_opt)
+                .and_then(|text| element_text(text).ok().flatten())
                 .map(str::to_string),
         }
     }
@@ -184,7 +186,7 @@ impl Entity {
             code: element.child("code").and_then(Cd::from_element),
             name: element
                 .child("name")
-                .and_then(Element::text_opt)
+                .and_then(|name| element_text(name).ok().flatten())
                 .map(str::to_string),
         }
     }

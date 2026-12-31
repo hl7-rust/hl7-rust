@@ -29,6 +29,7 @@ const DOCUMENT_MEMBERS: &[&str] = &[
     "segments",
     "aliases",
     "structures",
+    "unverified",
 ];
 
 /// The data type this crate uses for a field whose real type is carried in
@@ -133,6 +134,8 @@ pub struct Dictionary {
     cardinality: BTreeMap<String, Vec<Cardinality>>,
     structures: BTreeMap<String, Vec<Item>>,
     aliases: BTreeMap<String, String>,
+    /// Fields whose stated type is not verified, as (segment, position).
+    unverified: BTreeSet<(String, usize)>,
 }
 
 /// How many times a field may appear, and whether it has to.
@@ -296,6 +299,12 @@ impl Dictionary {
         joined
     }
 
+    /// Whether the dictionary marks the type of `segment`-`field` as not
+    /// verified (spec §3.2.2).
+    pub(crate) fn is_unverified(&self, segment: &str, field: usize) -> bool {
+        self.unverified.contains(&(segment.to_string(), field))
+    }
+
     /// Every structure ID this dictionary defines, in name order.
     pub fn structure_ids(&self) -> impl Iterator<Item = &str> {
         self.structures.keys().map(String::as_str)
@@ -402,20 +411,56 @@ impl Dictionary {
         if value.as_object().is_none() {
             return Err(Error::field("<document>", "an object", value));
         }
-        if let Some(path) = repeated_key(value, "") {
+        if let Some(path) = repeated_key(value) {
             return Err(Error::Field {
                 path,
                 expected: "one entry for each name".to_string(),
                 found: "a second one".to_string(),
             });
         }
-        check_names(value, "", DOCUMENT_MEMBERS)?;
+        check_names(value, &String::new, DOCUMENT_MEMBERS)?;
         if let Some(version) = value.get("version") {
             match version.as_str() {
                 Some(text) => self.version = Some(text.to_string()),
                 None => return Err(Error::field("version", "a version string", version)),
             }
         }
+        self.apply_tables(value)?;
+        if let Some(aliases) = value.get("aliases") {
+            let members = aliases
+                .as_object()
+                .ok_or_else(|| Error::field("aliases", "an object", aliases))?;
+            for (key, entry) in members {
+                if entry.is_null() {
+                    self.aliases.remove(key);
+                    continue;
+                }
+                let target = entry.as_str().ok_or_else(|| {
+                    Error::field(&format!("aliases.{key}"), "a structure ID", entry)
+                })?;
+                self.aliases.insert(key.clone(), target.to_string());
+            }
+        }
+        if let Some(structures) = value.get("structures") {
+            let members = structures
+                .as_object()
+                .ok_or_else(|| Error::field("structures", "an object", structures))?;
+            for (key, entry) in members {
+                if entry.is_null() {
+                    self.structures.remove(key);
+                    continue;
+                }
+                let items = parse_items(entry, &|| format!("structures.{key}"))?;
+                self.structures.insert(key.clone(), items);
+            }
+        }
+        self.apply_unverified(value)?;
+        Ok(())
+    }
+
+    /// The `types` and `segments` members of a document, layered over
+    /// `self`.
+    fn apply_tables(&mut self, value: &Value) -> Result<(), Error> {
         let mut total_slots: usize = 0;
         for section in ["types", "segments"] {
             let Some(members) = value.get(section) else {
@@ -431,6 +476,19 @@ impl Dictionary {
                 } else {
                     &mut self.types
                 };
+                if is_segments {
+                    // A type this document states is its own claim, no
+                    // longer the one the base marked as unverified.
+                    let restated = entry.as_object();
+                    self.unverified.retain(|(segment, field)| {
+                        segment != key
+                            || restated.is_some_and(|positions| {
+                                !positions
+                                    .iter()
+                                    .any(|(position, _)| position.parse() == Ok(*field))
+                            })
+                    });
+                }
                 if entry.is_null() {
                     table.remove(key);
                     if is_segments {
@@ -467,60 +525,102 @@ impl Dictionary {
                 }
             }
         }
-        if let Some(aliases) = value.get("aliases") {
-            let members = aliases
-                .as_object()
-                .ok_or_else(|| Error::field("aliases", "an object", aliases))?;
-            for (key, entry) in members {
-                if entry.is_null() {
-                    self.aliases.remove(key);
-                    continue;
-                }
-                let target = entry.as_str().ok_or_else(|| {
-                    Error::field(&format!("aliases.{key}"), "a structure ID", entry)
-                })?;
-                self.aliases.insert(key.clone(), target.to_string());
-            }
-        }
-        if let Some(structures) = value.get("structures") {
-            let members = structures
-                .as_object()
-                .ok_or_else(|| Error::field("structures", "an object", structures))?;
-            for (key, entry) in members {
-                if entry.is_null() {
-                    self.structures.remove(key);
-                    continue;
-                }
-                let items = parse_items(entry, &format!("structures.{key}"))?;
-                self.structures.insert(key.clone(), items);
+        Ok(())
+    }
+
+    /// The `unverified` member, applied after the tables, whose restatements
+    /// drop inherited marks.
+    fn apply_unverified(&mut self, value: &Value) -> Result<(), Error> {
+        if let Some(unverified) = value.get("unverified") {
+            let entries = unverified
+                .as_array()
+                .ok_or_else(|| Error::field("unverified", "an array", unverified))?;
+            for (index, entry) in entries.iter().enumerate() {
+                self.unverified.insert(unverified_position(entry, index)?);
             }
         }
         Ok(())
     }
 }
 
+/// Where a member is, written out only when an error has to name it. Writing
+/// it for every member would copy each enclosing name once per member, which
+/// makes loading quadratic in the size of the document.
+type Place<'a> = &'a dyn Fn() -> String;
+
+/// One step from the top of a document towards a member.
+enum Step<'a> {
+    Name(&'a str),
+    Item(usize),
+}
+
 /// The path of the first name an object states twice, if any. Which of the two
 /// the author meant cannot be known, so neither is taken.
-fn repeated_key(value: &Value, path: &str) -> Option<String> {
+fn repeated_key(value: &Value) -> Option<String> {
+    let mut trail = Vec::new();
+    if !find_repeated(value, &mut trail) {
+        return None;
+    }
+    let mut path = String::new();
+    for step in trail {
+        match step {
+            Step::Name(name) => {
+                if !path.is_empty() {
+                    path.push('.');
+                }
+                path.push_str(name);
+            }
+            Step::Item(index) => path = format!("{path}[{index}]"),
+        }
+    }
+    Some(path)
+}
+
+/// Whether `value` states a name twice, leaving the way there in `trail`.
+fn find_repeated<'a>(value: &'a Value, trail: &mut Vec<Step<'a>>) -> bool {
     if let Some(items) = value.as_array() {
-        return items
-            .iter()
-            .enumerate()
-            .find_map(|(index, item)| repeated_key(item, &format!("{path}[{index}]")));
+        return items.iter().enumerate().any(|(index, item)| {
+            trail.push(Step::Item(index));
+            let found = find_repeated(item, trail);
+            if !found {
+                trail.pop();
+            }
+            found
+        });
     }
     let mut seen = BTreeSet::new();
-    value.as_object()?.iter().find_map(|(key, entry)| {
-        let path = if path.is_empty() {
-            key.clone()
-        } else {
-            format!("{path}.{key}")
-        };
-        if seen.insert(key) {
-            repeated_key(entry, &path)
-        } else {
-            Some(path)
-        }
-    })
+    value
+        .as_object()
+        .unwrap_or_default()
+        .iter()
+        .any(|(key, entry)| {
+            trail.push(Step::Name(key));
+            let found = !seen.insert(key) || find_repeated(entry, trail);
+            if !found {
+                trail.pop();
+            }
+            found
+        })
+}
+
+/// The `(segment, field)` an `unverified` entry such as `"DG1-10"` names.
+fn unverified_position(value: &Value, index: usize) -> Result<(String, usize), Error> {
+    value
+        .as_str()
+        .and_then(|text| text.split_once('-'))
+        .and_then(|(segment, field)| {
+            let field = field.parse::<usize>().ok()?;
+            (1..=MAX_POSITION)
+                .contains(&field)
+                .then(|| (segment.to_string(), field))
+        })
+        .ok_or_else(|| {
+            Error::field(
+                &format!("unverified[{index}]"),
+                "a segment and field such as \"PID-3\"",
+                value,
+            )
+        })
 }
 
 /// Read a list of data types in either of the two forms a dictionary may
@@ -544,7 +644,7 @@ fn positions(
         let mut names = Vec::with_capacity(list.len());
         let mut cardinality = Vec::with_capacity(list.len());
         for (index, item) in list.iter().enumerate() {
-            let (name, card) = entry_of(item, &format!("{path}[{index}]"))?;
+            let (name, card) = entry_of(item, &|| format!("{path}[{index}]"))?;
             names.push(name);
             cardinality.push(card);
         }
@@ -557,25 +657,25 @@ fn positions(
     let mut cardinality = inherited_cardinality;
     let mut assigned = BTreeSet::new();
     for (key, entry) in members {
-        let path = format!("{path}.{key}");
+        let at = || format!("{path}.{key}");
         let slot = key
             .parse::<usize>()
             .ok()
             .filter(|position| *position <= MAX_POSITION)
             .and_then(|position| position.checked_sub(1))
             .ok_or_else(|| Error::Field {
-                path: path.clone(),
+                path: at(),
                 expected: format!("a 1-based position number up to {MAX_POSITION}"),
                 found: format!("{key:?}"),
             })?;
         if !assigned.insert(slot) {
             return Err(Error::Field {
-                path,
+                path: at(),
                 expected: "one entry for each position".to_string(),
                 found: "a second one".to_string(),
             });
         }
-        let (name, card) = entry_of(entry, &path)?;
+        let (name, card) = entry_of(entry, &at)?;
         set_slot(&mut names, slot, name, || UNSTATED.to_string());
         set_slot(&mut cardinality, slot, card, Cardinality::default);
     }
@@ -611,23 +711,23 @@ fn set_slot<T>(table: &mut Vec<T>, slot: usize, value: T, fill: impl FnMut() -> 
 /// `"XPN"` and `{"type": "XPN"}` mean the same thing. The object form exists
 /// for dictionaries generated from XML Schema, which know `minOccurs` and
 /// `maxOccurs` as well: `{"type": "XTN", "repeats": true}`.
-fn entry_of(value: &Value, path: &str) -> Result<(String, Cardinality), Error> {
+fn entry_of(value: &Value, path: Place) -> Result<(String, Cardinality), Error> {
     if let Some(name) = value.as_str() {
         return Ok((name.to_string(), Cardinality::default()));
     }
     // Anything that is neither a name nor an object cannot be either form,
     // so it is reported against the commoner one.
     if value.as_object().is_none() {
-        return Err(Error::field(path, "a data type name", value));
+        return Err(Error::field(&path(), "a data type name", value));
     }
     check_names(value, path, &["type", "required", "repeats"])?;
     let name = value
         .get("type")
-        .ok_or_else(|| Error::missing(&format!("{path}.type")))?
+        .ok_or_else(|| Error::missing(&format!("{}.type", path())))?
         .as_str()
         .ok_or_else(|| {
             Error::field(
-                &format!("{path}.type"),
+                &format!("{}.type", path()),
                 "a data type name",
                 value.get("type").unwrap_or(value),
             )
@@ -643,13 +743,13 @@ fn entry_of(value: &Value, path: &str) -> Result<(String, Cardinality), Error> {
 
 /// Read a structure's item list: an array of segment names, segment
 /// objects, and group objects.
-fn parse_items(value: &Value, path: &str) -> Result<Vec<Item>, Error> {
+fn parse_items(value: &Value, path: Place) -> Result<Vec<Item>, Error> {
     let list = value
         .as_array()
-        .ok_or_else(|| Error::field(path, "an array of structure items", value))?;
+        .ok_or_else(|| Error::field(&path(), "an array of structure items", value))?;
     let mut items = Vec::with_capacity(list.len());
     for (index, entry) in list.iter().enumerate() {
-        let path = format!("{path}[{index}]");
+        let at = || format!("{}[{index}]", path());
         // Shorthand: a bare string is an optional, non-repeating segment,
         // which is what most entries in a hand-written structure are.
         if let Some(name) = entry.as_str() {
@@ -665,13 +765,13 @@ fn parse_items(value: &Value, path: &str) -> Result<Vec<Item>, Error> {
         } else {
             &["group", "items", "required", "repeats"]
         };
-        check_names(entry, &path, allowed)?;
-        let required = flag(entry, "required", &path)?;
-        let repeats = flag(entry, "repeats", &path)?;
+        check_names(entry, &at, allowed)?;
+        let required = flag(entry, "required", &at)?;
+        let repeats = flag(entry, "repeats", &at)?;
         if let Some(name) = entry.get("segment") {
-            let name = name
-                .as_str()
-                .ok_or_else(|| Error::field(&format!("{path}.segment"), "a segment name", name))?;
+            let name = name.as_str().ok_or_else(|| {
+                Error::field(&format!("{}.segment", at()), "a segment name", name)
+            })?;
             items.push(Item::Segment {
                 name: name.to_string(),
                 required,
@@ -680,19 +780,19 @@ fn parse_items(value: &Value, path: &str) -> Result<Vec<Item>, Error> {
         } else if let Some(name) = entry.get("group") {
             let name = name
                 .as_str()
-                .ok_or_else(|| Error::field(&format!("{path}.group"), "a group name", name))?;
+                .ok_or_else(|| Error::field(&format!("{}.group", at()), "a group name", name))?;
             let children = entry
                 .get("items")
-                .ok_or_else(|| Error::missing(&format!("{path}.items")))?;
+                .ok_or_else(|| Error::missing(&format!("{}.items", at())))?;
             items.push(Item::Group {
                 name: name.to_string(),
                 required,
                 repeats,
-                items: parse_items(children, &format!("{path}.items"))?,
+                items: parse_items(children, &|| format!("{}.items", at()))?,
             });
         } else {
             return Err(Error::field(
-                &path,
+                &at(),
                 "an item with a `segment` or `group` member",
                 entry,
             ));
@@ -703,9 +803,10 @@ fn parse_items(value: &Value, path: &str) -> Result<Vec<Item>, Error> {
 
 /// Check only objects with a fixed vocabulary. The keys in a dialect's
 /// tables are its own names. The caller checks the value's shape.
-fn check_names(value: &Value, path: &str, allowed: &[&str]) -> Result<(), Error> {
+fn check_names(value: &Value, path: Place, allowed: &[&str]) -> Result<(), Error> {
     for (key, _) in value.as_object().unwrap_or_default() {
         if !allowed.contains(&key.as_str()) {
+            let path = path();
             return Err(Error::Field {
                 path: if path.is_empty() {
                     key.clone()
@@ -721,12 +822,12 @@ fn check_names(value: &Value, path: &str, allowed: &[&str]) -> Result<(), Error>
 }
 
 /// Read an optional boolean member, defaulting to false.
-fn flag(entry: &Value, name: &str, path: &str) -> Result<bool, Error> {
+fn flag(entry: &Value, name: &str, path: Place) -> Result<bool, Error> {
     match entry.get(name) {
         None => Ok(false),
         Some(value) => value
             .as_bool()
-            .ok_or_else(|| Error::field(&format!("{path}.{name}"), "true or false", value)),
+            .ok_or_else(|| Error::field(&format!("{}.{name}", path()), "true or false", value)),
     }
 }
 
@@ -1180,5 +1281,50 @@ mod tests {
                 "{bad}"
             );
         }
+    }
+
+    #[test]
+    fn unverified_positions_are_named_as_segment_and_field() {
+        for bad in [
+            r#"{"unverified": "PID-1"}"#,
+            r#"{"unverified": ["PID"]}"#,
+            r#"{"unverified": ["PID-0"]}"#,
+            r#"{"unverified": [1]}"#,
+        ] {
+            let error = Dictionary::from_json(bad, "test").unwrap_err();
+            assert!(error.to_string().contains("unverified"), "{bad}: {error}");
+        }
+        let marked = Dictionary::from_json(r#"{"inherits": "2.5"}"#, "test").unwrap();
+        assert!(marked.is_unverified("DG1", 10));
+        assert!(!marked.is_unverified("DG1", 1));
+        for restated in [
+            r#"{"inherits": "2.5", "segments": {"DG1": {"10": "NM"}}}"#,
+            r#"{"inherits": "2.5", "segments": {"DG1": ["SI"]}}"#,
+            r#"{"inherits": "2.5", "segments": {"DG1": null}}"#,
+        ] {
+            let dictionary = Dictionary::from_json(restated, "test").unwrap();
+            assert!(!dictionary.is_unverified("DG1", 10), "{restated}");
+            assert!(dictionary.is_unverified("SPM", 22), "{restated}");
+        }
+    }
+
+    #[test]
+    fn a_long_name_does_not_make_loading_quadratic() {
+        let name = "N".repeat(400_000);
+        let list = vec![r#""ST""#; 50_000].join(",");
+        let positions: Vec<String> = (1_u32..=10_000).map(|n| format!(r#""{n}":"ST""#)).collect();
+        let positions = positions.join(",");
+        let items = vec![r#"{"segment":"PID"}"#; 20_000].join(",");
+        let text = format!(
+            r#"{{"segments":{{"{name}":[{list}]}},
+                 "types":{{"{name}":{{{positions}}}}},
+                 "structures":{{"{name}":[{items}]}}}}"#
+        );
+        let started = std::time::Instant::now();
+        Dictionary::from_json(&text, "test").unwrap();
+        // Proportional work is well under a second even unoptimized; copying
+        // the name once for every entry under it takes many times this.
+        let elapsed = started.elapsed();
+        assert!(elapsed.as_secs() < 3, "{elapsed:?}");
     }
 }

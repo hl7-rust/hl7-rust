@@ -76,8 +76,9 @@ coerced:
 | any other object or array | an error (§3.3) |
 
 That table is for field values and below. A segment key (no `.`) whose
-value is an empty array, or an empty array among its occurrences, is one
-segment with no fields.
+value is an empty array or `null`, or an empty array or `null` among its
+occurrences, is one segment with no fields. §3.1 says what else may stand
+at a segment or group.
 
 Anything that isn't well-formed JSON by this reader's rules — an unterminated
 string, a missing comma, trailing data after the top-level value — is
@@ -122,6 +123,13 @@ its key contains a `.` — real segment IDs never do, and every group key
 does, regardless of how deeply it is nested (the `{message-structure}`
 prefix is always the top-level one, never accumulated per nesting level).
 
+Every group occurrence is an object, and every segment occurrence is an
+object or one of the values that holds nothing (`null` or an empty array,
+§2). An empty array or `null` at a group holds no segments. Anything else
+where a segment or group belongs — a string, a number, a boolean, or a
+non-empty list inside the list of occurrences — has no place in ER7 and is a
+misplaced value (§6): the segment is never silently left out.
+
 Flattening walks the whole tree this way — including through a *repeated*
 group, which is a JSON array of group occurrences (§3.3) — and collects
 the segment entries in document order. The result is exactly what the
@@ -162,7 +170,8 @@ subcomponent position never legitimately repeats (HL7 has no such thing),
 so an array there — not something the forward crate produces — may hold one
 item, which is used.
 
-All reconstruction entry points reject a non-empty list or object where
+All reconstruction entry points reject a misplaced value: a segment or group
+that is not an object (§3.1), and a non-empty list or object where
 one value belongs (§6). This includes a list inside a field's list
 (`"PID.10": [["a", "b"], "c"]`), several values at one component or
 subcomponent, or an object below a
@@ -300,9 +309,10 @@ crate's own philosophy:
 - **No dictionary, so no validation** of segment shape, data types,
   cardinality, or table values.
 - **A segment named like a group cannot be told from one.** A segment
-  key whose name contains a `.` is read as a group and flattened, so a
-  segment the sender called `Z.1` contributes nothing. Nothing in the
-  document distinguishes the two cases, and this crate has no
+  key whose name contains a `.` is read as a group and flattened. The field
+  values of a segment the sender called `Z.1` then stand where segments
+  belong, so the document is refused (§3.1); one with no values contributes
+  nothing. Nothing in the document distinguishes the two cases, and this crate has no
   message-structure grammar to consult (§3.1). The sibling forward crate
   never produces such a name — it strips `.` from segment IDs for exactly
   this reason — so this can only arise from another producer's output.
@@ -332,6 +342,11 @@ crate's own philosophy:
   batch-file convention, JSON as this crate reads it holds exactly one
   message per document; converting several means calling [`convert`]
   (or [`parse`]) once per document.
+- **Two inputs do not round-trip.** A segment whose ID is not three characters,
+  an uppercase letter then two uppercase letters or digits, is renamed on the
+  way out, so it comes back under another name, or not at all. A later header
+  that declares other delimiters than the message opened with may be refused
+  here. The round-trip fuzz target converts both, and does not compare them.
 
 ## 6. Errors
 

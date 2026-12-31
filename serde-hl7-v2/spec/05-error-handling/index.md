@@ -21,7 +21,8 @@ value, an unknown field, or an unknown variant quote what they found, and
 here that can be a whole message: a bare ER7 string where the `Message`
 object belongs, or a value written as a key. Every type in this crate reports
 those four with what was expected and the words "value withheld" or "name
-withheld" instead, also where a format words these errors its own way. That
+withheld" instead, also where a format words these errors its own way, prints
+its errors with the text escaped, or adds a position to them. That
 covers what this crate deserializes. A container the caller chose, such as
 `Vec<Message>`, still reports its own wrong type in Serde's words, and a format
 may add its own context to any error.

@@ -113,11 +113,13 @@ best guess.
 Elements may nest at most **256** deep; past that, reading stops with
 `Malformed`.
 
-Reading is recursive, so nesting depth is stack depth. Without a limit, a
-few kilobytes of nothing but open tags overflow the stack and abort the
-process — a crash the caller cannot catch, from input the caller did not
-write, which is the one failure mode a reader must not have. An error is
-recoverable; an abort is not.
+Reading keeps the open elements on the heap, so a document at the limit reads
+on a small thread. The tree it returns is still walked by recursion when it is
+dropped, cloned, or compared, and by most callers, so nesting depth is stack
+depth. Without a limit, a few kilobytes of nothing but open tags overflow the
+stack and abort the process — a crash the caller cannot catch, from input the
+caller did not write, which is the one failure mode a reader must not have. An
+error is recoverable; an abort is not.
 
 The limit is not a judgement about documents. A v2.xml message reaches its
 subcomponents in six levels and a SOAP envelope in about the same, so 256

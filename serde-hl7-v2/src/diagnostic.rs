@@ -201,7 +201,7 @@ impl<'de> Visitor<'de> for DiagnosticVisitor {
         let mut detail: Option<Text> = None;
 
         while let Some(key) = map.next_key::<MapKey<'de>>()? {
-            match key.0.as_ref() {
+            match key.name(FIELDS) {
                 "severity" => {
                     if severity.is_some() {
                         return Err(de::Error::duplicate_field("severity"));
@@ -264,9 +264,28 @@ impl<'de> Visitor<'de> for DiagnosticVisitor {
     }
 }
 
-/// A struct field name that borrows from the deserializer input when possible,
-/// avoiding a heap allocation per key on self-describing formats like JSON.
-pub(crate) struct MapKey<'de>(pub(crate) std::borrow::Cow<'de, str>);
+/// A struct field as a format names it: by name, borrowed from the input when
+/// possible to avoid an allocation per key, or by its index in serialization
+/// order, as a format that writes integers for field names does.
+pub(crate) enum MapKey<'de> {
+    Name(std::borrow::Cow<'de, str>),
+    Index(u64),
+}
+
+impl MapKey<'_> {
+    /// The field this names among `fields`. An index past the last gives
+    /// `""`, which names no field and so is an unknown one.
+    pub(crate) fn name(&self, fields: &[&'static str]) -> &str {
+        match self {
+            MapKey::Name(name) => name,
+            MapKey::Index(index) => usize::try_from(*index)
+                .ok()
+                .and_then(|index| fields.get(index))
+                .copied()
+                .unwrap_or_default(),
+        }
+    }
+}
 
 impl<'de> Deserialize<'de> for MapKey<'de> {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
@@ -282,11 +301,15 @@ impl<'de> Deserialize<'de> for MapKey<'de> {
             }
 
             fn visit_borrowed_str<E: de::Error>(self, value: &'de str) -> Result<Self::Value, E> {
-                Ok(MapKey(std::borrow::Cow::Borrowed(value)))
+                Ok(MapKey::Name(std::borrow::Cow::Borrowed(value)))
             }
 
             fn visit_str<E: de::Error>(self, value: &str) -> Result<Self::Value, E> {
-                Ok(MapKey(std::borrow::Cow::Owned(value.to_owned())))
+                Ok(MapKey::Name(std::borrow::Cow::Owned(value.to_owned())))
+            }
+
+            fn visit_u64<E: de::Error>(self, value: u64) -> Result<Self::Value, E> {
+                Ok(MapKey::Index(value))
             }
         }
         deserializer
@@ -476,9 +499,9 @@ mod tests {
         assert_eq!(diagnostic.to_string(), diagnostic.0.to_string());
         let error = serde_json::from_str::<Diagnostic>("[]").unwrap_err();
         assert!(error.to_string().contains("Diagnostic object"), "{error}");
-        assert!(serde_json::from_str::<MapKey>("1").is_err());
+        assert!(serde_json::from_str::<MapKey>("true").is_err());
         let escaped: MapKey = serde_json::from_str(r#""\u006b""#).unwrap();
-        assert_eq!(escaped.0.as_ref(), "k");
+        assert_eq!(escaped.name(&[]), "k");
     }
 
     #[test]
@@ -539,13 +562,15 @@ mod map_key_tests {
             }
         }
 
-        assert_eq!(MapKey::deserialize(Probe).unwrap().0, "key");
+        assert_eq!(MapKey::deserialize(Probe).unwrap().name(&[]), "key");
     }
 
     #[test]
     fn a_key_that_is_not_text_says_what_was_expected() {
-        let number: serde::de::value::U32Deserializer<Error> = 7_u32.into_deserializer();
-        let error = MapKey::deserialize(number).map(|key| key.0).unwrap_err();
+        let flag: serde::de::value::BoolDeserializer<Error> = true.into_deserializer();
+        let error = MapKey::deserialize(flag)
+            .err()
+            .expect("a boolean is not a field name");
         assert!(error.to_string().contains("a field name"), "{error}");
     }
 }

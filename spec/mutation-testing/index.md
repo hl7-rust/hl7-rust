@@ -33,14 +33,16 @@ pins down.
 3. **A weekly check, not a pull-request gate.** A full run takes about half
    an hour, so `.github/workflows/mutation.yml` runs it weekly and on demand
    across two shards (`hl7-core` and the other 16 crates) and aggregates all 17
-   reports once, failing if more mutants survive than are accepted below
-   (`ACCEPTED_MISSED`, now 6) or more than 20 time out
-   (`ACCEPTED_TIMEOUTS`). The score is recorded here, with
-   its machine, toolchain and date, and a change that lowers a crate's score
-   should say why.
+   reports once. The gate MUST compare names, not counts: it fails on any
+   missed or timed-out mutant that [`accepted.txt`](accepted.txt) does not
+   name, so a new survivor cannot take the place of an accepted one. The
+   score is recorded here, with its machine, toolchain, and date, and a
+   change that lowers a crate's score should say why.
 4. **A missed mutant is closed by a test, or accepted here with a reason.**
    An equivalent mutant (one no input can tell apart from the original) is
-   accepted by name in this file rather than silenced in the code.
+   accepted by name in [`accepted.txt`](accepted.txt), with its reason
+   below, rather than silenced in the code. A timeout is accepted by name
+   in the same file; one that is caught in a later run needs no change.
 
 ## Running it
 
@@ -273,8 +275,9 @@ mutants) and 13 timed out.
 
 ## Accepted mutants
 
-These six entries use the source paths from the December 27 run.
-Each change is equivalent under the measured feature configuration.
+[`accepted.txt`](accepted.txt) holds the names the gate accepts. The six
+missed mutants are explained below; line numbers are from the December 27
+run. Each change is equivalent under the measured feature configuration.
 
 - `hl7-core/src/v2/validate.rs:299` — replacing `<` with `<=` in
   `structure` retries the same failed grouping when no segment was
@@ -294,3 +297,7 @@ Each change is equivalent under the measured feature configuration.
   run) the default *is* lenient, so the two are equal; the build without that
   feature distinguishes them, and `strict_and_lenient_are_what_they_say_whatever_the_features`
   covers it there.
+
+The 13 accepted timeouts are the ones the December 30 run measured. Each
+one stops a reader or a search from advancing, or keeps it from ending, so
+a test loops until cargo-mutants stops it.

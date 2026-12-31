@@ -17,7 +17,8 @@
 )]
 
 use serde_hl7_v2::{
-    Diagnostic, DiagnosticKind, Message, Node, NodeKind, Severity, Strict, Version,
+    Diagnostic, DiagnosticKind, Message, Node, NodeKind, RedactedDiagnostic, Severity, Strict,
+    Version,
 };
 
 const ADT: &str = include_str!("../../hl7-core/samples/adt_a01.hl7");
@@ -312,4 +313,207 @@ fn every_spec_section_is_indexed_and_present() {
     on_disk.sort();
 
     assert_eq!(linked, on_disk, "spec/index.md and spec/ disagree");
+}
+
+/// A struct given as a map keyed by field index, as a format that writes
+/// integers for field names (packed CBOR) hands it over.
+fn by_index<T: serde::de::DeserializeOwned>(
+    entries: &[(u64, serde_json::Value)],
+) -> Result<T, serde_json::Error> {
+    T::deserialize(serde::de::value::MapDeserializer::new(
+        entries.iter().cloned(),
+    ))
+}
+
+#[test]
+fn field_keys_may_be_field_indexes() {
+    use serde_json::json;
+    let er7 = "MSH|^~\\&|LAB|||||||||2.5";
+    let fields = [(1, json!(er7)), (0, json!("2.5"))];
+    let message: Message = by_index(&fields).unwrap();
+    assert_eq!(message.to_er7(), er7);
+    assert_eq!(by_index::<Strict<Message>>(&fields).unwrap().to_er7(), er7);
+
+    let fields = [
+        (0, json!("PID.5")),
+        (1, json!("PID[1]-5[1]")),
+        (2, json!("Field")),
+        (3, json!("X")),
+        (4, json!(true)),
+        (5, json!([])),
+    ];
+    let node: Node = by_index(&fields).unwrap();
+    assert_eq!(
+        node,
+        Node(serde_hl7_v2::v2::Node::new(
+            "PID.5",
+            "PID[1]-5[1]",
+            serde_hl7_v2::v2::generic::Kind::Field,
+            "X",
+            true,
+            vec![],
+        ))
+    );
+    assert_eq!(*by_index::<Strict<Node>>(&fields).unwrap(), node);
+
+    let fields = [
+        (0, json!("Error")),
+        (1, json!("Header")),
+        (2, json!("MSH")),
+        (3, json!("why")),
+    ];
+    let finding: Diagnostic = by_index(&fields).unwrap();
+    assert_eq!(
+        (finding.path.as_str(), finding.detail.as_str()),
+        ("MSH", "why")
+    );
+
+    // An index past the last field is an unknown field, like any other.
+    let fields = [(0, json!("2.5")), (1, json!(er7)), (2, json!(1))];
+    assert!(by_index::<Message>(&fields).is_ok());
+    let error = by_index::<Strict<Message>>(&fields).unwrap_err();
+    assert!(error.to_string().contains("unknown field"), "{error}");
+    // A field named both ways is still a duplicate.
+    let error = by_index::<Message>(&[(1, json!(er7)), (1, json!(er7))]).unwrap_err();
+    assert!(error.to_string().contains("duplicate"), "{error}");
+}
+
+#[test]
+fn a_message_that_could_not_be_read_back_does_not_serialize() {
+    let header = "MSH|^~\\&|LAB|||||||||2.5";
+    for version in ["", "QQMARK"] {
+        let mut message = Message::parse(header).unwrap();
+        message.set("MSH-12", version).unwrap();
+        for result in [
+            serde_json::to_string(&message),
+            serde_json::to_string(&Strict(message.clone())),
+        ] {
+            let error = result.expect_err(version).to_string();
+            assert!(error.contains("cannot serialize"), "{error}");
+            assert!(!error.contains("QQMARK"), "{error}");
+        }
+        assert!(postcard::to_allocvec(&message).is_err());
+    }
+    // No header at all.
+    let mut message = Message::parse(&format!("{header}\rPID|1")).unwrap();
+    message.raw_mut().segments.remove(0);
+    assert!(serde_json::to_string(&message).is_err());
+    // A release this crate reads as an older one is still readable.
+    let mut message = Message::parse(header).unwrap();
+    message.set("MSH-12", "2.5.2").unwrap();
+    let json = serde_json::to_string(&message).unwrap();
+    assert!(serde_json::from_str::<Message>(&json).is_ok(), "{json}");
+}
+
+/// `value` is written as exactly `json`, and `json` is read back as `value`.
+/// The text is written out here rather than taken from the crate, so a key or
+/// a name that changes is seen.
+fn wire<T>(value: &T, json: &str)
+where
+    T: serde::Serialize + serde::de::DeserializeOwned + PartialEq + std::fmt::Debug,
+{
+    assert_eq!(serde_json::to_string(value).unwrap(), json);
+    assert_eq!(&serde_json::from_str::<T>(json).unwrap(), value, "{json}");
+}
+
+#[test]
+fn every_enum_variant_has_its_documented_wire_form() {
+    use serde_hl7_v2::v2::{Severity as Level, generic::Kind as Level5, validate::Kind};
+
+    for (kind, json) in [
+        (Level5::Group, r#""Group""#),
+        (Level5::Segment, r#""Segment""#),
+        (Level5::Field, r#""Field""#),
+        (Level5::Component, r#""Component""#),
+        (Level5::Subcomponent, r#""Subcomponent""#),
+    ] {
+        wire(&NodeKind(kind), json);
+    }
+    for (severity, json) in [
+        (Level::Error, r#""Error""#),
+        (Level::Warning, r#""Warning""#),
+    ] {
+        wire(&Severity(severity), json);
+    }
+    for (kind, json) in [
+        (Kind::Header, r#""Header""#),
+        (Kind::StructureUnknown, r#""StructureUnknown""#),
+        (Kind::StructureMismatch, r#""StructureMismatch""#),
+        (Kind::SegmentMissing, r#""SegmentMissing""#),
+        (Kind::SegmentUnknown, r#""SegmentUnknown""#),
+        (Kind::FieldUnknown, r#""FieldUnknown""#),
+        (Kind::ComponentUnknown, r#""ComponentUnknown""#),
+        (Kind::ValueFormat, r#""ValueFormat""#),
+    ] {
+        wire(&DiagnosticKind(kind), json);
+    }
+}
+
+#[test]
+fn every_release_has_its_documented_wire_form() {
+    use serde_hl7_v2::v2::Version as Release;
+
+    let releases = [
+        (Release::V2_1, r#""2.1""#),
+        (Release::V2_2, r#""2.2""#),
+        (Release::V2_3, r#""2.3""#),
+        (Release::V2_3_1, r#""2.3.1""#),
+        (Release::V2_4, r#""2.4""#),
+        (Release::V2_5, r#""2.5""#),
+        (Release::V2_5_1, r#""2.5.1""#),
+        (Release::V2_6, r#""2.6""#),
+        (Release::V2_7, r#""2.7""#),
+        (Release::V2_7_1, r#""2.7.1""#),
+        (Release::V2_8, r#""2.8""#),
+        (Release::V2_8_1, r#""2.8.1""#),
+        (Release::V2_8_2, r#""2.8.2""#),
+        (Release::V2_9, r#""2.9""#),
+    ];
+    assert_eq!(releases.len(), serde_hl7_v2::v2::version::ALL.len());
+    for (release, json) in releases {
+        wire(&Version(release), json);
+    }
+}
+
+#[test]
+fn every_object_has_its_documented_wire_form() {
+    use serde_hl7_v2::v2;
+
+    let er7 = "MSH|^~\\&|LAB|||||||||2.5.1";
+    let json = r#"{"version":"2.5.1","er7":"MSH|^~\\&|LAB|||||||||2.5.1"}"#;
+    let message = Message::parse(er7).unwrap();
+    assert_eq!(serde_json::to_string(&message).unwrap(), json);
+    let back: Message = serde_json::from_str(json).unwrap();
+    assert_eq!(
+        (back.to_er7().as_str(), back.version()),
+        (er7, v2::Version::V2_5_1)
+    );
+
+    let child = v2::Node::new("c", "cp", v2::generic::Kind::Component, "ct", false, vec![]);
+    wire(
+        &Node(v2::Node::new(
+            "n",
+            "p",
+            v2::generic::Kind::Field,
+            "t",
+            true,
+            vec![child],
+        )),
+        r#"{"name":"n","path":"p","kind":"Field","text":"t","null":true,"children":[{"name":"c","path":"cp","kind":"Component","text":"ct","null":false,"children":[]}]}"#,
+    );
+
+    let finding = v2::Diagnostic {
+        severity: v2::Severity::Warning,
+        kind: v2::validate::Kind::FieldUnknown,
+        path: "p".to_string(),
+        detail: "d".to_string(),
+    };
+    wire(
+        &Diagnostic(finding.clone()),
+        r#"{"severity":"Warning","kind":"FieldUnknown","path":"p","detail":"d"}"#,
+    );
+    assert_eq!(
+        serde_json::to_string(&RedactedDiagnostic(finding)).unwrap(),
+        r#"{"severity":"Warning","kind":"FieldUnknown","path":"p"}"#
+    );
 }

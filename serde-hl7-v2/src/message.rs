@@ -5,7 +5,7 @@ use std::fmt;
 use std::ops::{Deref, DerefMut};
 
 use serde::de::{self, DeserializeSeed, MapAccess, SeqAccess, Visitor};
-use serde::ser::SerializeStruct;
+use serde::ser::{Error as _, SerializeStruct};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::withheld::{Text, unknown_field, withhold};
@@ -16,7 +16,8 @@ use crate::{Strict, Version};
 /// Serializes as an object with two fields: `"version"`, the release the
 /// message was read as ([`hl7_core::v2::Message::version`], through
 /// [`Version`]), and `"er7"`, the message as ER7 text
-/// ([`hl7_core::v2::Message::to_er7`]). Deserializing parses that text again,
+/// ([`hl7_core::v2::Message::to_er7`]). Serializing fails if an edit has left a
+/// header that could not be read back. Deserializing parses that text again,
 /// through [`hl7_core::v2::parse_with_options`] with the version pinned, so the
 /// value that comes back carries a resolved dictionary exactly as a freshly
 /// parsed message would — the dictionary itself is never on the wire.
@@ -172,11 +173,27 @@ impl Serialize for Message {
     where
         S: Serializer,
     {
+        let er7 = self.0.to_er7();
+        check_header(&er7, self.0.version()).map_err(|error| {
+            S::Error::custom(format_args!(
+                "cannot serialize a Message that could not be read back: {}",
+                without_message_text(&error)
+            ))
+        })?;
         let mut state = serializer.serialize_struct("Message", 2)?;
         state.serialize_field("version", &Version(self.0.version()))?;
-        state.serialize_field("er7", &self.0.to_er7())?;
+        state.serialize_field("er7", &er7)?;
         state.end()
     }
+}
+
+/// Deserializing parses `"er7"` again, so a header that parse would refuse (an
+/// edit can leave MSH-12 empty, or naming no release) is refused while the
+/// message is still at hand. Only the header is parsed.
+fn check_header(er7: &str, version: hl7_core::v2::Version) -> Result<(), hl7_core::v2::Error> {
+    let header = er7.split('\r').next().unwrap_or_default();
+    let options = hl7_core::v2::Options::new().with_version(version);
+    hl7_core::v2::parse_with_options(header, &options).map(drop)
 }
 
 const FIELDS: &[&str] = &["version", "er7"];
@@ -248,7 +265,7 @@ impl<'de> Visitor<'de> for MessageVisitor<'_> {
         let mut er7: Option<Text> = None;
 
         while let Some(key) = map.next_key::<crate::diagnostic::MapKey<'de>>()? {
-            match key.0.as_ref() {
+            match key.name(FIELDS) {
                 "version" => {
                     if version.is_some() {
                         return Err(de::Error::duplicate_field("version"));

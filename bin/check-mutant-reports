@@ -5,6 +5,7 @@ import argparse
 from collections import Counter
 import json
 from pathlib import Path
+import re
 import sys
 import tomllib
 
@@ -87,23 +88,60 @@ def reports(root, crates):
     return results
 
 
+def read_accepted(path):
+    """The accepted survivors and timeouts, named without line and column."""
+    accepted = {"missed": Counter(), "timeout": Counter()}
+    for number, line in enumerate(path.read_text().splitlines(), 1):
+        if not line.strip() or line.startswith("#"):
+            continue
+        kind, _, name = line.partition(" ")
+        if kind not in accepted or not name.strip():
+            raise ValueError(f"{path}:{number}: expected 'missed <name>' or 'timeout <name>'")
+        accepted[kind][name.strip()] += 1
+    return accepted
+
+
+def judge(results, accepted):
+    """Fail on any survivor or timeout that is not accepted by name."""
+    unexpected = 0
+    for kind, allowed in accepted.items():
+        found = Counter()
+        for path, rows in results.items():
+            if path.stem == kind:
+                for name, count in rows.items():
+                    found[re.sub(r"^([^:]+):\d+:\d+:", r"\1:", name)] += count
+        for name, count in sorted((found - allowed).items()):
+            print(f"not accepted, {kind} ({count}x): {name}", file=sys.stderr)
+            unexpected += count
+        for name, count in sorted((allowed - found).items()):
+            print(f"accepted but not seen, {kind} ({count}x): {name}")
+        print(f"{kind}: {found.total()} mutants, {allowed.total()} accepted by name")
+    return 1 if unexpected else 0
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("sharded", type=Path)
     parser.add_argument("serial", type=Path, nargs="?")
     parser.add_argument("--crate", help="verify and summarize one crate from the runner")
+    parser.add_argument("--accepted", type=Path,
+                        help="fail on a survivor or timeout this file does not name")
     args = parser.parse_args()
     manifest = Path(__file__).resolve().parents[1] / "Cargo.toml"
     members = tomllib.loads(manifest.read_text())["workspace"]["members"]
     crates = set(members) - {"hl7", "serde-hl7"}
     if args.crate is not None:
-        if args.serial is not None or args.crate not in crates:
+        if args.serial is not None or args.accepted is not None or args.crate not in crates:
             parser.error("--crate requires one report root and a measured workspace member")
         results = read_report(args.sharded, args.crate)
         print(args.crate, *(f"{key}={rows.total()}" for key, rows in results.items()))
         return 0
     sharded = reports(args.sharded, crates)
     print(f"Verified reports for {len(crates)} crates")
+    if args.accepted is not None:
+        if args.serial is not None:
+            parser.error("--accepted judges one run; compare the serial run separately")
+        return judge(sharded, read_accepted(args.accepted))
     if args.serial is None:
         return 0
 

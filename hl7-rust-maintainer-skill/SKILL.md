@@ -142,6 +142,9 @@ For faster local loops, use `bin/ci-local` (`--smoke` default via `make smoke`,
 `--changed [BASE]` via `make test-changed`, `--fast` via `make ci-fast`,
 `--full`) backed by `bin/ci-changes` and the three-mirror pre-push hook
 (`make install-hooks`; see [`spec/tests/optimizations/index.md`](../spec/tests/optimizations/index.md)).
+The hook refuses to push unless the working tree matches the commit being
+pushed. The weekly mutation gate accepts survivors and timeouts by name, from
+[`spec/mutation-testing/accepted.txt`](../spec/mutation-testing/accepted.txt).
 The other two CI jobs — `interoperability` (cross-platform macOS/Windows
 regressions) and `sbom` (CycloneDX SBOM via `cargo-cyclonedx`) — run in
 CI rather than as a per-PR local step.
@@ -198,8 +201,8 @@ in from the standard with no message behind it is a table nobody can
 check. Confirm it's actually a gap first:
 [`spec/conformance/index.md`](../spec/conformance/index.md) states
 precisely what each release does and doesn't claim; an unmodelled
-difference shows up as a positional name instead of a typed one, never as
-a rejected message.
+difference shows up as a positional name instead of a typed one. A type a
+table states wrongly can make strict mode reject a message.
 
 **A performance change** needs a before-and-after from the crate's own
 benchmarks, per [`spec/benchmark/index.md`](../spec/benchmark/index.md):

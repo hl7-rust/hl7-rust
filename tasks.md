@@ -332,8 +332,12 @@ The audit's findings are fixed and released in the twelfth release. Left:
 - [x] Fuzz targets for the MLLP framer, `hl7_2::parse`/`validate`, both SOAP
       crates, and the Serde crates (2026-12-04; each ran clean for one to four
       minutes).
-- [x] Longer fuzz campaigns, and a scheduled CI job for them (2026-12-30):
-      ran all 13 targets across all 10 fuzz crates locally for 60 s each
+- [ ] Longer fuzz campaigns, and a scheduled CI job for them. Reopened
+      2026-12-31 ([audit](docs/audits/2026-12-31.md#p1-tests-and-gates), A8):
+      all five hosted `fuzz.yml` runs failed (`52779830503`, `52781026901`,
+      `52782791044`, `52783960889`, and `52858596732`, the last on
+      `9e36487`). Done when one hosted run passes all 13 targets. Done on
+      2026-12-30: ran all 13 targets across all 10 fuzz crates locally for 60 s each
       (47,680,853 total executions, 0 crashes/panics/timeouts; recorded in
       [`spec/rust-fuzz/index.md`](spec/rust-fuzz/index.md#local-campaign-record-2026-12-30)),
       and added weekly scheduled + `workflow_dispatch` CI workflow

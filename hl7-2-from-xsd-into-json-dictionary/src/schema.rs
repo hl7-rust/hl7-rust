@@ -279,8 +279,8 @@ fn strip_content(name: &str) -> Option<&str> {
 /// Maximum group nesting depth and total items allowed while expanding a
 /// message structure schema, preventing stack overflow and exponential DAG
 /// blowup from adversarial or malformed schemas.
-const MAX_STRUCTURE_DEPTH: usize = 64;
-const MAX_STRUCTURE_ITEMS: usize = 50_000;
+pub(crate) const MAX_STRUCTURE_DEPTH: usize = 64;
+pub(crate) const MAX_STRUCTURE_ITEMS: usize = 50_000;
 
 /// One message structure, read from its own schema.
 ///

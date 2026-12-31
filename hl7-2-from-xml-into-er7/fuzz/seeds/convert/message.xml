@@ -1,0 +1,1 @@
+<ACK xmlns="urn:hl7-org:v2xml"><MSH><MSH.1>|</MSH.1><MSH.2>^~\&amp;</MSH.2><MSH.10>SEED1</MSH.10><MSH.12><VID.1>2.5</VID.1></MSH.12></MSH><NTE><NTE.1>1</NTE.1><NTE.3>A|B ^ C</NTE.3></NTE><PID><PID.3><CX.1>100</CX.1></PID.3><PID.3><CX.1>200</CX.1></PID.3><PID.5>""</PID.5></PID></ACK>

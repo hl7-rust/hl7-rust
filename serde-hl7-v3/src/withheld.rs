@@ -23,28 +23,38 @@ pub(crate) fn withhold<E: de::Error>(error: E, expected: &str) -> E {
 /// Whether `text` has the wording `E` gives a wrong type or a wrong value.
 ///
 /// An error type may reword Serde's (`ron` does), so this makes one of each
-/// about a marker and looks for the words around the marker.
+/// about a marker and looks for the words around the marker. The markers are
+/// plain letters, which an error type that escapes its text leaves as they
+/// are. Whatever `E` puts around every message is set aside first, because it
+/// can differ between two errors, as a position does.
 fn quotes_a_value<E: de::Error>(text: &str) -> bool {
-    const FOUND: char = '\u{1}';
-    const WANTED: char = '\u{2}';
-    let (found, wanted) = (FOUND.to_string(), WANTED.to_string());
-    let (found, wanted) = (de::Unexpected::Other(&found), wanted.as_str());
+    const FOUND: &str = "qzFOUNDqz";
+    const WANTED: &str = "qzWANTEDqz";
+    const PLAIN: &str = "qzPLAINqz";
+    let plain = E::custom(PLAIN).to_string();
+    let (before, after) = plain.split_once(PLAIN).unwrap_or_default();
+    let found = de::Unexpected::Other(FOUND);
     [
-        E::invalid_type(found, &wanted),
-        E::invalid_value(found, &wanted),
+        E::invalid_type(found, &WANTED),
+        E::invalid_value(found, &WANTED),
     ]
     .iter()
     .any(|sample| {
         let sample = sample.to_string();
+        let words = sample.strip_prefix(before).unwrap_or(&sample);
+        let words = words.strip_suffix(after).unwrap_or(words);
         // An error type that keeps no text quotes nothing.
-        sample.contains(FOUND) && {
+        words.contains(FOUND) && {
             let mut rest = text;
-            sample.split([FOUND, WANTED]).all(|words| {
-                rest.split_once(words).is_some_and(|(_, after)| {
-                    rest = after;
-                    true
+            words
+                .split(FOUND)
+                .flat_map(|part| part.split(WANTED))
+                .all(|words| {
+                    rest.split_once(words).is_some_and(|(_, after)| {
+                        rest = after;
+                        true
+                    })
                 })
-            })
         }
     })
 }
@@ -192,6 +202,73 @@ mod tests {
         assert_eq!(
             super::withhold(kept, "y").to_string(),
             "missing field `root`"
+        );
+    }
+
+    /// An error type that displays itself through `Debug`, which escapes the
+    /// text it holds, and records where the error was.
+    #[derive(Debug)]
+    enum Debugged {
+        Semantic(
+            #[expect(dead_code, reason = "read only through `Debug`")] Option<usize>,
+            #[expect(dead_code, reason = "read only through `Debug`")] String,
+        ),
+    }
+
+    impl std::fmt::Display for Debugged {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            write!(f, "{self:?}")
+        }
+    }
+
+    impl std::error::Error for Debugged {}
+
+    impl de::Error for Debugged {
+        fn custom<T: std::fmt::Display>(text: T) -> Debugged {
+            Debugged::Semantic(None, text.to_string())
+        }
+    }
+
+    #[test]
+    fn a_format_that_escapes_its_text_is_not_quoted_either() {
+        fn refused<'de, T: serde::Deserialize<'de>>() -> String {
+            let number = de::value::I64Deserializer::<Debugged>::new(19_700_101);
+            T::deserialize(number).err().unwrap().to_string()
+        }
+        for error in [
+            refused::<Message>(),
+            refused::<Strict<Message>>(),
+            refused::<ControlAct>(),
+            refused::<Element>(),
+            refused::<Ii>(),
+            refused::<Cd>(),
+            refused::<Ivl>(),
+            refused::<Pq>(),
+            refused::<Ed>(),
+            refused::<NullFlavor>(),
+            refused::<Act>(),
+            refused::<Entity>(),
+            refused::<Role>(),
+            refused::<Participation>(),
+            refused::<ActRelationship>(),
+            refused::<RoleLink>(),
+        ] {
+            assert!(error.contains("value withheld"), "{error}");
+            assert!(!error.contains("19700101"), "{error}");
+        }
+        // The same report once the format has added a position to it.
+        let placed = Debugged::Semantic(
+            Some(7),
+            "invalid type: integer `19700101`, expected a string".to_string(),
+        );
+        let withheld = super::withhold(placed, "y").to_string();
+        assert!(!withheld.contains("19700101"), "{withheld}");
+        // A report that quotes nothing keeps its own words.
+        let kept: Debugged = de::Error::missing_field("root");
+        assert!(
+            super::withhold(kept, "y")
+                .to_string()
+                .contains("missing field `root`")
         );
     }
 }

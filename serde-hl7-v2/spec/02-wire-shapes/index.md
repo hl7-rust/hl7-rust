@@ -35,6 +35,11 @@ change (see [§8](../08-versioning-and-compatibility/index.md), rule S10).
   from what MSH-12 literally says; carrying it is what makes
   `Message::version()` survive the round trip.
 
+  Because deserializing parses `"er7"` again, serializing fails when that
+  parse could not read the header: an edit after parsing can leave MSH-12
+  empty or naming no release, or remove `MSH` itself. The error quotes
+  nothing from the message.
+
 - **S4**: `Node` serializes every one of its six accessors, always, at
   every node — `"children": []` at a leaf and `"null": false` almost
   everywhere included. A fixed schema is worth more to a consumer in a
@@ -62,18 +67,22 @@ change (see [§8](../08-versioning-and-compatibility/index.md), rule S10).
   serializing it.
 
 - **S17**: every wire shape above is a struct with a fixed field list, and
-  every struct visitor accepts it two ways: by name (`visit_map`, what JSON
+  every struct visitor accepts it two ways: as a map (`visit_map`, what JSON
   and YAML call) and by position (`visit_seq`, what `bincode`, `postcard`,
   and other non-self-describing formats call), positionally in the
-  serialization order given above. A positional record that ends early is an
+  serialization order given above. A map key is the field's name, or its
+  index in that order, counting from zero, as a format that writes integers
+  for field names (packed CBOR) gives it. An index past the last field is an
+  unknown field (S8, S13). A positional record that ends early is an
   `invalid_length` error. `Strict<T>` has nothing to reject positionally,
   since a positional record carries no field names.
 
 - **S6**: `Version` serializes through `hl7_core::v2::Version::as_str` and
   deserializes through `hl7_core::v2::Version::parse`. Only a known release is
   accepted, spelled exactly (`Version::parse` trims surrounding
-  whitespace, nothing more); a string such as `"2.5.2"` is an
-  `invalid_value` error naming it. The tolerant nearest-release resolution
+  whitespace, nothing more); a string such as `"2.5.2"` is an error that
+  says what a release looks like and withholds the string
+  ([§5.1](../05-error-handling/index.md)). The tolerant nearest-release resolution
   `hl7_core::v2::parse` applies to MSH-12 belongs to parsing, not to a field
   that says which release a message *was* read as.
 
@@ -82,7 +91,8 @@ change (see [§8](../08-versioning-and-compatibility/index.md), rule S10).
   `serialize_unit_variant` — a value that reads the same in every format,
   at the cost of the compact index a binary format could otherwise use
   (the same trade `serde-er7` makes for `Terminator`). An unrecognized
-  string is an `unknown_variant` error listing the accepted names.
+  string is an error that lists the accepted names and withholds the string
+  ([§5.1](../05-error-handling/index.md)).
 
 - **S15**: the plain `Message::deserialize` has no way to be handed
   `hl7_core::v2::Options`, so it reads through the bundled dictionary for the

@@ -90,7 +90,7 @@ impl Default for Tolerance {
 /// assert_eq!(framer.next_frame()?, None);   // nothing more yet
 /// # Ok::<(), hl7_2_mllp::Error>(())
 /// ```
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct Framer {
     buffer: Vec<u8>,
     offset: usize,
@@ -104,6 +104,18 @@ pub struct Framer {
     carriage_return_due: bool,
     limit: usize,
     tolerance: Tolerance,
+}
+
+/// The buffer holds message bytes, so `Debug` writes how many there are and
+/// none of them (spec §6.3).
+impl std::fmt::Debug for Framer {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Framer")
+            .field("buffered", &self.buffered())
+            .field("limit", &self.limit)
+            .field("tolerance", &self.tolerance)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Framer {
@@ -395,6 +407,18 @@ mod tests {
         assert_eq!(framer.next_frame().unwrap().unwrap(), b"MSH|^~\\&|LAB");
         assert_eq!(framer.next_frame().unwrap(), None);
         assert!(framer.is_empty());
+    }
+
+    #[test]
+    fn debug_output_holds_no_payload_bytes() {
+        let mut framer = strict();
+        framer.push(b"\x0bMARK");
+        for written in [format!("{framer:?}"), format!("{framer:#?}")] {
+            let written: String = written.split_whitespace().collect();
+            assert!(written.contains("buffered:5"), "{written}");
+            assert!(!written.contains("MARK"), "{written}");
+            assert!(!written.contains("77,65,82,75"), "{written}");
+        }
     }
 
     #[test]

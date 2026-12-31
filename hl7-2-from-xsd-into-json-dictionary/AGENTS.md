@@ -120,8 +120,8 @@ and not worth a dependency, per spec/index.md §5–§6.
   anything (spec/index.md §1).
 - **General XML Schema support** — `xsd:restriction` facets,
   `xsd:any`, imports, redefines. Out of scope by spec/index.md §1.
-- **Resolving `<xsd:include>`** beyond reading the base-file prefix out of
-  it (spec/index.md §1).
+- **Resolving `<xsd:include>`** beyond what spec/index.md §2 reads out of
+  it: the base-file prefix, the types file, and a gathering file.
 - **A general-purpose XML reader.** `hl7-2-xml-lite-helper` is scoped to
   the documents this family reads; extend it there, in that crate, not by
   adding a second reader here.

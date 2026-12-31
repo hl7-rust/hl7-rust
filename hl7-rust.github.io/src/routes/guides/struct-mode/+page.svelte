@@ -106,7 +106,7 @@ assert_eq!(observation.class_code, "OBS");`;
   <p>
     The macros live in <a href="/crates/hl7-2-derive/"><code>hl7-2-derive</code></a>, which you do
     not depend on directly. Keeping them in a crate of their own is what lets the default build of
-    <code>hl7-core</code> hold exactly one dependency: <code>proc-macro2</code>, <code>quote</code>,
+    <code>hl7-core</code> stay at two small dependencies: <code>proc-macro2</code>, <code>quote</code>,
     and <code>syn</code> are compiled only for callers who ask for the macros.
   </p>
 

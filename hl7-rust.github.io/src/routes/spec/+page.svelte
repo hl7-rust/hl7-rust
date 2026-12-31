@@ -384,7 +384,7 @@
     </dt>
     <dd>
       Tiered local CI (<code>bin/ci-local</code>), dependency-aware crate selection
-      (<code>bin/ci-changes</code>), 4-mirror <code>.githooks/pre-push</code> deduplication, and
+      (<code>bin/ci-changes</code>), three-mirror <code>.githooks/pre-push</code> deduplication, and
       <code>[profile.smoke]</code> in <code>.config/nextest.toml</code>.
     </dd>
     <dt>

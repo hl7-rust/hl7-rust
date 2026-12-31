@@ -19,7 +19,7 @@ as `hl7::v3`.
 
 ## 1.2 Why a wrapper crate rather than an added dependency
 
-`hl7-core` has exactly one runtime dependency, the workspace's own
+The v3 half of `hl7-core` has exactly one runtime dependency, the workspace's own
 dependency-free XML reader, and the workspace's `spec/phi/index.md`
 records "no serialization framework" as a checkable property of the whole
 family. Adding `serde` to `hl7-core` directly would impose that dependency on

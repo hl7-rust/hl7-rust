@@ -101,13 +101,15 @@ fn every_test_the_specification_names_exists() {
     let mut missing = Vec::new();
 
     for reference in referenced_tests(&spec) {
-        // `integration::`, `properties::` and `derive::` in the table name
-        // the file a bare test name lives in; Rust does not use them.
+        // `integration::`, `properties::`, `derive::`, and `field_types::` in
+        // the table name the file a bare test name lives in; Rust does not
+        // use them.
         let candidates = [
             reference.clone(),
             reference.replace("integration::", ""),
             reference.replace("properties::", ""),
             reference.replace("derive::", ""),
+            reference.replace("field_types::", ""),
         ];
         let found = if let Some(prefix) = reference.strip_suffix('*') {
             let prefixes: Vec<String> = candidates

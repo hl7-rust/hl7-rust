@@ -8,7 +8,7 @@
 //! document database, logging it as structured JSON, returning it from a
 //! web API, or testing against a literal.
 //!
-//! [`hl7_core::v3`] has one runtime dependency, the XML reader it parses through,
+//! [`hl7_core::v3`] needs one runtime dependency, the XML reader it parses through,
 //! and no Serde support of its own, deliberately: adding `serde` there
 //! would cost every user of `hl7-core` a dependency they may not want. This
 //! crate is the bridge instead — two dependencies, `serde` and `hl7-core`, and

@@ -74,8 +74,8 @@ cargo +1.99 check --workspace --all-targets`;
   <Callout heading="That incompleteness is bounded by design">
     <p>
       An unmodelled difference between releases costs you a typed <em>name</em> — a field reads with
-      a positional generic name instead of its data type. It never costs a rejected message and
-      never costs a value. Each release's exact claim is stated in
+      a positional generic name instead of its data type. It never costs a value. A data type
+      that a table states wrongly can make strict mode reject a message. Each release's exact claim is stated in
       <code>hl7-core</code>'s <code>spec/index.md</code> §3.4.
     </p>
   </Callout>

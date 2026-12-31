@@ -92,6 +92,90 @@ fn flatten_segments<'a>(node: &'a Element, out: &mut Vec<&'a Element>) {
     }
 }
 
+/// The first element found whose text building the message would drop, and why
+/// (spec §5). Text of white space alone does not count.
+pub(crate) fn dropped_text(root: &Element) -> Option<(&Element, &'static str)> {
+    beside_elements(root)
+        .map(|element| (element, "text beside child elements"))
+        .or_else(|| dropped_in_group(root))
+}
+
+/// True when `node`, or anything under it, holds text.
+fn holds_text(node: &Element) -> bool {
+    !node.text.trim().is_empty() || node.children.iter().any(holds_text)
+}
+
+/// The first element, in document order, with both text and child elements.
+fn beside_elements(node: &Element) -> Option<&Element> {
+    if !node.children.is_empty() && !node.text.trim().is_empty() {
+        return Some(node);
+    }
+    node.children.iter().find_map(beside_elements)
+}
+
+/// [`dropped_text`] for the segments and groups under `node`.
+fn dropped_in_group(node: &Element) -> Option<(&Element, &'static str)> {
+    node.children.iter().find_map(|kid| {
+        if kid.children.is_empty() {
+            holds_text(kid).then_some((kid, "a segment or group element that holds only text"))
+        } else if kid.local_name().contains('.') {
+            dropped_in_group(kid)
+        } else {
+            dropped_in_segment(kid)
+        }
+    })
+}
+
+/// [`dropped_text`] for one segment: a header's delimiter fields hold one value
+/// each (§4.1); every other field repetition is read through.
+fn dropped_in_segment(segment: &Element) -> Option<(&Element, &'static str)> {
+    let header = is_header_name(segment.local_name());
+    group_by_index(&segment.children)
+        .into_iter()
+        .find_map(|(position, (first, rest))| {
+            let mut repetitions = std::iter::once(first).chain(rest);
+            if header && position <= 2 {
+                let name = format!("{}.{position}", segment.local_name());
+                let read = segment.children.iter().find(|kid| kid.local_name() == name);
+                repetitions
+                    .find(|&node| {
+                        let is_read = read.is_some_and(|read| std::ptr::eq(read, node));
+                        holds_text(node) && (!is_read || !node.children.is_empty())
+                    })
+                    .map(|node| (node, "a second value for a header delimiter field"))
+            } else {
+                repetitions.find_map(dropped_in_repetition)
+            }
+        })
+}
+
+/// [`dropped_text`] for one field repetition: its components, and theirs.
+fn dropped_in_repetition(repetition: &Element) -> Option<(&Element, &'static str)> {
+    dropped_among(&repetition.children, |component| {
+        dropped_among(&component.children, |subcomponent| {
+            (!subcomponent.children.is_empty() && holds_text(subcomponent))
+                .then_some((subcomponent, "a value below the subcomponent level"))
+        })
+    })
+}
+
+/// [`dropped_text`] for the components of a repetition, or the subcomponents of
+/// a component: only the first element at a position is read, and `inside`
+/// looks within it.
+fn dropped_among<'a>(
+    kids: &'a [Element],
+    inside: impl Fn(&'a Element) -> Option<(&'a Element, &'static str)>,
+) -> Option<(&'a Element, &'static str)> {
+    group_by_index(kids)
+        .into_values()
+        .find_map(|(first, rest)| {
+            rest.into_iter()
+                .find(|&node| holds_text(node))
+                .map(|node| (node, "a component or subcomponent that occurs twice"))
+                .or_else(|| inside(first))
+        })
+}
+
 /// True for the three segment names that declare a message's delimiters —
 /// mirrors `er7`'s own (private) rule; see that crate's `spec/index.md`
 /// §3.2.
@@ -315,9 +399,9 @@ fn build_subcomponent(node: &Element, separators: &Separators) -> Subcomponent {
 ///
 /// An element with children has none, however much text sits between them:
 /// this crate neither emits nor expects mixed content, and reading a stray
-/// character as a value would put it somewhere it does not belong. The
-/// reader this crate used to carry dropped such text before it was ever
-/// seen; `hl7-2-xml-lite-helper` keeps it, so the rule is stated here instead.
+/// character as a value would put it somewhere it does not belong.
+/// [`crate::parse`] refuses such text before building (spec §5); building from
+/// an element tree discards it.
 fn leaf_text(node: &Element) -> Option<&str> {
     if node.children.is_empty() {
         node.text_opt()

@@ -60,8 +60,30 @@ dictionary reader, MLLP framing, SOAP requests and responses, the Serde
 deserializers, and redaction. [`.github/workflows/fuzz.yml`](../../.github/workflows/fuzz.yml)
 runs all thirteen targets weekly (Sunday 05:00 UTC) and on demand with
 `cargo-fuzz` 0.13.2 on nightly, uploading any crashing input on failure.
+Each target starts from the seed files committed under
+`<crate>/fuzz/seeds/<target>/`.
 The ER7 layer is the `er7` dependency's own to fuzz; it is exercised
 here only through `hl7-core`.
+
+## Hosted runs
+
+As of 2026-12-31, **`fuzz.yml` has never passed**. All five hosted runs, each
+dispatched on 2026-12-30, failed
+([audit of 2026-12-31, A8](../../docs/audits/2026-12-31.md#p1-tests-and-gates)):
+
+| Run | Commit |
+|---|---|
+| `52779830503` | `b57c41f` |
+| `52781026901` | `9d72019` |
+| `52782791044` | `a43ec40` |
+| `52783960889` | `a43ec40` |
+| `52858596732` | `9e36487` |
+
+On the last, both `roundtrip` targets failed, and the audit reproduced both
+crash inputs locally. The record below is a shorter local campaign on an
+earlier commit, and does not show that the targets pass. The
+[`tasks.md`](../../tasks.md) item stays open until one hosted run passes all
+13 targets.
 
 ## Local campaign record (2026-12-30)
 

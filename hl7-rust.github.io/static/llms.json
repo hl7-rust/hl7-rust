@@ -9,7 +9,7 @@
       { "with": "cargo-dist (shell)", "platforms": ["macOS", "Linux"], "run": "curl --proto '=https' --tlsv1.2 -LsSf https://github.com/hl7-rust/hl7-rust/releases/latest/download/hl7-cli-installer.sh | sh" },
       { "with": "cargo-dist (PowerShell)", "platforms": ["Windows"], "run": "powershell -ExecutionPolicy ByPass -c \"irm https://github.com/hl7-rust/hl7-rust/releases/latest/download/hl7-cli-installer.ps1 | iex\"" },
       { "with": "Scoop", "platforms": ["Windows"], "run": "scoop bucket add hl7-rust https://github.com/hl7-rust/scoop-bucket && scoop install hl7-rust/hl7" },
-      { "with": "Chocolatey", "platforms": ["Windows"], "run": "choco install hl7", "note": "Built and attached as hl7.<version>.nupkg on GitHub Releases; works from Chocolatey Community Repository once pushed with CHOCOLATEY_API_KEY" },
+      { "with": "Chocolatey", "platforms": ["Windows"], "run": "choco install hl7", "note": "On the Chocolatey Community Repository; also attached as hl7.<version>.nupkg on each GitHub Release" },
       { "with": "winget", "platforms": ["Windows"], "run": "winget install hl7", "note": "Works once Microsoft accepts the package. Until then, download it from https://github.com/hl7-rust/hl7-rust/releases" },
       { "with": "Cargo", "platforms": ["any with Rust"], "run": "cargo install hl7-cli" },
       { "with": "Rootless Podman", "platforms": ["Linux", "macOS", "Windows (Podman VM)"], "run": "./bin/container build && ./bin/container run -- --version", "note": "Static FROM scratch OCI image built from a repository clone; no Docker or Google dependencies" }
@@ -64,7 +64,7 @@
         { "title": "spec/benchmark", "url": "https://github.com/hl7-rust/hl7-rust/blob/main/spec/benchmark/index.md", "description": "How the published performance figures are measured" },
         { "title": "spec/rust-msrv-n-minus-2", "url": "https://github.com/hl7-rust/hl7-rust/blob/main/spec/rust-msrv-n-minus-2/index.md", "description": "The minimum supported Rust version policy" },
         { "title": "spec/architecture-decisions", "url": "https://github.com/hl7-rust/hl7-rust/blob/main/spec/architecture-decisions/index.md", "description": "Architectural decisions (ADRs) behind zero-copy ER7, shared dictionaries, layered validation, opt-in Serde, and blocking MLLP" },
-        { "title": "spec/tests/optimizations", "url": "https://github.com/hl7-rust/hl7-rust/blob/main/spec/tests/optimizations/index.md", "description": "Tiered local CI, crate-scoped change selection, and 4-mirror pre-push deduplication" },
+        { "title": "spec/tests/optimizations", "url": "https://github.com/hl7-rust/hl7-rust/blob/main/spec/tests/optimizations/index.md", "description": "Tiered local CI, crate-scoped change selection, and 3-mirror pre-push deduplication" },
         { "title": "Specifications index", "url": "https://hl7-rust.github.io/spec/", "description": "Every crate's own spec/index.md, the single source of truth for that crate's behavior - where anything else disagrees with it, the spec wins" }
       ]
     },

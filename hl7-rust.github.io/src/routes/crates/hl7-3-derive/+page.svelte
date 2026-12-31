@@ -55,7 +55,7 @@ assert_eq!(observation.raw.attribute("negationInd"), Some("true"));`;
   <CodeSample language="toml" code={cargo} />
   <p>
     Keeping the macro in a crate of its own is what lets the default build of
-    <code>hl7-core</code> keep exactly one dependency: <code>proc-macro2</code>, <code>quote</code>,
+    <code>hl7-core</code> stay at two small dependencies: <code>proc-macro2</code>, <code>quote</code>,
     and <code>syn</code> are compiled only for callers who ask for it.
   </p>
 

@@ -54,12 +54,13 @@ fn random_seed() -> u64 {
 /// Run `hl7 fake`: write `count` messages, each as soon as it is made.
 pub(crate) fn run(arguments: &Args) -> Result<ExitCode, String> {
     let on_terminal = crate::terminal::is_destination(arguments.output.as_deref());
-    let sink: Box<dyn Write> = match crate::terminal::named(arguments.output.as_deref()) {
-        Some(path) => Box::new(
-            std::fs::File::create(path).map_err(|error| format!("cannot write {path}: {error}"))?,
-        ),
-        None => Box::new(std::io::stdout().lock()),
-    };
+    let sink: Box<dyn Write> =
+        match crate::terminal::named(arguments.output.as_deref()) {
+            Some(path) => Box::new(std::fs::File::create(path).map_err(|error| {
+                format!("cannot write {}: {error}", crate::terminal::line(path))
+            })?),
+            None => Box::new(std::io::stdout().lock()),
+        };
     // Buffered, and each message written as soon as it is made, so
     // `--count 1000000` needs no more memory than `--count 1`.
     let mut sink = std::io::BufWriter::new(sink);

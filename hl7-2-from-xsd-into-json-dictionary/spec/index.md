@@ -38,7 +38,7 @@ segment groups.
 
 **Out of scope:** validating a document against a schema, general XML Schema
 (`xsd:restriction` facets, `xsd:any`, imports, redefines),
-resolving `<xsd:include>` beyond reading the base-file prefix out of it, and
+resolving `<xsd:include>` beyond what §2 reads out of it, and
 anything about ER7. A construct not listed in §3 is skipped, never an error:
 a schema that carries more than this crate models still converts, and what
 it models is simply less.
@@ -54,10 +54,27 @@ A **schema directory** holds:
 | `<prefix>_segments.xsd` | each segment's field list, with cardinality |
 | one file per structure | one abstract message structure each |
 
-A file is a **structure schema** when its name ends in `.xsd` and does not
-end in `_types.xsd`, `_fields.xsd`, or `_segments.xsd`. Its structure ID is
-its filename without the extension (`ADT_A05.xsd` -> `ADT_A05`), and it must
-declare a `<ID>.CONTENT` complexType or conversion fails.
+A file is a **structure schema** when its name ends in `.xsd` and it is none
+of these:
+
+- a base file, named `types.xsd`, `fields.xsd`, or `segments.xsd`, or ending
+  in `_types.xsd`, `_fields.xsd`, or `_segments.xsd`;
+- a types file found through the fields schema (below);
+- without a `<ID>.CONTENT` complexType of its own, either the batch envelope,
+  which declares `BATCH.CONTENT` (`batch.xsd`), or a file that only gathers
+  structures: it declares no complexType and includes at least one other
+  structure schema of the directory (`messages.xsd`).
+
+Its structure ID is its filename without the extension (`ADT_A05.xsd` ->
+`ADT_A05`), and it must declare a `<ID>.CONTENT` complexType or conversion
+fails.
+
+The published v2.xml schema sets keep their data types in `datatypes.xsd`.
+So when the directory has no `<prefix>_types.xsd` (or `types.xsd`), the files
+that the fields schema includes are read as the types files. Each is looked
+for by file name in the schema directory; a path in `schemaLocation` is not
+followed. When the fields schema includes nothing, the missing conventional
+types file is the error.
 
 `<prefix>` is read from the first structure schema that includes a
 `<prefix>_segments.xsd` (`schema::included_prefix`), so the directory name
@@ -172,6 +189,12 @@ The root complexType is `<ID>.CONTENT`. Each ref in its sequence is a
 and a **segment** otherwise; groups recurse, and a ref that would reopen a
 group already being read is treated as a segment so a self-referential
 schema cannot loop.
+
+A structure may open at most 64 levels of groups, the structure itself
+counted, and hold at most 50,000 items. Past either limit conversion fails
+with `Error::Io` of kind `InvalidData`, naming the file and the limits. That
+is not `Error::NoStructure`, which means the `<ID>.CONTENT` complexType is
+absent.
 
 A group is named without its structure prefix — `ADT_A05.PROCEDURE` becomes
 `PROCEDURE` — matching how the reading crates name group nodes: the

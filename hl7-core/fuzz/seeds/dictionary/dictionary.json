@@ -1,0 +1,1 @@
+{"types":{"CX":["ST","ST"]},"segments":{"ZZZ":["ST","CX"]},"structures":{"ZZZ_Z01":[{"segment":"MSH","required":true,"repeats":false},{"group":"G","required":false,"repeats":true,"items":[{"segment":"ZZZ","required":true,"repeats":false}]}]}}

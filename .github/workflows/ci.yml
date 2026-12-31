@@ -83,7 +83,7 @@ jobs:
           toolchain: "1.101.0"
           components: rustfmt, clippy
           targets: wasm32-wasip1
-      - name: Verify the browser inspector matches the Rust sources
+      - name: Check the browser inspector against the locked build
         run: ./bin/build-site-parser --check
       - name: Check production arithmetic (RCA-ENF-5)
         run: ./bin/check-arithmetic
@@ -93,6 +93,10 @@ jobs:
         run: cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
       - name: cargo test (all features)
         run: cargo test --locked --workspace --all-features
+      # --all-features turns on `noncompliance`, so only this run tests the
+      # MLLP tolerance that is shipped by default.
+      - name: cargo test (hl7-2-mllp, default features)
+        run: cargo test --locked -p hl7-2-mllp
       - name: Compare field types on synthetic schemas
         run: cargo test --locked -p hl7-2-from-xsd-into-json-dictionary --example compare_fields
       - name: Check the v2.5 pilot record on synthetic schemas
@@ -108,6 +112,10 @@ jobs:
   msrv:
     name: MSRV floor (1.99)
     runs-on: ubuntu-latest
+    env:
+      # rust-toolchain.toml outranks the toolchain installed below. This
+      # variable outranks the file.
+      RUSTUP_TOOLCHAIN: "1.99"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -119,6 +127,13 @@ jobs:
       - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
         with:
           toolchain: "1.99"
+      - name: Confirm that the compiler is the floor
+        run: |
+          rustc --version
+          case "$(rustc --version)" in
+            "rustc $RUSTUP_TOOLCHAIN."*) ;;
+            *) echo "::error::rustc is not Rust $RUSTUP_TOOLCHAIN" >&2; exit 1 ;;
+          esac
       - name: cargo check --locked --workspace --all-targets --all-features
         run: cargo check --locked --workspace --all-targets --all-features
       - name: Report build disk use
@@ -162,6 +177,9 @@ jobs:
         # Use the same macOS pool as release-binaries while ARM runners time out.
         os: [macos-26-intel, windows-latest]
     runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -172,11 +190,11 @@ jobs:
       - name: Record Rust toolchain
         run: rustc --version --verbose
       - name: CLI file and stdin conversion
-        run: cargo test -p hl7-cli --test main xml_to_er7::cli_converts_the_same_sample_from_a_file_and_stdin
+        run: bin/test-named hl7-cli main xml_to_er7::cli_converts_the_same_sample_from_a_file_and_stdin
       - name: CR and CRLF rendering
-        run: cargo test -p hl7-2-from-xml-into-er7 --test main render_options_choose_the_terminator
+        run: bin/test-named hl7-2-from-xml-into-er7 main render_options_choose_the_terminator
       - name: Loopback MLLP exchange
-        run: cargo test -p hl7-2-mllp --test main a_conversation_over_a_real_socket
+        run: bin/test-named hl7-2-mllp main a_conversation_over_a_real_socket
 
   sbom:
     name: CycloneDX SBOM

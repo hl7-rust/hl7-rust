@@ -61,6 +61,11 @@ it. `cargo check` (not `cargo build`) is sufficient and fast: the MSRV question
 is "does this compile", and the `test` job already answers "does this work" on
 stable.
 
+[`rust-toolchain.toml`](../../rust-toolchain.toml) outranks a toolchain that
+a CI action installs. The job MUST therefore set `RUSTUP_TOOLCHAIN` to the
+floor, and MUST fail before the check unless `rustc --version` reports that
+minor version. Installing a toolchain does not select it.
+
 The `msrv` job is separate from the `test` job so a failure names the cause
 directly: `test` red means a behavior regression, `msrv` red means the code
 started requiring a newer toolchain than the policy allows.
@@ -71,7 +76,9 @@ For a local check across both supported older minors, run
 `make ci-minimum-supported-rust-version`. It reads the floor from the
 root manifest, picks an installed native toolchain for each minor, and
 checks all workspace targets and runs the workspace tests on both. It
-also compile-checks the separate fuzz crates. Running fuzz campaigns
+also compile-checks the separate fuzz crates. The script MUST take `cargo`,
+`rustc`, and `rustdoc` from the toolchain it names, whatever comes first on
+`PATH`, and print the compiler it found. Running fuzz campaigns
 uses their own nightly workflow.
 
 ## Current value

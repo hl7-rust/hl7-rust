@@ -155,17 +155,17 @@ pub(crate) fn run(arguments: Args, matches: &ArgMatches) -> Result<ExitCode, Str
     let on_terminal = crate::terminal::is_destination(arguments.output.as_deref());
 
     if let Some(path) = &arguments.dictionary {
+        let shown = crate::terminal::line(path);
         let text = std::fs::read_to_string(path)
-            .map_err(|error| format!("cannot read dictionary {path}: {error}"))?;
+            .map_err(|error| format!("cannot read dictionary {shown}: {error}"))?;
         let dictionary = Dictionary::from_json(&text, path)
-            .map_err(|error| format!("cannot load dictionary {path}: {error}"))?;
+            .map_err(|error| format!("cannot load dictionary {shown}: {error}"))?;
         options.dictionary = Some(Arc::new(dictionary));
     }
 
     let input = match arguments.file.as_deref() {
-        Some(path) if path != "-" => {
-            std::fs::read_to_string(path).map_err(|error| format!("cannot read {path}: {error}"))?
-        }
+        Some(path) if path != "-" => std::fs::read_to_string(path)
+            .map_err(|error| format!("cannot read {}: {error}", crate::terminal::line(path)))?,
         _ => {
             let mut text = String::new();
             std::io::stdin()
@@ -231,7 +231,7 @@ pub(crate) fn run(arguments: Args, matches: &ArgMatches) -> Result<ExitCode, Str
 
     match crate::terminal::named(arguments.output.as_deref()) {
         Some(path) => crate::output::write(path, &text)
-            .map_err(|error| format!("cannot write {path}: {error}"))?,
+            .map_err(|error| format!("cannot write {}: {error}", crate::terminal::line(path)))?,
         None => {
             let stdout = std::io::stdout();
             let mut stdout = stdout.lock();
@@ -242,12 +242,7 @@ pub(crate) fn run(arguments: Args, matches: &ArgMatches) -> Result<ExitCode, Str
         }
     }
     if output == Output::Er7 && drops_envelope(&input, &messages) {
-        // Written like `main`'s errors, which also ignore a closed pipe.
-        let _ = writeln!(
-            std::io::stderr(),
-            "hl7: warning: the batch segments (FHS, BHS, BTS, FTS) are not part of any \
-             message and were left out"
-        );
+        warn_envelope_dropped();
     }
     Ok(if found_problems {
         ExitCode::from(2)
@@ -256,9 +251,19 @@ pub(crate) fn run(arguments: Args, matches: &ArgMatches) -> Result<ExitCode, Str
     })
 }
 
+/// Say that the batch segments of the input are not in the output.
+pub(crate) fn warn_envelope_dropped() {
+    // Written like `main`'s errors, which also ignore a closed pipe.
+    let _ = writeln!(
+        std::io::stderr(),
+        "hl7: warning: the batch segments (FHS, BHS, BTS, FTS) are not part of any \
+         message and were left out"
+    );
+}
+
 /// True when `input` has batch segments that none of `messages` has, which
 /// writing the messages back out would lose.
-fn drops_envelope(input: &str, messages: &[String]) -> bool {
+pub(crate) fn drops_envelope(input: &str, messages: &[String]) -> bool {
     fn envelopes(text: &str) -> impl Iterator<Item = &str> {
         text.split(['\r', '\n'])
             .map(|line| line.trim_start_matches('\u{feff}').trim_start())

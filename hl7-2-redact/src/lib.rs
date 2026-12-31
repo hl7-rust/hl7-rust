@@ -57,8 +57,13 @@
 //! # A message that cannot be read
 //!
 //! JSON, a truncated frame, or a header whose delimiters make no sense is
-//! masked whole, because nothing is known about what it holds.
-//! [`Unrecognised`] changes that, and [`Policy::try_redact`] reports it.
+//! masked whole, because nothing is known about what it holds. So is a header
+//! line that holds a control character. [`Unrecognised`] changes that, and
+//! [`Policy::try_redact`] reports it.
+//!
+//! Only `\r` and `\n` end a line. A field that holds a control character or a
+//! line separator, or that ends in a segment name after a space or a `\r`
+//! written as text, is masked, and so is the rest of its line.
 //!
 //! # What this is not
 //!

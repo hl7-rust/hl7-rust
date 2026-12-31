@@ -33,6 +33,12 @@ const HEADERS: [&str; 3] = ["MSH", "BHS", "FHS"];
 /// The most encoding characters a header can declare (`MSH-2`).
 const MAX_ENCODING_CHARACTERS: usize = 5;
 
+/// The encoding characters HL7 uses, none of which can separate fields.
+const USUAL_ENCODING_CHARACTERS: [char; 4] = ['^', '~', '\\', '&'];
+
+/// The field separator HL7 recommends, and almost every sender uses.
+const USUAL_SEPARATOR: char = '|';
+
 /// What happens to a field that no exception names.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Disposition {
@@ -72,10 +78,13 @@ pub enum Refusal {
     NotAMessageHeader,
     /// It stops straight after the header's name.
     HeaderTooShort,
-    /// The header's delimiters cannot be right: the field separator is a
-    /// letter, a digit, white space or a control character, or `MSH-2` is not
-    /// one to five punctuation characters.
+    /// The header's delimiters cannot be right: the field separator is not one
+    /// that can be trusted, `MSH-2` is not one to five different punctuation
+    /// characters, or `MSH-3` is only punctuation. Spec §3 has the rules.
     UnusableDelimiters,
+    /// The header line holds a control character, or a line or paragraph
+    /// separator.
+    ControlCharacterInHeader,
 }
 
 impl Refusal {
@@ -86,6 +95,9 @@ impl Refusal {
             Self::NotAMessageHeader => "it does not start with MSH, BHS or FHS",
             Self::HeaderTooShort => "the header declares no field separator",
             Self::UnusableDelimiters => "the header's delimiters are unusable",
+            Self::ControlCharacterInHeader => {
+                "the header line holds a control character or line separator"
+            }
         }
     }
 }
@@ -457,22 +469,54 @@ impl Policy {
 
         let first_number: usize = if is_header { 2 } else { 1 };
         let fields = rest.into_iter().flat_map(|r| r.split(header.separator));
+        let checks_lines = !self.changes_nothing();
+        let mut ran_on = false;
         for (number, field) in (first_number..).zip(fields) {
             out.push(header.separator);
+            // What follows a field that runs into another line is that line's,
+            // at positions the policy did not mean.
+            ran_on = ran_on || (checks_lines && self.runs_into_another_line(field));
             // An empty field stays empty, which is what keeps the shape.
             if !field.is_empty() {
-                out.push_str(if keeps(number) { field } else { &self.mask });
+                out.push_str(if keeps(number) && !ran_on {
+                    field
+                } else {
+                    &self.mask
+                });
             }
         }
+    }
+
+    /// Whether a field seems to hold a segment break that was not split on
+    /// (spec §5.2).
+    fn runs_into_another_line(&self, field: &str) -> bool {
+        if field.chars().any(is_control_or_line_separator) {
+            return true;
+        }
+        field
+            .len()
+            .checked_sub(3)
+            .and_then(|at| field.split_at_checked(at))
+            .is_some_and(|(before, name)| {
+                (before.ends_with(|c: char| c.is_whitespace() || c == '\\')
+                    || before.ends_with("\\r")
+                    || before.ends_with("\\n"))
+                    && (self.names_segment(name) || is_site_segment_name(name))
+            })
+    }
+
+    /// Whether HL7 or this policy knows `name` as a segment's.
+    fn names_segment(&self, name: &str) -> bool {
+        is_standard_segment_name(name)
+            || self.names.contains(name)
+            || self.accept.contains_key(name)
+            || self.reject.contains_key(name)
     }
 
     /// Whether `name` is written out, rather than masked as text that is not a
     /// segment name.
     fn keeps_name(&self, name: &str) -> bool {
-        is_standard_segment_name(name)
-            || self.names.contains(name)
-            || self.accept.contains_key(name)
-            || self.reject.contains_key(name)
+        self.names_segment(name)
             || self.changes_nothing()
             || (self.disposition.is_accept() && is_site_segment_name(name))
     }
@@ -507,23 +551,32 @@ struct Header<'a> {
 
 impl<'a> Header<'a> {
     fn read(payload: &'a str) -> Result<Self, Refusal> {
-        let (name, rest) = lines(payload)
-            .next()
-            .and_then(|line| line.split_at_checked(3))
+        let line = lines(payload).next().unwrap_or_default();
+        let (name, rest) = line
+            .split_at_checked(3)
             .filter(|(name, _)| HEADERS.contains(name))
             .ok_or(Refusal::NotAMessageHeader)?;
         let mut characters = rest.chars();
         let separator = characters.next().ok_or(Refusal::HeaderTooShort)?;
-        let encoding = first_field(characters.as_str(), separator);
+        let mut fields = characters.as_str().split(separator);
+        let encoding = fields.next().unwrap_or_default();
+        let third = fields.next().unwrap_or_default();
 
         // A separator that is not one splits the message in the wrong places,
         // so the fields would not be the ones a policy names.
         let length = encoding.chars().count();
         if !is_delimiter(separator)
+            || USUAL_ENCODING_CHARACTERS.contains(&separator)
+            || (separator != USUAL_SEPARATOR && line.contains(USUAL_SEPARATOR))
             || !(1..=MAX_ENCODING_CHARACTERS).contains(&length)
             || !encoding.chars().all(is_delimiter)
+            || (encoding != DEFAULT_MASK && repeats_a_character(encoding))
+            || is_left_over_punctuation(third)
         {
             return Err(Refusal::UnusableDelimiters);
+        }
+        if line.chars().any(is_control_or_line_separator) {
+            return Err(Refusal::ControlCharacterInHeader);
         }
         Ok(Self {
             name,
@@ -548,6 +601,24 @@ fn first_field(text: &str, separator: char) -> &str {
 /// Whether a character can be a delimiter: punctuation or a symbol.
 fn is_delimiter(character: char) -> bool {
     !(character.is_alphanumeric() || character.is_whitespace() || character.is_control())
+}
+
+/// Whether any character is there twice.
+fn repeats_a_character(text: &str) -> bool {
+    let mut seen = BTreeSet::new();
+    !text.chars().all(|character| seen.insert(character))
+}
+
+/// Whether `MSH-3` is what a separator too many leaves of `MSH-2`, rather than
+/// the name of an application: punctuation and symbols alone.
+fn is_left_over_punctuation(field: &str) -> bool {
+    // An explicit null, and the mask of an earlier redaction, are neither.
+    !matches!(field, "" | "\"\"" | DEFAULT_MASK) && field.chars().all(is_delimiter)
+}
+
+/// Whether a character can end a line for some reader, or command a terminal.
+fn is_control_or_line_separator(character: char) -> bool {
+    character.is_control() || matches!(character, '\u{2028}' | '\u{2029}')
 }
 
 /// The lines of a message that hold anything.

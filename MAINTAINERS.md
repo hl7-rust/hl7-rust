@@ -47,9 +47,12 @@ down is an inventory nobody can hand over.
 | An SSH key | Pushes to GitHub, GitLab, and CodeFloe, which `origin` fans out to on one `git push` | The maintainer, on his own hardware | None; the key is not escrowed. A successor would use their own. |
 | The same SSH key, via `make publish` | <https://hl7-rust.github.io> — the website, pushed by `git subtree split` into the `hl7-rust.github.io` repository, which deploys it | The maintainer | As above. Deliberately *not* a CI credential: a workflow doing this would need a token able to write another repository's workflow file, and GitHub refuses that. |
 | An OpenPGP signing key (`82BF111F447042D14B08AF68D2724C1A0E3153FD`, Ed25519, expires `2028-12-26`) | Signed flat Debian APT repository metadata (`InRelease`, `Release.gpg`, exporting `hl7.asc` and legacy `hl7-cli.asc`) in `hl7-rust/apt`, served at <https://hl7-rust.github.io/apt> (see [`spec/debian-apt-package/index.md`](spec/debian-apt-package/index.md)) | The maintainer, on his own hardware — never stored in CI secrets | None; the private key is not escrowed. A successor would republish `hl7-rust/apt` with a new key and update `/etc/apt/keyrings/hl7.asc`. |
+| The GitHub Actions token (`GITHUB_TOKEN`), which GitHub issues to each workflow run | The GitHub Release for an `hl7-cli-v<version>` tag, and its files: `release-binaries.yml` and `release.yml` (`cargo-dist`) upload binaries, checksums, and installers, and `release-windows-packages.yml`, started by hand, uploads the `.nupkg` and `hl7.json` | Nobody holds it; whoever can push such a tag, or start those workflows, can use it | Goes with the GitHub organisation. |
+| A Chocolatey API key (repository secret `CHOCOLATEY_API_KEY`) | The `hl7` package on the Chocolatey Community Repository, pushed by `release-windows-packages.yml` when started with `publish_choco` | The maintainer; a copy is a GitHub Actions secret | The maintainer's Chocolatey account. |
+| The maintainer's GitHub login and SSH key, used on other repositories | The Homebrew tap `hl7-rust/homebrew-tap` (formula and bottles), the Scoop bucket `hl7-rust/scoop-bucket` (`bin/publish-scoop`), the APT repository `hl7-rust/apt`, and winget manifest submissions to `microsoft/winget-pkgs` | The maintainer, on his own machine | As for the GitHub account and SSH key above. |
 
 **The honest reading of that table:** every publishing identity terminates
-at one person's GitHub account or one person's hardware. There is no
+at one person's GitHub account, Chocolatey account, or hardware. There is no
 signing key escrow and no second holder anywhere. That is the residual
 risk, and it is stated rather than mitigated, because no mitigation is
 available to a one-person project without a legal entity behind it.
@@ -113,16 +116,20 @@ information for an evaluation:
   but it promises best effort rather than a deadline, because one person
   with no on-call rotation cannot meet a deadline. What it does give you is
   an escape hatch: no response in 14 days and you should publish.
-- **No release automation, in the CI-workflow sense.** Since 2026-08-26,
+- **No release automation for crates.io, in the CI-workflow sense.** Since 2026-08-26,
   `.github/workflows/ci.yml` runs the [`CONTRIBUTING.md`](CONTRIBUTING.md)
   gates — tests, lints, formatting, rustdoc, the MSRV floor — on every push
-  and pull request. No workflow publishes anything, and a release still
-  runs from one laptop — but since 2026-09-02 it is no longer necessarily
+  and pull request. No workflow runs `cargo publish`, and a crates.io release
+  still runs from one laptop — but since 2026-09-02 it is no longer necessarily
   typed by the person at that laptop: an agentic tool he directs may
   execute it, within
   [`spec/release-process/index.md`](spec/release-process/index.md)'s
   bounds. That is a narrower thing than "automation" — a scheduled or
-  unattended publish is still exactly the gap this bullet names.
+  unattended crates.io publish is still exactly the gap this bullet names.
+  Other things are published by workflow: the GitHub Release for an
+  `hl7-cli` tag, its binaries and installers, the Windows packages, and, when
+  asked, the Chocolatey push (see
+  [Publishing identities](#publishing-identities-and-where-they-live)).
 - **No release signing, no reproducible-build attestation.** A CycloneDX
   SBOM (one document per crate) generates in CI on every push and pull
   request since 2026-09-01 — see [`SECURITY.md`](SECURITY.md) — but it is

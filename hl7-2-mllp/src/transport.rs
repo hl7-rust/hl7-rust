@@ -61,11 +61,21 @@ pub trait Transport {
 /// assert_eq!(transport.receive()?, None);   // clean end of stream
 /// # Ok::<(), std::io::Error>(())
 /// ```
-#[derive(Debug)]
 pub struct IoTransport<S> {
     stream: S,
     framer: Framer,
     chunk: Vec<u8>,
+}
+
+/// The read buffer holds message bytes, so `Debug` leaves it out (spec §6.3).
+/// What the stream writes about itself is the stream's own affair.
+impl<S: std::fmt::Debug> std::fmt::Debug for IoTransport<S> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("IoTransport")
+            .field("stream", &self.stream)
+            .field("framer", &self.framer)
+            .finish_non_exhaustive()
+    }
 }
 
 /// How much is read from the stream at a time. Large enough that a typical
@@ -233,6 +243,84 @@ mod tests {
         assert!(transport.framer().is_empty());
         transport.stream_mut().bite = 1;
         assert_eq!(transport.into_stream().bite, 1);
+    }
+
+    #[test]
+    fn send_flushes_so_a_buffered_stream_delivers_the_frame() {
+        /// Holds writes back until flushed, as a buffered writer does.
+        struct Buffered {
+            pending: Vec<u8>,
+            delivered: Vec<u8>,
+            refuse_flush: bool,
+        }
+        impl Read for Buffered {
+            fn read(&mut self, _: &mut [u8]) -> io::Result<usize> {
+                Ok(0)
+            }
+        }
+        impl Write for Buffered {
+            fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+                self.pending.extend_from_slice(bytes);
+                Ok(bytes.len())
+            }
+            fn flush(&mut self) -> io::Result<()> {
+                if self.refuse_flush {
+                    return Err(io::Error::from(io::ErrorKind::BrokenPipe));
+                }
+                self.delivered.append(&mut self.pending);
+                Ok(())
+            }
+        }
+
+        let mut transport = IoTransport::new(Buffered {
+            pending: Vec::new(),
+            delivered: Vec::new(),
+            refuse_flush: false,
+        });
+        transport.send(b"MSH|reply").unwrap();
+        assert_eq!(transport.stream().delivered, b"\x0bMSH|reply\x1c\r");
+        assert_eq!(transport.receive().unwrap(), None);
+
+        // A frame that could not be flushed was not sent.
+        transport.stream_mut().refuse_flush = true;
+        assert_eq!(
+            transport.send(b"MSH|lost").unwrap_err().kind(),
+            io::ErrorKind::BrokenPipe
+        );
+    }
+
+    #[test]
+    fn debug_output_holds_no_payload_bytes() {
+        /// A stream whose own `Debug` shows nothing.
+        #[derive(Debug)]
+        struct Opaque(Option<Vec<u8>>);
+        impl Read for Opaque {
+            fn read(&mut self, out: &mut [u8]) -> io::Result<usize> {
+                let bytes = self.0.take().unwrap_or_default();
+                io::Read::read(&mut bytes.as_slice(), out)
+            }
+        }
+        impl Write for Opaque {
+            fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+                Ok(bytes.len())
+            }
+            fn flush(&mut self) -> io::Result<()> {
+                Ok(())
+            }
+        }
+
+        // One whole frame and the start of another, so bytes are held both in
+        // the framer and in the read buffer.
+        let mut transport = IoTransport::new(Opaque(Some(b"\x0bMARK\x1c\r\x0bMARK".to_vec())));
+        assert_eq!(transport.receive().unwrap().as_deref(), Some(&b"MARK"[..]));
+        transport.send(b"MARK").unwrap();
+        // The stream has nothing more to show once it has been read.
+        for written in [format!("{transport:?}"), format!("{transport:#?}")] {
+            let written: String = written.split_whitespace().collect();
+            assert!(written.contains("IoTransport"), "{written}");
+            assert!(!written.contains("MARK"), "{written}");
+            assert!(!written.contains("77,65,82,75"), "{written}");
+        }
     }
 
     #[test]

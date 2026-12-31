@@ -102,6 +102,9 @@ pub fn assigning_authority(payload: &Element) -> Option<&str> {
 /// payload names none. A `Client.Authorization` fault (HTTP 403) when it
 /// names one that is not permitted — a different status because it is a
 /// different problem, and the sender should not retry either.
+///
+/// The fault's reason quotes the payload's element name, or the authority it
+/// claims. Treat the reason as message content when logging.
 pub fn check(
     payload: &Element,
     allowed_interactions: &[String],

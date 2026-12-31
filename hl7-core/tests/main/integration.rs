@@ -806,19 +806,31 @@ fn strict_mode_checks_z_segments_named_in_the_structure() {
     )
     .unwrap();
     let options = Options::new().with_dictionary(Arc::new(dictionary));
+    // `ZID` missing from inside the group is named; a segment out of order is
+    // a mismatch.
+    let missing = hl7_core::v2::validate::Kind::SegmentMissing;
+    let mismatch = hl7_core::v2::validate::Kind::StructureMismatch;
     for (structure, segments, expected) in [
         ("REQUIRED", "MSA|AA|1\rZID|1", None),
         (
             "REQUIRED",
             "MSA|AA|1\rZEX|1\rZID|1",
-            Some(Severity::Warning),
+            Some((mismatch, Severity::Warning)),
         ),
-        ("REQUIRED", "MSA|AA|1\rZEX|1", Some(Severity::Error)),
-        ("OPTIONAL", "ZID|1\rMSA|AA|1", Some(Severity::Error)),
+        (
+            "REQUIRED",
+            "MSA|AA|1\rZEX|1",
+            Some((missing, Severity::Error)),
+        ),
+        (
+            "OPTIONAL",
+            "ZID|1\rMSA|AA|1",
+            Some((mismatch, Severity::Error)),
+        ),
         (
             "OPTIONAL",
             "MSA|AA|1\rZID|1\rZEX|1\rZID|2",
-            Some(Severity::Error),
+            Some((mismatch, Severity::Error)),
         ),
     ] {
         let text = format!("MSH|^~\\&|A||||20260101||ACK^A01^{structure}|1|P|2.5\r{segments}");
@@ -829,14 +841,12 @@ fn strict_mode_checks_z_segments_named_in_the_structure() {
                 .iter()
                 .map(|d| (d.kind, d.severity))
                 .collect::<Vec<_>>(),
-            expected
-                .map(|severity| (hl7_core::v2::validate::Kind::StructureMismatch, severity))
-                .as_slice(),
+            expected.as_slice(),
             "{segments:?}"
         );
         assert_eq!(
             hl7_core::v2::parse_with_options(&text, &options.clone().strict()).is_ok(),
-            expected != Some(Severity::Error)
+            expected.map(|(_, severity)| severity) != Some(Severity::Error)
         );
     }
 }

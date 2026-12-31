@@ -106,7 +106,8 @@ pub enum Error {
     /// The input is not well-formed XML.
     Xml(hl7_2_xml_lite_helper::Error),
     /// A value was present but not the type the field reads as (a number
-    /// that is not a number or is out of range, a malformed boolean).
+    /// that is not a number or is out of range, a malformed boolean, text
+    /// that holds markup).
     InvalidValue {
         /// The attribute or child the value came from.
         name: String,

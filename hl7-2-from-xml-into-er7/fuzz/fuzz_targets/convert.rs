@@ -3,7 +3,8 @@
 //! Three properties:
 //!
 //! 1. **Total.** Any bytes produce ER7 or an [`Hl7Error`]; below the header
-//!    no shape of input is rejected (spec §5), and none of them may panic.
+//!    input is rejected only where building would lose text (spec §5), and
+//!    none of them may panic.
 //! 2. **Bounded.** The output cannot be wildly larger than the input.
 //!    Positions are dense — position `n` costs `n` slots — so before
 //!    `MAX_POSITION` existed, a hundred-byte document asking for

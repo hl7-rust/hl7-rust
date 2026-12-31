@@ -1,0 +1,531 @@
+#!/usr/bin/env python3
+"""Negative controls for the workspace gates: each gate must fail when the
+thing it guards is broken. Run by bin/test-ci-local. Everything runs on
+temporary copies and local repositories, with stand-in tools on PATH; nothing
+compiles the workspace and nothing reaches the network."""
+
+import hashlib
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import tomllib
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+WORKFLOWS = ROOT / ".github/workflows"
+MANIFEST = tomllib.loads((ROOT / "Cargo.toml").read_text())["workspace"]
+FLOOR = MANIFEST["package"]["rust-version"]
+
+
+def clean_env(**extra):
+    """The caller's environment without the Git variables a hook exports."""
+    names = subprocess.check_output(["git", "rev-parse", "--local-env-vars"], text=True).split()
+    env = {k: v for k, v in os.environ.items() if k not in names}
+    for name in ("CI_CHANGED_FILES", "CI_PRE_PUSH_MODE", "CI_PRE_PUSH_NO_CACHE",
+                 "CI_PRE_PUSH_DRY_RUN", "CARGO_NEXTEST", "RUSTUP_TOOLCHAIN", "RUSTC"):
+        env.pop(name, None)
+    env.update(extra)
+    return env
+
+
+def run(args, cwd=ROOT, **extra):
+    return subprocess.run([str(a) for a in args], cwd=cwd, env=clean_env(**extra),
+                          capture_output=True, text=True, timeout=300)
+
+
+def script(path, body):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("#!/bin/sh\n" + body)
+    path.chmod(0o755)
+
+
+def job(workflow, name):
+    """The text of one job of a workflow."""
+    text = (WORKFLOWS / workflow).read_text()
+    match = re.search(rf"^  {re.escape(name)}:\n((?:(?:    .*)?\n)+)", text, re.M)
+    if not match:
+        raise AssertionError(f"{workflow}: no job {name}")
+    return match.group(1)
+
+
+def run_blocks(text):
+    """Every `run:` script in a workflow or job, in order."""
+    lines = text.splitlines()
+    blocks = []
+    for index, line in enumerate(lines):
+        match = re.match(r"^(\s*)(- )?run:\s*(.*)$", line)
+        if not match:
+            continue
+        indent = len(match.group(1)) + len(match.group(2) or "")
+        value = match.group(3)
+        if value not in ("|", ">", "|-", ">-"):
+            blocks.append(value.strip('"'))
+            continue
+        body = []
+        for following in lines[index + 1:]:
+            if following.strip() and len(following) - len(following.lstrip()) <= indent:
+                break
+            body.append(following[indent + 2:])
+        blocks.append("\n".join(body).strip("\n"))
+    return blocks
+
+
+class Sandbox(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory(prefix="hl7-test-gates-")
+        self.addCleanup(directory.cleanup)
+        self.tmp = Path(directory.name).resolve()
+        self.shims = self.tmp / "shims"
+        self.shims.mkdir()
+
+    def path(self):
+        return f"{self.shims}{os.pathsep}{os.environ['PATH']}"
+
+    def copy(self, *names, root=None):
+        root = root or self.tmp / "repo"
+        for name in names:
+            (root / name).parent.mkdir(parents=True, exist_ok=True)
+            if (ROOT / name).is_dir():
+                shutil.copytree(ROOT / name, root / name)
+            else:
+                shutil.copy2(ROOT / name, root / name)
+        return root
+
+
+class MinimumRust(Sandbox):
+    def test_hosted_job_overrides_the_toolchain_file_and_proves_it(self):
+        body = job("ci.yml", "msrv")
+        self.assertRegex(body, rf'(?m)^    env:\n(      .*\n)*?      RUSTUP_TOOLCHAIN: "{re.escape(FLOOR)}"$',
+                         "rust-toolchain.toml outranks an installed toolchain")
+        blocks = run_blocks(body)
+        check = next(i for i, b in enumerate(blocks) if b.startswith("cargo check"))
+        proof = [b for b in blocks[:check] if "rustc --version" in b]
+        self.assertTrue(proof, "no step shows which compiler the check uses")
+        for version, passes in ((f"{FLOOR}.1", True), ("1.101.0", False)):
+            script(self.shims / "rustc", f'echo "rustc {version} (0000000 2026-01-01)"\n')
+            result = run(["bash", "-eo", "pipefail", "-c", proof[-1]],
+                         PATH=self.path(), RUSTUP_TOOLCHAIN=FLOOR)
+            self.assertEqual(result.returncode == 0, passes, f"rustc {version}: {result.stderr}")
+
+    def test_local_script_uses_the_compiler_of_the_named_toolchain(self):
+        repo = self.copy("bin/make-ci-minimum-supported-rust-version", "Cargo.toml")
+        major, minor = FLOOR.split(".")
+        versions = [f"{major}.{minor}", f"{major}.{int(minor) + 1}"]
+        log = self.tmp / "compilers"
+        (repo / "one/fuzz").mkdir(parents=True)
+        (repo / "one/fuzz/Cargo.toml").write_text("")
+        for version in versions:
+            for tool in ("rustc", "rustdoc"):
+                script(self.tmp / version / tool, f'echo "{tool} {version}.0"\n')
+            script(self.tmp / version / "cargo",
+                   f'"${{RUSTC:-rustc}}" --version | sed "s/^/{version}: /" >> "{log}"\n')
+        # Another compiler that comes first on PATH, as a package manager's does.
+        script(self.shims / "rustc", 'echo "rustc 1.0.0"\n')
+        script(self.shims / "cargo", f'rustc --version | sed "s/^/other: /" >> "{log}"\n')
+        script(self.shims / "rustup", f'''case "$1" in
+  toolchain) printf '%s\\n' {versions[0]}-host {versions[1]}-host ;;
+  which) echo "{self.tmp}/$3/$4" ;;
+  run) shift 2; "$@" ;;
+esac
+''')
+        result = run([repo / "bin/make-ci-minimum-supported-rust-version"], cwd=repo, PATH=self.path())
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for line in log.read_text().splitlines():
+            toolchain, compiler = line.split(": ", 1)
+            self.assertEqual(compiler, f"rustc {toolchain}.0", "wrong compiler")
+        for version in versions:
+            self.assertIn(f"rustc {version}.0", result.stdout, "the compiler found is not shown")
+
+
+class DefaultFeatures(unittest.TestCase):
+    COMMAND = "cargo test --locked -p hl7-2-mllp"
+
+    def test_hosted_ci_tests_the_shipped_mllp_default(self):
+        self.assertIn(self.COMMAND, run_blocks(job("ci.yml", "checks")))
+
+    def test_local_fast_and_full_tiers_do_too(self):
+        for tier in ("--fast", "--full"):
+            plan = run([ROOT / "bin/ci-local", tier, "--list"]).stdout
+            self.assertRegex(plan, rf"(?m): {self.COMMAND}$", tier)
+
+
+class PrePushHook(Sandbox):
+    """Pushes go to a bare repository in the sandbox."""
+
+    def setUp(self):
+        super().setUp()
+        self.work = self.tmp / "work"
+        self.remote = self.tmp / "remote.git"
+        self.runs = self.tmp / "runs.log"
+        self.git(self.tmp, "init", "-q", "--bare", self.remote)
+        self.git(self.tmp, "init", "-q", "-b", "main", self.work)
+        for key, value in (("user.name", "CI Test"), ("user.email", "ci-test@example.com"),
+                           ("commit.gpgsign", "false"), ("tag.gpgsign", "false"),
+                           ("core.hooksPath", ".githooks")):
+            self.git(self.work, "config", key, value)
+        self.copy(".githooks/pre-push", root=self.work)
+        # Passes unless the tracked file says otherwise, like a real check.
+        script(self.work / "bin/ci-local",
+               f'echo "$*" >> "{self.runs}"\n! grep -q broken source.txt\n')
+        self.git(self.work, "remote", "add", "origin", self.remote)
+        self.commit("source.txt", "good\n")
+
+    def git(self, cwd, *args, check=True):
+        result = run(["git", *args], cwd=cwd)
+        if check:
+            self.assertEqual(result.returncode, 0, result.stderr)
+        return result
+
+    def commit(self, name, text):
+        (self.work / name).write_text(text)
+        self.git(self.work, "add", "-A")
+        self.git(self.work, "commit", "-q", "-m", "change")
+
+    def push(self, *args, succeeds):
+        result = self.git(self.work, "push", "-q", "origin", *(args or ("main",)), check=False)
+        self.assertEqual(result.returncode == 0, succeeds, result.stderr)
+        return result.stderr
+
+    def pushed(self, ref="refs/heads/main"):
+        return self.git(self.remote, "rev-parse", "-q", "--verify", ref, check=False).stdout.strip()
+
+    def test_a_failing_check_blocks_the_push_and_leaves_no_stamp(self):
+        self.commit("source.txt", "broken\n")
+        self.push(succeeds=False)
+        self.assertEqual(self.pushed(), "")
+        self.assertFalse((self.work / ".git/ci-local-pre-push.stamp").exists())
+        # The same push is checked again, not waved through.
+        self.push(succeeds=False)
+        self.assertEqual(len(self.runs.read_text().splitlines()), 2)
+
+    def test_a_fix_left_in_the_working_tree_does_not_pass_the_commit(self):
+        self.commit("source.txt", "broken\n")
+        (self.work / "source.txt").write_text("good\n")
+        self.assertIn("working tree", self.push(succeeds=False))
+        self.assertEqual(self.pushed(), "")
+
+    def test_an_untracked_file_is_a_different_tree(self):
+        (self.work / "untracked.rs").write_text("// not committed\n")
+        self.push(succeeds=False)
+        self.assertEqual(self.pushed(), "")
+
+    def test_a_commit_that_is_not_checked_out_is_refused(self):
+        self.git(self.work, "branch", "other")
+        self.git(self.work, "switch", "-q", "other")
+        self.commit("source.txt", "broken\n")
+        self.git(self.work, "switch", "-q", "main")
+        self.assertIn("checked out", self.push("other", succeeds=False))
+        self.assertEqual(self.pushed("refs/heads/other"), "")
+
+    def test_an_annotated_tag_of_the_checked_out_commit_passes(self):
+        self.git(self.work, "tag", "-a", "-m", "release", "v1")
+        self.push("main", "v1", succeeds=True)
+        self.assertNotEqual(self.pushed("refs/tags/v1"), "")
+
+
+class ChangeSelection(Sandbox):
+    def workspace(self):
+        repo = self.copy("bin/ci-changes")
+        files = {
+            "Cargo.toml": '[workspace]\nmembers = ["one", "two"]\nresolver = "3"\n',
+            "one/Cargo.toml": '[package]\nname = "one"\nversion = "0.0.0"\nedition = "2024"\n',
+            "one/src/lib.rs": "",
+            "two/Cargo.toml": '[package]\nname = "two"\nversion = "0.0.0"\nedition = "2024"\n',
+            "two/src/lib.rs": "",
+        }
+        for name, text in files.items():
+            (repo / name).parent.mkdir(parents=True, exist_ok=True)
+            (repo / name).write_text(text)
+        for args in (["init", "-q", "-b", "main"], ["config", "user.name", "T"],
+                     ["config", "user.email", "t@example.com"], ["config", "commit.gpgsign", "false"],
+                     ["add", "-A"], ["commit", "-q", "-m", "base"]):
+            self.assertEqual(run(["git", *args], cwd=repo).returncode, 0, args)
+        return repo
+
+    def commit(self, repo, name, text):
+        (repo / name).write_text(text)
+        self.assertEqual(run(["git", "commit", "-q", "-am", name], cwd=repo).returncode, 0)
+
+    def crates(self, repo):
+        result = run([repo / "bin/ci-changes"], cwd=repo)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return re.search(r"(?m)^crates=(.*)$", result.stdout).group(1).strip("'")
+
+    def check_unpushed_and_uncommitted(self, repo):
+        self.commit(repo, "one/src/lib.rs", "// first\n")
+        self.commit(repo, "two/src/lib.rs", "// second\n")
+        self.assertEqual(self.crates(repo), "one two")
+        (repo / "notes.md").write_text("untracked\n")
+        self.assertEqual(self.crates(repo), "one two", "a dirty tree hid unpushed commits")
+
+    def test_with_an_upstream_branch(self):
+        repo = self.workspace()
+        run(["git", "branch", "published"], cwd=repo)
+        run(["git", "branch", "--set-upstream-to=published"], cwd=repo)
+        self.check_unpushed_and_uncommitted(repo)
+
+    def test_on_a_branch_that_has_no_upstream(self):
+        repo = self.workspace()
+        run(["git", "update-ref", "refs/remotes/origin/main", "HEAD"], cwd=repo)
+        self.check_unpushed_and_uncommitted(repo)
+
+    def test_a_crate_without_unit_tests_is_not_a_failure(self):
+        # The toolchain's own Cargo: a caching wrapper earlier on PATH would
+        # find this stand-in as "cargo" and recurse into it.
+        real = run(["rustup", "which", "cargo"]).stdout.strip()
+        self.assertTrue(real, "rustup did not name a cargo")
+        script(self.shims / "cargo", f'''[ "$1" = nextest ] && exit 0
+[ "$1" = metadata ] && exec "{real}" "$@"
+exit 99
+''')
+        plan = run([ROOT / "bin/ci-local", "--changed", "--list"],
+                   PATH=self.path(), CI_CHANGED_FILES="hl7/src/lib.rs").stdout
+        self.assertRegex(plan, r"cargo nextest run .*--no-tests=pass .*-p hl7 --lib")
+
+    def test_every_document_that_a_test_reads_selects_that_test(self):
+        found = {}
+        for crate in MANIFEST["members"]:
+            for source in [*(ROOT / crate / "src").rglob("*.rs"), *(ROOT / crate / "tests").rglob("*.rs")]:
+                for relative in re.findall(r'include_str!\("([^"]+\.md)"\)', source.read_text()):
+                    document = (source.parent / relative).resolve().relative_to(ROOT)
+                    found.setdefault((document.as_posix(), crate), set()).add(source.parent.name == "src")
+        self.assertTrue(found)
+        missed = []
+        for (document, crate), in_src in sorted(found.items()):
+            plan = run([ROOT / "bin/ci-local", "--changed", "--list"], CI_CHANGED_FILES=document).stdout
+            targets = ["--test main"] + (["--lib"] if True in in_src else [])
+            step = rf"(?m): cargo test --locked -p {re.escape(crate)} .*"
+            if not all(re.search(step + target, plan) for target in targets):
+                missed.append(document)
+        self.assertEqual(missed, [])
+
+
+class ContainerPolicy(Sandbox):
+    FILES = ("Containerfile", ".containerignore", "Makefile", "bin/check-container", "bin/container",
+             ".github/workflows", "spec/containerization-with-podman/exceptions.json", "Cargo.toml",
+             "Cargo.lock", "hl7-cli/Cargo.toml")
+
+    def check(self, name=None, old=None, new=None):
+        repo = self.tmp / "repo"
+        if repo.exists():
+            shutil.rmtree(repo)
+        self.copy(*self.FILES)
+        if name:
+            text = (repo / name).read_text()
+            self.assertIn(old, text, f"{name} no longer holds {old!r}")
+            (repo / name).write_text(text.replace(old, new, 1))
+        return run([repo / "bin/check-container"], cwd=repo)
+
+    def test_the_tree_as_it_is_passes(self):
+        result = self.check()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def refused(self, word, *mutation):
+        result = self.check(*mutation)
+        self.assertNotEqual(result.returncode, 0, f"accepted: {mutation}")
+        self.assertIn(word, result.stdout)
+
+    def test_a_copy_from_an_outside_image_is_held_to_the_image_rules(self):
+        line = "COPY --from=builder /rootfs/ /"
+        for source in ("docker.io/library/busybox:latest", "quay.io/prometheus/busybox:latest"):
+            with self.subTest(source=source):
+                self.refused("busybox", "Containerfile", line,
+                             f"{line}\nCOPY --from={source} /bin/busybox /busybox")
+        self.refused("busybox", "Containerfile", "RUN set -eux; \\",
+                     "RUN --mount=type=bind,from=docker.io/library/busybox:latest,target=/b true\n"
+                     "RUN set -eux; \\")
+
+    def test_each_runtime_restriction_is_required(self):
+        for flag in ('"--read-only",', '"--cap-drop=ALL",', '"--security-opt=no-new-privileges",',
+                     '"--user=65532:65532",', '"--cpus=1",', '"--memory=128m",', '"--pids-limit=32",'):
+            with self.subTest(flag=flag):
+                self.refused(flag.split("=")[0].strip('",'), "bin/container", f"        {flag}\n", "")
+        self.refused("--network", "bin/container",
+                     '"--network=none",\n        "--user', '"--network=host",\n        "--user')
+
+    def test_a_later_flag_cannot_undo_a_restriction(self):
+        self.refused("--network=host", "bin/container", '"--pids-limit=32",',
+                     '"--pids-limit=32",\n        "--network=host",')
+
+    def test_no_call_site_may_add_what_undoes_them(self):
+        for extra in ("--network=host", "--pid=host", "--read-only=false", "seccomp=unconfined"):
+            with self.subTest(extra=extra):
+                self.refused(extra, "bin/container", 'extra_flags=["-i"]',
+                             f'extra_flags=["-i", "{extra}"]')
+
+
+class Inspector(Sandbox):
+    """A stand-in toolchain "builds" a module without compiling anything."""
+
+    def setUp(self):
+        super().setUp()
+        self.repo = self.copy("bin/build-site-parser")
+        self.asset = self.repo / "hl7-rust.github.io/src/lib/inspector.wasm"
+        self.asset.parent.mkdir(parents=True)
+        self.host("aarch64-apple-darwin")
+        script(self.shims / "rustup", f'echo "{self.shims}/$2"\n')
+        script(self.shims / "cargo", '''out="$CARGO_TARGET_DIR/wasm32-wasip1/release/examples"
+mkdir -p "$out" && cat module.src > "$out/v2_inspect.wasm"
+''')
+        script(self.shims / "node", 'echo "node was asked" >&2; exit 0\n')
+
+    def host(self, triple):
+        script(self.shims / "rustc", f'printf "rustc 1.0.0\\ncommit-hash: abc\\nhost: {triple}\\n"\n')
+
+    def build(self, source, *args):
+        (self.repo / "module.src").write_text(source)
+        return run([self.repo / "bin/build-site-parser", *args], cwd=self.repo, PATH=self.path())
+
+    def test_the_build_host_requires_the_same_bytes(self):
+        self.assertEqual(self.build("one").returncode, 0)
+        same = self.build("one", "--check")
+        self.assertEqual(same.returncode, 0, same.stderr)
+        self.assertIn("byte for byte", same.stdout)
+        stale = self.build("two", "--check")
+        self.assertNotEqual(stale.returncode, 0, "a stale module passed on the build host")
+
+    def test_another_host_says_that_it_compared_output_only(self):
+        self.assertEqual(self.build("one").returncode, 0)
+        self.host("x86_64-unknown-linux-gnu")
+        result = self.build("two", "--check")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("output only", result.stdout)
+
+    def test_a_module_without_its_build_record_is_refused(self):
+        self.assertEqual(self.build("one").returncode, 0)
+        self.asset.write_text("an older module")
+        self.host("x86_64-unknown-linux-gnu")
+        result = self.build("one", "--check")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("build record", result.stderr)
+
+
+class HostedParity(unittest.TestCase):
+    def test_full_tier_runs_every_repository_script_that_hosted_ci_runs(self):
+        hosted = set()
+        for block in run_blocks((WORKFLOWS / "ci.yml").read_text()):
+            hosted.update(re.findall(r"(?m)^(?:\./)?(bin/[a-z0-9-]+(?: --check)?)", block))
+        plan = run([ROOT / "bin/ci-local", "--full", "--list"]).stdout
+        # bin/test-named runs on the other hosted systems; --full runs every test.
+        hosted.discard("bin/test-named")
+        self.assertEqual(sorted(s for s in hosted if f": {s}" not in plan), [])
+
+
+class SkippedSite(Sandbox):
+    def test_a_skipped_site_check_is_reported(self):
+        repo = self.copy("bin/ci-local")
+        script(self.shims / "cargo", "exit 0\n")
+        for tier in ("--fast", "--full"):
+            result = run([repo / "bin/ci-local", tier, "--list"], cwd=repo, PATH=self.path())
+            if tier == "--full" and shutil.which("pnpm"):
+                continue
+            self.assertIn("skipping site check", result.stdout, tier)
+
+
+class NamedTests(Sandbox):
+    def test_a_filter_that_matches_nothing_fails(self):
+        def outcome(passed, lines=""):
+            script(self.shims / "cargo",
+                   f'printf "{lines}test result: ok. {passed} passed; 0 failed; 0 ignored\\n"\n')
+            return run([ROOT / "bin/test-named", "hl7-cli", "main", "a::b"], PATH=self.path())
+
+        self.assertNotEqual(outcome(0).returncode, 0)
+        self.assertEqual(outcome(1, "test a::b ... ok\\n").returncode, 0)
+
+    def test_hosted_interoperability_steps_use_it(self):
+        blocks = [b for b in run_blocks(job("ci.yml", "interoperability")) if "test" in b]
+        self.assertEqual(len(blocks), 3)
+        for block in blocks:
+            self.assertTrue(block.startswith("bin/test-named "), block)
+
+
+class FuzzSeeds(unittest.TestCase):
+    def test_every_fuzz_target_starts_from_committed_seeds(self):
+        text = (WORKFLOWS / "fuzz.yml").read_text()
+        targets = re.findall(r"- crate: (\S+)\n\s+target: (\S+)", text)
+        declared = sorted((p.parts[-4], p.stem) for p in ROOT.glob("*/fuzz/fuzz_targets/*.rs"))
+        self.assertEqual(sorted(targets), declared)
+        command = next(b for b in run_blocks(text) if "cargo +nightly fuzz run" in b)
+        # The corpus that grows comes first; libFuzzer only reads the second.
+        self.assertIn('"$RUNNER_TEMP/corpus" "seeds/${{ matrix.target }}"', command)
+        for crate, target in targets:
+            with self.subTest(crate=crate, target=target):
+                seeds = list((ROOT / crate / "fuzz/seeds" / target).glob("*"))
+                self.assertTrue(seeds, "no seeds")
+                self.assertLess(sum(s.stat().st_size for s in seeds), 8192, "keep the seeds small")
+
+
+class PublishedFacts(Sandbox):
+    def check(self, maintainers, security):
+        (self.tmp / ".github/workflows").mkdir(parents=True)
+        (self.tmp / ".github/workflows/publish.yml").write_text("run: gh release create v1\n")
+        (self.tmp / "hl7-core").mkdir()
+        shutil.copy(ROOT / "hl7-core/Cargo.toml", self.tmp / "hl7-core/Cargo.toml")
+        (self.tmp / "MAINTAINERS.md").write_text(maintainers)
+        (self.tmp / "SECURITY.md").write_text(security)
+        code = ("import ast, os, re, sys, tomllib; tree = ast.parse(open(sys.argv[1]).read()); "
+                "tree.body = [n for n in tree.body if isinstance(n, ast.FunctionDef) "
+                "and n.name == 'check_publishing_and_dependencies']; problems = []; "
+                "exec(compile(tree, sys.argv[1], 'exec')); check_publishing_and_dependencies(); "
+                "print('\\n'.join(problems))")
+        result = run([sys.executable, "-c", code, ROOT / "bin/check-docs"], cwd=self.tmp)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return result.stdout
+
+    def test_an_unnamed_publishing_workflow_and_dependency_are_reported(self):
+        problems = self.check("Nothing publishes.", "Only `er7-core`.")
+        self.assertIn("publish.yml", problems)
+        self.assertIn("hl7-2-xml-lite-helper", problems)
+
+    def test_named_facts_pass(self):
+        problems = self.check("publish.yml", "`er7-core` and `hl7-2-xml-lite-helper`")
+        self.assertEqual(problems.strip(), "")
+
+
+class Workflows(Sandbox):
+    def test_the_dist_installer_runs_only_with_its_recorded_checksum(self):
+        marker = self.tmp / "ran"
+        script(self.shims / "curl", f'''out=
+while [ "$#" -gt 0 ]; do [ "$1" = -o ] && out=$2; shift; done
+if [ -n "$out" ]; then echo 'touch "{marker}"' > "$out"; else echo 'touch "{marker}"'; fi
+''')
+        text = (WORKFLOWS / "release.yml").read_text()
+        pinned = dict(re.findall(r"(?m)^  (DIST_INSTALLER_[A-Z0-9_]+): (\S+)$", text))
+        version = tomllib.loads((ROOT / "dist-workspace.toml").read_text())["dist"]["cargo-dist-version"]
+        self.assertIn(f"/v{version}/", pinned.get("DIST_INSTALLER_URL", ""))
+        self.assertRegex(pinned.get("DIST_INSTALLER_SHA256", ""), r"^[0-9a-f]{64}$")
+        installs = [b for name in ("plan", "build-local-artifacts")
+                    for b in run_blocks(job("release.yml", name)) if "DIST_INSTALLER_URL" in b]
+        self.assertEqual(len(installs), 2)
+        for block in installs:
+            result = run(["bash", "-c", block], cwd=self.tmp, PATH=self.path(),
+                         RUNNER_TEMP=str(self.tmp), **pinned)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertFalse(marker.exists(), "an installer with another checksum was run")
+
+    def test_no_download_is_piped_to_an_interpreter(self):
+        for workflow in sorted(WORKFLOWS.glob("*.yml")):
+            for block in run_blocks(workflow.read_text()):
+                with self.subTest(workflow=workflow.name, block=block[:60]):
+                    self.assertNotRegex(block, r"(curl|irm|wget)\b[^\n]*\|\s*(sh|bash|iex)\b")
+                    self.assertNotIn("matrix.install_dist", block)
+
+    def test_inputs_reach_scripts_through_the_environment(self):
+        for workflow in sorted(WORKFLOWS.glob("*.yml")):
+            for block in run_blocks(workflow.read_text()):
+                with self.subTest(workflow=workflow.name, block=block[:60]):
+                    self.assertNotRegex(block, r"\$\{\{[^}]*(inputs\.|outputs\.tag|ref_name)")
+
+    def test_write_permission_is_granted_to_jobs_not_workflows(self):
+        for workflow in sorted(WORKFLOWS.glob("*.yml")):
+            top = re.search(r"(?m)^permissions:(.*)\n((?:  .*\n)*)", workflow.read_text())
+            self.assertIsNotNone(top, f"{workflow.name}: no top-level permissions")
+            self.assertNotIn("write", top.group(1) + top.group(2), workflow.name)
+
+
+if __name__ == "__main__":
+    unittest.main()

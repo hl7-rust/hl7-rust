@@ -246,7 +246,8 @@ fn misplaced_values_are_rejected_by_tree_and_text_apis() {
         assert!(matches!(error, Hl7Error::MisplacedValue));
         assert_eq!(
             error.to_string(),
-            "a list or object where one value belongs"
+            "a value where it has no place, such as a list where one value belongs \
+             or a plain value where a segment or group belongs"
         );
         assert!(
             matches!(convert(&text),
@@ -256,4 +257,50 @@ fn misplaced_values_are_rejected_by_tree_and_text_apis() {
             "{field}"
         );
     }
+}
+
+/// A segment or a group is an object (spec §3.1). Any other value there has
+/// no place in ER7, so it is an error rather than a segment left out.
+#[test]
+fn a_value_where_a_segment_or_group_belongs_is_rejected_by_tree_and_text_apis() {
+    use hl7_2_from_json_into_er7::{json, reconstruct};
+
+    for (entry, misplaced) in [
+        (r#""PID":"SMITH""#, r#""SMITH""#),
+        (r#""NTE":[{"NTE.1":"1"},5]"#, "5]"),
+        (r#""PID":[[{"PID.1":"1"}]]"#, r#"[{"PID.1""#),
+        (r#""X.G":"SMITH""#, r#""SMITH""#),
+        (r#""X.G":[{"NTE":{}},true]"#, "true"),
+        (r#""X.G":[[{"NTE":{}}]]"#, r#"[{"NTE""#),
+        (r#""NTE":5"#, "5}"),
+    ] {
+        let text = format!(r#"{{"X":{{"MSH":{{"MSH.1":"|","MSH.2":"^~\\&"}},{entry}}}}}"#);
+        let document = json::parse_document(&text).unwrap();
+        assert!(reconstruct::misplaced(&document).is_some(), "{entry}");
+        assert!(
+            matches!(
+                reconstruct::reconstruct(&document),
+                Err(Hl7Error::MisplacedValue)
+            ),
+            "{entry}"
+        );
+        assert!(
+            matches!(convert(&text),
+                Err(Hl7Error::Json(json::JsonError::Malformed(_, at)))
+                    if Some(at) == text.find(misplaced)
+            ),
+            "{entry}: {:?}",
+            convert(&text)
+        );
+    }
+}
+
+#[test]
+fn an_opening_header_that_holds_nothing_is_a_bad_header() {
+    // `null` passes the shape check that refuses other plain values, so the
+    // header reader is what has to refuse it.
+    assert!(matches!(
+        convert(r#"{"ACK":{"MSH":null}}"#),
+        Err(Hl7Error::BadMshHeader(_))
+    ));
 }

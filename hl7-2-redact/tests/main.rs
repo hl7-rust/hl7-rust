@@ -109,6 +109,197 @@ fn unusual_but_usable_delimiters_are_read() {
     );
 }
 
+/// The messages among `cases` that are not masked whole, or are not reported
+/// as unreadable.
+fn readable(cases: &[String]) -> Vec<String> {
+    let refuse = Policy::default().on_unrecognised(Unrecognised::Refuse);
+    cases
+        .iter()
+        .filter(|case| {
+            redact(case) != "***"
+                || separator_of(case).is_some()
+                || refuse.try_redact(case).map_err(|refused| refused.reason())
+                    != Err(Refusal::UnusableDelimiters)
+        })
+        .cloned()
+        .collect()
+}
+
+/// A full message under `name`, with `declared` where the delimiters belong.
+fn declaring(name: &str, declared: &str) -> String {
+    format!(
+        "{name}{declared}|LAB|ACME|EHR|CLINIC|20260814080000|KEY|ORU^R01|MSG42|P|2.5\r\
+         PID|1||241900"
+    )
+}
+
+#[test]
+fn a_stray_delimiter_after_the_header_name_masks_the_whole_message() {
+    let mut cases = Vec::new();
+    for name in ["MSH", "BHS", "FHS"] {
+        for stray in ['\\', '~', '^', '&'] {
+            cases.push(declaring(name, &format!("{stray}|^~\\&")));
+            // With a separator of the sender's own choosing.
+            cases.push(declaring(name, &format!("{stray}|^~\\&")).replace('|', "$"));
+        }
+    }
+    // Another separator is declared, and the line still holds the usual one.
+    cases.push("MSH#|^~\\&#KEY".to_owned());
+    cases.push("MSH$%~\\&$LAB|KEY".to_owned());
+    assert_eq!(readable(&cases), Vec::<String>::new());
+}
+
+#[test]
+fn a_field_separator_too_many_before_msh_3_masks_the_whole_message() {
+    let cases: Vec<String> = ["MSH", "BHS", "FHS"]
+        .into_iter()
+        .flat_map(|name| {
+            ["|^|~\\&", "|^~|\\&", "|^~\\|&"].map(|declared| declaring(name, declared))
+        })
+        .collect();
+    assert_eq!(readable(&cases), Vec::<String>::new());
+}
+
+#[test]
+fn each_encoding_character_is_declared_once() {
+    let cases = ["|^^\\&", "|^~\\\\", "|^~\\&&"].map(|declared| declaring("MSH", declared));
+    assert_eq!(readable(&cases), Vec::<String>::new());
+}
+
+#[test]
+fn a_third_field_that_is_an_explicit_null_or_a_mask_can_be_read() {
+    for header in [
+        "MSH|^~\\&|\"\"|ACME",
+        "MSH|^~\\&|***|ACME",
+        "MSH|***|***|ACME",
+    ] {
+        assert_eq!(separator_of(header), Some('|'), "{header:?}");
+    }
+    assert_eq!(
+        redact("MSH|^~\\&|\"\"|ACME"),
+        "MSH|^~\\&|\"\"|ACME",
+        "an explicit null is not punctuation left over from MSH-2"
+    );
+}
+
+// --------------------------------------------------------------------
+// §3 and §5.2 A header that runs into the next segment
+// --------------------------------------------------------------------
+
+/// Ways a segment can end that this crate does not split on.
+const OTHER_BREAKS: [&str; 12] = [
+    "\\r",
+    "\\n",
+    "\\r\\n",
+    "\\X0D\\",
+    "\\.br\\",
+    " ",
+    "\u{b}",
+    "\u{c}",
+    "\u{85}",
+    "\u{2028}",
+    "\u{2029}",
+    "\u{1c}\u{1d}",
+];
+
+#[test]
+fn a_short_header_that_runs_into_a_segment_publishes_none_of_it() {
+    let fields: Vec<&str> = HEADER.split('|').collect();
+    let patient = "PID|1||PLANTED1^^^ACME|PLANTED2|PLANTED3^JOHN|PLANTED4|PLANTED5|M|PLANTED6\
+                   |PLANTED7|PLANTED8|PLANTED9|PLANTED10";
+    let mut leaked = Vec::new();
+    // Up to MSH-3, MSH-4, and so on to MSH-12.
+    for last in 3..=12 {
+        let header = fields[..last].join("|");
+        for ending in OTHER_BREAKS {
+            // The last header field is filled in, or left empty.
+            for header in [header.clone(), format!("{header}|")] {
+                let message = format!("{header}{ending}{patient}");
+                for message in [message.clone(), format!("BHS|^~\\&|LAB\r{message}")] {
+                    if redact(&message).contains("PLANTED") {
+                        leaked.push(message);
+                    }
+                }
+            }
+        }
+    }
+    assert!(
+        leaked.is_empty(),
+        "{} leak, first {:?}",
+        leaked.len(),
+        leaked[0]
+    );
+}
+
+#[test]
+fn a_field_that_ends_in_a_segment_name_masks_the_rest_of_its_line() {
+    assert_eq!(
+        redact("MSH|^~\\&|LAB|ACME PID|EHR||20260814080000"),
+        "MSH|^~\\&|LAB|***|***||***"
+    );
+    // A Z-segment, and a name the policy gave.
+    assert_eq!(redact("MSH|^~\\&|LAB ZPD|SMITH"), "MSH|^~\\&|***|***");
+    let policy = Policy::routing_metadata().keep_segment_name("QQQ");
+    assert_eq!(
+        policy.redact("MSH|^~\\&|LAB QQQ|SMITH"),
+        "MSH|^~\\&|***|***"
+    );
+    // The same on any segment, and whether or not the policy keeps the field.
+    let policy = Policy::reject_all().accept("PID", [3, 8]);
+    assert_eq!(
+        policy.redact("MSH|^~\\&|LAB\rPID|1||9|a\\rNK1||||M"),
+        "MSH|***|***\rPID|***||9|***||||***"
+    );
+    // Accepting by default does not undo it, unless nothing is rejected.
+    let message = "MSH|^~\\&|LAB PID|SMITH";
+    assert_eq!(
+        Policy::accept_all().reject("PID", [5]).redact(message),
+        "MSH|^~\\&|***|***"
+    );
+    assert_eq!(Policy::accept_all().redact(message), message);
+    // The result can be read again.
+    let once = redact(message);
+    assert_eq!(redact(&once), once);
+}
+
+#[test]
+fn words_that_only_look_like_they_end_in_a_segment_name_are_kept() {
+    let message = "MSH|^~\\&|LONDON|APP_DEV|PID|ST. MARY'S|20260814080000||ADT^A01^ADT_A01|1|P|2.5";
+    assert_eq!(redact(message), message.replace("|1|P|", "|***|P|"));
+}
+
+// --------------------------------------------------------------------
+// §5.2 Control characters and line separators
+// --------------------------------------------------------------------
+
+#[test]
+fn no_control_character_or_line_separator_is_kept() {
+    let policy = Policy::reject_all()
+        .accept("PID", [1, 2])
+        .accept("MSH", [3]);
+    for character in [
+        '\u{0}', '\u{1b}', '\u{7f}', '\u{85}', '\u{9b}', '\u{2028}', '\u{2029}',
+    ] {
+        // In the first line, the message cannot be read.
+        let first = format!("{HEADER}{character}[2J");
+        assert_eq!(redact(&first), "***", "{character:?}");
+
+        // In a later header line of a batch, and in any field a policy keeps.
+        let later = format!("BHS|^~\\&|LAB\rMSH|^~\\&|LAB{character}x|y");
+        assert_eq!(
+            redact(&later),
+            "BHS|***|***\rMSH|^~\\&|***|***",
+            "{character:?}"
+        );
+        let field = format!("MSH|^~\\&|LAB\rPID|a{character}b|c");
+        assert_eq!(
+            policy.redact(&field),
+            "MSH|***|LAB\rPID|***|***",
+            "{character:?}"
+        );
+    }
+}
+
 /// Why `text` could not be read.
 fn refusal(text: &str) -> Refusal {
     Policy::default()
@@ -145,6 +336,13 @@ fn a_refusal_says_why() {
     assert_eq!(
         Refusal::UnusableDelimiters.to_string(),
         "the header's delimiters are unusable"
+    );
+    for text in ["MSH|^~\\&|LAB\u{b}PID|1", "MSH|^~\\&|LAB\u{2028}"] {
+        assert_eq!(refusal(text), Refusal::ControlCharacterInHeader, "{text:?}");
+    }
+    assert_eq!(
+        Refusal::ControlCharacterInHeader.to_string(),
+        "the header line holds a control character or line separator"
     );
 }
 
@@ -267,6 +465,44 @@ fn standard_names_are_hl7s_own_and_case_matters() {
     for name in ["", "PI", "PIDX", "pid", "PID ", "LEE", "ZPD", "ZL7", "***"] {
         assert!(!is_standard_segment_name(name), "{name}");
     }
+}
+
+/// §4.1's names, written out a second time, so that a change to the crate's
+/// list is noticed.
+const SEGMENT_NAMES: &str = "
+    ABS ACC ADD ADJ AFF AIG AIL AIP AIS AL1 APR ARQ ARV AUT BHS BLC BLG BPO BPX
+    BTS BTX BUI CDM CDO CER CM0 CM1 CM2 CNS CON CSP CSR CSS CTD CTI CTR DB1 DEV
+    DG1 DMI DON DPS DRG DSC DSP DST ECD ECR EDU EQL EQP EQU ERQ ERR EVN FAC FHS
+    FT1 FTS GOL GP1 GP2 GT1 IAM IAR IIM ILT IN1 IN2 IN3 INV IPC IPR ISD ITM IVC
+    IVT LAN LCC LCH LDP LOC LRL MCP MFA MFE MFI MRG MSA MSH NCK NDS NK1 NPU NSC
+    NST NTE OBR OBX ODS ODT OH1 OH2 OH3 OH4 OM1 OM2 OM3 OM4 OM5 OM6 OM7 OMC ORC
+    ORG ORO OVR PAC PCE PCR PD1 PDA PDC PEO PES PID PKG PM1 PMT PR1 PRA PRB PRC
+    PRD PRT PSG PSH PSL PSS PTH PV1 PV2 PYE QAK QID QPD QRD QRF QRI RCP RDF RDT
+    REL RF1 RFI RGS RMI ROL RQ1 RQD RX1 RXA RXC RXD RXE RXG RXO RXR RXV SAC SCD
+    SCH SCP SDD SFT SGH SGT SHP SID SLT SPM SPR STF STZ TCC TCD TQ1 TQ2 TXA UAC
+    UB1 UB2 URD URS VAR VND VTQ
+";
+
+#[test]
+fn the_standard_names_are_exactly_these() {
+    let expected: Vec<&str> = SEGMENT_NAMES.split_whitespace().collect();
+    assert_eq!(expected.len(), 197);
+
+    // Every name of three capitals or digits.
+    let characters = || ('A'..='Z').chain('0'..='9');
+    let mut found = Vec::new();
+    for first in characters() {
+        for second in characters() {
+            for third in characters() {
+                let name = String::from_iter([first, second, third]);
+                if is_standard_segment_name(&name) {
+                    found.push(name);
+                }
+            }
+        }
+    }
+    found.sort();
+    assert_eq!(found, expected);
 }
 
 // --------------------------------------------------------------------
@@ -456,6 +692,14 @@ fn message_like() -> impl Strategy<Value = String> {
         "é",
         "\"\"",
         "\u{b}",
+        "\u{2028}",
+        "\u{1b}",
+        " PID",
+        "\\rPID",
+        "~",
+        "\\",
+        "&",
+        "^",
     ]);
     let start = prop::sample::select(vec![
         "",

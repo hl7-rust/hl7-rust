@@ -38,6 +38,10 @@
 //! | `#[element(raw)]` | the whole element (field type must be `hl7_core::v3::xml::Element`) |
 //! | none | `Default::default()` |
 //!
+//! A `child` element that holds both words and child elements, such as
+//! `<note>dose <b>not</b> given</note>`, is an `InvalidValue` error: no
+//! string built from it would say what it says.
+//!
 //! There is no `#[derive(ToElement)]`: `hl7-core` has no XML-writing
 //! capability yet (see its `spec/index.md` §1), so a write-direction macro
 //! would have nothing real to generate.
@@ -119,10 +123,31 @@ fn from_element(input: &DeriveInput) -> syn::Result<proc_macro2::TokenStream> {
                     element.attribute(#name),
                 )?
             },
+            // An element keeps its text and its children apart, so a child
+            // with words and markup has no string that says what it says
+            // (hl7-core/spec/v3/index.md §8.1). Written out here, rather than
+            // calling `element_text`, so that the code needs nothing newer in
+            // `hl7-core` than the traits.
             Mapping::ChildText(name) => quote! {
                 #ident: <#ty as #krate::typed::FromElementValue>::from_child_text(
                     #name,
-                    element.child(#name).and_then(#krate::xml::Element::text_opt),
+                    match element.child(#name) {
+                        ::core::option::Option::Some(child) if !child.children.is_empty() => {
+                            let mut pending = ::std::vec![child];
+                            while let ::core::option::Option::Some(next) = pending.pop() {
+                                if !next.text.trim().is_empty() {
+                                    return ::core::result::Result::Err(#krate::Error::InvalidValue {
+                                        name: ::std::string::String::from(#name),
+                                        value: ::std::string::String::new(),
+                                        expected: "text without markup",
+                                    });
+                                }
+                                pending.extend(&next.children);
+                            }
+                            ::core::option::Option::None
+                        }
+                        child => child.and_then(#krate::xml::Element::text_opt),
+                    },
                 )?
             },
             Mapping::Nested(name) => quote! {

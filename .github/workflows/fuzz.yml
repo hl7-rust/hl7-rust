@@ -4,8 +4,9 @@
 # spec/rust-fuzz/index.md.
 #
 # Not part of `ci.yml`: fuzzing is open-ended and requires nightly. It runs
-# weekly and on demand, bounds each target by `-max_total_time`, and uploads
-# any crashing input as an artifact on failure.
+# weekly and on demand, starts each target from its seeds in `fuzz/seeds/`,
+# bounds it by `-max_total_time`, and uploads any crashing input as an artifact
+# on failure.
 
 name: fuzz
 
@@ -87,7 +88,9 @@ jobs:
           fi
           mkdir -p "$RUNNER_TEMP/corpus" "$RUNNER_TEMP/artifacts"
           cd "${{ matrix.crate }}/fuzz"
-          cargo +nightly fuzz run "${{ matrix.target }}" "$RUNNER_TEMP/corpus" -- \
+          # New inputs go to the first directory. The committed seeds after it
+          # are only read, and start each target inside its assertions.
+          cargo +nightly fuzz run "${{ matrix.target }}" "$RUNNER_TEMP/corpus" "seeds/${{ matrix.target }}" -- \
             -max_total_time="$FUZZ_SECONDS" \
             -rss_limit_mb=2048 \
             -timeout=25 \

@@ -76,7 +76,7 @@ assert!(strict.is_err());                               // "unknown field \`veri
   <p>{crate.summary}</p>
   <CodeSample language="sh" code={install} />
   <p>
-    <code>hl7-core</code> has one dependency and no Serde support, on purpose. This crate is the bridge:
+    <code>hl7-core</code> has two small dependencies and no Serde support, on purpose. This crate is the bridge:
     add it when a message, its tree, or its findings needs to reach something that only speaks
     Serde — a document store, a web framework's response type, a structured logger, a snapshot
     test — and leave it out otherwise. Most callers reach it as <code>serde_hl7::v2</code> through

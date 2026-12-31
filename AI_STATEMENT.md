@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| Version | 2.1.2 |
-| Effective date | 2026-12-15 |
+| Version | 2.1.3 |
+| Effective date | 2026-12-31 |
 | Status | Active |
 | Author and owner | Joel Parker Henderson, maintainer |
 | Canonical location | `AI_STATEMENT.md` at the workspace root |
@@ -83,9 +83,9 @@ that cannot be borne is not assigned there. There is no AI-issued
 cryptographic sign-off of any kind.
 
 **This is a narrower claim than "a tool is never named anywhere," and
-worth being precise about rather than letting the two blur.** Every
-commit's `Co-Authored-By:` trailer (§10) does literally name the tool,
-using git's own co-authorship convention — that is what the trailer
+worth being precise about rather than letting the two blur.** A
+commit's `Co-Authored-By:` trailer (§10), where it has one, does literally
+name the tool, using git's own co-authorship convention — that is what the trailer
 format means, on GitHub or any host that parses it, and pretending
 otherwise would be exactly the kind of soft claim this document exists to
 avoid. What it does not do is touch the `Author:`/`Committer:` fields or
@@ -175,7 +175,9 @@ cargo +1.99 check --locked --workspace --all-targets --all-features
   catches it.
 - **Fuzz targets**, in the ten crates whose surfaces take untrusted input
   ([`spec/rust-fuzz/index.md`](spec/rust-fuzz/index.md)). Ten of nineteen
-  is not full coverage, no CI job runs them, and short runs are no proof.
+  is not full coverage; `.github/workflows/fuzz.yml` runs them weekly and on
+  demand rather than on each push, and every hosted run through 2026-12-31
+  failed; and short runs are no proof.
 - **Benchmarks with a published method**
   ([`spec/benchmark/index.md`](spec/benchmark/index.md)), so a performance
   claim is a measurement rather than an impression.
@@ -236,7 +238,13 @@ Claude model that made the commit (`Sonnet 5`, `Opus 5`, and `Fable 5` all
 appear in this history, since which model runs a session varies), and —
 added 2026-08-30 — a `Claude-Session:` line carrying that session's own
 URL, so a specific commit's context is reconstructable rather than only
-disclosed in the abstract. The history carries them; this is not aspirational.
+disclosed in the abstract.
+
+**The history does not carry them on every commit.** At revision `9e36487`,
+126 of 388 commits have no `Co-Authored-By:` trailer naming Claude (13 of
+those are Dependabot's), including the 14 most recent. Only 47 have a
+`Claude-Session:` line, the latest dated 2026-09-13. A missing trailer
+therefore does not show that no tool was used.
 
 Using `Co-Authored-By:` by name is deliberate, and worth being direct
 about rather than soft-pedaling: it is git's own co-authorship trailer
@@ -305,8 +313,8 @@ This section exists because a disclosure without one is marketing.
   completeness. AI-assisted development makes it easy to produce more
   surface than one person can verify, and publishing the bound is the
   counterweight.
-- **Retroactivity.** Commits predating this statement carry the trailers
-  described in §10 but no other disclosure marker. This document describes
+- **Retroactivity.** Commits carry no disclosure marker beyond the trailers
+  described in §10, and many lack those, as §10 records. This document describes
   the practice, not a per-commit audit trail, and no such trail is claimed.
 - **Provenance uncertainty survives.** Whether any generated fragment
   echoes unlicensed training material is not fully knowable with current
@@ -369,6 +377,7 @@ model for this one.
 | 2.1.0 | 2026-09-02 | §4 and §10 made precise about the `Co-Authored-By:` trailer rather than left to imply a stricter rule than this project actually practices: the trailer does literally name the tool as a co-author, using git's own convention, deliberately; what stays exclusively the maintainer's is the `Author:`/`Committer:` fields and any signature. §10 also gained the `Claude-Session:` trailer (added to practice 2026-08-30, undocumented here until now) and named that the disclosed model varies by session. `CONTRIBUTING.md` gained a "Using AI tools" section stating the same thing — missing entirely before this, the family's `fhir-rust` had one and this repository did not. |
 | 2.1.1 | 2026-12-04 | §7's fuzz-targets row updated: nine crates now have targets. |
 | 2.1.2 | 2026-12-15 | §7's quality-control commands updated to match the nine local gates in `CONTRIBUTING.md` and `.github/workflows/ci.yml`. |
+| 2.1.3 | 2026-12-31 | Factual corrections, no change of policy: §4, §10, and §12 state which commits lack trailers; §7 states that `fuzz.yml` runs the fuzz targets and that its hosted runs had failed. |
 
 ## Annex B. Machine-readable summary
 
@@ -377,8 +386,8 @@ is authoritative where the two could ever disagree.
 
 ```yaml
 ai-statement:
-  version: 2.1.2
-  last-updated: 2026-12-15
+  version: 2.1.3
+  last-updated: 2026-12-31
   vocabulary: w3c-ai-content-disclosure
   disclosure-default: ai-generated
   tools:

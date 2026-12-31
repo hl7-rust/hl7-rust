@@ -14,7 +14,7 @@ Both are the point of the crate: `serde` is the trait vocabulary being
 implemented against, and `hl7-core` is the value tree being wrapped. Neither
 can be dropped without dropping the crate's purpose. `default-features =
 false` keeps `hl7-core`'s opt-in `derive` feature off, so no proc-macro crate
-enters the tree through this one; `hl7-core`'s own single dependency, `er7-core`,
+enters the tree through this one; the one dependency of its v2 half, `er7-core`,
 is the whole transitive surface. No third runtime dependency should be
 added without updating this section and explaining, here, what it buys
 that these two do not.

@@ -124,7 +124,7 @@ assert_contains "$docs_plan" "bin/check-docs" "changed docs-only includes check-
 assert_not_contains "$docs_plan" "[plan] cargo" "changed docs-only skips cargo"
 
 spec_plan=$(CI_CHANGED_FILES="hl7-core/spec/v2/index.md" "$repo_root/bin/ci-local" --changed --list)
-assert_contains "$spec_plan" "cargo test --locked -p hl7-core --test main" "spec traceability"
+assert_contains "$spec_plan" "cargo test --locked -p hl7-core --test main --lib" "spec traceability"
 assert_not_contains "$spec_plan" "clippy" "spec skips reverse dependents"
 
 container_plan=$(CI_CHANGED_FILES="Containerfile" "$repo_root/bin/ci-local" --changed --list)
@@ -336,5 +336,8 @@ cmp "$parent/.git/config" "$tmpdir/config.before"
 cmp "$linked_git/index" "$tmpdir/index.before"
 git -C "$parent" show-ref > "$tmpdir/refs.after"
 cmp "$tmpdir/refs.before" "$tmpdir/refs.after"
+
+echo "==> Testing that the gates fail when they should"
+"$repo_root/bin/test-gates"
 
 echo "ci-local self-test passed."

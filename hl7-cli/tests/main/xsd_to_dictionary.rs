@@ -159,3 +159,24 @@ fn the_command_line_names_what_is_wrong_with_an_argument() {
             .success()
     );
 }
+
+/// `--inherits` names a release a dictionary can be layered over, so what is
+/// written can be loaded.
+#[test]
+fn inherits_must_name_a_known_release() {
+    let samples = samples();
+    let directory = samples.to_str().unwrap();
+    for release in ["9.9", "", "v2.5"] {
+        let output = run_xsd(&["--inherits", release, directory]);
+        assert_eq!(output.status.code(), Some(2), "{release:?}");
+        assert!(output.stdout.is_empty(), "{release:?}");
+        let message = String::from_utf8(output.stderr).unwrap();
+        assert!(message.contains("known versions are"), "{message}");
+    }
+    for release in ["2.3", "2.5"] {
+        let output = run_xsd(&["--inherits", release, directory]);
+        assert!(output.status.success(), "{release}");
+        let json = String::from_utf8(output.stdout).unwrap();
+        hl7_core::v2::Dictionary::from_json(&json, "site").unwrap();
+    }
+}

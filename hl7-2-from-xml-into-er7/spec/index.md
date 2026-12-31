@@ -58,10 +58,10 @@ subset a v2.xml document uses:
   `CDATA` sections are also accepted inside element content.
 - **Mixed content is not supported**, because the source format never
   produces it: an element is read as a container (its child elements are
-  kept, any text between them — pretty-printing whitespace — is discarded)
+  kept, and white space between them — pretty-printing — is discarded)
   whenever it has at least one child element, and as a leaf (its text is
-  kept) otherwise. An element with neither text nor children is a leaf with
-  no text — see §4.4.
+  kept) otherwise. Text beside child elements is an error (§5). An element
+  with neither text nor children is a leaf with no text — see §4.4.
 
 Parsing produces a tree of [`xml::Element`] (helper spec §3.1): each element
 carries a name plus either `children` or a (possibly empty) `text: String`,
@@ -153,7 +153,8 @@ repetition, keyed by the number after their name's last `.`) and one level
 further for subcomponents (children of one component). A **component**
 number never repeats within one repetition — HL7 doesn't have repeating
 components — so a duplicate is not a list: only its first occurrence is
-kept.
+read, and a later one that holds text is an error (§5). The same holds for
+a subcomponent number within one component.
 
 At any of these levels, one element decides its own shape:
 
@@ -270,6 +271,10 @@ field 2 must hold no field separator or line break; otherwise the conversion
 fails with `BadMshHeader`. Its field 2 may name other encoding characters:
 it is kept as text. A later header with no fields at all stays that way.
 
+Since field 2 is taken verbatim, one thing does not come back: a character XML
+cannot carry, in a later header's field 2, arrives as the hex escape the
+forward crate wrote for it (its spec §4.4) and stays that escape.
+
 ### 4.2 Unrecognized segments and fields
 
 Because reconstruction is purely positional (§1.1), a segment this crate
@@ -289,8 +294,9 @@ crate's own philosophy:
   cardinality, or table values.
 - **A segment named like a group cannot be told from one.** A segment
   element whose name contains a `.` is read as a group and flattened, so a
-  segment the sender called `Z.1` contributes nothing. Nothing in the
-  document distinguishes the two cases, and this crate has no
+  segment the sender called `Z.1` contributes nothing when it is empty, and
+  is an error when its fields hold text, which then stands where segments
+  belong. Nothing in the document distinguishes the two cases, and this crate has no
   message-structure grammar to consult (§3.1). The sibling forward crate
   never produces such a name — it strips `.` from segment IDs for exactly
   this reason — so this can only arise from another producer's output.
@@ -308,9 +314,24 @@ crate's own philosophy:
 - **The gaps in one message may cost at most 1,000,000 empty slots.** Past
   that, conversion fails with `BadMshHeader`. Slots with a value do not count,
   so a message is never refused for its length alone.
-- **A subcomponent-level element with children** (deeper nesting than the
-  forward crate ever produces) is read as empty rather than guessing at a
-  value for it.
+- **Text that would be dropped is an error.** `parse` and `convert` return an
+  `Xml` error, with the byte offset of the element's start tag, for:
+  - text beside child elements, at any level;
+  - a segment or group element that holds only text, such as
+    `<PID>text</PID>`;
+  - text below the subcomponent level;
+  - text in a second element for one component or subcomponent number
+    (§3.3);
+  - a second value, or child elements with text, for a header's `.1` or `.2`
+    (§4.1).
+
+  Text of white space alone does not count, and neither do empty elements,
+  such as the padding below a subcomponent in a schema-shaped document
+  (`hl7-2-from-er7-into-xml` spec §4a). The error never quotes the text.
+  Some schemas nest a further data type below a subcomponent; ER7 has no
+  level for it, so a value there is refused too.
+  `reconstruct::reconstruct`, which is given an element tree, does not check:
+  it discards such text, and reads a subcomponent with children as empty.
 - **Omitted repetitions cannot be recovered.** The forward crate normally
   drops blank repetitions, so `A~~B` returns as `A~B`. When the field
   contains an explicit null at any level, the forward crate retains its
@@ -333,19 +354,24 @@ crate's own philosophy:
   the end of the input and conversion still fails. `reconstruct::reconstruct`,
   which is given an element tree, does not check. Callers must exclude
   `<escape>` elements before passing a tree or risk losing field text.
+- **Two inputs do not round-trip.** A segment whose ID is not three characters,
+  an uppercase letter then two uppercase letters or digits, is renamed on the
+  way out, so it comes back under another name, or not at all. A later header
+  that declares other delimiters than the message opened with may be refused
+  here. The round-trip fuzz target converts both, and does not compare them.
 
 ## 6. Errors
 
 | `Hl7Error` variant | When |
 |---------------------|------|
-| `Xml(xml::Error)`    | the input is not well-formed XML by `hl7-2-xml-lite-helper`'s rules, or it holds an `<escape>` element (§5) |
+| `Xml(xml::Error)`    | the input is not well-formed XML by `hl7-2-xml-lite-helper`'s rules, it holds an `<escape>` element, or it holds text that would be dropped (§5) |
 | `Empty`              | the document has no segment elements at all |
 | `MissingMsh`         | the first segment element is not `MSH`, `FHS`, or `BHS` |
 | `BadMshHeader(detail)` | the opening header's `.1`/`.2` fields don't declare a usable delimiter set, a later header's do not fit it (§4.1), a segment name is empty or holds a delimiter, or the gaps in the message pass the padding limit (§5) |
 
 Nothing else fails: an unrecognized segment, an unparseable position, or a
 structure the forward crate never actually produces all reconstruct into
-*something* rather than being rejected (§5).
+*something* rather than being rejected (§5), so long as no text is lost.
 
 ## 7. References
 

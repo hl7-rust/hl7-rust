@@ -151,6 +151,8 @@ failing (`spec/index.md` §5).
 See [`spec/index.md`](spec/index.md) §5 for the full list; the two worth
 knowing up front:
 
+- Text that would be dropped, such as text beside child elements or in a
+  segment element that has none, is an error with a byte offset.
 - Blank repetitions omitted by the forward converter cannot be recovered.
   It retains them when the same field contains an explicit null.
   A lone nested null keeps its level through a trailing separator, as in

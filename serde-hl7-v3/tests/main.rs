@@ -394,3 +394,224 @@ fn every_spec_section_is_indexed_and_present() {
 
     assert_eq!(linked, on_disk, "spec/index.md and spec/ disagree");
 }
+
+/// A struct given as a map keyed by field index, as a format that writes
+/// integers for field names (packed CBOR) hands it over.
+fn by_index<T: serde::de::DeserializeOwned>(
+    entries: &[(u64, serde_json::Value)],
+) -> Result<T, serde_json::Error> {
+    T::deserialize(serde::de::value::MapDeserializer::new(
+        entries.iter().cloned(),
+    ))
+}
+
+#[test]
+fn field_keys_may_be_field_indexes() {
+    use serde_json::json;
+    let fields = [(1, json!("7")), (0, json!("1.2.3"))];
+    let ii: Ii = by_index(&fields).unwrap();
+    assert_eq!(
+        (ii.root.as_str(), ii.extension.as_deref()),
+        ("1.2.3", Some("7"))
+    );
+    assert_eq!(by_index::<serde_hl7_v3::Strict<Ii>>(&fields).unwrap().0, ii);
+
+    // Nested objects and arrays behind an index.
+    let act: Act = by_index(&[
+        (0, json!("OBS")),
+        (1, json!("EVN")),
+        (2, json!([{"root": "1.2.3"}])),
+    ])
+    .unwrap();
+    assert_eq!(act.id[0].root, "1.2.3");
+
+    // An index past the last field is an unknown field, like any other.
+    let fields = [(0, json!("1.2.3")), (2, json!(1))];
+    assert!(by_index::<Ii>(&fields).is_ok());
+    let error = by_index::<serde_hl7_v3::Strict<Ii>>(&fields).unwrap_err();
+    assert!(error.to_string().contains("unknown field"), "{error}");
+    // A field named twice is still a duplicate.
+    let error = by_index::<Ii>(&[(0, json!("a")), (0, json!("b"))]).unwrap_err();
+    assert!(error.to_string().contains("duplicate"), "{error}");
+}
+
+/// `value` is written as exactly `json`, and `json` is read back as `value`,
+/// tolerantly and strictly. The text is written out here rather than taken from
+/// the crate, so a key that moves to another field is seen.
+fn wire<T>(value: &T, json: &str)
+where
+    T: serde::Serialize + serde::de::DeserializeOwned + PartialEq + std::fmt::Debug,
+    serde_hl7_v3::Strict<T>: serde::de::DeserializeOwned,
+{
+    assert_eq!(serde_json::to_string(value).unwrap(), json);
+    assert_eq!(&serde_json::from_str::<T>(json).unwrap(), value, "{json}");
+    let strict: serde_hl7_v3::Strict<T> = serde_json::from_str(json).unwrap();
+    assert_eq!(&strict.0, value, "{json}");
+}
+
+fn some(text: &str) -> Option<String> {
+    Some(text.to_string())
+}
+
+fn ii(root: &str, extension: &str) -> hl7_core::v3::Ii {
+    hl7_core::v3::Ii {
+        root: root.to_string(),
+        extension: some(extension),
+    }
+}
+
+fn cd(code: &str) -> hl7_core::v3::Cd {
+    hl7_core::v3::Cd {
+        code: code.to_string(),
+        code_system: some("cs"),
+        display_name: some("dn"),
+    }
+}
+
+fn leaf(name: &str) -> hl7_core::v3::xml::Element {
+    hl7_core::v3::xml::Element {
+        name: name.to_string(),
+        ..hl7_core::v3::xml::Element::default()
+    }
+}
+
+#[test]
+fn every_data_type_has_its_documented_wire_form() {
+    wire(&Ii(ii("r", "e")), r#"{"root":"r","extension":"e"}"#);
+    wire(
+        &Cd(cd("c")),
+        r#"{"code":"c","codeSystem":"cs","displayName":"dn"}"#,
+    );
+    wire(
+        &Ivl(hl7_core::v3::Ivl {
+            value: some("v"),
+            low: some("l"),
+            high: some("h"),
+        }),
+        r#"{"value":"v","low":"l","high":"h"}"#,
+    );
+    wire(
+        &Pq(hl7_core::v3::Pq {
+            value: some("v"),
+            unit: some("u"),
+        }),
+        r#"{"value":"v","unit":"u"}"#,
+    );
+    wire(
+        &Ed(hl7_core::v3::Ed {
+            media_type: some("m"),
+            representation: some("r"),
+            text: some("t"),
+        }),
+        r#"{"mediaType":"m","representation":"r","text":"t"}"#,
+    );
+    let mut element = leaf("n");
+    element.attributes.insert("k".to_string(), "v".to_string());
+    element.text = "t".to_string();
+    element.children = vec![leaf("child")];
+    wire(
+        &Element(element),
+        r#"{"name":"n","attributes":{"k":"v"},"text":"t","children":[{"name":"child","attributes":{},"text":"","children":[]}]}"#,
+    );
+}
+
+#[test]
+fn every_rim_class_has_its_documented_wire_form() {
+    wire(
+        &Act(hl7_core::v3::rim::Act {
+            class_code: "cc".into(),
+            mood_code: "mc".into(),
+            id: vec![ii("r", "e")],
+            code: Some(cd("code")),
+            status_code: Some(cd("status")),
+            effective_time: some("et"),
+            text: some("t"),
+        }),
+        r#"{"classCode":"cc","moodCode":"mc","id":[{"root":"r","extension":"e"}],"code":{"code":"code","codeSystem":"cs","displayName":"dn"},"statusCode":{"code":"status","codeSystem":"cs","displayName":"dn"},"effectiveTime":"et","text":"t"}"#,
+    );
+    wire(
+        &Entity(hl7_core::v3::rim::Entity {
+            class_code: "cc".into(),
+            determiner_code: some("dc"),
+            id: vec![ii("r", "e")],
+            code: Some(cd("code")),
+            name: some("n"),
+        }),
+        r#"{"classCode":"cc","determinerCode":"dc","id":[{"root":"r","extension":"e"}],"code":{"code":"code","codeSystem":"cs","displayName":"dn"},"name":"n"}"#,
+    );
+    wire(
+        &Role(hl7_core::v3::rim::Role {
+            class_code: "cc".into(),
+            id: vec![ii("r", "e")],
+            code: Some(cd("code")),
+            status_code: Some(cd("status")),
+            effective_time: some("et"),
+        }),
+        r#"{"classCode":"cc","id":[{"root":"r","extension":"e"}],"code":{"code":"code","codeSystem":"cs","displayName":"dn"},"statusCode":{"code":"status","codeSystem":"cs","displayName":"dn"},"effectiveTime":"et"}"#,
+    );
+    wire(
+        &Participation(hl7_core::v3::rim::Participation {
+            type_code: "tc".into(),
+            time: some("t"),
+            function_code: Some(cd("function")),
+        }),
+        r#"{"typeCode":"tc","time":"t","functionCode":{"code":"function","codeSystem":"cs","displayName":"dn"}}"#,
+    );
+    wire(
+        &ActRelationship(hl7_core::v3::rim::ActRelationship {
+            type_code: "tc".into(),
+            inversion_ind: Some(true),
+        }),
+        r#"{"typeCode":"tc","inversionInd":true}"#,
+    );
+    wire(
+        &RoleLink(hl7_core::v3::rim::RoleLink {
+            type_code: "tc".into(),
+        }),
+        r#"{"typeCode":"tc"}"#,
+    );
+}
+
+#[test]
+fn the_envelope_has_its_documented_wire_form() {
+    let control_act = hl7_core::v3::ControlAct {
+        class_code: "cc".into(),
+        mood_code: "mc".into(),
+        code: Some(cd("code")),
+        domain: Some(leaf("domain")),
+    };
+    let control_act_json = r#"{"classCode":"cc","moodCode":"mc","code":{"code":"code","codeSystem":"cs","displayName":"dn"},"domain":{"name":"domain","attributes":{},"text":"","children":[]}}"#;
+    wire(&ControlAct(control_act.clone()), control_act_json);
+    wire(
+        &Message(hl7_core::v3::Message {
+            id: Some(ii("r1", "e1")),
+            creation_time: some("ct"),
+            interaction_id: Some(ii("r2", "e2")),
+            sender: Some(leaf("sender")),
+            receiver: Some(leaf("receiver")),
+            control_act: Some(control_act),
+        }),
+        &format!(
+            r#"{{"id":{{"root":"r1","extension":"e1"}},"creationTime":"ct","interactionId":{{"root":"r2","extension":"e2"}},"sender":{{"name":"sender","attributes":{{}},"text":"","children":[]}},"receiver":{{"name":"receiver","attributes":{{}},"text":"","children":[]}},"controlAct":{control_act_json}}}"#
+        ),
+    );
+}
+
+#[test]
+fn every_null_flavor_has_its_documented_wire_form() {
+    use hl7_core::v3::NullFlavor as Flavor;
+    for (flavor, json) in [
+        (Flavor::NoInformation, r#""NI""#),
+        (Flavor::Unknown, r#""UNK""#),
+        (Flavor::AskedButUnknown, r#""ASKU""#),
+        (Flavor::NotAsked, r#""NASK""#),
+        (Flavor::TemporarilyUnavailable, r#""NAV""#),
+        (Flavor::NotApplicable, r#""NA""#),
+        (Flavor::Other, r#""OTH""#),
+        (Flavor::Unrecognized("MSK".to_string()), r#""MSK""#),
+    ] {
+        let value = NullFlavor(flavor);
+        assert_eq!(serde_json::to_string(&value).unwrap(), json);
+        assert_eq!(serde_json::from_str::<NullFlavor>(json).unwrap(), value);
+    }
+}

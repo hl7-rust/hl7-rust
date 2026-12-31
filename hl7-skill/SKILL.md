@@ -30,7 +30,7 @@ hl7 fake --count 10 --seed 1         # synthetic test messages, to practice on
 
 ```toml
 [dependencies]
-hl7 = "0.12"          # umbrella: hl7::v2 + hl7::v3 (both live in hl7-core 0.2.x)
+hl7 = "0.12"          # umbrella: hl7::v2 + hl7::v3 (both live in hl7-core 0.3.x)
 # hl7-2-mllp, hl7-2-soap, hl7-2-redact, serde-hl7 are separate opt-in crates
 ```
 
@@ -297,7 +297,8 @@ and the entire protocol is three bytes:
 No length, no checksum, no session, no negotiation, no encryption. MLLP
 has no acknowledgement mechanism of its own either — the reply HL7 expects
 is another HL7 message, an `ACK` whose `MSA-2` echoes the control ID of
-the message being answered.
+the message being answered. A message with no control ID cannot be matched
+to a reply, so `hl7-rust` refuses to build one for it.
 
 SOAP is the other transport: the same job over HTTP, with an envelope and
 usually a WSDL — v2's exception and v3's historical norm.
@@ -313,7 +314,8 @@ throughout) is to *degrade rather than reject*: an unknown segment keeps
 its positional values under a generic name, an unrecognized structure
 renders flat instead of failing, and none of that trips strict
 validation on its own. The cost is a lost typed *name*, never a lost
-*value* and never a rejected message.
+*value*. A data type that a dictionary states *wrongly* is different:
+strict mode can reject a message for it.
 
 ## Trying these ideas against a real message
 

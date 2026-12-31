@@ -144,7 +144,7 @@ why `NullFlavor` is an open enum rather than a validated domain.
 
 ## Dependencies
 
-One: [`hl7-2-xml-lite-helper`](https://crates.io/crates/hl7-2-xml-lite-helper),
+One for v3: [`hl7-2-xml-lite-helper`](https://crates.io/crates/hl7-2-xml-lite-helper),
 the small dependency-free XML reader the `hl7-core`-family XML-facing crates
 also use — HL7 v3 is XML natively, unlike v2's pipe-delimited ER7, so this
 crate reads through the XML layer instead of `er7`.

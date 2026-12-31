@@ -5,7 +5,8 @@
 #   --smoke            Cheap-first fail-fast workspace gate (default)
 #   --changed [BASE]   Run only checks impacted by changed files (0 Cargo calls for docs/site)
 #   --fast             Full workspace clippy/tests/doctests/compare_fields/rustdoc (+ site if installed)
-#   --full             --fast plus MSRV (N-2/N-1) and 100% workspace coverage gate
+#   --full             --fast plus the other repository script tests, the
+#                      inspector check, MSRV (N-2/N-1), and 100% coverage
 #
 # Options:
 #   --list             Print the planned steps without executing them
@@ -95,6 +96,7 @@ sanitize_env
 failed_count=0
 failed_steps=""
 ran_count=0
+skipped=""
 
 run_step() {
   label=$1
@@ -141,6 +143,16 @@ run_site_checks() {
   )
 }
 
+# A check that cannot run here is named, never dropped silently.
+skip_step() {
+  skipped="${skipped:+$skipped, }$1"
+  printf 'Note: skipping %s (%s)\n' "$1" "$2"
+}
+
+# Empty outside --changed. A selection of crates without unit tests, such as
+# the umbrella `hl7` alone, is not a failure there.
+no_tests=""
+
 run_smoke_crates() {
   # $1: package selector string ("--workspace" or "-p c1 -p c2 ...")
   pkg_args=$1
@@ -149,7 +161,7 @@ run_smoke_crates() {
   run_step "cargo clippy ($pkg_args)" \
     cargo clippy --locked $pkg_args -- -D warnings
   if use_nextest; then
-    set -- cargo nextest run --locked --profile smoke
+    set -- cargo nextest run --locked --profile smoke ${no_tests:+"$no_tests"}
   else
     set -- cargo test --locked
   fi
@@ -217,13 +229,15 @@ case "$mode" in
       if [ -d hl7-rust.github.io/node_modules ] && command -v pnpm >/dev/null 2>&1; then
         run_step "site (pnpm check + build)" run_site_checks
       else
-        printf 'Note: skipping site check (hl7-rust.github.io/node_modules or pnpm missing)\n'
+        skip_step "site check" "hl7-rust.github.io/node_modules or pnpm missing"
       fi
     fi
     for crate in $spec_tests; do
-      run_step "spec tests ($crate)" cargo test --locked -p "$crate" --test main
+      run_step "tests that read documents ($crate)" \
+        cargo test --locked -p "$crate" --test main --lib
     done
     if [ "$rust" = "true" ]; then
+      no_tests="--no-tests=pass"
       run_smoke_crates "$packages"
     fi
     ;;
@@ -251,12 +265,16 @@ case "$mode" in
       run_step "cargo test (--all-features)" \
         cargo test --locked --workspace --all-features
     fi
+    run_step "cargo test (hl7-2-mllp, default features)" \
+      cargo test --locked -p hl7-2-mllp
     run_step "compare_fields example" \
       cargo test --locked -p hl7-2-from-xsd-into-json-dictionary --example compare_fields
     run_step "v2.5 pilot record" bin/test-v25-pilot
     run_step "cargo doc (missing-docs, warnings)" run_rustdoc_all
     if [ -d hl7-rust.github.io/node_modules ] && command -v pnpm >/dev/null 2>&1; then
       run_step "site (pnpm check + build)" run_site_checks
+    else
+      skip_step "site check" "hl7-rust.github.io/node_modules or pnpm missing"
     fi
     ;;
 
@@ -270,6 +288,12 @@ case "$mode" in
     if [ "${CI_LOCAL_SKIP_SELF_TEST:-0}" != "1" ]; then
       run_step "bin/test-ci-local" bin/test-ci-local
     fi
+    run_step "bin/test-bench-regression" bin/test-bench-regression
+    run_step "bin/test-ci-disk" bin/test-ci-disk
+    run_step "bin/test-mutant-reports" bin/test-mutant-reports
+    run_step "bin/test-release-tags" bin/test-release-tags
+    run_step "bin/test-windows-packages" bin/test-windows-packages
+    run_step "bin/build-site-parser --check" bin/build-site-parser --check
     run_step "bin/check-arithmetic" bin/check-arithmetic
     run_step "cargo fmt --check" cargo fmt --check
     run_step "cargo clippy (--all-targets --all-features)" \
@@ -283,12 +307,16 @@ case "$mode" in
       run_step "cargo test (--all-features)" \
         cargo test --locked --workspace --all-features
     fi
+    run_step "cargo test (hl7-2-mllp, default features)" \
+      cargo test --locked -p hl7-2-mllp
     run_step "compare_fields example" \
       cargo test --locked -p hl7-2-from-xsd-into-json-dictionary --example compare_fields
     run_step "v2.5 pilot record" bin/test-v25-pilot
     run_step "cargo doc (missing-docs, warnings)" run_rustdoc_all
     if command -v pnpm >/dev/null 2>&1; then
       run_step "site (pnpm check + build)" run_site_checks
+    else
+      skip_step "site check" "pnpm missing"
     fi
     run_step "MSRV (N-2 / N-1)" bin/make-ci-minimum-supported-rust-version
     run_step "coverage (100% workspace)" bin/test-coverage
@@ -301,5 +329,6 @@ if [ "$failed_count" -gt 0 ]; then
 fi
 
 if [ "$list_only" -eq 0 ]; then
-  printf 'ci-local (%s): %d step(s) passed.\n' "$mode" "$ran_count"
+  printf 'ci-local (%s): %d step(s) passed%s.\n' "$mode" "$ran_count" \
+    "${skipped:+, not run: $skipped}"
 fi

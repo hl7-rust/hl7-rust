@@ -107,7 +107,9 @@ pub fn success_with_root(root: &str, control_id: &str) -> String {
 ///    would resend every message forever.
 ///
 /// Anything after the response document is a rejection too: it may be the
-/// refusal, and believing only the first document would hide it.
+/// refusal, and believing only the first document would hide it. So is a body
+/// that begins as markup and is not well-formed XML, such as a document cut
+/// short.
 #[must_use]
 pub fn evaluate(status: u16, body: &str) -> Outcome {
     if !(200..300).contains(&status) {
@@ -121,8 +123,12 @@ pub fn evaluate(status: u16, body: &str) -> Outcome {
         Err(_) if xml::parse(body).is_ok() => {
             return Outcome::Rejected("content after the response document".to_string());
         }
-        // Unparseable under a success status: nothing here contradicts the
-        // transport, and rule 4 applies.
+        // Markup that cannot be read may be a refusal cut short.
+        Err(_) if starts_as_markup(body) => {
+            return Outcome::Rejected("the response is not well-formed XML".to_string());
+        }
+        // Text that is not markup: nothing here contradicts the transport, and
+        // rule 4 applies.
         Err(_) => return Outcome::Accepted,
     };
 
@@ -180,6 +186,13 @@ fn ack_type_code(acknowledgement: &xml::Element) -> Result<&str, &'static str> {
         return Err("multiple typeCode elements");
     }
     Ok(first.attribute("code").unwrap_or_default())
+}
+
+/// Whether `body` sets out to be XML: its first character is `<`, leaving
+/// aside a byte order mark and white space.
+fn starts_as_markup(body: &str) -> bool {
+    body.trim_start_matches(|c: char| c == '\u{feff}' || c.is_whitespace())
+        .starts_with('<')
 }
 
 /// The element that carries the SOAP response payload: the unique direct
@@ -788,6 +801,36 @@ mod whole_document_tests {
                     Outcome::Rejected("the acknowledgement does not name a message".into())
                 );
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod cut_short_tests {
+    use super::*;
+
+    const UNREADABLE: &str = "the response is not well-formed XML";
+
+    #[test]
+    fn markup_that_cannot_be_read_is_not_accepted() {
+        let fault = crate::Fault::validation("bad").to_envelope();
+        let success = success("1");
+        // Each document cut at every point before its last byte.
+        for whole in [&fault, &success] {
+            for cut in (1..whole.len()).filter_map(|end| whole.get(..end)) {
+                for body in [cut.to_string(), format!("\u{feff}\r\n {cut}")] {
+                    assert_eq!(
+                        evaluate(200, &body),
+                        Outcome::Rejected(UNREADABLE.into()),
+                        "{body}"
+                    );
+                    assert!(!evaluate_correlated(200, &body, "1").is_accepted());
+                }
+            }
+        }
+        // Text that is not markup says nothing against the status (rule 4).
+        for body in ["", " \r\n", "OK", "received: 1 < 2"] {
+            assert!(evaluate(200, body).is_accepted(), "{body}");
         }
     }
 }

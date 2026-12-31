@@ -54,9 +54,12 @@ history (see [`spec/phi/index.md`](../../spec/phi/index.md)).
 
 **An existing output file is replaced whole or not at all.** FILE may be the
 input. `hl7 v2` and `hl7 convert` write the result to a new file beside it,
-`.hl7-<process id>.tmp`, with the same permissions, and rename that over it. If
-anything fails, the new file is removed and the old one is as it was. If the
-process is killed at that moment, the new file can be left behind. The folder
+`.hl7-<process id>.tmp`, and rename that over it. Only the owner can open the
+new file until it has the same permissions as FILE. If anything fails, the new
+file is removed and the old one is as it was. If the process is killed at that
+moment, the new file can be left behind. A file left that way is not touched
+and does not block a later write: the next name is tried,
+`.hl7-<process id>-<number>.tmp`, up to 100 names. The folder
 must allow new files. A read-only file is refused, a symbolic link still points
 to its file, and anything that is not an ordinary file, such as `/dev/null`, is
 written to directly. `hl7 fake`, which reads nothing, writes to FILE as it goes.
@@ -76,6 +79,10 @@ messages on standard error always do this, line breaks inside a value included,
 so one value is one line. Everything else does it only on a terminal; a file or
 a pipe gets the characters themselves. The marks U+200E and U+200F are not
 escaped, because ordinary right-to-left text uses them.
+
+A file name or another argument that a message on standard error quotes is
+escaped the same way, line breaks included, so it cannot add a line of its
+own. This covers usage errors too.
 
 **Exit status.**
 
@@ -192,6 +199,11 @@ already ends in a newline, so the join reads as a blank line; with
 `--compact` it reads as one newline. Each is its own JSON document; the
 output as a whole is not one JSON value when there is more than one message.
 
+The batch segments `FHS`, `BHS`, `BTS`, and `FTS` belong to no message, so no
+document holds them. When the input has any, both ER7 converters say so on
+standard error after writing, with the warning of §2; the output and the exit
+status do not change.
+
 - `--flat` forces flat rendering for every message.
 - `-d, --dictionary FILE` reads the file as UTF-8 and passes the text and path
   to `hl7_core::v2::Dictionary::from_json`. It applies to every message, including
@@ -204,8 +216,8 @@ output as a whole is not one JSON value when there is more than one message.
 
 ### 4.2 `hl7 convert er7-to-xml`
 
-`hl7-2-from-er7-into-xml`. Input is split and converted as for §4.1, and
-the documents are joined with a blank line.
+`hl7-2-from-er7-into-xml`. Input is split and converted as for §4.1, the
+batch warning included, and the documents are joined with a blank line.
 
 - `--flat` forces flat rendering for every message.
 - `-d, --dictionary FILE` converts against that JSON dictionary instead of the
@@ -235,7 +247,9 @@ hl7 convert xsd-to-dictionary [OPTIONS] <DIRECTORY>
 `--name`, `--version-id`, `--inherits`, `--alias CODE_TRIGGER=ID`
 (repeatable; both sides non-empty, else a usage error) and `--structure ID`
 (repeatable) set the corresponding `Options`. `--version-id` is spelled
-that way because `-V, --version` is the program's own version. Nothing is
+that way because `-V, --version` is the program's own version. `--inherits`
+takes a release `hl7-core` knows, such as `2.5`; any other value is a usage
+error, since the dictionary written with it could not be loaded. Nothing is
 written to the output file when conversion fails.
 
 ## 5. Limitations
@@ -261,6 +275,8 @@ example must fail if either generation or validation fails.
 | 1 | an existing output file is replaced whole or not at all | `output::tests` (in `src/output.rs`), `v2::a_file_can_be_edited_in_place` |
 | 1 | a failure is status 1 even when standard error is closed | `top_level::a_closed_standard_error_keeps_the_exit_status` |
 | 1 | a terminal gets one segment per line; a file or pipe gets ER7 | `terminal::tests` (in `src/terminal.rs`), `top_level::a_real_terminal_gets_separate_lines` (Linux and macOS with `script`) |
+| 1 | a file name or argument on standard error stays on its line | `top_level::a_file_name_cannot_add_a_line_to_standard_error` |
+| 1 | the new file is private, and a leftover one does not block a write | `output::tests` (in `src/output.rs`) |
 | 1 | a message cannot control the terminal | `terminal::tests` (in `src/terminal.rs`), `v2::a_message_cannot_control_the_terminal` |
 | 1 | every command in `--help`, `EXAMPLES.md`, and `README.md` is accepted | `tests::every_documented_command_is_accepted` (in `src/lib.rs`) |
 | 1 | subcommands, help, version, and usage errors at the top level | `top_level::the_command_lists_its_subcommands_and_needs_one` |
@@ -283,12 +299,14 @@ example must fail if either generation or validation fails.
 | 4.1 | Default v2.5 dictionary and typed keys | `er7_to_json::default_dictionary_names_v25_components` |
 | 4.1 | er7-to-json options, files, and errors | `er7_to_json::cli_contract_covers_success_and_argument_errors`, `er7_to_json::cli_reads_and_writes_named_files`, `er7_to_json::the_cli_takes_a_file_name_without_a_separator`, `er7_to_json::converts_against_a_supplied_dictionary_and_cli_flag` |
 | 4.1 | `--require-order` fails only when order would be lost | `er7_to_json::require_order_fails_the_cli_only_when_order_would_be_lost`, `er7_to_json::grouped_adt_roles_across_a_visit_lose_order` |
+| 4.1, 4.2 | batch segments left out of the documents are reported | `er7_to_json::batch_segments_that_are_left_out_are_reported`, `er7_to_xml::batch_segments_that_are_left_out_are_reported` |
 | 4.2, 4.3 | XML round-trip limitations | `top_level::xml_round_trip_limitations` |
 | 4.2 | er7-to-xml options, files, and errors | `er7_to_xml::cli_contract_covers_success_and_argument_errors`, `er7_to_xml::cli_uses_a_dictionary_and_output_file`, `er7_to_xml::the_cli_takes_a_file_name_without_a_separator` |
 | 2, 4 | Malformed batch fragments and dictionary errors stop output | `top_level::invalid_input_does_not_replace_output` |
 | 2, 4 | Quote delimiters preclude nulls | `top_level::quote_delimiters_keep_literal_data` |
 | 4.1–4.3 | Nulls retain their level in both round trips | `top_level::nested_nulls_keep_their_level` |
 | 4.3 | json-to-er7 and xml-to-er7 options, files, and errors | `json_to_er7::cli_contract_covers_success_and_argument_errors`, `json_to_er7::cli_reads_and_writes_named_files`, `json_to_er7::the_cli_takes_a_file_name_without_a_separator`, `xml_to_er7::cli_converts_the_same_sample_from_a_file_and_stdin`, `xml_to_er7::cli_options_output_and_usage_errors_are_covered` |
+| 4.4 | `--inherits` names a known release | `xsd_to_dictionary::inherits_must_name_a_known_release` |
 | 4.4 | xsd-to-dictionary options and errors | `xsd_to_dictionary::cli_contract_covers_conversion_and_argument_errors`, `xsd_to_dictionary::the_command_line_names_what_is_wrong_with_an_argument` |
 
 ---

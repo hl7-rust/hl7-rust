@@ -294,9 +294,11 @@ pub fn escape(text: &str) -> String {
 
 /// How deeply elements may nest before reading gives up.
 ///
-/// Reading is recursive, so nesting depth is stack depth: without a limit a
-/// small document of nothing but open tags aborts the process with a stack
-/// overflow, which a library must never do to its caller. The documents
+/// Reading keeps its place on the heap, but the tree it returns is walked by
+/// recursion when it is dropped, cloned, or compared, and by most callers. So
+/// nesting depth is still stack depth: without a limit a small document of
+/// nothing but open tags aborts the process with a stack overflow, which a
+/// library must never do to its caller. The documents
 /// this crate is for nest a dozen levels at the outside — a v2.xml message
 /// reaches subcomponents in six, a SOAP envelope in about the same — so
 /// this is far above anything real and still far below the stack.
@@ -309,16 +311,11 @@ struct Cursor<'a> {
     /// or slices at an index (RCA-LEN-2): every step is a `strip_prefix`,
     /// `split_once` or `split_at_checked` on what is left.
     rest: &'a str,
-    depth: usize,
 }
 
 impl<'a> Cursor<'a> {
     fn new(text: &'a str) -> Cursor<'a> {
-        Cursor {
-            text,
-            rest: text,
-            depth: 0,
-        }
+        Cursor { text, rest: text }
     }
 
     /// The byte offset of the unread part, for error messages.
@@ -459,31 +456,49 @@ impl<'a> Cursor<'a> {
         Err(self.malformed("unterminated \">\""))
     }
 
+    /// Read one element and everything in it.
+    ///
+    /// The open elements are held in a list rather than on the call stack, so
+    /// that nesting costs the caller no stack (`spec/index.md` §3.7).
     fn parse_element(&mut self) -> Result<Element, Error> {
+        let mut open: Vec<Element> = Vec::new();
+        let (mut current, mut closed) = self.parse_start_tag(0)?;
+        loop {
+            if !closed
+                && let Some((child, child_closed)) = self.parse_content(&mut current, open.len())?
+            {
+                open.push(std::mem::replace(&mut current, child));
+                closed = child_closed;
+                continue;
+            }
+            let Some(mut parent) = open.pop() else {
+                return Ok(current);
+            };
+            parent.children.push(current);
+            current = parent;
+            closed = false;
+        }
+    }
+
+    /// Read a start tag of an element with `depth` elements open around it.
+    /// Returns the element, still empty, and whether the tag closed it.
+    fn parse_start_tag(&mut self, depth: usize) -> Result<(Element, bool), Error> {
         if !self.starts_with("<") {
             return Err(self.malformed("expected '<'"));
         }
-        if self.depth >= MAX_DEPTH {
+        if depth >= MAX_DEPTH {
             return Err(self.malformed(&format!("elements nested more than {MAX_DEPTH} deep")));
         }
         self.eat("<");
         let name = self.read_name()?;
         let (attributes, self_closing) = self.read_attributes()?;
-        if self_closing {
-            return Ok(Element {
-                name,
-                attributes,
-                text: String::new(),
-                children: Vec::new(),
-            });
-        }
-        let (text, children) = self.parse_content(&name)?;
-        Ok(Element {
+        let element = Element {
             name,
             attributes,
-            text,
-            children,
-        })
+            text: String::new(),
+            children: Vec::new(),
+        };
+        Ok((element, self_closing))
     }
 
     /// An XML name: everything up to whitespace, `/`, or `>`.
@@ -538,15 +553,20 @@ impl<'a> Cursor<'a> {
         }
     }
 
-    fn parse_content(&mut self, open_name: &str) -> Result<(String, Vec<Element>), Error> {
-        let mut text = String::new();
-        let mut children = Vec::new();
+    /// Read the content of `element`, which has `depth` elements open around
+    /// it, up to its closing tag (`None`) or to its next child's start tag
+    /// (the child, and whether that tag closed it).
+    fn parse_content(
+        &mut self,
+        element: &mut Element,
+        depth: usize,
+    ) -> Result<Option<(Element, bool)>, Error> {
         loop {
             let before = self
                 .take_until(|c| c == '<')
                 .ok_or_else(|| self.malformed(UNCLOSED))?;
             if !before.is_empty() {
-                text.push_str(&decode(before));
+                element.text.push_str(&decode(before));
             }
             if self.eat("</") {
                 let close_name = self.read_name()?;
@@ -554,14 +574,14 @@ impl<'a> Cursor<'a> {
                 if !self.eat(">") {
                     return Err(self.malformed("unterminated close tag"));
                 }
-                if close_name != open_name {
+                if close_name != element.name {
                     return Err(self.malformed(MISMATCHED));
                 }
                 // Whitespace between child elements is layout, not content.
-                if !children.is_empty() && text.trim().is_empty() {
-                    text.clear();
+                if !element.children.is_empty() && element.text.trim().is_empty() {
+                    element.text.clear();
                 }
-                return Ok((text, children));
+                return Ok(None);
             }
             if self.eat("<!--") {
                 self.take_through("-->")?;
@@ -577,23 +597,17 @@ impl<'a> Cursor<'a> {
                     .split_once("]]>")
                     .ok_or_else(|| self.malformed("unterminated CDATA"))?;
                 self.rest = tail;
-                text.push_str(data);
+                element.text.push_str(data);
                 continue;
             }
-            // RCA-EXC-2: this element passed `depth < MAX_DEPTH` in
-            // `parse_element`, so the increment is at most `MAX_DEPTH` and the
-            // decrement undoes it.
+            // RCA-EXC-2: `depth` counts open elements, each of which passed
+            // the `MAX_DEPTH` check, so it is below `MAX_DEPTH`.
             #[expect(
                 clippy::arithmetic_side_effects,
                 reason = "RCA-EXC-2: depth is below MAX_DEPTH here, proof above"
             )]
-            let child = {
-                self.depth += 1;
-                let child = self.parse_element();
-                self.depth -= 1;
-                child
-            };
-            children.push(child?);
+            let child_depth = depth + 1;
+            return self.parse_start_tag(child_depth).map(Some);
         }
     }
 }

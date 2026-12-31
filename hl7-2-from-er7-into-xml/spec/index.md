@@ -53,6 +53,21 @@ documented:
   surrounding whitespace**; empty lines are dropped.
 - The surviving lines are rejoined with `\r` and handed to `er7::parse`.
 
+The opening header declares the delimiters, and white space among its
+encoding characters (component, repetition, escape, subcomponent, or
+truncation) is part of the message: the trim at the end of a line stops
+there, since removing one could cut an escape sequence in half. A white
+space field separator is still removed at the end of a line, where it only
+ends a blank field.
+
+One consequence reaches values: because the trim runs before parsing, a
+last value written as two quotation marks followed by white space, such as
+`PID|1|"" ` with a trailing space, is read as the explicit null `""`, which
+tells the receiver to delete what it holds. A sender that means those
+characters as text must not put them last with white space after them.
+Tests: `trimming_keeps_a_declared_white_space_delimiter` and
+`white_space_after_a_last_null_marker_is_trimmed`.
+
 The trimming is this crate's, not `er7`'s. `er7` deliberately trims nothing
 because it guarantees a byte-for-byte round trip and cannot know whether a
 trailing space is data (`er7` spec §4.1, rule R16). This crate makes no such
@@ -323,19 +338,17 @@ separators are trimmed away, so `PID-9` of `^^` is absent, while `PID-13` of
 
 ## 5. Batch / multi-message input (`split_messages` in `src/lib.rs`)
 
-This crate re-exports `hl7_core::v2::split_messages` (§9 of the core v2
-specification).
-
 Input may hold one message, several concatenated messages, or an HL7 batch
 file:
 
-- Input is normalized first (§2.1): BOM stripped, lines split on `\r`/`\n`,
-  trimmed, empty lines dropped, rejoined with `\r`. Normalizing before
-  splitting matters, because `er7` identifies a segment by its leading run
-  of letters and digits, so an indented line would not be recognized as the
-  `MSH` that starts a message.
-- The normalized text is then split by `er7::split_messages` (`er7` spec
-  §9, rule R21):
+- Lines are split on `\r`/`\n`, their starts trimmed (BOM and white
+  space), blank lines dropped, and the rest rejoined with `\r`. Trimming
+  before splitting matters, because `er7` identifies a segment by its
+  leading run of letters and digits, so an indented line would not be
+  recognized as the `MSH` that starts a message.
+- The text is then split by `er7::split_messages` (`er7` spec §9, rule
+  R21), and each message is normalized (§2.1) under its own header's
+  delimiters:
   - Batch envelope segments — `FHS`, `BHS`, `BTS`, `FTS` — are dropped. The
     name is matched exactly, so a longer local segment such as `BTSX` is
     kept. (Before 0.2.0 this crate reached the same answer by checking that
@@ -365,6 +378,9 @@ These are intentional scope boundaries, not defects:
   Literal text resembling a hex escape can change meaning. Both
   `\E\X01\E\` and `\X01\` produce the XML text `\X01\`, which the reverse
   converter reads as a hex escape. Keep the original ER7 for replay.
+  A character XML cannot carry can also come back as that literal text,
+  when the same value holds an unpaired escape character or the value is a
+  later header's field 2.
   See [reverse conversion §5](../../hl7-2-from-xml-into-er7/spec/index.md#5-fallback-behavior-and-limitations).
 - **ORM_O01 order detail** supports the common OBR choice only; messages
   using the RQD/RQ1/RXO/ODS/ODT detail-segment alternative render flat.

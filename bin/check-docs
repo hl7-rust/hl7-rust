@@ -31,6 +31,7 @@ import os
 import re
 import subprocess
 import sys
+import tomllib
 import urllib.parse
 
 BUDGET = 40 * 1024
@@ -575,8 +576,42 @@ def check_llms_and_repo_links():
 
 check_metadata_sync()
 check_benchmarks()
+def check_publishing_and_dependencies():
+    """MAINTAINERS.md names every workflow that publishes, and SECURITY.md
+    names every crate that `hl7-core` pulls in by default."""
+    publishes = re.compile(r"gh release (create|upload)|choco push")
+    with open("MAINTAINERS.md", encoding="utf-8") as handle:
+        maintainers = handle.read()
+    workflows = ".github/workflows"
+    for name in sorted(os.listdir(workflows)):
+        if not name.endswith(".yml"):
+            continue
+        with open(os.path.join(workflows, name), encoding="utf-8") as handle:
+            if publishes.search(handle.read()) and name not in maintainers:
+                problems.append(f"MAINTAINERS.md: does not name the publishing workflow {name}")
+
+    with open("hl7-core/Cargo.toml", "rb") as handle:
+        manifest = tomllib.load(handle)
+    features = manifest.get("features", {})
+    pending, enabled = list(features.get("default", [])), set()
+    while pending:
+        item = pending.pop()
+        if item.startswith("dep:"):
+            enabled.add(item.removeprefix("dep:"))
+        else:
+            pending.extend(features.get(item, []))
+    with open("SECURITY.md", encoding="utf-8") as handle:
+        security = handle.read()
+    for key, spec in sorted(manifest.get("dependencies", {}).items()):
+        optional = isinstance(spec, dict) and spec.get("optional", False)
+        package = spec.get("package", key) if isinstance(spec, dict) else key
+        if (not optional or key in enabled) and f"`{package}`" not in security:
+            problems.append(f"SECURITY.md: does not name the hl7-core dependency {package}")
+
+
 check_workspace_specs_index()
 check_llms_and_repo_links()
+check_publishing_and_dependencies()
 
 if problems:
     print("Docs check failed. See spec/docs-budget-and-links/index.md.\n")

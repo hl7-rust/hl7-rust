@@ -10,6 +10,71 @@ the [MSRV](spec/rust-msrv-n-minus-2/index.md). See
 [release process](spec/release-process/index.md) for authorization,
 dependency checks, tagging, and signing.
 
+## Unreleased
+
+Fixes for the [audit of 2026-12-31](docs/audits/2026-12-31.md). Several change
+behavior, so the next release of those crates is a minor one.
+
+### Changed (breaking)
+
+- `hl7-core`: struct mode reads a scalar only from the position that it writes
+  to. A later segment or repetition is no longer read in its place.
+- `hl7-core`: v3 text that holds markup is not read with words missing.
+  Readers give `None`, and struct mode (with `hl7-3-derive`) gives
+  `Error::InvalidValue`.
+- `hl7-core`: `builder::acknowledge`, and so `hl7-2-mllp`, returns
+  `Error::MissingField` for a message with no MSH-10. MSA-2 echoes MSH-10 as
+  received.
+- `hl7-2-from-json-into-er7`: a plain value where a segment or group belongs
+  is an error, instead of being lost.
+- `hl7-2-from-xml-into-er7`: text that conversion would drop is an error, with
+  its byte offset.
+- `hl7-2-soap`, `hl7-3-soap`: a response that begins as markup and is not
+  well-formed XML is rejected, not accepted.
+- `hl7-cli`: an unknown `--inherits` release is a usage error.
+
+### Changed
+
+- `hl7-core`: writing back values read through struct mode keeps their
+  spelling, and an explicit null. Value-format findings on v2.5 fields with
+  unverified types are warnings; dictionaries accept an `unverified` member.
+- `hl7-2-redact`: a header whose delimiters cannot be trusted, or whose line
+  holds a control character or line separator, is masked whole, with
+  `Refusal::ControlCharacterInHeader` for the latter. A field that runs into
+  another segment, and the rest of its line, is masked.
+- `serde-hl7-v2`: serializing a `Message` whose header could not be read back
+  is an error.
+- `serde-hl7-v2`, `serde-hl7-v3`: struct fields may be keyed by field index.
+- `hl7-cli`: `er7-to-json` and `er7-to-xml` warn when they leave out batch
+  segments.
+
+### Fixed
+
+- `serde-hl7-v2`, `serde-hl7-v3`: errors withhold quoted values also for error
+  types that escape or wrap their text.
+- `hl7-2-mllp`: the `Debug` forms of `Framer` and `IoTransport`, and the
+  listener example's log, hold no message bytes.
+- `hl7-2-from-er7-into-json`, `-xml`: white-space characters that the header
+  declares as encoding characters are kept.
+- `hl7-2-from-xsd-into-json-dictionary`: the published v2.xml file layout is
+  read, a passed limit is named, and control characters are escaped in errors.
+- `hl7-core`: a required segment missing inside a group is reported as
+  missing, and dictionary loading time stays proportional to the document.
+- `hl7-2-xml-lite-helper`: nesting uses no call stack.
+- `hl7-cli`: a leftover temporary file no longer blocks a write, a new one is
+  owner-only until it gets the target's permissions, and file names are escaped
+  on standard error.
+
+### Project checks
+
+- The minimum-Rust checks use the minimum compiler. CI tests `hl7-2-mllp` with
+  its default features, and an interoperability step fails if its test does not
+  run.
+- The pre-push hook refuses commits that differ from the tree it tested.
+  Changed mode keeps unpushed commits.
+- The container, mutation, inspector, docs, and release checks are stricter, and
+  fuzz targets start from committed seeds.
+
 ## 2026-12-29, thirty-first release
 
 All 19 workspace crates take a breaking `0.x` minor bump for the raised MSRV

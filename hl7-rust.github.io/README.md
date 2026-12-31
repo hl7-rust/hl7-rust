@@ -86,7 +86,7 @@ for each message.
 
 When changing that example, the parser, dictionaries or node serialization,
 rebuild in the **workspace root** using the pinned toolchain and include the
-updated asset in the same change. To verify it without replacing the
+updated asset and `bin/inspector.build` in the same change. To verify it without replacing the
 file, run `bin/build-site-parser --check` from the workspace root.
 
 ```sh

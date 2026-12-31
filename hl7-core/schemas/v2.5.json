@@ -1,6 +1,14 @@
 {
   "version": "2.5",
   "description": "HL7 v2.5 dictionary: composite data-type components, segment field types, and abstract message structures. The base every other bundled version is a delta of.",
+  "unverified": [
+    "AL1-6", "DG1-10", "DG1-11", "DG1-14", "DG1-20", "DG1-21", "IN1-22", "IN1-23",
+    "IN1-25", "IN1-52", "MSA-5", "NK1-17", "NK1-25", "NK1-35", "NK1-36", "NK1-37",
+    "NK1-39", "ORC-27", "PD1-18", "PD1-20", "PID-32", "PID-37", "PID-38", "PID-39",
+    "PR1-8", "PR1-9", "PR1-10", "PR1-14", "PR1-18", "PR1-20", "PV2-28", "PV2-41",
+    "PV2-42", "PV2-44", "PV2-45", "PV2-46", "PV2-49", "ROL-10", "ROL-11", "SPM-22",
+    "SPM-25"
+  ],
   "types": {
     "AD": [
       "ST",

@@ -207,7 +207,7 @@ spec/                workspace-wide specs, including the MSRV policy
   <p>
     Before filing, consider whether it is a gap at all. An unmodelled difference between releases
     shows up as a positional name rather than a typed one, or as a missing warning — never as a
-    rejected message or a lost value. That is honest incompleteness, and
+    lost value. That is honest incompleteness, and
     <a href="/docs/conformance/">Conformance</a> states exactly what is and is not covered.
   </p>
 

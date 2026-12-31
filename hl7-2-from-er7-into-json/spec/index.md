@@ -66,6 +66,21 @@ documented: BOM stripped; lines split on `\r`/`\n`; **each line trimmed**;
 empty lines dropped; the rest rejoined with `\r` and handed to
 `er7::parse`.
 
+The opening header declares the delimiters, and white space among its
+encoding characters (component, repetition, escape, subcomponent, or
+truncation) is part of the message: the trim at the end of a line stops
+there, since removing one could cut an escape sequence in half. A white
+space field separator is still removed at the end of a line, where it only
+ends a blank field.
+
+One consequence reaches values: because the trim runs before parsing, a
+last value written as two quotation marks followed by white space, such as
+`PID|1|"" ` with a trailing space, is read as the explicit null `""`, which
+tells the receiver to delete what it holds. A sender that means those
+characters as text must not put them last with white space after them.
+Tests: `trimming_keeps_a_declared_white_space_delimiter` and
+`white_space_after_a_last_null_marker_is_trimmed`.
+
 The trimming is this crate's, not `er7`'s. `er7` deliberately trims nothing
 because it guarantees a byte-for-byte round trip and cannot know whether a
 trailing space is data (`er7` spec §4.1, rule R16). This crate makes no
@@ -307,12 +322,10 @@ default (indented XML) and is far more readable for manual inspection.
 
 ## 5. Batch / multi-message input (`split_messages` in `src/lib.rs`)
 
-This crate re-exports `hl7_core::v2::split_messages` (§9 of the core v2
-specification).
-
-Identical to the sibling crate (see its spec §5). Input is normalized
-(§2.1) and then split by `er7::split_messages` (`er7` spec §9, rule R21):
-batch envelope segments (`FHS`, `BHS`, `BTS`, `FTS`) are dropped, matched
+Identical to the sibling crate (see its spec §5). Line starts are trimmed
+and blank lines dropped, the text is split by `er7::split_messages` (`er7`
+spec §9, rule R21), and then each message is normalized (§2.1) under its
+own header's delimiters. In the split, batch envelope segments (`FHS`, `BHS`, `BTS`, `FTS`) are dropped, matched
 by exact name so a longer local segment such as `BTSX` is kept; a new
 message starts at each `MSH` line. A body fragment before the first header
 or immediately after an envelope is kept separately for error reporting.

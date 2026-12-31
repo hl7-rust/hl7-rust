@@ -13,6 +13,8 @@
     reason = "RCA-EXC-5: test code may use plain operators, unwrap and expect"
 )]
 
+#[path = "main/field_types.rs"]
+mod field_types;
 #[path = "main/integration.rs"]
 mod integration;
 #[path = "main/properties.rs"]

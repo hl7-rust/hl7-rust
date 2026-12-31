@@ -1,5 +1,9 @@
 #!/bin/sh
 # Build the same static asset the exported Pages repository serves.
+#
+# bin/inspector.build records the toolchain that built the shipped module.
+# --check requires the same bytes on that toolchain. Elsewhere the bytes may
+# differ, so it can compare only the output, and says so.
 set -eu
 cd "$(dirname "$0")/.."
 case "$#:${1-}" in
@@ -7,7 +11,11 @@ case "$#:${1-}" in
   *) echo "usage: bin/build-site-parser [--check]" >&2; exit 2 ;;
 esac
 
-export RUSTC_WRAPPER='' CARGO_TARGET_DIR="$PWD/target/site-parser"
+# Cargo hashes a wrapper setting into symbol names even when it is empty, so
+# pin every one of them: the bytes must not depend on the caller's environment.
+export RUSTC_WRAPPER='' RUSTC_WORKSPACE_WRAPPER=''
+export CARGO_BUILD_RUSTC_WRAPPER='' CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER=''
+export CARGO_TARGET_DIR="$PWD/target/site-parser"
 export CARGO_INCREMENTAL=0 CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1
 export CARGO_PROFILE_RELEASE_LTO=true CARGO_PROFILE_RELEASE_OPT_LEVEL=s
 export CARGO_PROFILE_RELEASE_STRIP=symbols CARGO_PROFILE_RELEASE_PANIC=abort
@@ -20,8 +28,23 @@ export RUSTC
 "$(rustup which cargo)" build --locked --release --target wasm32-wasip1 -p serde-hl7-v2 --example v2_inspect
 module="$CARGO_TARGET_DIR/wasm32-wasip1/release/examples/v2_inspect.wasm"
 asset=hl7-rust.github.io/src/lib/inspector.wasm
+record=bin/inspector.build
+host=$("$RUSTC" -vV | sed -n 's/^host: //p')
+compiler=$("$RUSTC" -vV | sed -n 's/^commit-hash: //p')
+recorded() {
+  sed -n "s/^$1=//p" "$record" 2>/dev/null || true
+}
 if [ "${1-}" = --check ]; then
-  if ! cmp -s "$module" "$asset"; then
+  if [ "$(recorded module)" != "$(git hash-object --no-filters "$asset")" ]; then
+    echo "$record, the build record, does not describe $asset. Run bin/build-site-parser and commit both." >&2
+    exit 1
+  fi
+  if cmp -s "$module" "$asset"; then
+    echo "inspector check: $asset matches the locked build byte for byte ($host)."
+  elif [ "$host" = "$(recorded host)" ] && [ "$compiler" = "$(recorded compiler)" ]; then
+    echo "$asset differs from the locked build on the toolchain that built it. Run bin/build-site-parser and commit both." >&2
+    exit 1
+  else
     # Cross-host toolchains (for example aarch64-apple-darwin vs
     # x86_64-unknown-linux-gnu) can emit slightly different wasm32-wasip1
     # bytes for the same locked Rust sources. Fall back to verifying
@@ -78,6 +101,8 @@ function run(mod, text) {
   return Buffer.concat(chunks).toString('utf8');
 }
 
+// A byte order mark with white space beside it.
+const bom = String.fromCharCode(0xfeff);
 const header = 'MSH|^~\\&|LAB||||20260814||ADT^A08|1|T|2.5';
 const versions = ['2.1', '2.2', '2.3', '2.3.1', '2.4', '2.5', '2.5.1', '2.6', '2.7', '2.7.1', '2.8', '2.8.1', '2.8.2', '2.9'];
 const cases = [
@@ -96,6 +121,7 @@ const cases = [
   header + '\nZTX|1'.repeat(520),
   ...versions.map(v => `MSH|^~\\&|LAB||||20260814||ACK|1|T|${v}\rMSA|AA|1`),
 ];
+cases.push(' ' + bom + header, header + '\r ' + bom + 'PID|1', header + '\r ' + bom + ' PID|1');
 for (const [idx, input] of cases.entries()) {
   const a = run(built, input);
   const b = run(asset, input);
@@ -109,7 +135,11 @@ EOF
       echo "$asset differs from the locked build. Run bin/build-site-parser and review the result." >&2
       exit 1
     fi
+    echo "inspector check: bytes differ from the locked build (this is $host, the module was built on $(recorded host))."
+    echo "Compared output only, on a fixed list of messages: identical. This does not show that the module was built from these sources."
   fi
 else
   install -m 644 "$module" "$asset"
+  printf 'host=%s\ncompiler=%s\nmodule=%s\n' "$host" "$compiler" \
+    "$(git hash-object --no-filters "$asset")" > "$record"
 fi

@@ -65,7 +65,8 @@ Verifiable by reading the manifests and grepping the sources:
 | No global or ambient state | Nothing is cached across calls except the lazily parsed bundled dictionaries, which contain no message data |
 | No serialization framework | The message parsers and converters use hand-written JSON readers for dictionaries and typed messages. The three `serde-hl7` bridge crates (`serde-hl7`, `serde-hl7-v2`, `serde-hl7-v3`) provide opt-in Serde support |
 
-Runtime dependencies include `er7-core`, plus
+Runtime dependencies include `er7-core`,
+the workspace's own XML reader `hl7-2-xml-lite-helper`, and
 `jiff` in `hl7-2-mllp` — optional, off by default, and used only to stamp
 a generated acknowledgement with the wall clock — and `serde` in the three
 `serde-hl7` bridge crates, enabled through the umbrella's `serde` feature. `hl7-2-redact`
@@ -93,6 +94,18 @@ a well-behaved system is a log line.
 | `Error::Path(String)`, `Error::UnwritablePath(String)` | The path, which names a location rather than a value |
 | `Error::Invalid(Vec<Diagnostic>)` | Every `Severity::Error` diagnostic, with the caveat below |
 | `hl7_core::v3::Error::InvalidValue { name, value, expected }` | `value` is the offending attribute or child text from the HL7® v3 element, verbatim |
+
+**SOAP faults that carry message content.** `message::check` in `hl7-2-soap`
+and `hl7-3-soap` returns a `Fault` whose `reason` can quote the payload:
+
+| Refusal | `reason` quotes |
+|---|---|
+| Unaccepted structure (v2) or interaction (v3) | The payload's element name, which the sender chooses |
+| Unaccepted assigning authority (403) | The authority the payload claims |
+
+The reason is also in the fault's `Display` and `Debug` forms, and in the
+envelope that `to_envelope` writes back to the sender. Log its `code` and
+`status`.
 
 **Diagnostics that carry message content.** Three kinds interpolate text
 taken from the message:
@@ -227,6 +240,12 @@ So the security properties of the connection are the caller's, and MLLP by
 itself provides no confidentiality, integrity, or authentication. That is a
 property of MLLP as specified, not a shortcut taken here.
 
+A `Framer` and an `IoTransport` hold message bytes, and their `Debug` forms
+write none of them. An `IoTransport` does write its stream in whatever form the
+stream's own `Debug` gives, so a stream that holds bytes, such as a
+`Cursor`, shows them. The listener example logs a segment count and fixed
+error text, never a value from a message.
+
 `hl7-2-soap` builds and parses SOAP envelopes. It contains no HTTP client
 and no HTTP server; its only dependency is the shared XML reader. You do
 the HTTP with whatever your organization has approved.
@@ -285,8 +304,8 @@ removed, and the history rewritten if it landed in one.
 
 The five things a review usually wants, with where to check each:
 
-1. **Dependency surface.** `cargo tree -p hl7-core` — one crate, `er7-core`, itself
-   dependency-free. Add `--all-features` to see what `derive` pulls in at
+1. **Dependency surface.** `cargo tree -p hl7-core` — two crates, `er7-core` and
+   `hl7-2-xml-lite-helper`, both dependency-free. Add `--all-features` to see what `derive` pulls in at
    compile time. `cargo tree -p serde-hl7` shows the one crate the opt-in
    Serde bridges add, `serde`.
 2. **No network or filesystem access from message parsers or converters.**

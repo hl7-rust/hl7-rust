@@ -167,6 +167,17 @@ fn command() -> clap::Command {
         })
 }
 
+/// A usage error quotes the arguments, such as a file name, so it is built
+/// again from them with control characters escaped (spec §1). For `--help`
+/// and `--version`, this changes nothing.
+fn with_escaped_arguments(error: clap::Error) -> clap::Error {
+    let escaped = std::env::args_os().map(|argument| terminal::line(&argument.to_string_lossy()));
+    command()
+        .try_get_matches_from(escaped)
+        .err()
+        .unwrap_or(error)
+}
+
 /// `hl7`'s arguments.
 #[derive(Debug, clap::Parser)]
 #[command(
@@ -210,7 +221,9 @@ enum Command {
 pub fn run() -> ExitCode {
     // Usage errors, `--help`, and `--version` exit through clap, with its
     // own exit statuses (spec §1).
-    let matches = command().get_matches();
+    let matches = command()
+        .try_get_matches()
+        .unwrap_or_else(|error| with_escaped_arguments(error).exit());
     let cli = Cli::from_arg_matches(&matches).unwrap_or_else(|error| error.exit());
     let result = match cli.command {
         Command::V2(arguments) => match matches.subcommand_matches("v2") {

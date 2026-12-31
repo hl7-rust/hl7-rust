@@ -111,9 +111,14 @@ hl7 convert er7-to-xml message.hl7 > message.xml
 hl7 convert json-to-er7 message.json
 hl7 convert xml-to-er7 -t lf message.xml            # newline-terminated segments, for reading
 
-# A round trip, to check a converter against your messages.
-hl7 convert er7-to-json message.hl7 | hl7 convert json-to-er7 | diff - message.hl7
+# A round trip, to check a converter against your messages: one message a file.
+# Both sides get one segment a line, so line endings are not differences.
+tr '\r' '\n' < message.hl7 | grep . > before.txt
+hl7 convert er7-to-json message.hl7 | hl7 convert json-to-er7 -t lf --trailing-terminator | diff before.txt -
 ```
+
+A difference that remains can be one the conversion documents: it drops blank
+repetitions and trailing empty fields and components.
 
 ## Exit status
 

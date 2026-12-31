@@ -25,7 +25,10 @@ which hand a struct to its visitor as a sequence of fields in serialization
 order rather than as a map. Every object wrapper's visitor therefore accepts
 both (`visit_map` and `visit_seq`, both written by the one macro, S15); a
 positional record that ends early is an `invalid_length` error, whatever
-the missing field's mode. The integration tests run every JSON round trip
+the missing field's mode. A map may key each field by its name, or by its
+index in serialization order counting from zero, as a format that writes
+integers for field names (packed CBOR) does; an index past the last field is
+an unknown field (S8, S13). The integration tests run every JSON round trip
 through `postcard` as well (`postcard` is a dev-dependency only, S2).
 
 ## 4.2 What is not promised: XML

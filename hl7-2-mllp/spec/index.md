@@ -224,6 +224,12 @@ sender's ER7 separators and resolved release.
 unframed, for a receiver that wants to add an `ERR` segment or a reason in
 `MSA-3` before sending — which a receiver saying `AE` should.
 
+A message with no control ID — `MSH-10` absent, blank, or the explicit null
+`""` — is not acknowledged, under any code: an empty `MSA-2` answers no
+message in particular. `acknowledge_message` returns
+`v2::Error::MissingField` naming `MSH-10`, and `acknowledge` wraps it in
+`Error::Build`.
+
 ### 5.2 Codes
 
 `AckCode`: `AA`, `AE`, `AR`, and the enhanced-mode `CA`, `CE`, `CR`. The
@@ -244,8 +250,10 @@ system clock. The control ID stays the caller's.
 `Error::NotText` (not UTF-8) and `Error::NotHl7` (text, but not a message)
 are separate variants because they mean different things about the peer: a
 character-set or protocol mismatch, versus a sender writing something else
-into the frame. Either way the receiver should still answer — silence
-leaves the sender retrying forever.
+into the frame. This crate builds no acknowledgement for either: there is no
+header to echo. Silence leaves the sender retrying forever, so a receiver
+that means to answer composes its own reply, as
+[the listener example](../examples/tcp_listener.rs) does.
 
 ## 6. Transport (`src/transport.rs`)
 
@@ -266,7 +274,15 @@ clinical message.
 
 `send` assembles the frame in memory and writes it in one call, then
 flushes. A partially written frame is indistinguishable on the wire from a
-message still arriving.
+message still arriving. A failed flush is a failed send.
+
+### 6.3 Debug output holds no payload
+
+The `Debug` form of a `Framer` and of an `IoTransport` holds none of the
+bytes they have buffered, so formatting either one for a log writes no part of
+a message. A `Framer` writes how many bytes are buffered, its limit, and its
+tolerance. An `IoTransport` also writes its stream, in whatever form the
+stream's own `Debug` gives.
 
 ## 7. Features
 
@@ -321,13 +337,16 @@ a rule nobody is holding.
 | 5.1 | the acknowledgement's shape and echo | `ack::tests::answers_a_message_with_its_own_control_id`, `ack::tests::sender_and_receiver_change_places`, `ack::tests::answers_in_the_release_the_sender_spoke` |
 | 5.1 | a framed acknowledgement preserves complete routing fields | `a_framed_acknowledgement_swaps_complete_routing_fields` |
 | 5.1 | a receiver can say why | `ack::tests::a_receiver_can_say_what_was_wrong` |
+| 5.1 | a message with no control ID is not acknowledged | `ack::tests::a_message_with_no_control_id_is_not_acknowledged` |
 | 5.2 | every code reaches MSA-1 | `ack::tests::every_code_reaches_msa_1` |
 | 5.3 | the clock feature | `ack::tests::the_clock_feature_fills_in_the_timestamp` |
-| 5.4 | the two ways a payload is not a message | `ack::tests::a_payload_that_is_not_a_message_says_which_way_it_failed`, `an_unreadable_payload_can_still_be_answered` |
+| 5.4 | the two ways a payload is not a message | `ack::tests::a_payload_that_is_not_a_message_says_which_way_it_failed`, `an_unreadable_payload_is_reported_as_not_hl7` |
 | 5.4, 8 | caller-managed Latin-1 exchange and reply declaration | `examples/latin1_ack.rs::a_latin1_exchange_matches_the_declared_encoding` |
 | 6 | send and receive over a stream, and a real socket | `transport::tests::receives_messages_however_the_stream_chops_them`, `transport::tests::sends_one_framed_message`, `a_conversation_over_a_real_socket`, `many_messages_over_one_connection` |
 | 6.1 | clean close versus mid-frame close | `transport::tests::a_clean_close_between_frames_is_the_end_of_the_stream`, `transport::tests::a_peer_that_hangs_up_mid_message_is_an_error_not_a_message`, `a_sender_that_hangs_up_mid_message_does_not_produce_half_a_message` |
 | 6.2 | the exact bytes on the wire | `the_wire_bytes_are_exactly_what_the_standard_says` |
+| 6.2 | a send flushes, and a failed flush fails it | `transport::tests::send_flushes_so_a_buffered_stream_delivers_the_frame` |
+| 6.3 | `Debug` output holds no payload | `framer::tests::debug_output_holds_no_payload_bytes`, `transport::tests::debug_output_holds_no_payload_bytes` |
 | 2, 3 | a message survives the round trip unchanged | `a_message_survives_the_round_trip_to_the_wire` |
 
 ## 10. References

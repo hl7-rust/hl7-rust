@@ -55,6 +55,10 @@ The `2_5_1` prefix is discovered from a structure file's `<xsd:include>`, so
 the directory can be named for the sending system rather than for the HL7
 release.
 
+The published layout, with `datatypes.xsd`, `fields.xsd`, `segments.xsd`,
+`messages.xsd`, and `batch.xsd`, is read too: the types file is the one the
+fields schema includes, and the last two are not message structures.
+
 If an extension chain loops or ends at an unresolved dotted name, the
 dictionary leaves that type blank. Field positions and cardinality stay
 intact. The workspace's `compare_fields --pilot` example reports those

@@ -3,7 +3,7 @@
 //! Dictionaries — the bundled ones in `schemas/` and the ones callers write
 //! themselves for schema mode — are JSON, so something has to read JSON.
 //! Doing it here, in about the space a dependency declaration would take,
-//! keeps this crate's runtime dependency list at exactly one entry
+//! keeps the v2 half of this crate at exactly one runtime dependency
 //! (`er7`, which itself has none), which is worth more in a domain where
 //! dependency trees get audited than the few hundred lines it costs. The
 //! sibling `hl7-2-from-er7-into-json` crate hand-rolls its JSON *writer*

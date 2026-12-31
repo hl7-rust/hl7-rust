@@ -74,13 +74,16 @@ tests/main.rs  Black-box tests through the public API (the CLI's are in hl7-cli)
 tests/main/spec.rs The specification checking itself: every test named in
                    spec/v2/index.md §13 must still exist.
 tests/main/scratch_nhs.rs  Loads dictionaries from a private NHS Wales corpus;
-                   skips (does not fail) when HL7_2_NHS_DICTIONARIES is unset
-                   or not a directory, which is the case everywhere but the
-                   maintainer's own machine.
+                   ignored by default, because the corpus is only on the
+                   maintainer's machine. Run it with `--ignored`; it then
+                   fails when HL7_2_NHS_DICTIONARIES names no corpus.
+tests/main/field_types.rs  Change detector for the bundled field and component
+                   types, against field_types.snapshot. Not verification.
 samples/*.hl7      Example messages for the README and manual testing.
 samples/acme.json  A vendor dialect, for the README's schema-mode example
                    and the schema-mode CLI test.
 spec/v2/index.md      Normative specification (source of truth).
+spec/v2/struct-mode.md  Its §6.1 and §6.2, kept apart for the size budget.
 ```
 
 The derive macros live in the sibling crate `hl7-2-derive`, behind this
@@ -93,10 +96,11 @@ round trips, the CLI contract — goes in `tests/main.rs` instead.
 
 ## Working conventions
 
-- **Rust edition 2024**, exactly one runtime dependency by default:
-  [`er7-core`](https://crates.io/crates/er7-core), which itself has none, named
-  `er7` in `Cargo.toml` and in code. Keep it that
-  way unless the user asks otherwise; a two-crate tree is part of this
+- **Rust edition 2024**, two runtime dependencies by default:
+  [`er7-core`](https://crates.io/crates/er7-core) for v2, named `er7` in
+  `Cargo.toml` and in code, and `hl7-2-xml-lite-helper` for v3, neither with
+  dependencies of its own. Keep it that
+  way unless the user asks otherwise; a small tree is part of this
   crate's value proposition in a domain where dependencies get audited. The
   `derive` feature is the one sanctioned exception, and it is opt-in.
 - Hand-rolling the JSON reader (`src/v2/json.rs`) instead of pulling in

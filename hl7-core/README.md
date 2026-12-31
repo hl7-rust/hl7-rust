@@ -226,7 +226,9 @@ assert_eq!(ack.get("MSA-2")?.as_deref(), Some("MSG00042"));
 
 The acknowledgement uses the same dictionary and separators as the received
 message and swaps the complete sending and receiving application and facility
-fields. In schema mode, `build_valid()` checks the reply against that dialect.
+fields. MSA-2 echoes the received MSH-10 as written; a message with no control
+ID gets `Error::MissingField` instead of a reply that matches nothing. In schema
+mode, `build_valid()` checks the reply against that dialect.
 
 An unmodified message writes back byte for byte — that guarantee is `er7`'s,
 and this crate does not weaken it. If `"` is a delimiter, two quotes in
@@ -288,9 +290,11 @@ v2.5 is the complete base dictionary; every other release is a delta of it
 covering the differences this crate models today — MSH-9 without a
 message-structure component before v2.3.1, the one-field `ERR` before v2.5,
 MSH-7 as a scalar timestamp from v2.6, and
-`TS` withdrawn in favour of `DTM` from v2.7 — and inherits the rest. That
-incompleteness is bounded by design: an unmodelled difference costs a typed
-name, never a rejected message or a lost value. See
+`TS` withdrawn in favour of `DTM` from v2.7 — and inherits the rest. A
+segment or field that a table lacks costs a typed name, not a value. A data
+type that is wrong, rather than missing, can cost more: `validate()` reports an
+error and strict mode rejects the message. Some v2.5 field types are still
+unverified; a value that does not fit one of those is a warning. See
 [`spec/v2/index.md` §3.4](spec/v2/index.md) for exactly what each release claims.
 
 ## Command line
@@ -323,10 +327,12 @@ rendering successfully.
 
 ## Dependencies
 
-One: [`er7`](https://crates.io/crates/er7), which has none of its own. The
+Two by default, neither with dependencies of its own: [`er7-core`](https://crates.io/crates/er7-core)
+for v2 and [`hl7-2-xml-lite-helper`](https://crates.io/crates/hl7-2-xml-lite-helper)
+for v3. Turning off a feature drops its dependency. The
 JSON reader that loads dictionaries is hand-written here for the same
 reason the sibling crates hand-write their writers — in a domain where
-dependency trees get audited, a two-crate tree is worth a few hundred
+dependency trees get audited, a small tree is worth a few hundred
 lines. Enabling the `derive` feature adds `hl7-2-derive`, and with it
 `syn` and `quote`, for callers who want the macros. There is no `serde`
 feature: Serde support lives in the sibling `serde-hl7-v2` crate instead.

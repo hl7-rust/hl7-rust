@@ -16,7 +16,8 @@
 value, or an unknown field quote what they found, and here that can be a
 patient's name or birth date. Every type in this crate reports those three
 with what was expected and the words "value withheld" or "name withheld"
-instead, also where a format words these errors its own way. That covers what
+instead, also where a format words these errors its own way, prints its errors
+with the text escaped, or adds a position to them. That covers what
 this crate deserializes. A container the caller chose, such as `Vec<Message>`,
 still reports its own wrong type in Serde's words, and a format may add its own
 context to any error.

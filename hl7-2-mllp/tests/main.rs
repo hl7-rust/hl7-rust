@@ -221,9 +221,10 @@ fn the_wire_bytes_are_exactly_what_the_standard_says() {
 
 #[test]
 #[cfg(feature = "ack")]
-fn an_unreadable_payload_can_still_be_answered() {
-    // A receiver must be able to say "no" to something that is not a
-    // message, or the sender retries forever.
+fn an_unreadable_payload_is_reported_as_not_hl7() {
+    // There is no header to echo, so no acknowledgement is built; the error
+    // says which kind of failure it was, for a receiver composing its own
+    // answer.
     let error = ack::acknowledge(b"this is not HL7", AckCode::Error, "N1", "20260814")
         .expect_err("not a message");
     assert!(matches!(error, ack::Error::NotHl7(_)), "{error}");

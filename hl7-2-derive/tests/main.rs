@@ -186,3 +186,29 @@ fn the_crate_path_may_be_quoted() {
     let value: QuotedCrate = hl7_core::v2::parse(ADT).unwrap().decode().unwrap();
     assert_eq!(value.sequence, 1);
 }
+
+#[derive(Debug, DeriveFromHl7, DeriveToHl7)]
+struct Observation {
+    #[hl7("OBX-3.1")]
+    code: String,
+    #[hl7("OBX-5")]
+    value: Option<String>,
+    #[hl7("OBX-6")]
+    units: Option<String>,
+    #[hl7("OBX-8")]
+    flag: Option<String>,
+}
+
+#[test]
+fn a_struct_never_takes_a_value_from_a_later_segment() {
+    let text = "MSH|^~\\&|LAB||EHR||20260814||ORU^R01|1|P|2.5\rPID|1\rOBR|1\r\
+                OBX|1|NM|GLU^Glucose\rOBX|2|NM|K^Potassium||6.9|mmol/L||HH";
+    let mut message = hl7_core::v2::parse(text).unwrap();
+    let observation: Observation = message.decode().unwrap();
+    assert_eq!(observation.code, "GLU");
+    assert_eq!(observation.value, None);
+    assert_eq!(observation.units, None);
+    assert_eq!(observation.flag, None);
+    hl7_core::v2::ToHl7::to_hl7(&observation, &mut message).unwrap();
+    assert_eq!(message.to_er7(), text);
+}

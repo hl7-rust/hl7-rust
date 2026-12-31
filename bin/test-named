@@ -1,0 +1,25 @@
+#!/bin/sh
+# Run one integration test by its full name, and fail unless it ran. A name
+# that matches nothing is otherwise reported as success.
+#
+# usage: bin/test-named PACKAGE TARGET NAME
+set -eu
+
+if [ "$#" -ne 3 ]; then
+  echo "usage: $0 PACKAGE TARGET NAME" >&2
+  exit 2
+fi
+cd "$(dirname "$0")/.."
+
+log=$(mktemp "${TMPDIR:-/tmp}/hl7-test-named.XXXXXX")
+trap 'rm -f "$log"' EXIT
+status=0
+cargo test --locked -p "$1" --test "$2" -- --exact "$3" > "$log" 2>&1 || status=$?
+cat "$log"
+if [ "$status" -ne 0 ]; then
+  exit "$status"
+fi
+if ! grep -q '^test result: ok\. 1 passed;' "$log"; then
+  echo "error: no test named $3 ran in $1 ($2)" >&2
+  exit 1
+fi

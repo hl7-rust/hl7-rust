@@ -126,8 +126,9 @@ impl ToEr7 {
 /// `hl7 convert xsd-to-dictionary`'s arguments.
 #[derive(Debug, clap::Args)]
 pub(crate) struct XsdToDictionary {
-    /// Directory holding <prefix>_types.xsd, <prefix>_fields.xsd,
-    /// <prefix>_segments.xsd, and one schema per message structure
+    /// Directory holding <prefix>_types.xsd (or datatypes.xsd),
+    /// <prefix>_fields.xsd, <prefix>_segments.xsd, and one schema per message
+    /// structure
     #[arg(value_name = "DIRECTORY")]
     directory: String,
     /// Write JSON to FILE instead of stdout
@@ -140,7 +141,7 @@ pub(crate) struct XsdToDictionary {
     #[arg(long = "version-id", value_name = "VERSION")]
     version_id: Option<String>,
     /// Layer this document over a bundled release, e.g. 2.5
-    #[arg(long, value_name = "RELEASE")]
+    #[arg(long, value_name = "RELEASE", value_parser = parse_release)]
     inherits: Option<String>,
     /// A message type carried by another structure; repeatable, e.g.
     /// --alias ADT_A28=ADT_A05
@@ -150,6 +151,12 @@ pub(crate) struct XsdToDictionary {
     /// schema present
     #[arg(long = "structure", value_name = "ID")]
     structures: Vec<String>,
+}
+
+/// `--inherits`'s release: one a dictionary can be layered over, so that the
+/// dictionary written can be loaded.
+fn parse_release(text: &str) -> Result<String, String> {
+    crate::v2::parse_version(text).map(|_| text.to_string())
 }
 
 /// `--alias`'s `CODE_TRIGGER=STRUCTURE`, both sides non-empty.
@@ -224,7 +231,7 @@ fn er7_to_json(arguments: &Er7ToJson) -> Result<ExitCode, String> {
             Err(error) => return Err(format!("message {number}: {error}")),
         }
     }
-    write_output(arguments.output.as_deref(), &documents.join("\n"))
+    write_documents(arguments.output.as_deref(), &text, &messages, &documents)
 }
 
 /// `hl7 convert er7-to-xml`: split the input into messages, convert each
@@ -246,7 +253,22 @@ fn er7_to_xml(arguments: &Er7ToXml) -> Result<ExitCode, String> {
             .map_err(|error| format!("message {number}: {error}"))?;
         documents.push(xml);
     }
-    write_output(arguments.output.as_deref(), &documents.join("\n"))
+    write_documents(arguments.output.as_deref(), &text, &messages, &documents)
+}
+
+/// Write one document for each of the `messages` read from `input`, and warn
+/// when `input` also had batch segments, which no document holds (spec §4).
+fn write_documents(
+    path: Option<&str>,
+    input: &str,
+    messages: &[String],
+    documents: &[String],
+) -> Result<ExitCode, String> {
+    let code = write_output(path, &documents.join("\n"))?;
+    if crate::v2::drops_envelope(input, messages) {
+        crate::v2::warn_envelope_dropped();
+    }
+    Ok(code)
 }
 
 /// `hl7 convert xsd-to-dictionary`: read the schema directory into a
@@ -276,10 +298,11 @@ fn load_dictionary(path: Option<&str>) -> Result<Arc<hl7_core::v2::Dictionary>, 
         let bundled = hl7_core::v2::Version::V2_5;
         return bundled.dictionary().map_err(|e| e.to_string());
     };
-    let text = std::fs::read_to_string(path).map_err(|e| format!("reading {path}: {e}"))?;
+    let shown = crate::terminal::line(path);
+    let text = std::fs::read_to_string(path).map_err(|e| format!("reading {shown}: {e}"))?;
     hl7_core::v2::Dictionary::from_json(&text, path)
         .map(Arc::new)
-        .map_err(|e| format!("{path}: {e}"))
+        .map_err(|e| format!("{shown}: {e}"))
 }
 
 /// The input: the named file, or standard input for none or `-`.
@@ -292,7 +315,8 @@ fn read_input(path: Option<&str>) -> Result<String, String> {
                 .map_err(|e| format!("reading stdin: {e}"))?;
             Ok(buffer)
         }
-        Some(path) => std::fs::read_to_string(path).map_err(|e| format!("reading {path}: {e}")),
+        Some(path) => std::fs::read_to_string(path)
+            .map_err(|e| format!("reading {}: {e}", crate::terminal::line(path))),
     }
 }
 
@@ -309,9 +333,8 @@ fn write_output(path: Option<&str>, text: &str) -> Result<ExitCode, String> {
     let shown = crate::terminal::is_destination(path).then(|| crate::terminal::text(text));
     let text = shown.as_deref().unwrap_or(text);
     match crate::terminal::named(path) {
-        Some(path) => {
-            crate::output::write(path, text).map_err(|e| format!("writing {path}: {e}"))?
-        }
+        Some(path) => crate::output::write(path, text)
+            .map_err(|e| format!("writing {}: {e}", crate::terminal::line(path)))?,
         None => {
             let mut stdout = std::io::stdout().lock();
             stdout

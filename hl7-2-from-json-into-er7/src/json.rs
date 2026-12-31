@@ -35,34 +35,62 @@ pub enum Value {
     Null,
 }
 
-/// The byte offset in `text` where `target`, a list or object inside
-/// `root`, opens. `root` is what [`parse_document`] read from `text`, so the
-/// `n`th list or object in document order opens at the `n`th bracket that is
-/// not inside a string.
+/// The byte offset in `text` where `target`, a value inside `root`, starts.
+/// `root` is what [`parse_document`] read from `text`, so the `n`th value in
+/// document order is the `n`th one that starts in the text.
 pub(crate) fn offset_of(text: &str, root: &Value, target: &Value) -> usize {
     let mut open = vec![root];
-    let mut containers = std::iter::from_fn(|| {
-        loop {
-            let value = open.pop()?;
-            match value {
-                Value::Object(entries) => open.extend(entries.iter().rev().map(|(_, v)| v)),
-                Value::Array(items) => open.extend(items.iter().rev()),
-                _ => continue,
-            }
-            return Some(value);
+    let mut values = std::iter::from_fn(|| {
+        let value = open.pop()?;
+        match value {
+            Value::Object(entries) => open.extend(entries.iter().rev().map(|(_, v)| v)),
+            Value::Array(items) => open.extend(items.iter().rev()),
+            _ => {}
         }
+        Some(value)
     });
-    let (mut in_string, mut escaped) = (false, false);
-    let mut brackets = text.char_indices().filter(|&(_, c)| {
-        let quote = c == '"' && !escaped;
-        escaped = in_string && c == '\\' && !escaped;
-        in_string ^= quote;
-        !in_string && matches!(c, '[' | '{')
-    });
-    containers
+    values
         .position(|value| std::ptr::eq(value, target))
-        .and_then(|n| brackets.nth(n))
-        .map_or(0, |(at, _)| at)
+        .and_then(|n| value_starts(text).nth(n))
+        .unwrap_or(0)
+}
+
+/// The byte offset of every value in `text`, which is well-formed JSON, in
+/// document order. Member names are not values.
+fn value_starts(text: &str) -> impl Iterator<Item = usize> + '_ {
+    let mut chars = text.char_indices().peekable();
+    std::iter::from_fn(move || {
+        loop {
+            let (at, c) = chars.next()?;
+            match c {
+                '{' | '[' => return Some(at),
+                '}' | ']' | ',' | ':' | ' ' | '\t' | '\r' | '\n' | '\u{feff}' => {}
+                '"' => {
+                    let mut escaped = false;
+                    for (_, c) in chars.by_ref() {
+                        if c == '"' && !escaped {
+                            break;
+                        }
+                        escaped = c == '\\' && !escaped;
+                    }
+                    while chars.next_if(|&(_, c)| c.is_ascii_whitespace()).is_some() {}
+                    if chars.peek().is_none_or(|&(_, c)| c != ':') {
+                        return Some(at);
+                    }
+                }
+                // A number, `true`, `false`, or `null`.
+                _ => {
+                    while chars
+                        .next_if(|&(_, c)| {
+                            !matches!(c, ',' | '}' | ']') && !c.is_ascii_whitespace()
+                        })
+                        .is_some()
+                    {}
+                    return Some(at);
+                }
+            }
+        }
+    })
 }
 
 /// What can go wrong reading the JSON itself (as opposed to what it means

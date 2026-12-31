@@ -233,13 +233,16 @@ impl Builder {
 /// The reply uses the received message's dictionary and separators. It swaps
 /// the complete sending and receiving application and facility fields and
 /// copies the complete processing ID (MSH-11). MSA-2 echoes the received
-/// control ID so the sender can match the reply to the request.
+/// control ID (MSH-10) as it was written, so the sender can match the reply to
+/// the request. Only an MLLP framing byte in it is rewritten, as an escape.
 /// The caller supplies the reply's own control ID and timestamp.
 ///
 /// # Errors
 ///
 /// [`Error::MissingMsh`] if `message` has no MSH header, which a parsed
-/// message always has, or an error from [`Builder::with_dictionary`].
+/// message always has. [`Error::MissingField`] for `MSH-10` when the
+/// message has no control ID, because a reply with an empty MSA-2 matches no
+/// request. Also an error from [`Builder::with_dictionary`].
 ///
 /// ```
 /// let message = hl7_core::v2::parse("MSH|^~\\&|LAB|L|EPIC|E|20240101||ORU^R01|99|P|2.5\rPID|1")?;
@@ -258,6 +261,12 @@ pub fn acknowledge(
     let value = |path: &str| message.get(path).ok().flatten().unwrap_or_default();
     let version = message.version();
     let received = message.raw().header().ok_or(Error::MissingMsh)?;
+    let echoed = received
+        .field(10)
+        .filter(|field| holds_value(field, message.separators()))
+        .ok_or_else(|| Error::MissingField {
+            path: "MSH-10".to_string(),
+        })?;
     let mut builder = Builder::start(version, &message.overrides())?;
     let reply = builder.message.raw_mut();
     reply.separators = *message.separators();
@@ -276,13 +285,59 @@ pub fn acknowledge(
         *field = received.field(source).cloned().unwrap_or_default();
     }
     builder = builder.set("MSH[1]-12", &version.to_string());
-    Ok(builder
+    builder = builder
         .message_type("ACK", &value("MSH[1]-9.2"))
         .control_id(control_id)
         .timestamp(timestamp)
         .segment("MSA")
-        .set("MSA-1", code)
-        .set("MSA-2", &value("MSH[1]-10")))
+        .set("MSA-1", code);
+    // Copied rather than decoded and written again, so that the sender finds
+    // the control ID it wrote.
+    builder
+        .message
+        .raw_mut()
+        .segments
+        .last_mut()
+        .into_iter()
+        .for_each(|msa| {
+            msa.fields.resize_with(2, Default::default);
+            msa.fields
+                .iter_mut()
+                .skip(1)
+                .for_each(|field| *field = without_framing_bytes(echoed, message.separators()));
+        });
+    Ok(builder)
+}
+
+/// Whether `field` holds anything but empty and explicit-null values.
+fn holds_value(field: &er7::Field, separators: &er7::Separators) -> bool {
+    field
+        .repetitions
+        .iter()
+        .flat_map(|repetition| &repetition.components)
+        .flat_map(|component| &component.subcomponents)
+        .any(|leaf| !leaf.value(separators).trim().is_empty())
+}
+
+/// `field` as written, except that the two bytes MLLP frames with become
+/// escapes, as in every value this crate writes.
+fn without_framing_bytes(field: &er7::Field, separators: &er7::Separators) -> er7::Field {
+    let mut field = field.clone();
+    let leaves = field
+        .repetitions
+        .iter_mut()
+        .flat_map(|repetition| &mut repetition.components)
+        .flat_map(|component| &mut component.subcomponents);
+    for leaf in leaves {
+        for (byte, hex) in [('\x0b', "0B"), ('\x1c', "1C")] {
+            if leaf.raw.contains(byte) {
+                let mut escape = String::new();
+                er7::escape::Escape::Hex(hex).write_er7(&mut escape, separators);
+                leaf.raw = leaf.raw.replace(byte, &escape);
+            }
+        }
+    }
+    field
 }
 
 #[cfg(test)]
@@ -579,6 +634,67 @@ mod tests {
                 .set("BAD[", "x")
                 .build_valid()
                 .is_err()
+        );
+    }
+
+    #[test]
+    fn a_message_without_a_control_id_is_not_acknowledged() {
+        for control_id in ["", "\"\"", "^", "  "] {
+            let received = format!(
+                "MSH|^~\\&|LAB|ACME|EHR|CLINIC|20260814||ORU^R01|{control_id}|P|2.5\rPID|1"
+            );
+            let message = crate::v2::parse(&received).unwrap();
+            let result = acknowledge(&message, "AA", "A1", "20260814080100").map(|_| ());
+            assert_eq!(
+                result,
+                Err(Error::MissingField {
+                    path: "MSH-10".to_string()
+                }),
+                "{control_id:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn msa_2_echoes_the_control_id_as_received() {
+        for control_id in [
+            "99",
+            "A^B&C",
+            "ID~2",
+            r"A\X41\B",
+            r"A\H\B",
+            r"A\Zlocal\",
+            r"X\T\Y",
+            "\"q\"",
+        ] {
+            let received = format!(
+                "MSH|^~\\&|LAB|ACME|EHR|CLINIC|20260814||ORU^R01|{control_id}|P|2.5\rPID|1"
+            );
+            let message = crate::v2::parse(&received).unwrap();
+            let ack = acknowledge(&message, "AA", "A1", "20260814080100")
+                .unwrap()
+                .build()
+                .unwrap();
+            assert!(
+                ack.to_er7().ends_with(&format!("\rMSA|AA|{control_id}")),
+                "{control_id:?}: {}",
+                ack.to_er7()
+            );
+        }
+    }
+
+    #[test]
+    fn msa_2_never_carries_a_framing_byte() {
+        let received = "MSH|^~\\&|LAB|ACME|EHR|CLINIC|20260814||ORU^R01|A\x1c1\x0b|P|2.5\rPID|1";
+        let message = crate::v2::parse(received).unwrap();
+        let ack = acknowledge(&message, "AA", "A1", "20260814080100")
+            .unwrap()
+            .build()
+            .unwrap();
+        assert!(
+            ack.to_er7().ends_with(r"MSA|AA|A\X1C\1\X0B\"),
+            "{}",
+            ack.to_er7()
         );
     }
 }

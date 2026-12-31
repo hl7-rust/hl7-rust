@@ -5,8 +5,9 @@
 #
 # Not part of `ci.yml`: a full run is about half an hour (rule 3 of that spec),
 # which would slow every pull request. It runs on a schedule and by hand, uploads
-# every crate's `mutants.out` as an artifact, and fails if more mutants survive
-# than the spec records as accepted, so the baseline cannot drift quietly.
+# every crate's `mutants.out` as an artifact, and fails if a mutant survives or
+# times out that spec/mutation-testing/accepted.txt does not name, so the
+# baseline cannot drift quietly.
 
 name: mutation
 
@@ -26,11 +27,6 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
-  # The number of mutants spec/mutation-testing/index.md accepts by name. Lower
-  # it when one is closed; raise it only by adding the mutant and its reason
-  # to that spec in the same change.
-  ACCEPTED_MISSED: 6
-  ACCEPTED_TIMEOUTS: 20
 
 jobs:
   mutants:
@@ -81,23 +77,12 @@ jobs:
           path: target/mutants
       - name: Verify all 17 crate reports are present
         run: ./bin/check-mutant-reports target/mutants
-      - name: Check the survivors against the accepted count
+      - name: Check the survivors against the accepted names
         run: |
-          cat target/mutants/*/mutants.out/missed.txt > "$RUNNER_TEMP/missed.txt"
-          cat "$RUNNER_TEMP/missed.txt"
-          missed=$(wc -l < "$RUNNER_TEMP/missed.txt")
-          echo "missed mutants: $missed (accepted: $ACCEPTED_MISSED)"
-          if [ "$missed" -gt "$ACCEPTED_MISSED" ]; then
-            echo "::error::$missed mutants survived; spec/mutation-testing/index.md accepts $ACCEPTED_MISSED"
-            exit 1
-          fi
-          cat target/mutants/*/mutants.out/timeout.txt > "$RUNNER_TEMP/timeout.txt"
-          timeouts=$(wc -l < "$RUNNER_TEMP/timeout.txt")
-          echo "timed-out mutants: $timeouts (accepted: $ACCEPTED_TIMEOUTS)"
-          if [ "$timeouts" -gt "$ACCEPTED_TIMEOUTS" ]; then
-            echo "::error::$timeouts mutants timed out; spec/mutation-testing/index.md records $ACCEPTED_TIMEOUTS"
-            exit 1
-          fi
+          cat target/mutants/*/mutants.out/missed.txt
+          cat target/mutants/*/mutants.out/timeout.txt
+          ./bin/check-mutant-reports target/mutants \
+            --accepted spec/mutation-testing/accepted.txt
       - if: ${{ !cancelled() && inputs.compare_serial }}
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:

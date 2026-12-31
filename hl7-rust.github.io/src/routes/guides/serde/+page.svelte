@@ -181,8 +181,8 @@ let bytes = serde_json::to_vec(&message)?;           // or bytes for a store`;
 >
   <h2 id="three-crates">Three crates, and why they are separate</h2>
   <p>
-    <a href="/crates/hl7-core/"><code>hl7-core</code></a> has one dependency and
-    <a href="/crates/hl7-core/"><code>hl7-core</code></a> has one, and neither is <code>serde</code> — on
+    <a href="/crates/hl7-core/"><code>hl7-core</code></a> has two dependencies, one for HL7 v2
+    and one for HL7 v3, and neither is <code>serde</code> — on
     purpose, because healthcare dependency trees get audited and a parser should not cost every
     caller a framework they may not want. The Serde support is a bridge you add beside them:
   </p>

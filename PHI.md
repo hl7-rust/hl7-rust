@@ -72,8 +72,8 @@ reasoning, is
 
 ## Verify it yourself
 
-Each claim above is a property of the code, checkable in minutes: one runtime
-dependency (`cargo tree -p hl7-core`), no `std::net`/`std::fs`/`std::env` in
+Each claim above is a property of the code, checkable in minutes: two runtime
+dependencies, neither with its own (`cargo tree -p hl7-core`), no `std::net`/`std::fs`/`std::env` in
 message-handling library sources, no `log` or `tracing` in any manifest.
 [`spec/phi/index.md` § If you are reviewing this for a deployment](spec/phi/index.md#if-you-are-reviewing-this-for-a-deployment)
 is the five-step checklist.

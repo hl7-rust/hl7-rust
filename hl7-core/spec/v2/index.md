@@ -175,6 +175,7 @@ cannot. A real dictionary nests a handful of levels.
                   "NK1": ["SI", {"type": "XPN", "repeats": true}],
                   "MSH": { "12": "ID" } },
   "aliases":    { "ADT_A04": "ADT_A01" },
+  "unverified": ["PID-32"],
   "structures": { "ACK": [
                     {"segment": "MSH", "required": true},
                     {"segment": "MSA", "required": true},
@@ -202,7 +203,7 @@ for example `segments.PID`: which of the two was meant cannot be known.
 
 All three JSON loaders reject unknown members of the document, a position
 object, or a structure item with `dictionary::Error::Field` at that member's
-path. The document accepts the seven names shown above, including the
+path. The document accepts the eight names shown above, including the
 optional `description` metadata. A position object takes `type`, `required`
 and `repeats`. A segment item cannot have `group` or `items`. These checks
 apply recursively. Names supplied by a dialect inside the four tables
@@ -246,6 +247,20 @@ The `hl7-2-from-xsd-into-json-dictionary` crate generates this form from a
 directory of HL7 v2.xml XSD files, which is how a site with schemas rather
 than dictionaries gets one.
 
+### 3.2.2 Unverified types
+
+`unverified` lists fields, as `"SEG-n"`, whose stated type has not been
+checked against its source. The type still names components as usual, but a
+value that does not fit it is a warning rather than an error (§8), so a
+doubtful table never makes strict mode refuse a message. Anything that is not
+a segment name, a hyphen, and a position from 1 to 10,000 is a
+`dictionary::Error`. A mark is inherited with its field. A document that
+states the field's type again, or removes its segment, drops the mark, unless
+that document lists the field as unverified itself.
+
+The bundled v2.5 list is the open field-type differences recorded as B10 in
+[`tasks.md`](../../../tasks.md). A mark is removed when its type is checked.
+
 ### 3.3 Inheritance
 
 `"inherits": "2.5"` starts from that bundled release and layers the
@@ -284,10 +299,12 @@ crate models today, and inherits the rest.** What is modelled:
 
 This is honest incompleteness, not a claim of full per-release fidelity:
 where a release differs from v2.5 in a way not listed above, this crate
-currently reads it as v2.5 would. The consequences are bounded by design —
-an unmodelled difference shows up as a positional name instead of a typed
-one (§4.2), or as a missing warning in §8, never as a rejected message or a
-lost value. Filling a gap means editing one JSON file and adding a test;
+currently reads it as v2.5 would. A segment, field, or component the table
+does not have shows up as a positional name (§4.2) and at most a warning. A
+data type that is wrong, rather than missing, costs more: it can give a
+`ValueFormat` error, and strict mode then rejects a valid message. The fields
+known to be in doubt give warnings instead (§3.2.2); the rest of the tables
+are not all verified. Filling a gap means editing one JSON file and adding a test;
 new coverage should be added when a real message motivates it rather than
 speculatively.
 
@@ -422,98 +439,9 @@ the world by itself, and everything it omits reads positionally (§4.2).
 
 ## 6. Struct mode (`src/typed.rs`, `hl7-2-derive`)
 
-`FromHl7` reads a caller's type from a message; `ToHl7` writes one back.
-`#[derive(FromHl7)]` and `#[derive(ToHl7)]` (feature `derive`) generate
-both from one attribute per field:
-
-| attribute | on read | on write |
-|---|---|---|
-| `#[hl7("PID-5.1")]` | read the path via `FromHl7Value` | write the path via `ToHl7Value` |
-| `#[hl7(nested)]` | the field's own `FromHl7` | the field's own `ToHl7` |
-| `#[hl7(raw)]` | a `Raw` holding the whole message | skipped |
-| none | `Default::default()` | skipped |
-
-Generated code uses the absolute path `::hl7_core::v2` by default. For a renamed
-dependency, set `#[hl7(crate = ...)]` on the struct. The attribute accepts
-a bare path (`crate = hl7::v2`) or a quoted path (`crate = "::vendor::hl7_core::v2"`).
-
-### 6.1 Value conversion
-
-`FromHl7Value` is implemented for `String`, `bool`, the integer and
-floating-point types, and `Option<T>` and `Vec<T>` of those:
-
-- a plain type is **required**: a path that names nothing is
-  `Error::MissingField`, because a non-optional field is a promise;
-- `Option<T>` reads absent, empty, and the explicit null as `None`;
-- `Vec<T>` reads through `Message::repetitions`, so `#[hl7("PID-3")]` gives
-  one entry per repetition rather than one string containing all of them. It
-  leaves out repetitions with no value, so an index is not a position;
-- `Vec<Option<T>>` gives an entry for every repetition, `None` where there is
-  no value, so an index is a position and a write puts every value back where it
-  was (an explicit null, read as `None`, is written as empty);
-- `bool` reads `Y`/`N` (and `1`/`0`, `true`/`false`) and writes `Y`/`N`;
-- a value that does not fit its Rust type is `Error::BadValue`, naming the
-  path.
-
-A caller can implement `FromHl7Text` to read a custom scalar, or
-`ToHl7Text` to write it. In each direction the corresponding value trait
-then supports required (`T`), optional (`Option<T>`), and repeating
-(`Vec<T>`) fields, including fields on derived structs.
-
-A write of a non-finite `f32` or `f64` is `BadValue`, before anything changes,
-for scalars, options, and vectors. The check is `ToHl7Text::check_hl7_text`,
-which accepts everything by default.
-
-A path such as `PID-5` names a value that can have parts. Reading one into a
-scalar gives the parts and their delimiters as one string, and a write escapes
-delimiters (§7.1). So that this never turns parts into one value:
-
-- writing back text that was not edited leaves the message as it is (a
-  `Vec<T>` of values without parts still closes the gaps it does not list);
-- edited text that holds a component, subcomponent, or repetition delimiter is
-  `UnwritablePath` when the value it would replace has parts. For a list, that
-  is any repetition's value. Nothing changes. Name each part in its own path,
-  or use `Message::set_er7`.
-
-Text with no delimiter replaces the whole value.
-
-A vector write to `MSH`, `FHS`, or `BHS` field 1 or 2, even an empty one, is
-refused.
-
-A vector write preflights every field, repetition, component, and subcomponent position it will write or clear against `dictionary::MAX_POSITION` (10,000) before changing the message, so a rejected vector write leaves the message unchanged.
-
-Writing a `Vec<T>` to a field such as `PID-3` replaces its repetitions in
-order. An empty vector clears the field. For a component or subcomponent
-path such as `PID-3.1`, the writer clears that position in any remaining
-repetitions and preserves their other data. These edits apply to the
-selected segment occurrence (the first by default). A vector write needs
-a field path with an open repetition index, even if the vector is empty.
-In a `Vec<Option<T>>`, `None` empties that repetition's value.
-
-A vector write never moves a value onto data it did not come from. These are
-`UnwritablePath` and change nothing:
-
-- a path with no segment occurrence, when a segment after the first has a
-  value there: reading gathers them all, but a write goes to one;
-- a `Vec<T>` at a component or subcomponent path, when some repetition has a
-  value there already and the vector would fill one that has none, if that one
-  comes before the last value or holds other data. Reading
-  `111^^^A~^^^B~333^^^C` at `PID-3.1` gives `111` and `333`, and writing those
-  in order would give `333` to authority `B`;
-- such a `Vec<T>` with more or fewer values than are there, when it would
-  replace a value with the text of another one and some repetition holds other
-  data. Removing the first of `111^^^A~222^^^B` would give `222` to authority `A`.
-
-Use `Vec<Option<T>>` for those. A `Vec<T>` with as many values as before is
-taken to be in the same order: each value replaces the one at its index.
-`ToHl7::to_hl7` writes field by field, so when a later field is refused the
-earlier ones are already written.
-
-### 6.2 Multi-modal access
-
-A `#[hl7(raw)]` field of type `Raw` gives the caller access to the parsed
-message alongside its typed fields. `Message::raw` exposes the underlying
-`er7::Message`. Both reuse the parsed data.
+`FromHl7` reads a caller's type from a message, `ToHl7` writes one back, and
+`#[derive(...)]` (feature `derive`) writes both. Its rules, §6.1 and §6.2,
+are in [`struct-mode.md`](struct-mode.md).
 
 ## 7. Mutation and building (`src/message.rs`, `src/builder.rs`)
 
@@ -595,7 +523,11 @@ an `ACK` using the received message's resolved release, dictionary, and ER7
 separators. The dictionary governs the reply's MSH-9 and validation. The
 reply swaps the complete routing fields MSH-3/MSH-4 with MSH-5/MSH-6
 and copies MSH-11, including its processing mode. These copies preserve
-component boundaries, empty components, and escapes. MSA-2 echoes MSH-10.
+component boundaries, empty components, and escapes. MSA-2 echoes MSH-10 as
+it was written, neither decoded nor re-escaped, except that an MLLP framing
+byte becomes its hex escape. A message whose MSH-10 has no value (empty, or
+only explicit nulls) is not acknowledged: `acknowledge` returns
+`Error::MissingField` for `MSH-10`, because an empty MSA-2 matches no request.
 
 `Builder::new`, `Builder::with_dictionary`, `builder::acknowledge`, and
 `Version::dictionary` report header or dictionary failures through `Result`
@@ -618,9 +550,9 @@ diagnostics. It never fails and never changes the message.
 |---|---|
 | `Header` | MSH-9.1 or MSH-10 is empty |
 | `SegmentUnknown` | a segment name fails the ID syntax in §8.1, even without a grammar |
-| `SegmentMissing` | a segment or group the structure requires is absent |
+| `SegmentMissing` | a segment or group the structure requires is absent, at any depth (§8.1) |
 | `StructureMismatch` | the segments do not fit the structure |
-| `ValueFormat` | an `SI`, `NM`, `DT`, `TM`, or `DTM` value is not one |
+| `ValueFormat` | an `SI`, `NM`, `DT`, `TM`, or `DTM` value is not one, unless the field is unverified (§3.2.2) |
 
 **`Severity::Warning` — the dictionary does not cover the message:**
 
@@ -632,6 +564,7 @@ diagnostics. It never fails and never changes the message.
 | `SegmentUnknown` | a well-formed non-local segment ID the dictionary does not define |
 | `FieldUnknown` | a field past the end of the segment's definition |
 | `ComponentUnknown` | a component past the end of the data type's definition |
+| `ValueFormat` | the same check fails anywhere in an unverified field (§3.2.2) |
 
 Only the value formats with a machine-checkable shape are checked. `ST`,
 `TX`, `ID`, `IS` and the rest are constrained by HL7 tables and lengths,
@@ -678,6 +611,11 @@ causes is a warning, because the gap is in the dictionary (§3.4). A name that
 is not a segment ID (an uppercase letter, then two uppercase letters or
 digits) is an error even when the dictionary has no grammar for the structure.
 
+A required segment inside a group is `SegmentMissing` when the group needs it
+and it is not there: that is, when the segments, set aside as above, would fit
+with that one segment made optional. The first such segment in grammar order
+is named, and `StructureMismatch` is not reported beside it.
+
 ### 8.2 Strict mode
 
 `Options::strict` runs the same check at parse time and turns any
@@ -709,7 +647,7 @@ Every failure is one `Error` variant; below MSH, reading degrades (§2.2, §4.2,
 | `Path` | path calls | invalid path (`PID-0`, empty segment) |
 | `NoSuchSegment` | `set`/`set_er7`/`set_null` | segment absent (§7.1) |
 | `UnwritablePath` | writes | no field, vector write on one repetition, or unrepresentable null |
-| `MissingField` | struct mode | required field absent (§6.1) |
+| `MissingField` | struct mode, `acknowledge` | required field absent (§6.1), or no MSH-10 (§7.4) |
 | `BadValue` | struct mode | value does not fit Rust type (§6.1) |
 | `Dictionary` | dictionary load | malformed JSON or wrong shape (§3.1) |
 | `Invalid` | strict parse, `build_valid` | validation `Severity::Error` (§8.2) |

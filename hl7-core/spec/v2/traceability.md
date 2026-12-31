@@ -32,6 +32,11 @@ shrink to a minimal failing case) in `tests/main/properties.rs`; derive tests in
 | 4.5 | grouping, and its all-or-nothing fallback | `structure::tests::*`, `generic::tests::groups_nest_under_the_structure_id`, `message::tests::falls_back_to_a_flat_tree_when_the_structure_does_not_fit` |
 | 4.6 | detached node construction preserves every public part | `generic::tests::constructs_a_detached_node_from_public_parts` |
 | 5 | schema mode end to end | `integration::schema_mode_teaches_the_parser_one_vendors_dialect` |
+| 3.2.2 | unverified types: format, inheritance, warnings | `dictionary::tests::unverified_positions_are_named_as_segment_and_field`, `validate::tests::a_disputed_field_type_is_a_warning_not_a_rejection`, `validate::tests::a_dialect_that_restates_a_disputed_field_is_taken_at_its_word` |
+| 3.2 | loading time stays proportional to the document | `dictionary::tests::a_long_name_does_not_make_loading_quadratic` |
+| 3.4 | bundled types change only on purpose (a change detector, not verification) | `field_types::bundled_field_types_change_only_on_purpose` |
+| 6.1 | a scalar reads only the position it writes | `typed::tests::a_scalar_reads_only_the_position_it_writes_to`, `derive::a_struct_never_takes_a_value_from_a_later_segment` |
+| 6.1 | writing back what was read keeps the message | `typed::tests::writing_back_what_was_read_keeps_how_it_was_written`, `typed::tests::an_edited_value_is_still_written`, `typed::tests::a_shortened_list_of_numbers_keeps_each_value_with_its_own_data` |
 | 6 | the four attributes | `derive::reads_each_annotated_field_from_its_path`, `derive::nests_structs_and_keeps_the_raw_message` |
 | 6.1 | required, optional, repeating, bad values | `typed::tests::reads_scalars_repetitions_and_absences`, `typed::tests::a_required_field_that_is_absent_is_an_error`, `typed::tests::a_value_of_the_wrong_shape_names_the_path`, `typed::tests::booleans_read_the_spellings_senders_use` |
 | 6.1 | a write never turns parts into one escaped value | `typed::tests::an_unedited_value_with_parts_is_written_back_as_it_was`, `typed::tests::an_edit_cannot_turn_parts_into_one_escaped_value`, `typed::tests::a_list_of_literal_delimiters_round_trips` |
@@ -51,6 +56,8 @@ shrink to a minimal failing case) in `tests/main/properties.rs`; derive tests in
 | 7.4 | building, and `acknowledge` | `builder::tests::*`, `integration::building_a_reply_to_a_message`, `integration::a_builder_makes_a_message_from_nothing_that_parses_back` |
 | 7.4 | builder write selection | `integration::builder_setters_fill_the_appended_segment`, `integration::whole_message_encoding_ends_the_builders_segment_selection` |
 | 7.4 | reply routing, processing ID, and dictionary | `builder::tests::swaps_complete_routing_fields`, `integration::acknowledgements_copy_the_complete_processing_id`, `integration::acknowledgements_use_the_received_messages_dictionary` |
+| 7.4 | no reply without MSH-10; MSA-2 as received | `builder::tests::a_message_without_a_control_id_is_not_acknowledged`, `builder::tests::msa_2_echoes_the_control_id_as_received`, `builder::tests::msa_2_never_carries_a_framing_byte` |
+| 8.1 | a missing segment inside a group | `validate::tests::a_missing_segment_inside_a_group_is_reported_as_missing`, `validate::tests::a_segment_the_grammar_has_no_place_for_is_still_a_mismatch` |
 | 8 | every diagnostic kind | `validate::tests::*` |
 | 8 | skip empty repetitions and null components | `validate::tests::empty_and_null_values_skip_format_and_component_checks` |
 | 8.1 | a segment the dictionary lacks is a warning | `validate::tests::a_segment_the_dictionary_lacks_is_not_the_senders_error` |

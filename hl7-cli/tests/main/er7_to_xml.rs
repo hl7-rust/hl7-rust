@@ -114,7 +114,23 @@ fn cli_uses_a_dictionary_and_output_file() {
     let dictionary = directory.join("dictionary.json");
     let output = directory.join("output.xml");
     std::fs::write(&input, "MSH|^~\\&|APP||||20260814||XXX^X01|1|P|2.5\rPID|1").unwrap();
-    std::fs::write(&dictionary, r#"{"inherits":"2.5"}"#).unwrap();
+    // PID-2 is required, so only the schema shape writes it when it is empty.
+    std::fs::write(
+        &dictionary,
+        r#"{"inherits":"2.5","segments":{"PID":["SI",{"type":"ST","required":true}]}}"#,
+    )
+    .unwrap();
+    let unshaped = crate::hl7(&["convert", "er7-to-xml", "--dictionary"])
+        .arg(&dictionary)
+        .arg(&input)
+        .output()
+        .unwrap();
+    assert!(unshaped.status.success());
+    assert!(
+        !String::from_utf8(unshaped.stdout)
+            .unwrap()
+            .contains("<PID.2")
+    );
     let result = crate::hl7(&["convert", "er7-to-xml"])
         .arg("--dictionary")
         .arg(&dictionary)
@@ -130,11 +146,9 @@ fn cli_uses_a_dictionary_and_output_file() {
         "{}",
         String::from_utf8_lossy(&result.stderr)
     );
-    assert!(
-        std::fs::read_to_string(&output)
-            .unwrap()
-            .contains("<PID.1>1</PID.1>")
-    );
+    let xml = std::fs::read_to_string(&output).unwrap();
+    assert!(xml.contains("<PID.1>1</PID.1>"), "{xml}");
+    assert!(xml.contains("<PID.2/>"), "{xml}");
     std::fs::remove_dir_all(directory).unwrap();
 }
 
@@ -147,4 +161,24 @@ fn the_cli_takes_a_file_name_without_a_separator() {
         .unwrap();
     assert!(output.status.success(), "{output:?}");
     assert!(!output.stdout.is_empty());
+}
+
+/// Spec §4: batch segments belong to no message, so leaving them out is said
+/// on standard error. The converted documents and the exit status are those of
+/// the messages alone.
+#[test]
+fn batch_segments_that_are_left_out_are_reported() {
+    let message = "MSH|^~\\&|A||||1||ADT^A01|1|P|2.5\rPID|1\r";
+    let alone = run_cli(&[], message);
+    assert!(alone.status.success());
+    assert!(alone.stderr.is_empty());
+
+    let batch = run_cli(&[], &format!("BHS|^~\\&\r{message}BTS|1\r"));
+    assert!(batch.status.success());
+    assert_eq!(batch.stdout, alone.stdout);
+    assert_eq!(
+        String::from_utf8(batch.stderr).unwrap(),
+        "hl7: warning: the batch segments (FHS, BHS, BTS, FTS) are not part of any message \
+         and were left out\n"
+    );
 }

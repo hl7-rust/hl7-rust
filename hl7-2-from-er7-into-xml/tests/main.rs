@@ -633,3 +633,29 @@ fn mrg_6_is_cx_and_mrg_7_is_xpn() {
         "{xml}"
     );
 }
+
+/// White space that the header declares as an encoding character is part of
+/// the message, so trimming a line leaves it (spec §2.1).
+#[test]
+fn trimming_keeps_a_declared_white_space_delimiter() {
+    // Form feed is the escape character, and the line ends with a sequence.
+    let er7 = "MSH|^~\u{c}&|A||||1||ADT^A01|1|P|2.5\rNTE|1||a\u{c}F\u{c}\r";
+    let xml = convert(er7).unwrap();
+    assert!(xml.contains(">a|</NTE.3>"), "{xml}");
+
+    let batch = format!("BHS|^~\u{c}&\r{er7}BTS|1\r");
+    let messages = split_messages(&batch);
+    assert_eq!(messages.len(), 1);
+    assert!(messages[0].ends_with("a\u{c}F\u{c}"), "{messages:?}");
+}
+
+/// Spec §2.1: the trim runs before parsing, so white space after a last `""`
+/// leaves the explicit null.
+#[test]
+fn white_space_after_a_last_null_marker_is_trimmed() {
+    let header = "MSH|^~\\&|A||||1||ADT^A01|1|P|2.5\r";
+    assert_eq!(
+        convert(&format!("{header}NTE|1||\"\" \r")).unwrap(),
+        convert(&format!("{header}NTE|1||\"\"\r")).unwrap()
+    );
+}

@@ -188,7 +188,7 @@ fn main() -> Result<(), v2::Error> {
   </div>
   <p>
     The derive macros live in their own crates precisely so that the default build of
-    <code>hl7-core</code> keeps exactly one dependency: <code>proc-macro2</code>, <code>quote</code>,
+    <code>hl7-core</code> stays at two small dependencies: <code>proc-macro2</code>, <code>quote</code>,
     and <code>syn</code> are compiled only for callers who ask for the macros.
   </p>
   <CodeSample language="sh" caption="MLLP, whose feature set is the most interesting" code={mllp} />

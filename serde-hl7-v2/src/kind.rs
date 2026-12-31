@@ -7,7 +7,8 @@
 //! `"Segment"` is `"Segment"` in JSON, YAML, and a self-describing binary
 //! format alike, at the cost of the compact integer index a binary format's
 //! `serialize_unit_variant` could otherwise use. An unrecognized string is a
-//! deserialize error naming the string and listing what it could have been.
+//! deserialize error that lists what it could have been and withholds the
+//! string itself (spec §5.1).
 
 use std::fmt;
 use std::ops::Deref;

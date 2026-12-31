@@ -56,7 +56,7 @@ than one module's types together (nothing has, so far).
 
 ## Working conventions
 
-- **Rust edition 2024.** One runtime dependency by default:
+- **Rust edition 2024.** One runtime dependency for v3:
   `hl7-2-xml-lite-helper`. Don't add another without discussion — the
   whole reason this crate reads through the shared helper instead of
   writing its own XML parser is to keep this crate's audit surface as

@@ -41,12 +41,28 @@ The first line decides whether the text can be read. It must:
 3. declare usable delimiters, or it is `UnusableDelimiters`. The fourth
    character is the field separator. The text from there to the next separator
    is the encoding characters, and there must be one to five of them. None of
-   these may be a letter, a digit, white space or a control character.
+   these may be a letter, a digit, white space or a control character. Also:
+   - the field separator is not `^`, `~`, `\` or `&`, which HL7 uses as
+     encoding characters;
+   - a separator other than `|` is usable only if the first line holds no
+     `|`;
+   - no encoding character is declared twice;
+   - the field after the encoding characters (`MSH-3`) is not made only of
+     punctuation and symbols.
+4. hold no control character, line separator (U+2028) or paragraph separator
+   (U+2029), or it is `ControlCharacterInHeader`.
+
+In the last two points of rule 3, a field that is the default mask, `***`, is
+allowed, so that a result can be read again. So is an `MSH-3` of `""`, HL7's
+explicit null.
 
 Rule 3 matters because a wrong separator splits a message in the wrong places.
 In `MSH |^~\&|…`, with a stray space, the separator would be the space, whole
 segments would become one field, and a segment name could carry a patient's
-details with it.
+details with it. A separator too many before `MSH-3` moves every later field,
+so that a position a policy keeps holds its neighbor's value. Rule 4 matters
+because such a character can be a segment break that this crate does not split
+on (§5.2), and can change what a log viewer shows.
 
 Characters outside ASCII, such as `§`, may be delimiters.
 
@@ -104,12 +120,13 @@ For each field, the first of these that applies decides:
 
 1. an empty field stays empty;
 2. on a line whose name was masked, it is masked;
-3. `reject` or `reject_segment` names it: masked;
-4. `accept` or `accept_segment` names it: kept, subject to §5.1;
-5. the policy's default.
+3. at or after a field that runs into another line (§5.2), it is masked;
+4. `reject` or `reject_segment` names it: masked;
+5. `accept` or `accept_segment` names it: kept, subject to §5.1;
+6. the policy's default.
 
 Rejecting wins over accepting, so a field in both lists is masked.
-`disposition_of` and `accepts` report rules 3 to 5 alone.
+`disposition_of` and `accepts` report rules 4 to 6 alone.
 
 An empty field shows that the sender sent nothing, which is part of the shape.
 A field holding `""`, HL7's explicit null, is not empty.
@@ -125,6 +142,25 @@ the first, unless both of these are true:
 
 Several messages in one text without a batch header are therefore masked after
 the first one's header. Redact them one at a time.
+
+### 5.2 A line that runs into the next
+
+A sender can end a segment in a way that §2 does not split on. The next
+segment's fields are then read as more fields of this line, at positions a
+policy may keep. So a field **runs into another line** if either:
+
+- it holds a control character, U+2028 or U+2029; or
+- it ends in a segment name that comes straight after white space, after `\`,
+  or after the two characters `\r` or `\n` written as text. The segment name
+  is one HL7 defines (§4.1), one the policy names, or `Z` and two more ASCII
+  capitals or digits.
+
+That field, and every later field on the same line that is not empty, is
+masked. This holds for every line and whatever the policy says, except for a
+policy that accepts everything and rejects nothing, which changes nothing.
+
+A name joined to other text is not enough: `LONDON` ends in `DON`, and is
+kept.
 
 ## 6. Policies
 
@@ -146,9 +182,15 @@ The mask is `***` unless `mask_with` changes it.
 With the default mask, and a separator other than `*`, redacting the result of
 `routing_metadata` again changes nothing when the message starts with `MSH`.
 
+A result in which `MSH-2` is masked can be read again only with the default
+mask (§3).
+
 ## 7. Guarantees
 
 - **No panic**, for any text and any policy. The fuzz target checks this.
+- **One line for each segment.** When a message is read, and the policy
+  changes something, no field in the result holds a control character, U+2028
+  or U+2029. The mask and any segment names are the caller's to choose.
 - **No dependencies.** This runs wherever a message is logged, so a reviewer
   has to be able to read all of it. `criterion`, `proptest` and
   `libfuzzer-sys` are for development only.
@@ -163,6 +205,15 @@ With the default mask, and a separator other than `*`, redacting the result of
   under it this can happen only in a batch (§5.1).
 - The kept `MSH` fields are the sender's own text. If a sender puts a
   patient's details there, they are kept.
+- A field separator too many or too few moves every later field by one. §3
+  catches one too many before `MSH-3`. It does not catch the others, so a kept
+  position can then hold a neighbor's value, such as that of `MSH-8`.
+- A segment break written in a way that §5.2 does not name, or left out, is not
+  seen. The next segment's fields are then kept where their positions are
+  accepted.
+- The checks in §3 and §5.2 can mask more than needed: a header with a tab, an
+  `MSH-3` of `-`, or a facility whose name ends in a separate word such as
+  `DON`.
 
 ---
 

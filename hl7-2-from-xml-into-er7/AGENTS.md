@@ -69,6 +69,8 @@ The command and its tests live in `hl7-cli`. See
 ## Working conventions
 
 - Keep the tree API's `<escape>` precondition beside `reconstruct` (§5).
+- `parse` refuses text that building would drop (§5). A change to what
+  `reconstruct.rs` reads must change `dropped_text` with it.
 - Edit the common escape rules and tests in
   `hl7-2-from-json-into-er7/src/escape.rs`. The XML crate links to this
   file. Keep format-specific decisions in each `reconstruct.rs`. Test

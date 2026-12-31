@@ -117,7 +117,9 @@ There is no equivalent of MSA-1 in SOAP — there are three places to look
 and no agreement about which wins. `response::evaluate` reads all three, in
 the order that cannot be talked out of a rejection: a non-2xx status, then
 a `Fault` element (even under HTTP 200, because some stacks answer 200 and
-put the refusal in the body), then a `Status` element, then acceptance.
+put the refusal in the body), then a `Status` element, then acceptance. A body
+that begins as markup and is not well-formed XML is rejected: it may be a
+refusal cut short.
 
 `Status` is accepted for `AA`, `CA`, and `Success`. Both conventions are in
 the field — an implementation that echoes the HL7 acknowledgement code, and

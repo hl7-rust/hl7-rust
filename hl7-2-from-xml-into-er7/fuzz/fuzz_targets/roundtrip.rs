@@ -20,9 +20,42 @@
 
 use libfuzzer_sys::fuzz_target;
 
+/// XML 1.0 §2.2 forbids the C0 controls other than TAB, LF, and CR, and the
+/// non-characters U+FFFE and U+FFFF.
+fn cannot_carry(c: char) -> bool {
+    (c < ' ' && !matches!(c, '\t' | '\n' | '\r')) || matches!(c, '\u{fffe}' | '\u{ffff}')
+}
+
 fn trip(er7_text: &str) -> Option<String> {
     let xml = hl7_2_from_er7_into_xml::convert(er7_text).ok()?;
-    hl7_2_from_xml_into_er7::convert(&xml).ok()
+    let er7 = hl7_2_from_xml_into_er7::convert(&xml);
+    // The forward crate writes no text that reading it back would drop
+    // (spec §5), so that refusal here would be a false one.
+    if let Err(error) = &er7 {
+        assert!(
+            !error.to_string().contains("without losing text"),
+            "{error}: {xml}"
+        );
+    }
+    er7.ok()
+}
+
+/// Whether the round trip is promised for this message: every segment has a
+/// well-formed ID, and any later header declares the delimiters the message
+/// opened with. Other input is converted, so that it cannot panic, and then
+/// left uncompared (see the crate's spec, known limits of the round trip).
+fn promised(message: &er7::Message) -> bool {
+    let well_formed = |name: &str| {
+        name.len() == 3
+            && name.starts_with(|c: char| c.is_ascii_uppercase())
+            && name
+                .chars()
+                .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
+    };
+    let opening = message.segments.first().and_then(|s| s.fields.get(..2));
+    message.segments.iter().all(|s| {
+        well_formed(&s.name) && (!s.is_header() || s.fields.get(..2) == opening)
+    })
 }
 
 fuzz_target!(|data: &[u8]| {
@@ -41,6 +74,9 @@ fuzz_target!(|data: &[u8]| {
     let Some(once) = trip(&source) else {
         return;
     };
+    if !promised(&message) {
+        return;
+    }
     let Some(twice) = trip(&once) else {
         panic!("a converted message no longer survives the round trip: {once:?}");
     };
@@ -67,12 +103,45 @@ fuzz_target!(|data: &[u8]| {
                     .flat_map(|f| &f.repetitions)
                     .flat_map(|r| &r.components)
                     .flat_map(|c| &c.subcomponents)
-                    .map(|s| s.value(&m.separators).trim().to_string())
+                    .map(|s| {
+                        s.value(&m.separators)
+                            .trim_matches(|c: char| c.is_whitespace() && !cannot_carry(c))
+                            .to_string()
+                    })
                     .filter(|value| !value.is_empty())
                     .collect::<Vec<_>>()
             },
         )
     };
+    // The source as the forward crate reads it (spec §2.1): each line
+    // trimmed, except for white space the header declares as an encoding
+    // character, and blank lines dropped.
+    let separators = &message.separators;
+    let normalized = source
+        .split('\r')
+        .map(|line| {
+            line.trim_start_matches(|c: char| c == '\u{feff}' || c.is_whitespace())
+                .trim_end_matches(|c: char| c.is_whitespace() && !separators.is_delimiter(c))
+        })
+        .filter(|line| !line.is_empty())
+        .collect::<Vec<_>>()
+        .join("\r");
+    // XML cannot carry some control characters. The forward crate writes them
+    // as hex escapes, which do not always read back as the same value: beside
+    // an unpaired escape character, or in a header's field 2, which is literal
+    // (forward spec §6). So a value holding one is counted but not compared.
+    let (sent, returned) = (values(&normalized), values(&once));
+    assert_eq!(
+        sent.len(),
+        returned.len(),
+        "a value was gained or lost on the first trip: {source:?} -> {once:?}"
+    );
+    for (before, after) in sent.iter().zip(&returned) {
+        assert!(
+            before == after || before.chars().any(cannot_carry),
+            "a value changed on the first trip: {source:?} -> {once:?}"
+        );
+    }
     assert_eq!(values(&once), values(&twice), "a value changed");
 
     // A null must never appear where the source had none: reading an empty
@@ -90,7 +159,7 @@ fuzz_target!(|data: &[u8]| {
         })
     };
     assert!(
-        nulls(&once) <= nulls(&source),
+        nulls(&once) <= nulls(&normalized),
         "the round trip invented an explicit null: {source:?} -> {once:?}"
     );
 });

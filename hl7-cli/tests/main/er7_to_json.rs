@@ -258,3 +258,23 @@ fn default_dictionary_names_v25_components() {
     assert!(json.contains(r#""MSH.7":{"TS.1":"20261227"}"#), "{json}");
     assert!(json.contains(r#""XPN.1":{"FN.1":"FAMILY"}"#), "{json}");
 }
+
+/// Spec §4: batch segments belong to no message, so leaving them out is said
+/// on standard error. The converted documents and the exit status are those of
+/// the messages alone.
+#[test]
+fn batch_segments_that_are_left_out_are_reported() {
+    let message = "MSH|^~\\&|A||||1||ADT^A01|1|P|2.5\rPID|1\r";
+    let alone = run_cli(&[], message);
+    assert!(alone.status.success());
+    assert!(alone.stderr.is_empty());
+
+    let batch = run_cli(&[], &format!("BHS|^~\\&\r{message}BTS|1\r"));
+    assert!(batch.status.success());
+    assert_eq!(batch.stdout, alone.stdout);
+    assert_eq!(
+        String::from_utf8(batch.stderr).unwrap(),
+        "hl7: warning: the batch segments (FHS, BHS, BTS, FTS) are not part of any message \
+         and were left out\n"
+    );
+}

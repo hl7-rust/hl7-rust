@@ -59,7 +59,8 @@ pub struct Options {
     pub version: Option<String>,
     /// A bundled release to layer this document over, e.g. `2.5`. Without
     /// it the document stands alone, which is what a full set of schemas
-    /// justifies.
+    /// justifies. It is written as given: a name the reading crate does not
+    /// know gives a dictionary it cannot load.
     pub inherits: Option<String>,
     /// `CODE_TRIGGER` to the structure that carries it, e.g. `ADT_A28` to
     /// `ADT_A05`. Not derivable from the schemas: a schema directory holds
@@ -73,7 +74,8 @@ pub struct Options {
 /// Why a directory of schemas could not be read as a dictionary.
 #[derive(Debug)]
 pub enum Error {
-    /// A file could not be read.
+    /// A file could not be read, or (with [`std::io::ErrorKind::InvalidData`])
+    /// a structure in it is larger than this crate reads.
     Io(PathBuf, std::io::Error),
     /// A file is not well-formed XML.
     Xml(PathBuf, xml::Error),
@@ -86,25 +88,43 @@ pub enum Error {
     UnknownStructure(String),
 }
 
+/// `text` with its control characters escaped, so that a file name or an
+/// option value stays on one line of a message.
+fn one_line(text: &str) -> String {
+    let mut shown = String::with_capacity(text.len());
+    for c in text.chars() {
+        if c.is_control() {
+            shown.extend(c.escape_default());
+        } else {
+            shown.push(c);
+        }
+    }
+    shown
+}
+
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let shown = |path: &Path| one_line(&path.display().to_string());
         match self {
-            Error::Io(path, error) => write!(f, "{}: {error}", path.display()),
-            Error::Xml(path, error) => write!(f, "{}: {error}", path.display()),
+            Error::Io(path, error) => write!(f, "{}: {error}", shown(path)),
+            Error::Xml(path, error) => write!(f, "{}: {error}", shown(path)),
             Error::NoPrefix(path) => write!(
                 f,
                 "{}: no structure schema includes a '<prefix>_segments.xsd', \
                  so the base schemas cannot be found",
-                path.display()
+                shown(path)
             ),
             Error::NoStructure(path, id) => write!(
                 f,
-                "{}: declares no '{id}{}' complexType, so it does not describe \
+                "{}: declares no '{}{}' complexType, so it does not describe \
                  the structure its filename names",
-                path.display(),
+                shown(path),
+                one_line(id),
                 schema::CONTENT
             ),
-            Error::UnknownStructure(id) => write!(f, "no schema for structure {id}"),
+            Error::UnknownStructure(id) => {
+                write!(f, "no schema for structure {}", one_line(id))
+            }
         }
     }
 }
@@ -115,8 +135,8 @@ impl std::error::Error for Error {}
 ///
 /// # Errors
 ///
-/// [`Error`] when the directory cannot be listed or a file cannot be read
-/// ([`Error::Io`]), when a file is not well-formed XML ([`Error::Xml`]),
+/// [`Error`] when the directory cannot be listed, a file cannot be read, or a
+/// structure passes the depth or size limit ([`Error::Io`]), when a file is not well-formed XML ([`Error::Xml`]),
 /// when no structure schema names a base prefix to include
 /// ([`Error::NoPrefix`]), when a structure schema does not declare the
 /// structure its filename names ([`Error::NoStructure`]), or when
@@ -152,23 +172,47 @@ pub fn convert_directory(directory: &Path, options: &Options) -> Result<Document
         None => directory.join(format!("{kind}.xsd")),
     };
 
+    let fields = read_xml(&base_file("fields"))?;
+    // The published schemas call the types file `datatypes.xsd`. Where the
+    // conventional file is absent, the fields schema says what holds the types.
+    let types_file = base_file("types");
+    let included = included_files(directory, &fields);
+    let type_files = if types_file.exists() || included.is_empty() {
+        vec![types_file]
+    } else {
+        included
+    };
+
     let mut types = schema::Types::default();
-    types.absorb(&read_xml(&base_file("types"))?);
-    types.absorb(&read_xml(&base_file("fields"))?);
+    for path in &type_files {
+        types.absorb(&read_xml(path)?);
+    }
+    types.absorb(&fields);
     let segments = schema::segments(&read_xml(&base_file("segments"))?, &types);
 
     let mut structures = BTreeMap::new();
     for path in &structure_files {
         let id = structure_id(path);
-        if !options.structures.is_empty() && !options.structures.contains(&id) {
+        if type_files.contains(path)
+            || (!options.structures.is_empty() && !options.structures.contains(&id))
+        {
             continue;
         }
         let root = match parsed_roots.remove(path) {
             Some(root) => root,
             None => read_xml(path)?,
         };
-        let items = schema::structure(&root, &id)
-            .ok_or_else(|| Error::NoStructure(path.clone(), id.clone()))?;
+        let declared = declares(&root, &format!("{id}{}", schema::CONTENT));
+        if !declared && describes_no_structure(directory, &root, &structure_files) {
+            continue;
+        }
+        let items = schema::structure(&root, &id).ok_or_else(|| {
+            if declared {
+                past_the_limits(path)
+            } else {
+                Error::NoStructure(path.clone(), id.clone())
+            }
+        })?;
         structures.insert(id, items);
     }
     for wanted in &options.structures {
@@ -203,6 +247,54 @@ pub fn convert_directory(directory: &Path, options: &Options) -> Result<Document
         aliases: options.aliases.clone(),
         structures,
     })
+}
+
+/// The `.xsd` files `root` includes, looked for by file name in `directory`.
+fn included_files(directory: &Path, root: &xml::Element) -> Vec<PathBuf> {
+    root.children_named("include")
+        .filter_map(|include| include.attribute("schemaLocation"))
+        .map(|location| location.rsplit(['/', '\\']).next().unwrap_or(location))
+        .filter(|file| {
+            Path::new(file)
+                .extension()
+                .is_some_and(|extension| extension.eq_ignore_ascii_case("xsd"))
+        })
+        .map(|file| directory.join(file))
+        .collect()
+}
+
+/// True when `root` declares a complexType called `name`.
+fn declares(root: &xml::Element, name: &str) -> bool {
+    root.children_named("complexType")
+        .any(|complex_type| complex_type.attribute("name") == Some(name))
+}
+
+/// True for the two published schemas that are not about one message
+/// structure: the batch envelope (`batch.xsd`), and the file that only gathers
+/// the structure files (`messages.xsd`).
+fn describes_no_structure(
+    directory: &Path,
+    root: &xml::Element,
+    structure_files: &[PathBuf],
+) -> bool {
+    declares(root, &format!("BATCH{}", schema::CONTENT))
+        || (root.children_named("complexType").next().is_none()
+            && included_files(directory, root)
+                .iter()
+                .any(|file| structure_files.contains(file)))
+}
+
+/// The error for a structure that is declared but too large to read.
+fn past_the_limits(path: &Path) -> Error {
+    let reason = format!(
+        "the structure passes the limit of {} levels of groups or {} items",
+        schema::MAX_STRUCTURE_DEPTH,
+        schema::MAX_STRUCTURE_ITEMS
+    );
+    Error::Io(
+        path.to_path_buf(),
+        std::io::Error::new(std::io::ErrorKind::InvalidData, reason),
+    )
 }
 
 fn includes_bare_segments(root: &xml::Element) -> bool {

@@ -14,6 +14,8 @@
 //! - [`Severity::Error`] — the message contradicts the dictionary it
 //!   claims: a required segment is missing, the segments do not fit the
 //!   structure, a numeric field holds letters. Strict mode rejects these.
+//!   A format finding under a type the dictionary marks as unverified is a
+//!   warning instead.
 //! - [`Severity::Warning`] — the dictionary does not cover the message: an
 //!   unknown segment, a field past the end of the table, a structure this
 //!   crate has no grammar for. These are usually a local extension or a
@@ -307,6 +309,15 @@ fn structure(message: &Message, dictionary: &Dictionary, found: &mut Vec<Diagnos
                     dictionary.name()
                 ),
             ));
+        } else if let Some((segment, group)) = missing_inside_a_group(items, &retained) {
+            found.push(Diagnostic::error(
+                Kind::SegmentMissing,
+                segment.clone(),
+                format!(
+                    "structure {id} requires a {segment} segment in group {group}, and one is \
+                     missing where the group needs it"
+                ),
+            ));
         } else {
             found.push(Diagnostic::error(
                 Kind::StructureMismatch,
@@ -318,6 +329,54 @@ fn structure(message: &Message, dictionary: &Dictionary, found: &mut Vec<Diagnos
             ));
         }
     }
+}
+
+/// The first required segment, in grammar order, whose absence from a group
+/// is all that keeps `segments` from fitting `items`, with that group's name.
+/// Found by matching again with that one segment made optional.
+fn missing_inside_a_group(items: &[Item], segments: &[&str]) -> Option<(String, String)> {
+    // Each step relaxes the next required segment inside a group, and the
+    // sequence ends once all of them have been tried.
+    (0_usize..)
+        .map_while(|skip| {
+            let mut relaxed = items.to_vec();
+            let mut remaining = skip;
+            let found = make_optional(&mut relaxed, &mut remaining, None)?;
+            Some((found, relaxed))
+        })
+        .find(|(_, relaxed)| crate::v2::structure::group(relaxed, segments).is_some())
+        .map(|(found, _)| found)
+}
+
+/// Make optional the required segment inside a group that comes after `skip`
+/// others, returning its name and its group's.
+fn make_optional(
+    items: &mut [Item],
+    skip: &mut usize,
+    group: Option<&str>,
+) -> Option<(String, String)> {
+    for item in items {
+        match item {
+            Item::Segment { name, required, .. } => {
+                let Some(group) = group else { continue };
+                if !*required {
+                    continue;
+                }
+                if let Some(fewer) = skip.checked_sub(1) {
+                    *skip = fewer;
+                    continue;
+                }
+                *required = false;
+                return Some((name.clone(), group.to_string()));
+            }
+            Item::Group { name, items, .. } => {
+                if let Some(found) = make_optional(items, skip, Some(name)) {
+                    return Some(found);
+                }
+            }
+        }
+    }
+    None
 }
 
 /// True when `name` is shaped like an HL7® v2 segment ID: an uppercase ASCII
@@ -398,6 +457,7 @@ fn check_segment(
         .or_else(|| checkable_primitive(segment, separators));
     let null_allowed = !separators.is_delimiter('"');
     let defined = fields.len();
+    let mut disputed = Vec::new();
     for (number, field) in (1_usize..).zip(&segment.fields) {
         if field.is_empty() {
             continue;
@@ -422,6 +482,9 @@ fn check_segment(
         let Some(data_type) = data_type else {
             continue;
         };
+        if dictionary.is_unverified(&segment.name, number) {
+            disputed.push(format!("{base}-{number}["));
+        }
         for (repeat, repetition) in (1_usize..).zip(&field.repetitions) {
             if repetition.is_empty() || (null_allowed && repetition.is_null()) {
                 continue;
@@ -477,6 +540,25 @@ fn check_segment(
                     }
                 }
             }
+        }
+    }
+    soften_unverified(&disputed, found);
+}
+
+/// A value-format finding under a type the dictionary marks as unverified
+/// says more about the dictionary than about the message, so it is a warning
+/// (spec §8). `disputed` holds the path prefix of each such field.
+fn soften_unverified(disputed: &[String], found: &mut [Diagnostic]) {
+    if disputed.is_empty() {
+        return;
+    }
+    for diagnostic in found {
+        if diagnostic.kind == Kind::ValueFormat
+            && disputed
+                .iter()
+                .any(|prefix| diagnostic.path.starts_with(prefix))
+        {
+            diagnostic.severity = Severity::Warning;
         }
     }
 }
@@ -1185,5 +1267,102 @@ mod tests {
             "{found:?}"
         );
         assert_eq!(digit_value("9999999999999999"), None);
+    }
+
+    #[test]
+    fn a_disputed_field_type_is_a_warning_not_a_rejection() {
+        let text = "MSH|^~\\&|A||||2026||ZZZ^Z01|1|P|2.5\rPID|1\r\
+                    PD1||||||||||||||||||||E5\rPV1|1|I\r\
+                    PV2||||||||||||||||||||||||||||||||||||||||||||Y\r\
+                    DG1|1|||||||||O\r\
+                    PR1|1||||||||G\r\
+                    SPM|1|||||||||||||||||||||E^Excellent^HL70490";
+        let disputed = [
+            "PD1[1]-20",
+            "PV2[1]-44",
+            "DG1[1]-10",
+            "PR1[1]-9",
+            "SPM[1]-22",
+        ];
+        let message = crate::v2::parse(text).unwrap();
+        let findings: Vec<Diagnostic> = message
+            .validate()
+            .into_iter()
+            .filter(|finding| finding.kind == Kind::ValueFormat)
+            .collect();
+        for path in disputed {
+            assert!(
+                findings
+                    .iter()
+                    .any(|finding| finding.path.starts_with(path)),
+                "{path} is not reported: {findings:?}"
+            );
+        }
+        for finding in &findings {
+            assert_eq!(finding.severity, Severity::Warning, "{finding}");
+        }
+        let strict = crate::v2::Options::new().strict();
+        crate::v2::parse_with_options(text, &strict).unwrap();
+    }
+
+    #[test]
+    fn a_dialect_that_restates_a_disputed_field_is_taken_at_its_word() {
+        let text = "MSH|^~\\&|A||||2026||ADT^A01|1|P|2.5\rDG1|1||||||||O";
+        let severities = |dictionary: &str| -> Vec<(String, Severity)> {
+            value_findings(dictionary, text)
+                .into_iter()
+                .map(|finding| (finding.path, finding.severity))
+                .collect()
+        };
+        let at = |severity| vec![("DG1[1]-9[1]".to_string(), severity)];
+        let inherited = r#"{"inherits": "2.5", "segments": {"DG1": {"9": "NM"}}}"#;
+        assert_eq!(severities(inherited), at(Severity::Error));
+        let disputed = r#"{"inherits": "2.5"}"#;
+        let message = "MSH|^~\\&|A||||2026||ADT^A01|1|P|2.5\rDG1|1|||||||||O";
+        assert_eq!(
+            value_findings(disputed, message)[0].severity,
+            Severity::Warning
+        );
+        let restated = r#"{"inherits": "2.5", "segments": {"DG1": {"10": "NM"}}}"#;
+        assert_eq!(
+            value_findings(restated, message)[0].severity,
+            Severity::Error
+        );
+        let marked = r#"{"inherits": "2.5", "segments": {"DG1": {"9": "NM"}},
+                         "unverified": ["DG1-9"]}"#;
+        assert_eq!(severities(marked), at(Severity::Warning));
+    }
+
+    #[test]
+    fn a_missing_segment_inside_a_group_is_reported_as_missing() {
+        let header = "MSH|^~\\&|A||||2026||ORU^R01|1|P|2.5";
+        for (body, name) in [
+            ("PID|1\rOBX|1|ST|x||y", "OBR"),
+            ("PID|1\rOBR|1\rOBX|1|ST|x||y\rORC|RE\rOBX|1|ST|x||y", "OBR"),
+            ("PID|1\rOBX|1|ST|x||y\rZZZ|local", "OBR"),
+            ("PID|1\rPV2|1\rOBR|1", "PV1"),
+        ] {
+            let message = crate::v2::parse(&format!("{header}\r{body}")).unwrap();
+            let found: Vec<(Kind, String)> = message
+                .validate()
+                .into_iter()
+                .filter(|finding| finding.severity == Severity::Error)
+                .map(|finding| (finding.kind, finding.path))
+                .collect();
+            assert_eq!(found, [(Kind::SegmentMissing, name.to_string())], "{body}");
+        }
+    }
+
+    #[test]
+    fn a_segment_the_grammar_has_no_place_for_is_still_a_mismatch() {
+        let message =
+            crate::v2::parse("MSH|^~\\&|A||||2026||ORU^R01|1|P|2.5\rPID|1\rOBR|1\rEVN|A01")
+                .unwrap();
+        let findings = message.validate();
+        assert!(
+            findings.iter().any(|f| f.kind == Kind::StructureMismatch),
+            "{findings:?}"
+        );
+        assert!(findings.iter().all(|f| f.kind != Kind::SegmentMissing));
     }
 }

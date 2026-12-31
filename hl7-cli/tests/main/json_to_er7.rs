@@ -141,3 +141,22 @@ fn the_cli_takes_a_file_name_without_a_separator() {
     assert!(output.status.success(), "{output:?}");
     assert!(!output.stdout.is_empty());
 }
+
+/// A segment or group that is not an object fails the command; nothing is
+/// written.
+#[test]
+fn a_value_where_a_segment_or_group_belongs_fails() {
+    for entry in [
+        r#""PID":"SMITH""#,
+        r#""PID":[[{"PID.1":"1"}]]"#,
+        r#""X.G":"SMITH""#,
+        r#""NTE":5"#,
+    ] {
+        let json = format!(r#"{{"X":{{"MSH":{{"MSH.1":"|","MSH.2":"^~\\&"}},{entry}}}}}"#);
+        let output = run_cli(&[], &json);
+        assert_eq!(output.status.code(), Some(1), "{entry}");
+        assert!(output.stdout.is_empty(), "{entry}");
+        let error = String::from_utf8(output.stderr).unwrap();
+        assert!(error.contains("at byte"), "{entry}: {error}");
+    }
+}

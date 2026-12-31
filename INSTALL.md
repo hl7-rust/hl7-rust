@@ -82,9 +82,9 @@ scoop install hl7-rust/hl7
 
 See [`spec/windows-scoop-package/index.md`](spec/windows-scoop-package/index.md).
 
-On Windows with [Chocolatey](https://chocolatey.org/) (x64 and ARM64; works
-once the `hl7` package is pushed to the Chocolatey Community Repository, or
-install directly from the `.nupkg` attached to each GitHub Release):
+On Windows with [Chocolatey](https://chocolatey.org/) (x64 and ARM64; the
+`hl7` package is on the Chocolatey Community Repository, and each GitHub
+Release also carries the `.nupkg`):
 
 ```powershell
 choco install hl7
@@ -149,8 +149,9 @@ cargo add serde-hl7                              # Serde for v2 and v3, opt-in
 ```
 
 Nothing forces you to take the whole workspace. `hl7-core` depends on
-`er7-core`, which depends on nothing — that is the entire tree, which matters where
-dependency trees get audited. `serde` enters only through the three
+`er7-core` (v2) and `hl7-2-xml-lite-helper` (v3), neither of which depends on
+anything — that is the entire tree, which matters where dependency trees get
+audited. `serde` enters only through the three
 `serde-hl7` crates, and only for the caller who adds them.
 
 ## From source
@@ -197,7 +198,7 @@ and CPU/memory/PID limits by default.
 |---|---|
 | Rust | Current stable minus two releases. Today that is **1.99**. |
 | Edition | 2024, which needs 1.85 — no longer the binding constraint. |
-| Platform | Workspace gates run on Linux. File/stdin conversion, CR/CRLF rendering, and loopback MLLP also run on macOS ARM64 and Windows x86-64 with default features. |
+| Platform | Workspace gates run on Linux. File/stdin conversion, CR/CRLF rendering, and loopback MLLP also run on macOS x86-64 (Intel) and Windows x86-64 with default features. |
 | Network | Cargo needs access to dependencies on the first build unless they are cached or vendored. Bundled release dictionaries are compiled into the binary and require no runtime download. |
 
 The Rust floor is a rolling window, and the policy behind it is

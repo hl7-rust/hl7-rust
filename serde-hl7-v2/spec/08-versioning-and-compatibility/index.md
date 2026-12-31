@@ -38,7 +38,7 @@ bump (pre-1.0) and an update to §2 in the same change:
   a version bump here.
 - The set of releases `Version` accepts, which is `hl7_core::v2::version::ALL`:
   a new release in `hl7-core` becomes a valid wire value here automatically,
-  and an older reader that lacks it rejects it with `invalid_value`, which
+  and an older reader that lacks it rejects it as an unknown release, which
   is the right answer for a release it cannot read.
 
 ## 8.3 Following `hl7-core`'s own versions

@@ -95,7 +95,7 @@ workspace root, each self-contained in its own `SKILL.md`:
   widens dictionary coverage, adds a way for message content to reach an
   error string, or moves a published benchmark figure updates the
   corresponding one in the same change.
-- Every crate, and the workspace root, has its own `LICENSE.md`. The 18
+- Every crate, and the workspace root, has its own `LICENSE.md`. The 19
   crate copies are byte-for-byte identical to each other, matching each
   `Cargo.toml`'s `license` field; the root's `LICENSE.md` is a longer,
   expanded document (SPDX block, `LICENSES/` reference, per-file

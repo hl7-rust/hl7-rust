@@ -31,7 +31,8 @@ use std::collections::BTreeMap;
 ///
 /// [`Hl7Error`] when the document holds no segments, when the first is not
 /// MSH, or when the header does not carry the delimiters the rest is
-/// written in. A list or object where one value belongs returns
+/// written in. A value where it has no place, such as a list where one value
+/// belongs or a plain value where a segment belongs, returns
 /// [`Hl7Error::MisplacedValue`]. Use [`crate::parse`] for a byte offset.
 pub fn reconstruct(document: &Value) -> Result<Message, Hl7Error> {
     reconstruct_with(document, |_| Hl7Error::MisplacedValue)
@@ -53,7 +54,9 @@ pub(crate) fn reconstruct_with(
         return Err(Hl7Error::Empty);
     };
     let mut flat = Vec::new();
-    flatten_segments(body_entries, &mut flat);
+    if let Err(value) = flatten_segments(body_entries, &mut flat) {
+        return Err(misplaced_error(value));
+    }
     let (header_name, header_value) = flat.first().ok_or(Hl7Error::Empty)?;
     if !is_header_name(header_name) {
         return Err(Hl7Error::MissingMsh);
@@ -103,16 +106,19 @@ fn occurrences(value: &Value) -> &[Value] {
     }
 }
 
-/// The first list or object standing where one value belongs, if any: a list
-/// inside a field's list of repetitions, a list of several values at a
-/// component or subcomponent, or an object below a subcomponent. Building
-/// would write the explicit null for it, or keep only its first value
-/// (spec §3.3). An empty one holds nothing to lose.
+/// The first value standing where it has no place, if any: a segment or
+/// group that is not an object (spec §3.1), a list inside a field's list of
+/// repetitions, a list of several values at a component or subcomponent, or
+/// an object below a subcomponent. Building would leave it out, write the
+/// explicit null for it, or keep only its first value (spec §3.3). A null or
+/// an empty list or object holds nothing to lose.
 #[must_use]
 pub fn misplaced(document: &Value) -> Option<&Value> {
     let mut flat = Vec::new();
     for (_, body) in entries(document) {
-        flatten_segments(entries(body), &mut flat);
+        if let Err(value) = flatten_segments(entries(body), &mut flat) {
+            return Some(value);
+        }
     }
     flat.into_iter()
         .find_map(|(_, segment)| misplaced_in_segment(segment))
@@ -130,7 +136,7 @@ fn misplaced_in_segment(segment: &Value) -> Option<&Value> {
         })
 }
 
-/// Non-object segments have no fields to check.
+/// The members of an object; nothing for any other value.
 fn entries(value: &Value) -> &[(String, Value)] {
     match value {
         Value::Object(entries) => entries,
@@ -169,29 +175,39 @@ fn misplaced_leaf(value: &Value) -> Option<&Value> {
 /// reconstruction needs no message-structure grammar either: it flattens
 /// every group away, which is exactly what that crate's own `--flat`
 /// option produces.
-fn flatten_segments<'a>(entries: &'a [(String, Value)], out: &mut Vec<(&'a str, &'a Value)>) {
+///
+/// # Errors
+///
+/// The first segment or group occurrence that is neither an object nor empty
+/// (spec §3.1).
+fn flatten_segments<'a>(
+    entries: &'a [(String, Value)],
+    out: &mut Vec<(&'a str, &'a Value)>,
+) -> Result<(), &'a Value> {
     for (key, value) in entries {
+        let group = key.contains('.');
         // An empty array under a segment key is the forward crate's segment
         // with no fields: one occurrence, not none.
         let found = match value {
-            Value::Array(items) if items.is_empty() && !key.contains('.') => {
-                std::slice::from_ref(value)
-            }
+            Value::Array(items) if items.is_empty() && !group => std::slice::from_ref(value),
             other => occurrences(other),
         };
         for occurrence in found {
-            if key.contains('.') {
-                if let Value::Object(kids) = occurrence {
-                    flatten_segments(kids, out);
-                }
-                // A group occurrence that isn't an object is malformed
-                // input; skipping it rather than failing matches this
-                // crate's fallback-first philosophy (spec/index.md §5).
-            } else {
-                out.push((key, occurrence));
+            let holds_nothing = match occurrence {
+                Value::Null => true,
+                Value::Array(items) => items.is_empty(),
+                _ => false,
+            };
+            match occurrence {
+                Value::Object(kids) if group => flatten_segments(kids, out)?,
+                _ if group && holds_nothing => {}
+                Value::Object(_) => out.push((key, occurrence)),
+                _ if holds_nothing => out.push((key, occurrence)),
+                _ => return Err(occurrence),
             }
         }
     }
+    Ok(())
 }
 
 /// True for the three segment names that declare a message's delimiters —
@@ -693,17 +709,13 @@ mod tests {
             Value::Object(vec![("X".into(), Value::Null)]),
             Value::Object(vec![(
                 "X".into(),
-                Value::Object(vec![("X.GROUP".into(), Value::String("skip".into()))]),
+                Value::Object(vec![("X.GROUP".into(), Value::Null)]),
             )]),
         ] {
             assert!(matches!(reconstruct(&document), Err(Hl7Error::Empty)));
         }
 
-        for json in [
-            r#"{"X":{"MSH":{}}}"#,
-            r#"{"X":{"MSH":"not an object"}}"#,
-            r#"{"X":{"MSH":{"MSH.1":false}}}"#,
-        ] {
+        for json in [r#"{"X":{"MSH":{}}}"#, r#"{"X":{"MSH":{"MSH.1":false}}}"#] {
             let document = parse_document(json).unwrap();
             assert!(matches!(
                 reconstruct(&document),
@@ -717,9 +729,9 @@ mod tests {
         let minimal = reconstruct_er7(r#"{"X":{"MSH":{"MSH.1":"|"}}}"#);
         assert_eq!(minimal, "MSH|");
 
-        let scalar_segment =
-            reconstruct_er7(r#"{"X":{"MSH":{"MSH.1":"|","MSH.2":"^~\\&"},"PID":false}}"#);
-        assert!(scalar_segment.ends_with("\rPID"), "got {scalar_segment:?}");
+        let null_segment =
+            reconstruct_er7(r#"{"X":{"MSH":{"MSH.1":"|","MSH.2":"^~\\&"},"PID":null}}"#);
+        assert!(null_segment.ends_with("\rPID"), "got {null_segment:?}");
 
         let json = r#"{"X":{
             "MSH":{"MSH.1":"|","MSH.2":"^~\\&"},

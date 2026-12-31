@@ -303,38 +303,46 @@ fn segment_order_is_preserved(nodes: &[json::Node]) -> bool {
     true
 }
 
-/// Tidy input into the shape `spec/index.md` §2.1 describes, before handing
-/// it to the `er7` parser: split on either terminator, trim each line, drop
-/// blank ones, and rejoin with `\r`.
-///
-/// `er7` deliberately trims nothing, because it guarantees that a message it
-/// parses can be written back byte for byte and it cannot know whether a
-/// trailing space is data (`er7` spec §4.1). This crate makes no such
-/// promise — it renders JSON, where stray whitespace around a segment is
-/// noise, and where an indented first line would otherwise turn a readable
-/// message into a `MissingMsh` error. So the trimming this crate has always
-/// documented happens here instead.
-/// Trim leading BOM/whitespace and trailing whitespace on a segment line,
-/// without trimming into a header segment's field-1 or field-2 delimiter
-/// declarations (so whitespace delimiters round-trip cleanly).
-fn trim_segment(line: &str) -> &str {
-    let line = line.trim_start_matches(|c: char| c == '\u{feff}' || c.is_whitespace());
+/// Drop a byte-order mark and white space at the start of a line.
+fn trim_leading(line: &str) -> &str {
+    line.trim_start_matches(|c: char| c == '\u{feff}' || c.is_whitespace())
+}
+
+/// Drop white space at the end of a line, but not a declared encoding
+/// character: trimming one could cut an escape sequence in half. A trailing
+/// field separator only ends a blank field, so it may go.
+fn trim_trailing<'a>(line: &'a str, declared: Option<&er7::Separators>) -> &'a str {
+    line.trim_end_matches(|c: char| {
+        c.is_whitespace() && !declared.is_some_and(|d| c != d.field && d.is_delimiter(c))
+    })
+}
+
+/// Trim one segment line without cutting into a header segment's field 1 or
+/// field 2, which declare the delimiters.
+fn trim_segment<'a>(line: &'a str, declared: Option<&er7::Separators>) -> &'a str {
+    let line = trim_leading(line);
     let Some(rest) = line
         .strip_prefix("MSH")
         .or_else(|| line.strip_prefix("FHS"))
         .or_else(|| line.strip_prefix("BHS"))
     else {
-        return line.trim_end();
+        return trim_trailing(line, declared);
     };
     let mut chars = rest.chars();
     let Some(sep) = chars.next() else {
-        return line.trim_end();
+        return trim_trailing(line, declared);
     };
     let after_sep = chars.as_str();
     let Some((encoding, _)) = after_sep.split_once(sep) else {
-        return line;
+        // The whole rest of the line is field 2, unless it is too long or
+        // otherwise unusable as written.
+        return if er7::Separators::from_header(line).is_ok() {
+            line
+        } else {
+            line.trim_end()
+        };
     };
-    let trimmed = line.trim_end();
+    let trimmed = trim_trailing(line, declared);
     let header_end = 3usize
         .checked_add(sep.len_utf8())
         .and_then(|n| n.checked_add(encoding.len()))
@@ -346,16 +354,50 @@ fn trim_segment(line: &str) -> &str {
     }
 }
 
+/// Tidy input into the shape `spec/index.md` §2.1 describes, before handing
+/// it to the `er7` parser: split on either terminator, trim each line, drop
+/// blank ones, and rejoin with `\r`.
+///
+/// `er7` deliberately trims nothing, because it guarantees that a message it
+/// parses can be written back byte for byte and it cannot know whether a
+/// trailing space is data (`er7` spec §4.1). This crate makes no such
+/// promise — it renders JSON, where stray whitespace around a segment is
+/// noise, and where an indented first line would otherwise turn a readable
+/// message into a `MissingMsh` error. So the trimming this crate has always
+/// documented happens here instead.
 fn normalize(text: &str) -> String {
-    text.split(['\r', '\n'])
-        .map(trim_segment)
+    let lines = || text.split(['\r', '\n']);
+    // The opening header declares the delimiters for the whole message.
+    let declared = lines()
+        .map(trim_leading)
+        .find(|line| !line.is_empty())
+        .and_then(|line| er7::Separators::from_header(line).ok());
+    lines()
+        .map(|line| trim_segment(line, declared.as_ref()))
         .filter(|line| !line.is_empty())
         .collect::<Vec<&str>>()
         .join("\r")
 }
 
-#[doc(inline)]
-pub use hl7_core::v2::split_messages;
+/// Split concatenated or batched input into one string per message, each
+/// tidied as §2.1 describes. A new message starts at each `MSH`; the batch
+/// segments (`FHS`, `BHS`, `BTS`, `FTS`) are left out. A fragment with no
+/// header stays separate, so that [`convert`] can report it.
+#[must_use]
+pub fn split_messages(text: &str) -> Vec<String> {
+    // Each message declares its own delimiters, so the ends of its lines are
+    // trimmed after the split.
+    let lines = text
+        .split(['\r', '\n'])
+        .map(trim_leading)
+        .filter(|line| !line.is_empty())
+        .collect::<Vec<&str>>()
+        .join("\r");
+    er7::split_messages(&lines)
+        .into_iter()
+        .map(normalize)
+        .collect()
+}
 
 /// Derive the message structure ID (and root object key) from MSH-9:
 /// MSH-9.3 when present, otherwise the structure the dictionary says carries

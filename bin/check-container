@@ -11,10 +11,12 @@ Checks:
    verifies static linkage with readelf, and stages CA certs, zoneinfo, passwd/group.
 5. .containerignore excludes .git, target, dist, and credential/key files.
 6. bin/container, Makefile, and .github/workflows/*.yml forbid privileged mode,
-   --cap-add, host engine sockets, non-loopback published ports, and un-overridden
+   --cap-add, host namespaces, a writable root, unconfined seccomp, host engine sockets, non-loopback published ports, and un-overridden
    Trivy mirror.gcr.io defaults.
 7. spec/containerization-with-podman/exceptions.json is valid and unexpired.
-8. Runs `bin/container self-test` to verify OCI digest, SLSA provenance, OpenSSH
+8. COPY --from, ADD --from, and RUN --mount=from= name an earlier stage.
+9. The flags bin/container runs the image with hold every restriction once.
+10. Runs `bin/container self-test` to verify OCI digest, SLSA provenance, OpenSSH
    signature, and exception-expiry checks.
 
 Run from the workspace root:  bin/check-container
@@ -23,6 +25,8 @@ Run from the workspace root:  bin/check-container
 from __future__ import annotations
 
 import datetime
+import importlib.machinery
+import importlib.util
 import json
 import os
 import pathlib
@@ -48,6 +52,19 @@ REQUIRED_IGNORES = (
     ".npmrc",
     ".netrc",
 )
+# spec/containerization-with-podman/inventory.md, "Privilege limits".
+REQUIRED_RUN_FLAGS = (
+    ("--read-only", None),
+    ("--cap-drop", "ALL"),
+    ("--security-opt", "no-new-privileges"),
+    ("--network", "none"),
+    ("--user", "65532:65532"),
+    ("--cpus", "1"),
+    ("--memory", "128m"),
+    ("--memory-swap", "128m"),
+    ("--pids-limit", "32"),
+)
+FORBIDDEN_RUN_FLAGS = ("--net", "--pid", "--ipc", "--userns", "--uts", "--device", "--volume-driver")
 SECRET_NAME_RE = re.compile(r"(?:SECRET|TOKEN|PASSWORD|PASSWD|PRIVATE_KEY|API_KEY)", re.IGNORECASE)
 SHA256_HEX_RE = re.compile(r"^[0-9a-f]{64}$")
 
@@ -91,6 +108,26 @@ def is_forbidden_host(host: str) -> bool:
         if h == bad or h.endswith("." + bad):
             return True
     return False
+
+
+def check_external_image(lineno: int, image: str) -> None:
+    if "@sha256:" not in image:
+        fail(f"Containerfile:{lineno}: external image '{image}' must be pinned by @sha256 digest")
+        return
+    ref_part, digest = image.split("@sha256:", 1)
+    if not SHA256_HEX_RE.match(digest):
+        fail(f"Containerfile:{lineno}: invalid SHA-256 digest on '{image}'")
+    if "/" not in ref_part or "." not in ref_part.split("/", 1)[0]:
+        fail(f"Containerfile:{lineno}: external image '{image}' must be fully qualified")
+    else:
+        host = ref_part.split("/", 1)[0]
+        if is_forbidden_host(host):
+            fail(f"Containerfile:{lineno}: forbidden registry host '{host}' in '{image}'")
+    last_seg = ref_part.rsplit("/", 1)[-1]
+    if ":" not in last_seg:
+        fail(f"Containerfile:{lineno}: external image '{image}' must include a human-readable version tag")
+    elif last_seg.endswith(":latest"):
+        fail(f"Containerfile:{lineno}: external image '{image}' must not use moving ':latest' tag")
 
 
 def check_containerfile() -> None:
@@ -138,23 +175,21 @@ def check_containerfile() -> None:
                     continue
                 fail(f"Containerfile:{lineno}: FROM {image} default '{default_ref}' is not a known stage")
                 continue
-            if "@sha256:" not in image:
-                fail(f"Containerfile:{lineno}: external image '{image}' must be pinned by @sha256 digest")
-                continue
-            ref_part, digest = image.split("@sha256:", 1)
-            if not SHA256_HEX_RE.match(digest):
-                fail(f"Containerfile:{lineno}: invalid SHA-256 digest on '{image}'")
-            if "/" not in ref_part or "." not in ref_part.split("/", 1)[0]:
-                fail(f"Containerfile:{lineno}: external image '{image}' must be fully qualified")
-            else:
-                host = ref_part.split("/", 1)[0]
-                if is_forbidden_host(host):
-                    fail(f"Containerfile:{lineno}: forbidden registry host '{host}' in '{image}'")
-            last_seg = ref_part.rsplit("/", 1)[-1]
-            if ":" not in last_seg:
-                fail(f"Containerfile:{lineno}: external image '{image}' must include a human-readable version tag")
-            elif last_seg.endswith(":latest"):
-                fail(f"Containerfile:{lineno}: external image '{image}' must not use moving ':latest' tag")
+            check_external_image(lineno, image)
+
+        if kw != "FROM":
+            # COPY --from, ADD --from, and RUN --mount=from= pull images too.
+            earlier = {s[0] for s in stages[:-1] if s[0]}
+            earlier |= {str(index) for index in range(len(stages) - 1)}
+            sources = []
+            if kw in ("COPY", "ADD"):
+                sources = re.findall(r"(?:^|\s)--from=(\S+)", rest)
+            elif kw == "RUN":
+                sources = re.findall(r"--mount=(?:[^\s,]+,)*from=([^\s,]+)", rest)
+            for source in sources:
+                if source not in earlier:
+                    check_external_image(lineno, source)
+                    fail(f"Containerfile:{lineno}: --from={source} must name an earlier stage")
 
         if cur_stage is not None and kw != "FROM":
             cur_stage[2].append((lineno, line))
@@ -277,7 +312,8 @@ def check_operational_files() -> None:
             stripped = line.strip()
             if stripped.startswith("#"):
                 continue
-            for bad in ("--privileged", "--cap-add", "docker.sock", "podman.sock"):
+            for bad in ("--privileged", "--cap-add", "docker.sock", "podman.sock", "--network=host",
+                        "--net=host", "--pid=host", "--read-only=false", "seccomp=unconfined"):
                 if bad in line:
                     fail(f"{rel}:{lineno}: forbidden option/socket '{bad}'")
             if re.search(r"\bpodman\s+(?:run|create)\b", line):
@@ -291,6 +327,29 @@ def check_operational_files() -> None:
                     fail(f"{rel}:{lineno}: trivy must not use mirror.gcr.io")
                 if path.name != "container" and "--db-repository" not in line:
                     fail(f"{rel}:{lineno}: trivy invocation must set --db-repository explicitly")
+
+
+def check_run_restrictions() -> None:
+    """Every `podman run` of the image starts from these flags."""
+    path = ROOT / "bin" / "container"
+    if not path.is_file():
+        fail("bin/container: missing")
+        return
+    loader = importlib.machinery.SourceFileLoader("hl7_container", str(path))
+    module = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
+    sys.dont_write_bytecode = True
+    loader.exec_module(module)
+    flags = module.hardened_run_base("amd64")
+    if flags[:2] != ["podman", "run"]:
+        fail("bin/container: hardened_run_base must start with 'podman run'")
+    for name, value in REQUIRED_RUN_FLAGS:
+        given = [f for f in flags if f == name or f.startswith(f"{name}=")]
+        want = name if value is None else f"{name}={value}"
+        if given != [want]:
+            fail(f"bin/container: the run flags must hold exactly '{want}', got {given}")
+    for extra in flags:
+        if extra.split("=", 1)[0] in FORBIDDEN_RUN_FLAGS:
+            fail(f"bin/container: the run flags must not hold '{extra}'")
 
 
 def validate_exceptions_file(path: pathlib.Path, today: datetime.date | None = None) -> list[str]:
@@ -332,6 +391,7 @@ def main() -> int:
     check_containerfile()
     check_containerignore()
     check_operational_files()
+    check_run_restrictions()
     for err in validate_exceptions_file(EXCEPTIONS_FILE):
         fail(err)
 

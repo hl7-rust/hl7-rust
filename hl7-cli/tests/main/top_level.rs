@@ -369,3 +369,172 @@ hl7() {{
         );
     }
 }
+
+/// Every value of `er7_text` that is not blank, in order.
+fn values(er7_text: &str) -> Vec<String> {
+    let message = er7::parse(er7_text).unwrap();
+    message
+        .segments
+        .iter()
+        .flat_map(|s| &s.fields)
+        .flat_map(|f| &f.repetitions)
+        .flat_map(|r| &r.components)
+        .flat_map(|c| &c.subcomponents)
+        .map(|s| s.value(&message.separators).trim().to_string())
+        .filter(|value| !value.is_empty())
+        .collect()
+}
+
+/// Both trips of one pair of converters give the same values back.
+fn assert_values_survive(source: &str, trip: impl Fn(&str) -> String) {
+    let source = er7::parse(source).unwrap().to_er7();
+    let once = trip(&source);
+    let twice = trip(&once);
+    assert_eq!(values(&source), values(&once), "{source:?} -> {once:?}");
+    assert_eq!(values(&once), values(&twice), "{once:?} -> {twice:?}");
+}
+
+/// A form feed declared as the escape character, through JSON.
+#[test]
+fn a_form_feed_escape_character_survives_a_json_round_trip() {
+    assert_values_survive("MSH\0]\u{1}\u{c}\0\0\0\t\0\0\0S\u{c}\0\0", |text| {
+        let json = hl7_2_from_er7_into_json::convert_preserving_order(
+            text,
+            hl7_2_from_er7_into_json::Options::default(),
+        )
+        .unwrap()
+        .unwrap();
+        hl7_2_from_json_into_er7::convert(&json).unwrap()
+    });
+}
+
+/// A space declared as the escape character, through v2.xml.
+#[test]
+fn a_space_escape_character_survives_an_xml_round_trip() {
+    assert_values_survive("BHS[.- \"[.- \"", |text| {
+        let xml = hl7_2_from_er7_into_xml::convert(text).unwrap();
+        hl7_2_from_xml_into_er7::convert(&xml).unwrap()
+    });
+}
+
+/// The command keeps a declared white-space delimiter too.
+#[test]
+fn the_command_keeps_a_declared_white_space_delimiter() {
+    let directory = std::env::temp_dir().join(format!("hl7-space-{}", std::process::id()));
+    std::fs::create_dir_all(&directory).unwrap();
+    let path = directory.join("m.hl7");
+    std::fs::write(
+        &path,
+        "MSH|^~\u{c}&|A||||1||ADT^A01|1|P|2.5\rNTE|1||a\u{c}F\u{c}\r",
+    )
+    .unwrap();
+    for (conversion, expected) in [
+        ("er7-to-json", r#""NTE.3": "a|""#),
+        ("er7-to-xml", ">a|</NTE.3>"),
+    ] {
+        let output = crate::hl7(&["convert", conversion])
+            .arg(&path)
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{conversion}");
+        let text = String::from_utf8(output.stdout).unwrap();
+        assert!(text.contains(expected), "{conversion}: {text}");
+    }
+    std::fs::remove_dir_all(directory).unwrap();
+}
+
+/// The round-trip recipe in `EXAMPLES.md` reports no difference for a message
+/// that survives the trip, however its lines end.
+#[cfg(unix)]
+#[test]
+fn the_round_trip_example_reports_no_false_difference() {
+    let examples = include_str!("../../EXAMPLES.md");
+    let recipe = examples.split_once("# A round trip").unwrap().1;
+    let recipe = recipe.split_once("\n```").unwrap().0;
+    let script = format!("hl7() {{ \"$BIN\" \"$@\"; }}\n#{recipe}\n");
+    let message = [
+        "MSH|^~\\&|APP||||20261227||ADT^A01|1|T|2.5",
+        "PID|1||7^^^SYNTHETIC||TEST^PATIENT",
+        "PV1|1|I",
+    ];
+    let directory = std::env::temp_dir().join(format!("hl7-recipe-{}", std::process::id()));
+    std::fs::create_dir_all(&directory).unwrap();
+    for end in ["\r", "\n", "\r\n"] {
+        for last in ["", end] {
+            std::fs::write(
+                directory.join("message.hl7"),
+                format!("{}{last}", message.join(end)),
+            )
+            .unwrap();
+            let output = std::process::Command::new("sh")
+                .args(["-c", &script])
+                .env("BIN", env!("CARGO_BIN_EXE_hl7"))
+                .current_dir(&directory)
+                .output()
+                .unwrap();
+            assert!(output.status.success(), "{end:?} {last:?}: {output:?}");
+            assert!(output.stdout.is_empty(), "{end:?} {last:?}: {output:?}");
+        }
+    }
+    std::fs::remove_dir_all(directory).unwrap();
+}
+
+/// Spec §1: a message on standard error quotes a file name with its control
+/// characters escaped, so a name cannot add a line of its own.
+#[cfg(unix)]
+#[test]
+fn a_file_name_cannot_add_a_line_to_standard_error() {
+    let directory = std::env::temp_dir().join(format!("hl7-names-{}", std::process::id()));
+    std::fs::create_dir_all(&directory).unwrap();
+    let name = "x\nhl7: forged\u{1b}";
+    let schemas = directory.join("schemas");
+    std::fs::create_dir_all(&schemas).unwrap();
+    std::fs::write(schemas.join(format!("{name}.xsd")), "<not xml").unwrap();
+    let missing = directory.join(name);
+    let missing = missing.to_str().unwrap();
+    let under_missing = format!("{missing}/out");
+    std::fs::write(
+        directory.join("m.hl7"),
+        "MSH|^~\\&|A||||1||ADT^A01|1|P|2.5\r",
+    )
+    .unwrap();
+    std::fs::write(directory.join("m.json"), r#"{"X":{"MSH":{"MSH.1":"|"}}}"#).unwrap();
+    // A dictionary that is read and refused, under the hostile name.
+    let dictionary = directory.join(format!("{name}.json"));
+    std::fs::write(&dictionary, "{").unwrap();
+    let dictionary = dictionary.to_str().unwrap();
+    let schemas = schemas.to_str().unwrap();
+
+    for arguments in [
+        vec!["v2", missing],
+        vec!["v2", "-d", missing, "m.hl7"],
+        vec!["v2", "-d", dictionary, "m.hl7"],
+        vec!["v2", "-o", &under_missing, "m.hl7"],
+        vec!["fake", "-o", &under_missing],
+        vec!["convert", "er7-to-json", missing],
+        vec!["convert", "er7-to-json", "-d", missing, "m.hl7"],
+        vec!["convert", "er7-to-xml", "-d", dictionary, "m.hl7"],
+        vec!["convert", "json-to-er7", "-o", &under_missing, "m.json"],
+        vec!["convert", "xsd-to-dictionary", missing],
+        vec!["convert", "xsd-to-dictionary", schemas],
+        // Usage errors quote arguments too.
+        vec!["convert", "er7-to-json", "m.hl7", name],
+        vec!["v2", "m.hl7", name],
+    ] {
+        let output = crate::hl7(&arguments)
+            .current_dir(&directory)
+            .output()
+            .unwrap();
+        assert!(!output.status.success(), "{arguments:?}");
+        let error = String::from_utf8(output.stderr).unwrap();
+        assert!(
+            !error.lines().any(|line| line.starts_with("hl7: forged")) && !error.contains('\u{1b}'),
+            "{arguments:?}: {error:?}"
+        );
+        assert!(
+            error.contains("x\\nhl7: forged"),
+            "{arguments:?}: {error:?}"
+        );
+    }
+    std::fs::remove_dir_all(directory).unwrap();
+}

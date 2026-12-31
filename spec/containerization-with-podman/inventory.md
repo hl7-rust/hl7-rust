@@ -132,6 +132,14 @@ are enforced by default in [`bin/container`](../../bin/container):
 | Secrets | `--secret` mounts only (never `ARG`, `ENV`, build context, layers, or logs) | `hl7` needs no runtime secrets; `.containerignore` excludes local keys and `.env` files. |
 | Privileged mode / sockets | Forbidden | No `--privileged` and no host container engine socket mounts. |
 
+[`bin/check-container`](../../bin/check-container) MUST fail when the flags
+that `bin/container` runs the image with lack any control above from
+`--user` through the resource limits, hold one twice with different values,
+or share a host namespace. No line of `bin/container`, the `Makefile`, or a
+workflow may add a host namespace, a writable root, or unconfined seccomp. It MUST also fail when `COPY --from`,
+`ADD --from`, or `RUN --mount=from=` in the `Containerfile` names anything
+but an earlier stage. [`bin/test-gates`](../../bin/test-gates) checks both.
+
 ### Documented extra permissions
 
 - **Scratch writes (`/tmp`)**: add an explicit

@@ -70,8 +70,8 @@
 //! It is the HL7 v2 dictionary layer: releases 2.1 through 2.9, data types,
 //! message structures, three modes, mutation, and validation. It is not the
 //! ER7 encoding layer — parsing, delimiters, escape sequences, and
-//! byte-for-byte rendering all belong to [`er7`], which is this crate's
-//! only runtime dependency and has none of its own. It is also not a
+//! byte-for-byte rendering all belong to [`er7`], which is the only runtime
+//! dependency of this module and has none of its own. It is also not a
 //! transport: MLLP, files, and queues are the caller's business. Nor does
 //! it depend on `serde`: struct mode is decode and encode of the caller's
 //! own structs, and Serde for this crate's [`Message`], [`Node`], and
