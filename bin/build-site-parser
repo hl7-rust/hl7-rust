@@ -3,7 +3,8 @@
 #
 # bin/inspector.build records the toolchain that built the shipped module.
 # --check requires the same bytes on that toolchain. Elsewhere the bytes may
-# differ, so it can compare only the output, and says so.
+# differ, so it can compare only the output, and says so. Everywhere, it
+# requires that the sources are the ones the module was built from.
 set -eu
 cd "$(dirname "$0")/.."
 case "$#:${1-}" in
@@ -25,7 +26,10 @@ sep=$(printf '\037')
 export CARGO_ENCODED_RUSTFLAGS="--remap-path-prefix=$HOME=~${sep}--remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=~/.cargo${sep}--remap-path-prefix=$PWD=/workspace"
 RUSTC=$(rustup which rustc)
 export RUSTC
-"$(rustup which cargo)" build --locked --release --target wasm32-wasip1 -p serde-hl7-v2 --example v2_inspect
+mkdir -p "$CARGO_TARGET_DIR"
+messages="$CARGO_TARGET_DIR/messages.json"
+"$(rustup which cargo)" build --locked --release --target wasm32-wasip1 -p serde-hl7-v2 --example v2_inspect \
+  --message-format=json-render-diagnostics > "$messages"
 module="$CARGO_TARGET_DIR/wasm32-wasip1/release/examples/v2_inspect.wasm"
 asset=hl7-rust.github.io/src/lib/inspector.wasm
 record=bin/inspector.build
@@ -34,9 +38,31 @@ compiler=$("$RUSTC" -vV | sed -n 's/^commit-hash: //p')
 recorded() {
   sed -n "s/^$1=//p" "$record" 2>/dev/null || true
 }
+# A hash of what the module is built from: the workspace files that rustc read,
+# and the packages it compiled. It is the same on every host, so a module built
+# from other sources is refused everywhere.
+sources=$(python3 - "${module%.wasm}.d" "$messages" <<'PY' | git hash-object --stdin
+import hashlib, json, os, re, sys
+deps = open(sys.argv[1], encoding="utf-8").read().split(": ", 1)[1].strip()
+root = os.getcwd() + os.sep
+for path in sorted(p.replace("\\ ", " ") for p in re.split(r"(?<!\\) +", deps)):
+    with open(path, "rb") as handle:
+        print(hashlib.sha256(handle.read()).hexdigest(), path.removeprefix(root))
+packages = set()
+for line in open(sys.argv[2], encoding="utf-8"):
+    message = json.loads(line)
+    if message.get("reason") == "compiler-artifact":
+        packages.add(f"{message['target']['name']} {message['package_id'].split('#')[-1]} {sorted(message['features'])}")
+print("\n".join(sorted(packages)))
+PY
+)
 if [ "${1-}" = --check ]; then
   if [ "$(recorded module)" != "$(git hash-object --no-filters "$asset")" ]; then
     echo "$record, the build record, does not describe $asset. Run bin/build-site-parser and commit both." >&2
+    exit 1
+  fi
+  if [ "$(recorded sources)" != "$sources" ]; then
+    echo "$asset was built from other sources than these. Run bin/build-site-parser and commit both." >&2
     exit 1
   fi
   if cmp -s "$module" "$asset"; then
@@ -140,6 +166,6 @@ EOF
   fi
 else
   install -m 644 "$module" "$asset"
-  printf 'host=%s\ncompiler=%s\nmodule=%s\n' "$host" "$compiler" \
-    "$(git hash-object --no-filters "$asset")" > "$record"
+  printf 'host=%s\ncompiler=%s\nmodule=%s\nsources=%s\n' "$host" "$compiler" \
+    "$(git hash-object --no-filters "$asset")" "$sources" > "$record"
 fi

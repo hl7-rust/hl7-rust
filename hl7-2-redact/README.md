@@ -35,7 +35,8 @@ It has no dependencies, no input makes it panic, and the whole crate is short
 enough to review.
 
 **It does not de-identify.** It edits by position, and keeps an accepted field
-whatever is in it. To replace patient identifiers and still have a usable
+whatever is in it. The exception is `MSH-7`, `MSH-9`, `MSH-11`, and `MSH-12`,
+which have a fixed form and are masked when they do not have it. To replace patient identifiers and still have a usable
 message, see [`er7-redact`](https://crates.io/crates/er7-redact).
 
 ## Choose what is kept

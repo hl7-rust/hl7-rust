@@ -35,16 +35,14 @@ fn trip(er7_text: &str) -> Option<String> {
 /// left uncompared (see the crate's spec, known limits of the round trip).
 fn promised(message: &er7::Message) -> bool {
     let well_formed = |name: &str| {
-        name.len() == 3
-            && name.starts_with(|c: char| c.is_ascii_uppercase())
-            && name
-                .chars()
-                .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
+        name.starts_with(|c: char| c.is_ascii_alphabetic())
+            && name.chars().all(|c| c.is_ascii_alphanumeric())
     };
     let opening = message.segments.first().and_then(|s| s.fields.get(..2));
-    message.segments.iter().all(|s| {
-        well_formed(&s.name) && (!s.is_header() || s.fields.get(..2) == opening)
-    })
+    message
+        .segments
+        .iter()
+        .all(|s| well_formed(&s.name) && (!s.is_header() || s.fields.get(..2) == opening))
 }
 
 fuzz_target!(|data: &[u8]| {
@@ -102,21 +100,25 @@ fuzz_target!(|data: &[u8]| {
     // trimmed, except for white space the header declares as an encoding
     // character, and blank lines dropped.
     let separators = &message.separators;
-    let normalized = source
-        .split('\r')
-        .map(|line| {
-            line.trim_start_matches(|c: char| c == '\u{feff}' || c.is_whitespace())
-                .trim_end_matches(|c: char| c.is_whitespace() && !separators.is_delimiter(c))
-        })
-        .filter(|line| !line.is_empty())
-        .collect::<Vec<_>>()
-        .join("\r");
+    let normalize = |text: &str| {
+        text.split('\r')
+            .map(|line| {
+                line.trim_start_matches(|c: char| c == '\u{feff}' || c.is_whitespace())
+                    .trim_end_matches(|c: char| c.is_whitespace() && !separators.is_delimiter(c))
+            })
+            .filter(|line| !line.is_empty())
+            .collect::<Vec<_>>()
+            .join("\r")
+    };
+    let normalized = normalize(&source);
     assert_eq!(
         values(&normalized),
         values(&once),
         "a value changed on the first trip: {source:?} -> {once:?}"
     );
-    assert_eq!(values(&once), values(&twice), "a value changed");
+    // The first result is read the same way: a blank repetition dropped on the
+    // way can leave `"" ` at a line end, which is then the explicit null.
+    assert_eq!(values(&normalize(&once)), values(&twice), "a value changed");
 
     // A null must never appear where the source had none: reading an empty
     // element as `""` turns a padded document into deletion instructions.

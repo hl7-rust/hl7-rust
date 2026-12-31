@@ -370,14 +370,17 @@ class Inspector(Sandbox):
         script(self.shims / "rustup", f'echo "{self.shims}/$2"\n')
         script(self.shims / "cargo", '''out="$CARGO_TARGET_DIR/wasm32-wasip1/release/examples"
 mkdir -p "$out" && cat module.src > "$out/v2_inspect.wasm"
+echo "$out/v2_inspect.wasm: $PWD/source.rs" > "$out/v2_inspect.d"
 ''')
         script(self.shims / "node", 'echo "node was asked" >&2; exit 0\n')
 
     def host(self, triple):
         script(self.shims / "rustc", f'printf "rustc 1.0.0\\ncommit-hash: abc\\nhost: {triple}\\n"\n')
 
-    def build(self, source, *args):
-        (self.repo / "module.src").write_text(source)
+    def build(self, module, *args, source=None):
+        """Build \`module\` from \`source\`, which by default changes with it."""
+        (self.repo / "module.src").write_text(module)
+        (self.repo / "source.rs").write_text(module if source is None else source)
         return run([self.repo / "bin/build-site-parser", *args], cwd=self.repo, PATH=self.path())
 
     def test_the_build_host_requires_the_same_bytes(self):
@@ -391,9 +394,16 @@ mkdir -p "$out" && cat module.src > "$out/v2_inspect.wasm"
     def test_another_host_says_that_it_compared_output_only(self):
         self.assertEqual(self.build("one").returncode, 0)
         self.host("x86_64-unknown-linux-gnu")
-        result = self.build("two", "--check")
+        result = self.build("two", "--check", source="one")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("output only", result.stdout)
+
+    def test_another_host_refuses_a_module_built_from_other_sources(self):
+        self.assertEqual(self.build("one").returncode, 0)
+        self.host("x86_64-unknown-linux-gnu")
+        result = self.build("two", "--check")
+        self.assertNotEqual(result.returncode, 0, "a stale module passed on another host")
+        self.assertIn("sources", result.stderr)
 
     def test_a_module_without_its_build_record_is_refused(self):
         self.assertEqual(self.build("one").returncode, 0)

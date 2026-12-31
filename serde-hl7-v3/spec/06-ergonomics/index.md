@@ -37,14 +37,11 @@ Neither is local to this crate, so Rust's orphan rule forbids
 `impl Serialize for hl7_core::v3::Message` here. The newtype is what makes the
 `impl` legal.
 
-## 6.4 Nested values are cloned into wrappers on serialize
+## 6.4 Nested values are borrowed on serialize
 
-Serializing an `Act` clones each `Ii` in its `id` list into an `Ii`
-wrapper to hand to `serialize_field`; serializing an `Element` clones each
-child. This is the same simplicity trade-off `serde-er7` makes (its spec
-§6.4): a v3 payload is kilobytes, and a second, lifetime-parameterized
-borrowing family would double the crate's type surface to save it. If
-profiling ever shows this mattering, the fix is additive.
+Serializing an `Act` borrows each `Ii` in its `id` list, and serializing an
+`Element` borrows each child. Private borrowing wrappers hand them to
+`serialize_field`, so nothing is cloned.
 
 ## 6.5 `Strict<T>` follows the same convention
 

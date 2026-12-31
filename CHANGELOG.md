@@ -32,6 +32,10 @@ behavior, so the next release of those crates is a minor one.
 - `hl7-2-soap`, `hl7-3-soap`: a response that begins as markup and is not
   well-formed XML is rejected, not accepted.
 - `hl7-cli`: an unknown `--inherits` release is a usage error.
+- `hl7-2-redact`: `MSH-7`, `MSH-9`, `MSH-11`, and `MSH-12` are masked when they
+  do not have their type's form, so that a separator too many or too few after
+  `MSH-3` no longer publishes a neighboring field. A sender's nonstandard date,
+  type, processing ID, or version in these fields now shows as `***`.
 
 ### Changed
 

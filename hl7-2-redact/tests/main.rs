@@ -160,6 +160,94 @@ fn a_field_separator_too_many_before_msh_3_masks_the_whole_message() {
     assert_eq!(readable(&cases), Vec::<String>::new());
 }
 
+/// The fields of a full header from `MSH-3` on, with a credential in `MSH-8`.
+const FULL: [&str; 10] = [
+    "LAB",
+    "ACME",
+    "EHR",
+    "CLINIC",
+    "20260814080000",
+    "PLANTEDKEY",
+    "ORU^R01",
+    "MSG42",
+    "P",
+    "2.5",
+];
+
+fn header_of(fields: &[&str]) -> String {
+    format!("MSH|^~\\&|{}", fields.join("|"))
+}
+
+#[test]
+fn a_separator_too_many_after_msh_3_does_not_publish_msh_8() {
+    // Up to four stray separators, at any one place before MSH-8.
+    for extra in 1..=4 {
+        for at in 1..=5 {
+            let mut fields = FULL.to_vec();
+            for _ in 0..extra {
+                fields.insert(at, "");
+            }
+            let output = redact(&header_of(&fields));
+            assert!(!output.contains("PLANTED"), "{extra} at {at}: {output}");
+        }
+    }
+}
+
+#[test]
+fn a_separator_too_few_after_msh_3_does_not_publish_msh_8() {
+    for at in 0..5 {
+        let mut fields: Vec<String> = FULL.iter().map(|&field| field.to_string()).collect();
+        let next = fields.remove(at + 1);
+        fields[at].push_str(&next);
+        let fields: Vec<&str> = fields.iter().map(String::as_str).collect();
+        let output = redact(&header_of(&fields));
+        assert!(
+            !output.contains("PLANTED"),
+            "after MSH-{}: {output}",
+            at + 3
+        );
+    }
+}
+
+#[test]
+fn header_fields_with_a_fixed_form_are_kept_only_in_that_form() {
+    let header = |time: &str, kind: &str, processing: &str, version: &str| {
+        format!("MSH|^~\\&|A|B|C|D|{time}||{kind}|1|{processing}|{version}")
+    };
+    for (time, kind, processing, version) in [
+        ("2026", "ACK", "P", "2.1"),
+        (
+            "20260814080000.1234+0100",
+            "ADT^A01^ADT_A01",
+            "T^A",
+            "2.3.1",
+        ),
+        (
+            "202608140800-0500^S",
+            "ZAB^Z01",
+            "D",
+            "2.5^USA&&ISO3166_1^2.1",
+        ),
+        ("\"\"", "ORU^R01^ORU_R01", "P^", "2.9"),
+    ] {
+        let output = redact(&header(time, kind, processing, version));
+        let expected = header(time, kind, processing, version).replace("|1|", "|***|");
+        assert_eq!(output, expected);
+    }
+    for (time, kind, processing, version) in [
+        ("SMITH", "SMITH^JOHN", "SMITH", "SMITH"),
+        ("19700101 SMITH", "ADT^SMITH", "P^SMITH", "2.5^Smith"),
+        ("202", "A01^ADT^SMITH_JOHN", "X", "25"),
+        ("2026-08-14", "adt", "p", "2"),
+    ] {
+        assert_eq!(
+            redact(&header(time, kind, processing, version)),
+            "MSH|^~\\&|A|B|C|D|***||***|***|***|***",
+            "{time} {kind} {processing} {version}"
+        );
+    }
+}
+
 #[test]
 fn each_encoding_character_is_declared_once() {
     let cases = ["|^^\\&", "|^~\\\\", "|^~\\&&"].map(|declared| declaring("MSH", declared));

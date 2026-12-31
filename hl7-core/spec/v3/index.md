@@ -217,7 +217,8 @@ Message                          level 1: transport wrapper
   always `2.16.840.1.113883.1.6`, and `extension` names the specific
   interaction).
 - `sender` / `receiver` from the root's `sender` / `receiver` child's
-  **first child element** — the wrapper (`<sender typeCode="SND">...`)
+  **`device` child**, or its first child element if there is no `device`;
+  the wrapper (`<sender typeCode="SND">...`)
   itself is not what a caller wants; what is inside it (typically a
   `device` or `telecom`-bearing element) is.
 - `control_act` from the root's `controlActProcess` child:
@@ -300,7 +301,11 @@ only dependency for v3, unchanged.
 required; `hl7-core` has no dictionary to consult, so an *absent* attribute or
 child degrades to a default (RCA-IN-3), as in §3–§5. A value that is present
 but malformed is never replaced: it is `Error::InvalidValue`, naming the
-field, the value and the expected type (RCA-IN-2).
+field, the value and the expected type (RCA-IN-2). A child element with no
+text counts as absent, so `<count/>` and `<count></count>` read as `0`: the
+XML reader does not tell them apart (`hl7-2-xml-lite-helper` spec §3.3), and
+HL7 v3 writes such an element to carry a `nullFlavor`. An empty *attribute*
+is present, and is malformed for a number.
 
 [`FromElementValue`] reads one field's value from an attribute or a
 child's text: `from_attribute(name, Option<&str>) -> Result<Self, Error>` and

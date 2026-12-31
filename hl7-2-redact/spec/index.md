@@ -162,6 +162,22 @@ policy that accepts everything and rejects nothing, which changes nothing.
 A name joined to other text is not enough: `LONDON` ends in `DON`, and is
 kept.
 
+### 5.3 Header fields with a fixed form
+
+A separator too many or too few moves every later field by one, so a position
+that a policy keeps can hold its neighbor's value. Four `MSH` fields have a
+form that gives this away, and on a `MSH` line each is kept only if it has it:
+
+| Field | Form |
+|---|---|
+| `MSH-7` | four to fourteen digits, an optional fraction of one to four, and an optional zone such as `+0100`; then, optionally, a degree of precision (`Y`, `L`, `D`, `H`, `M` or `S`) |
+| `MSH-9` | a three-character message code, then optionally a three-character event and a structure such as `ADT_A01`, all capitals, digits and `_` |
+| `MSH-11` | `P`, `D` or `T`, then optionally a mode `A`, `R`, `I` or `T` |
+| `MSH-12` | a version such as `2.5` or `2.5.1`, then optionally codes with no lower case and no spaces |
+
+A field holding `""` passes. Anything else is masked, whatever the policy says,
+except for a policy that accepts everything and rejects nothing.
+
 ## 6. Policies
 
 | Policy | Default | Exceptions |
@@ -205,14 +221,16 @@ mask (§3).
   under it this can happen only in a batch (§5.1).
 - The kept `MSH` fields are the sender's own text. If a sender puts a
   patient's details there, they are kept.
-- A field separator too many or too few moves every later field by one. §3
-  catches one too many before `MSH-3`. It does not catch the others, so a kept
-  position can then hold a neighbor's value, such as that of `MSH-8`.
+- A field separator too many or too few moves every later field by one. §3 and
+  §5.3 catch `MSH-8` arriving in `MSH-7`, `MSH-9`, `MSH-11` or `MSH-12`, unless
+  it has that field's form, such as a credential that is all digits landing in
+  `MSH-7`. Two or more separators too few can move it into `MSH-3` to `MSH-6`,
+  which have no form, and nothing catches that.
 - A segment break written in a way that §5.2 does not name, or left out, is not
   seen. The next segment's fields are then kept where their positions are
   accepted.
-- The checks in §3 and §5.2 can mask more than needed: a header with a tab, an
-  `MSH-3` of `-`, or a facility whose name ends in a separate word such as
+- The checks in §3, §5.2 and §5.3 can mask more than needed: a header with a
+  tab, an `MSH-3` of `-`, a date written `2026-08-14` in `MSH-7`, or a facility whose name ends in a separate word such as
   `DON`.
 
 ---

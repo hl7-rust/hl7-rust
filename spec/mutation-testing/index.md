@@ -111,6 +111,11 @@ Apple M4 Max (16 cores), macOS, `rustc 1.100.0`, cargo-mutants 27.1.0,
 `-j 4`. `hl7` and `serde-hl7` re-export other crates and have no mutants
 of their own.
 
+cargo-mutants makes no mutants inside `macro_rules!` tables, so the serde
+crates' scores do not cover the key tables of the v3 objects or the enum name
+tables, which define the wire format. Tests that compare literal JSON for
+each type and variant cover those instead.
+
 **First run, 2026-11-26** (default features): 1,247 caught, 81 missed,
 **93.9%**; `hl7-2-mllp` 88.0%, `hl7-2-from-er7-into-xml` 89.2%,
 `serde-hl7-v3` 90.0% were lowest. About 30 minutes for the workspace.

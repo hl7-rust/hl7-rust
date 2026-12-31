@@ -354,9 +354,10 @@ crate's own philosophy:
   the end of the input and conversion still fails. `reconstruct::reconstruct`,
   which is given an element tree, does not check. Callers must exclude
   `<escape>` elements before passing a tree or risk losing field text.
-- **Two inputs do not round-trip.** A segment whose ID is not three characters,
-  an uppercase letter then two uppercase letters or digits, is renamed on the
-  way out, so it comes back under another name, or not at all. A later header
+- **Two inputs do not round-trip.** A segment ID that is not a letter followed
+  by ASCII letters and digits may be renamed on the way out, and so come back
+  under another name, or not at all. Nor is it compared when a value would
+  reach the XML as text that reads as a hex escape (forward spec §6). A later header
   that declares other delimiters than the message opened with may be refused
   here. The round-trip fuzz target converts both, and does not compare them.
 

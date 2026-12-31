@@ -46,16 +46,34 @@ fn trip(er7_text: &str) -> Option<String> {
 /// left uncompared (see the crate's spec, known limits of the round trip).
 fn promised(message: &er7::Message) -> bool {
     let well_formed = |name: &str| {
-        name.len() == 3
-            && name.starts_with(|c: char| c.is_ascii_uppercase())
-            && name
-                .chars()
-                .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
+        name.starts_with(|c: char| c.is_ascii_alphabetic())
+            && name.chars().all(|c| c.is_ascii_alphanumeric())
     };
     let opening = message.segments.first().and_then(|s| s.fields.get(..2));
-    message.segments.iter().all(|s| {
-        well_formed(&s.name) && (!s.is_header() || s.fields.get(..2) == opening)
-    })
+    message
+        .segments
+        .iter()
+        .all(|s| well_formed(&s.name) && (!s.is_header() || s.fields.get(..2) == opening))
+}
+
+/// Whether some value would reach the XML as text that reads as a hex escape:
+/// literal text that already looks like one, or an unpaired escape character
+/// beside a character XML cannot carry. The round trip is not promised for
+/// either (forward spec §6).
+fn looks_like_a_hex_escape(message: &er7::Message) -> bool {
+    let escape = message.separators.escape;
+    message
+        .segments
+        .iter()
+        .flat_map(|s| &s.fields)
+        .flat_map(|f| &f.repetitions)
+        .flat_map(|r| &r.components)
+        .flat_map(|c| &c.subcomponents)
+        .map(|s| s.value(&message.separators))
+        .any(|value| {
+            value.contains(&format!("{escape}X"))
+                || (value.contains(escape) && value.chars().any(cannot_carry))
+        })
 }
 
 fuzz_target!(|data: &[u8]| {
@@ -74,7 +92,7 @@ fuzz_target!(|data: &[u8]| {
     let Some(once) = trip(&source) else {
         return;
     };
-    if !promised(&message) {
+    if !promised(&message) || looks_like_a_hex_escape(&message) {
         return;
     }
     let Some(twice) = trip(&once) else {
@@ -117,15 +135,17 @@ fuzz_target!(|data: &[u8]| {
     // trimmed, except for white space the header declares as an encoding
     // character, and blank lines dropped.
     let separators = &message.separators;
-    let normalized = source
-        .split('\r')
-        .map(|line| {
-            line.trim_start_matches(|c: char| c == '\u{feff}' || c.is_whitespace())
-                .trim_end_matches(|c: char| c.is_whitespace() && !separators.is_delimiter(c))
-        })
-        .filter(|line| !line.is_empty())
-        .collect::<Vec<_>>()
-        .join("\r");
+    let normalize = |text: &str| {
+        text.split('\r')
+            .map(|line| {
+                line.trim_start_matches(|c: char| c == '\u{feff}' || c.is_whitespace())
+                    .trim_end_matches(|c: char| c.is_whitespace() && !separators.is_delimiter(c))
+            })
+            .filter(|line| !line.is_empty())
+            .collect::<Vec<_>>()
+            .join("\r")
+    };
+    let normalized = normalize(&source);
     // XML cannot carry some control characters. The forward crate writes them
     // as hex escapes, which do not always read back as the same value: beside
     // an unpaired escape character, or in a header's field 2, which is literal
@@ -142,7 +162,9 @@ fuzz_target!(|data: &[u8]| {
             "a value changed on the first trip: {source:?} -> {once:?}"
         );
     }
-    assert_eq!(values(&once), values(&twice), "a value changed");
+    // The first result is read the same way: a blank repetition dropped on the
+    // way can leave `"" ` at a line end, which is then the explicit null.
+    assert_eq!(values(&normalize(&once)), values(&twice), "a value changed");
 
     // A null must never appear where the source had none: reading an empty
     // element as `""` turns a padded document into deletion instructions.

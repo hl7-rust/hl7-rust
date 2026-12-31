@@ -27,7 +27,11 @@ fuzz_target!(|data: &[u8]| {
     };
     // A named position pads the gap before it, up to 10,000 slots for each
     // and 1,000,000 for one message (spec §5).
-    let padding = text.matches(':').count().saturating_mul(10_000).min(1_000_000);
+    let padding = text
+        .matches(':')
+        .count()
+        .saturating_mul(10_000)
+        .min(1_000_000);
     assert!(
         converted.len() <= text.len().saturating_mul(64).saturating_add(4096 + padding),
         "{} bytes of JSON became {} bytes of ER7",
@@ -39,7 +43,11 @@ fuzz_target!(|data: &[u8]| {
     for segment in &message.segments {
         // The header's first two fields are the delimiters themselves,
         // which are structure rather than escaped data.
-        for field in segment.fields.iter().skip(usize::from(segment.is_header()) * 2) {
+        for field in segment
+            .fields
+            .iter()
+            .skip(usize::from(segment.is_header()) * 2)
+        {
             for repetition in &field.repetitions {
                 for component in &repetition.components {
                     for subcomponent in &component.subcomponents {

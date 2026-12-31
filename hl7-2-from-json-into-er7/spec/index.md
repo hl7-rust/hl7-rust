@@ -342,9 +342,9 @@ crate's own philosophy:
   batch-file convention, JSON as this crate reads it holds exactly one
   message per document; converting several means calling [`convert`]
   (or [`parse`]) once per document.
-- **Two inputs do not round-trip.** A segment whose ID is not three characters,
-  an uppercase letter then two uppercase letters or digits, is renamed on the
-  way out, so it comes back under another name, or not at all. A later header
+- **Two inputs do not round-trip.** A segment ID that is not a letter followed
+  by ASCII letters and digits may be renamed on the way out, and so come back
+  under another name, or not at all. A later header
   that declares other delimiters than the message opened with may be refused
   here. The round-trip fuzz target converts both, and does not compare them.
 

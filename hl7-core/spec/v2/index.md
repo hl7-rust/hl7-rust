@@ -219,7 +219,8 @@ and that no inherited list covers reads as unknown, not as some default. A
 position key must be a number from 1 to 10,000 (`dictionary::MAX_POSITION`);
 anything else, including a larger number, is a `dictionary::Error` naming
 the key, because the tables are sized by it and a caller's dictionary must
-not be able to decide how much is allocated. Two keys for the same position
+not be able to decide how much is allocated. For the same reason, one document
+may state at most 200,000 positions across all its types and segments. Two keys for the same position
 in one object (such as `"1"` and `"01"`) are an error at the second key.
 
 ### 3.2.1 Two forms for a position

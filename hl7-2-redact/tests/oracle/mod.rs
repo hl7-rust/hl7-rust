@@ -23,6 +23,45 @@ fn ends_in_a_segment_name(field: &str) -> bool {
     })
 }
 
+/// Panic if a kept `MSH-7`, `MSH-9`, `MSH-11` or `MSH-12` holds more than its
+/// type allows, which is how a neighbor's value would show.
+fn check_fixed_forms(line: &str, separator: char) {
+    let fields: Vec<&str> = line.split(separator).collect();
+    let Some(component) = fields.get(1).and_then(|encoding| encoding.chars().next()) else {
+        return;
+    };
+    // `MSH-n` is part `n - 1` of the line.
+    for (part, longest, allowed) in [
+        (6, 24, "0123456789.+-"),
+        (10, 1, "PDT"),
+        (11, 5, "0123456789."),
+    ] {
+        let Some(&field) = fields.get(part) else {
+            continue;
+        };
+        if matches!(field, "" | "\"\"" | MASK) {
+            continue;
+        }
+        let first = field.split(component).next().unwrap_or_default();
+        assert!(
+            first.chars().count() <= longest && first.chars().all(|c| allowed.contains(c)),
+            "kept MSH-{} in the wrong form: {field:?}",
+            part + 1
+        );
+    }
+    if let Some(&field) = fields.get(8)
+        && !matches!(field, "" | "\"\"" | MASK)
+    {
+        assert!(
+            field.split(component).all(|code| code.len() <= 7
+                && code
+                    .chars()
+                    .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')),
+            "kept MSH-9 in the wrong form: {field:?}"
+        );
+    }
+}
+
 /// Panic if `output` is not something the default policy may write for `input`.
 pub fn check(input: &str, output: &str) {
     if input.trim().is_empty() {
@@ -93,6 +132,9 @@ pub fn check(input: &str, output: &str) {
         let trusted =
             name == "MSH" && (index == 0 || (batch && encoding(line) == encoding(first_line)));
         let start = if is_header(name) { 2 } else { 1 };
+        if name == "MSH" && separator != '*' {
+            check_fixed_forms(line, separator);
+        }
         let mut ran_on = false;
         for (offset, field) in parts.enumerate() {
             assert!(

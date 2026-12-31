@@ -470,6 +470,8 @@ impl Policy {
         let first_number: usize = if is_header { 2 } else { 1 };
         let fields = rest.into_iter().flat_map(|r| r.split(header.separator));
         let checks_lines = !self.changes_nothing();
+        let checks_forms = checks_lines && name == "MSH";
+        let component = header.encoding.chars().next().unwrap_or_default();
         let mut ran_on = false;
         for (number, field) in (first_number..).zip(fields) {
             out.push(header.separator);
@@ -478,7 +480,8 @@ impl Policy {
             ran_on = ran_on || (checks_lines && self.runs_into_another_line(field));
             // An empty field stays empty, which is what keeps the shape.
             if !field.is_empty() {
-                out.push_str(if keeps(number) && !ran_on {
+                let shifted = checks_forms && !has_header_form(number, field, component);
+                out.push_str(if keeps(number) && !ran_on && !shifted {
                     field
                 } else {
                     &self.mask
@@ -614,6 +617,96 @@ fn repeats_a_character(text: &str) -> bool {
 fn is_left_over_punctuation(field: &str) -> bool {
     // An explicit null, and the mask of an earlier redaction, are neither.
     !matches!(field, "" | "\"\"" | DEFAULT_MASK) && field.chars().all(is_delimiter)
+}
+
+/// Whether an `MSH` field that HL7 gives a fixed form has it (spec §5.3). A
+/// separator too many or too few puts a neighbor's value in a position that a
+/// policy keeps, and the form is what gives that away. Other fields pass.
+fn has_header_form(number: usize, field: &str, component: char) -> bool {
+    if field == "\"\"" {
+        return true;
+    }
+    let mut parts = field.split(component);
+    let first = parts.next().unwrap_or_default();
+    match number {
+        7 => {
+            is_time_stamp(first)
+                && parts
+                    .next()
+                    .is_none_or(|degree| matches!(degree, "" | "Y" | "L" | "D" | "H" | "M" | "S"))
+                && parts.next().is_none()
+        }
+        9 => {
+            is_message_code(first)
+                && parts
+                    .next()
+                    .is_none_or(|event| event.is_empty() || is_message_code(event))
+                && parts.next().is_none_or(is_structure_id)
+                && parts.next().is_none()
+        }
+        11 => {
+            matches!(first, "P" | "D" | "T")
+                && parts
+                    .next()
+                    .is_none_or(|mode| matches!(mode, "" | "A" | "R" | "I" | "T"))
+                && parts.next().is_none()
+        }
+        12 => is_version(first) && parts.all(is_version_detail),
+        _ => true,
+    }
+}
+
+/// Whether `text` is a time stamp: four to fourteen digits, then an optional
+/// fraction and an optional zone.
+fn is_time_stamp(text: &str) -> bool {
+    let local = match text.rsplit_once(['+', '-']) {
+        Some((local, zone)) if zone.len() == 4 && is_digits(zone) => local,
+        Some(_) => return false,
+        None => text,
+    };
+    let (whole, fraction) = match local.split_once('.') {
+        Some((whole, fraction)) => (whole, Some(fraction)),
+        None => (local, None),
+    };
+    (4..=14).contains(&whole.len())
+        && is_digits(whole)
+        && fraction.is_none_or(|digits| (1..=4).contains(&digits.len()) && is_digits(digits))
+}
+
+fn is_digits(text: &str) -> bool {
+    !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit())
+}
+
+/// Three capitals or digits, as `ADT` and `A01` are.
+fn is_message_code(text: &str) -> bool {
+    text.len() == 3 && is_identifier(text)
+}
+
+/// A message structure such as `ADT_A01`, or nothing.
+fn is_structure_id(text: &str) -> bool {
+    text.is_empty() || ((3..=7).contains(&text.len()) && is_identifier(text))
+}
+
+fn is_identifier(text: &str) -> bool {
+    text.bytes()
+        .all(|byte| byte.is_ascii_uppercase() || byte.is_ascii_digit() || byte == b'_')
+}
+
+/// A version such as `2.5` or `2.5.1`.
+fn is_version(text: &str) -> bool {
+    let parts = text.split('.');
+    (2..=3).contains(&parts.clone().count())
+        && parts
+            .into_iter()
+            .all(|part| part.len() == 1 && is_digits(part))
+}
+
+/// The country and profile parts that can follow a version: codes, which have
+/// no lower case and no spaces.
+fn is_version_detail(text: &str) -> bool {
+    text.bytes().all(|byte| {
+        byte.is_ascii_uppercase() || byte.is_ascii_digit() || matches!(byte, b'_' | b'.' | b'&')
+    })
 }
 
 /// Whether a character can end a line for some reader, or command a terminal.

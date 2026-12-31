@@ -157,8 +157,10 @@ differently — match on the error and log the parts you want rather than
 formatting the whole thing:
 
 ```rust
-match message.get("PID-5.1") {
-    Err(hl7_core::v2::Error::BadValue { path, expected, .. }) => {
+use hl7_core::v2::{Error, FromHl7Text};
+
+match u32::from_hl7_text(&text, "PID-1") {
+    Err(Error::BadValue { path, expected, .. }) => {
         // Deliberately drops `found`.
         eprintln!("{path}: expected {expected}");
     }
