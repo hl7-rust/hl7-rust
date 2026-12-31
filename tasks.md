@@ -332,11 +332,12 @@ The audit's findings are fixed and released in the twelfth release. Left:
 - [x] Fuzz targets for the MLLP framer, `hl7_2::parse`/`validate`, both SOAP
       crates, and the Serde crates (2026-12-04; each ran clean for one to four
       minutes).
-- [ ] Longer fuzz campaigns, and a scheduled CI job for them. Reopened
+- [x] Longer fuzz campaigns, and a scheduled CI job for them. Reopened
       2026-12-31 ([audit](docs/audits/2026-12-31.md#p1-tests-and-gates), A8):
       all five hosted `fuzz.yml` runs failed (`52779830503`, `52781026901`,
       `52782791044`, `52783960889`, and `52858596732`, the last on
-      `9e36487`). Done when one hosted run passes all 13 targets. Done on
+      `9e36487`). Closed the same day: hosted run `52973045974` on `077e210`
+      passed all 13 targets. Done on
       2026-12-30: ran all 13 targets across all 10 fuzz crates locally for 60 s each
       (47,680,853 total executions, 0 crashes/panics/timeouts; recorded in
       [`spec/rust-fuzz/index.md`](spec/rust-fuzz/index.md#local-campaign-record-2026-12-30)),
@@ -585,6 +586,22 @@ Per `spec/post-quantum-cryptography/`.
       Clean coverage reached 15,741/15,741 source lines.
       Rust 1.98 checked all targets with all features.
       Winget submission still open on 2026-12-29.
+- [x] Published the thirty-second release across all 19 workspace crates on
+      2026-12-31 from `70389bf` (`CITATION.cff` `0.13.0`), with the fixes for
+      the [31 December audit](docs/audits/2026-12-31.md), after green hosted
+      `ci` (`52961865475`), `security` (`52961865505`), `container`
+      (`52961865414`), and `apt package` (`52961865423`). Versions are in
+      [`CHANGELOG.md`](CHANGELOG.md). Pushed 19 SSH-signed tags to all three
+      mirrors, and published `hl7-cli-v0.8.0` to GitHub Releases, Homebrew
+      (`5204bc9`), APT (`6ae2b61`), Scoop (`4801e48`), and Chocolatey
+      (`52972740164`, awaiting their moderation). Deployed the website
+      (`7b54b6e`).
+- [x] `077e210` fixed two faults the release exposed: the pre-push hook
+      refused the website's subtree commit, and `release.yml` could not unpack
+      cargo-dist on Windows. The rerun (`52972503255`) succeeded.
+- [ ] Submit the `hl7` 0.8.0 winget manifest once
+      [winget-pkgs#518260](https://github.com/microsoft/winget-pkgs/pull/518260),
+      which reports `Validation-Executable-Error`, is resolved.
 - [x] Published the thirty-first release across all 19 workspace crates on
       2026-12-29 from `034bacb` (MSRV `1.99`, toolchain `1.101.0`,
       `CITATION.cff` `0.12.0` / `2026-12-29`) after green hosted `ci`

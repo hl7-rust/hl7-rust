@@ -67,8 +67,8 @@ here only through `hl7-core`.
 
 ## Hosted runs
 
-As of 2026-12-31, **`fuzz.yml` has never passed**. All five hosted runs, each
-dispatched on 2026-12-30, failed
+Run `52973045974` on `077e210` passed all 13 targets on 2026-12-31. All five
+earlier hosted runs, each dispatched on 2026-12-30, failed
 ([audit of 2026-12-31, A8](../../docs/audits/2026-12-31.md#p1-tests-and-gates)):
 
 | Run | Commit |
@@ -81,9 +81,7 @@ dispatched on 2026-12-30, failed
 
 On the last, both `roundtrip` targets failed, and the audit reproduced both
 crash inputs locally. The record below is a shorter local campaign on an
-earlier commit, and does not show that the targets pass. The
-[`tasks.md`](../../tasks.md) item stays open until one hosted run passes all
-13 targets.
+earlier commit.
 
 ## Local campaign record (2026-12-30)
 
