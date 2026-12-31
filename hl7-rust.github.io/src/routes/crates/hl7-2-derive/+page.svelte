@@ -17,7 +17,7 @@
     { id: 'related', label: 'Related crates' }
   ];
 
-  const cargo = `hl7-core = { version = "0.3", features = ["derive"] }`;
+  const cargo = `hl7-core = { version = "0.4", features = ["derive"] }`;
 
   const usage = `use hl7_core::v2::{FromHl7, ToHl7, Raw};
 

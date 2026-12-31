@@ -10,10 +10,20 @@ the [MSRV](spec/rust-msrv-n-minus-2/index.md). See
 [release process](spec/release-process/index.md) for authorization,
 dependency checks, tagging, and signing.
 
-## Unreleased
+## 2026-12-31, thirty-second release
 
 Fixes for the [audit of 2026-12-31](docs/audits/2026-12-31.md). Several change
-behavior, so the next release of those crates is a minor one.
+behavior. All 19 workspace crates are released: `hl7` 0.13.0, `hl7-core`
+0.4.0, `hl7-cli` 0.8.0, `hl7-fake` 0.4.0, `hl7-2-mllp` 0.10.0,
+`hl7-2-redact` 0.4.0, `hl7-2-soap` 0.6.0, `hl7-3-soap` 0.7.0,
+`hl7-2-derive` 0.5.1, `hl7-3-derive` 0.6.0, `hl7-2-xml-lite-helper` 0.3.1,
+`hl7-2-from-er7-into-json` 0.13.0, `hl7-2-from-er7-into-xml` 0.15.0,
+`hl7-2-from-json-into-er7` 0.12.0, `hl7-2-from-xml-into-er7` 0.13.0,
+`hl7-2-from-xsd-into-json-dictionary` 0.3.1, `serde-hl7` 0.9.0,
+`serde-hl7-v2` 0.9.0, and `serde-hl7-v3` 0.7.0.
+
+**To move over:** raise the version requirements, and read the breaking
+changes below. `hl7-core` types in public APIs are now those of 0.4.
 
 ### Changed (breaking)
 
