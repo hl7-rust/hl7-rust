@@ -185,6 +185,14 @@ jobs:
           cd "$RUNNER_TEMP"
           curl --proto '=https' --tlsv1.2 -LsSf -o dist-installer.sh "$DIST_INSTALLER_URL"
           echo "$DIST_INSTALLER_SHA256  dist-installer.sh" | sha256sum -c -
+          # The installer unpacks the Windows archive with `unzip`, which Git
+          # Bash on the Windows runners does not have. Windows' own tar reads zip.
+          if [ "$RUNNER_OS" = Windows ] && ! command -v unzip > /dev/null; then
+            mkdir -p shims
+            printf '#!/bin/sh\nexec "$SYSTEMROOT/System32/tar.exe" -xf "$2" -C "$4"\n' > shims/unzip
+            chmod +x shims/unzip
+            PATH="$PWD/shims:$PATH"
+          fi
           sh dist-installer.sh
       # Get the dist-manifest
       - name: Fetch local artifacts

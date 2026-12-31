@@ -84,7 +84,8 @@ changes below. `hl7-core` types in public APIs are now those of 0.4.
 - The minimum-Rust checks use the minimum compiler. CI tests `hl7-2-mllp` with
   its default features, and an interoperability step fails if its test does not
   run.
-- The pre-push hook refuses commits that differ from the tree it tested.
+- The pre-push hook refuses commits that differ from the tree it tested,
+  other than one of its directories.
   Changed mode keeps unpushed commits.
 - The container, mutation, inspector, docs, and release checks are stricter, and
   fuzz targets start from committed seeds.

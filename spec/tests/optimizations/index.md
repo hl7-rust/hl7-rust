@@ -75,8 +75,9 @@ library-only, and mixed selections.
 
 `origin` pushes to three mirrors (`github.com`, `gitlab.com`, and `codefloe.com`), so Git invokes [`.githooks/pre-push`](../../../.githooks/pre-push) three times per `git push origin main`. [`bin/install-hooks`](../../../bin/install-hooks) (`make install-hooks`) sets `core.hooksPath = .githooks`. On the first mirror push, the hook runs `bin/ci-local --$CI_PRE_PUSH_MODE` (default `smoke`; allowed values `smoke`, `changed`, `fast`, `full`, `off`) and records `mode=<mode>;refs=<sorted local_ref=local_oid>` in `$(git rev-parse --git-dir)/ci-local-pre-push.stamp`. Later mirrors match that stamp and skip re-running. The checks read the
 working tree, so the hook MUST refuse a push unless every pushed commit is
-the checked out `HEAD` and `git status` reports no tracked change and no
-untracked file, both before and after the run. A failed run blocks the push
+the checked out `HEAD`, or holds exactly one of its top-level directories (as
+`git subtree` publishes the website), and `git status` reports no tracked
+change and no untracked file, both before and after the run. A failed run blocks the push
 and records no stamp. `CI_PRE_PUSH_NO_CACHE=1` bypasses stamp lookup, and `CI_PRE_PUSH_DRY_RUN=1` prints the planned invocation without running or stamping. [`bin/test-ci-local`](../../../bin/test-ci-local) (`make test-ci-local`) verifies change selection, `--list`, docs-only zero-Cargo skips, and isolated four-mirror stamp deduplication.
 
 [`bin/test-gates`](../../../bin/test-gates), run by `bin/test-ci-local`,

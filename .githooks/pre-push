@@ -57,8 +57,11 @@ fi
 # that the tree differs from.
 require_pushed_tree() {
   head=$(git rev-parse HEAD)
+  # `git subtree` publishes a new commit that holds one directory of HEAD.
+  directories=$(git ls-tree -d HEAD | awk '{ print $3 }')
   for oid in $(printf '%s\n' "$pushed" | awk 'NF >= 2 && $2 !~ /^0+$/ { print $2 }'); do
-    if [ "$(git rev-parse --verify -q "$oid^{commit}")" != "$head" ]; then
+    if [ "$(git rev-parse --verify -q "$oid^{commit}")" != "$head" ] &&
+      ! printf '%s\n' "$directories" | grep -qxF "$(git rev-parse --verify -q "$oid^{tree}")"; then
       echo "[pre-push] $oid is not the checked out commit; check it out to push it." >&2
       exit 1
     fi

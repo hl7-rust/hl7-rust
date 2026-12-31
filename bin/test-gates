@@ -193,6 +193,25 @@ class PrePushHook(Sandbox):
     def pushed(self, ref="refs/heads/main"):
         return self.git(self.remote, "rev-parse", "-q", "--verify", ref, check=False).stdout.strip()
 
+    def split(self):
+        """A commit holding one directory of HEAD, as `git subtree` pushes."""
+        tree = self.git(self.work, "rev-parse", "HEAD:site").stdout.strip()
+        return self.git(self.work, "commit-tree", tree, "-m", "split").stdout.strip()
+
+    def test_a_directory_of_the_checked_out_commit_can_be_published(self):
+        (self.work / "site").mkdir()
+        self.commit("site/index.html", "tested\n")
+        self.push(f"{self.split()}:refs/heads/pages", succeeds=True)
+        self.assertNotEqual(self.pushed("refs/heads/pages"), "")
+
+    def test_a_directory_of_another_commit_is_refused(self):
+        (self.work / "site").mkdir()
+        self.commit("site/index.html", "old\n")
+        stale = self.split()
+        self.commit("site/index.html", "new\n")
+        self.push(f"{stale}:refs/heads/pages", succeeds=False)
+        self.assertEqual(self.pushed("refs/heads/pages"), "")
+
     def test_a_failing_check_blocks_the_push_and_leaves_no_stamp(self):
         self.commit("source.txt", "broken\n")
         self.push(succeeds=False)
@@ -516,6 +535,25 @@ if [ -n "$out" ]; then echo 'touch "{marker}"' > "$out"; else echo 'touch "{mark
                          RUNNER_TEMP=str(self.tmp), **pinned)
             self.assertNotEqual(result.returncode, 0)
             self.assertFalse(marker.exists(), "an installer with another checksum was run")
+
+    def test_the_dist_installer_can_unpack_on_windows_without_unzip(self):
+        unpacked = self.tmp / "unpacked"
+        script(self.shims / "curl", '''while [ "$#" -gt 0 ]; do [ "$1" = -o ] && out=$2; shift; done
+echo 'unzip -q a.zip -d there' > "$out"
+''')
+        script(self.shims / "sha256sum", "cat >/dev/null\n")
+        script(self.tmp / "windows/System32/tar.exe", f'echo "$*" > "{unpacked}"\n')
+        # Only these: the runner's Git Bash has no `unzip`.
+        for tool in ("sh", "cat", "mkdir", "chmod"):
+            (self.shims / tool).symlink_to(shutil.which(tool))
+        block = next(b for b in run_blocks(job("release.yml", "build-local-artifacts"))
+                     if "DIST_INSTALLER_URL" in b)
+        result = run([shutil.which("bash"), "-c", block], cwd=self.tmp, PATH=str(self.shims),
+                     RUNNER_TEMP=str(self.tmp), RUNNER_OS="Windows",
+                     SYSTEMROOT=str(self.tmp / "windows"),
+                     DIST_INSTALLER_URL="url", DIST_INSTALLER_SHA256="sum")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(unpacked.read_text().split(), ["-xf", "a.zip", "-C", "there"])
 
     def test_no_download_is_piped_to_an_interpreter(self):
         for workflow in sorted(WORKFLOWS.glob("*.yml")):
