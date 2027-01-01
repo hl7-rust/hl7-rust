@@ -36,7 +36,7 @@ cargo add serde-hl7 --no-default-features --features v2
 cargo add serde-hl7-v2`;
 
   const manifest = `[dependencies]
-hl7 = { version = "0.13", features = ["derive"] }
+hl7 = { version = "0.14", features = ["derive"] }
 
 # Or, taking v2 directly:
 hl7-core = { version = "0.4", features = ["derive"] }`;

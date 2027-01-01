@@ -7,8 +7,8 @@ type: software
 # The workspace's 19 crates version independently (see CHANGELOG.md); the
 # version cited here is the umbrella `hl7` crate's, which re-exports
 # `hl7-core`.
-version: 0.13.0
-date-released: '2026-12-31'
+version: 0.14.0
+date-released: '2027-01-01'
 authors:
   - given-names: Joel Parker
     family-names: Henderson

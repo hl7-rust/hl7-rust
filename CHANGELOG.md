@@ -10,7 +10,10 @@ the [MSRV](spec/rust-msrv-n-minus-2/index.md). See
 [release process](spec/release-process/index.md) for authorization,
 dependency checks, tagging, and signing.
 
-## Unreleased
+## 2027-01-01, thirty-third release
+
+`hl7-cli` 0.9.0, and `hl7` 0.14.0, whose `cli` feature re-exports it. The
+other 17 crates are unchanged.
 
 ### Changed
 

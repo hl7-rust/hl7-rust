@@ -68,7 +68,7 @@ export const CRATES: Crate[] = [
     summary:
       'A thin wrapper and nothing else. `hl7::v2` and `hl7::v3` are on by default; fake messages, MLLP, SOAP, conversions, dictionaries, and Serde are opt-in features, and `full` takes them all. The `cli` and `full` features expose `hl7::cli::run()`. Install the command with `cargo install hl7-cli`.',
     category: 'core',
-    version: '0.13.0',
+    version: '0.14.0',
     spec: false,
     features: [
       { name: 'v2', default: true, effect: '`hl7::v2`, from `hl7-core`.' },
@@ -308,7 +308,7 @@ export const CRATES: Crate[] = [
     summary:
       'The one binary in the workspace. `hl7 v2` reads, queries, checks, and edits messages; `hl7 convert` runs the five conversions; `hl7 fake` writes synthetic test messages. The binary calls `hl7_cli::run()`. The underlying message libraries remain independent of clap.',
     category: 'tooling',
-    version: '0.8.0',
+    version: '0.9.0',
     spec: true,
     binary: 'hl7',
     dependencies: [
