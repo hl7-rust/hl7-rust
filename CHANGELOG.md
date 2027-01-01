@@ -10,6 +10,15 @@ the [MSRV](spec/rust-msrv-n-minus-2/index.md). See
 [release process](spec/release-process/index.md) for authorization,
 dependency checks, tagging, and signing.
 
+## Unreleased
+
+### Changed
+
+- `hl7-cli`: `hl7` with no arguments now prints what `hl7 --help` prints, on
+  standard output, and exits 0. It used to print the help to standard error and
+  exit 2. A subcommand that is missing its own subcommand, such as `hl7
+  convert`, is still a usage error.
+
 ## 2026-12-31, thirty-second release
 
 Fixes for the [audit of 2026-12-31](docs/audits/2026-12-31.md). Several change

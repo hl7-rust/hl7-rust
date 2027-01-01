@@ -217,8 +217,15 @@ enum Command {
 }
 
 /// Runs the `hl7` command on this process's arguments, and returns its exit
-/// status. Usage errors, `--help`, and `--version` exit the process.
+/// status. With no arguments, prints what `--help` prints and returns
+/// success. Usage errors, `--help`, and `--version` exit the process.
 pub fn run() -> ExitCode {
+    if std::env::args_os().len() <= 1 {
+        // A closed pipe is no reason to fail: nothing else was asked for.
+        let _ = command().print_long_help();
+        return ExitCode::SUCCESS;
+    }
+
     // Usage errors, `--help`, and `--version` exit through clap, with its
     // own exit statuses (spec §1).
     let matches = command()

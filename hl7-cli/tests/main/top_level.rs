@@ -33,19 +33,25 @@ fn the_command_lists_its_subcommands_and_needs_one() {
             .starts_with("hl7 ")
     );
 
-    // No subcommand, or an unknown one, is a usage error: clap's status, 2.
+    // A bare `hl7` asks what it can do, so it gets `--help`, not an error.
+    let bare = crate::hl7(&[]).output().unwrap();
+    assert_eq!(bare.status.code(), Some(0), "{bare:?}");
+    assert!(bare.stderr.is_empty(), "{bare:?}");
+    let long = crate::hl7(&["--help"]).output().unwrap();
+    assert_eq!(
+        String::from_utf8(bare.stdout).unwrap(),
+        String::from_utf8(long.stdout).unwrap()
+    );
+
+    // A missing or unknown subcommand is a usage error: clap's status, 2.
     for arguments in [
-        &[][..],
         &["v3"][..],
         &["convert"][..],
         &["convert", "er7-to-csv"][..],
     ] {
         let output = crate::hl7(arguments).output().unwrap();
         assert_eq!(output.status.code(), Some(2), "{arguments:?}");
-        assert!(
-            output.stdout.is_empty() || arguments.is_empty(),
-            "{arguments:?}"
-        );
+        assert!(output.stdout.is_empty(), "{arguments:?}");
     }
 }
 

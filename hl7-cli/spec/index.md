@@ -88,7 +88,7 @@ own. This covers usage errors too.
 
 | status | when |
 |---|---|
-| 0 | success, including `--help` and `--version` |
+| 0 | success, including `--help` and `--version`; also `hl7` with no arguments, which prints what `--help` prints on standard output |
 | 1 | reading, parsing, converting, editing, or writing fails, with a message on standard error prefixed `hl7: error:` |
 | 2 | a usage error — an unknown subcommand or option, a missing or malformed option value, a second input — reported by `clap` on standard error with nothing on standard output; also `hl7 v2 --check` (without `--strict`) finding an error (§2) |
 
