@@ -147,6 +147,24 @@ class DefaultFeatures(unittest.TestCase):
     def test_hosted_ci_tests_the_shipped_mllp_default(self):
         self.assertIn(self.COMMAND, run_blocks(job("ci.yml", "checks")))
 
+    def test_nothing_turns_the_lenient_mllp_feature_on_by_itself(self):
+        # hl7-2-mllp's own test follows the feature, so it cannot see this.
+        lenient = re.compile(r"(^|/|^mllp-)noncompliance$")
+        for member in MANIFEST["members"]:
+            manifest = tomllib.loads((ROOT / member / "Cargo.toml").read_text())
+            features = manifest.get("features", {})
+            enabled, pending = set(), ["default"]
+            while pending:
+                name = pending.pop()
+                if name not in enabled:
+                    enabled.add(name)
+                    pending.extend(features.get(name, []))
+            for table in ("dependencies", "build-dependencies", "dev-dependencies"):
+                for dependency in manifest.get(table, {}).values():
+                    if isinstance(dependency, dict):
+                        enabled.update(dependency.get("features", []))
+            self.assertEqual(sorted(filter(lenient.search, enabled)), [], member)
+
     def test_local_fast_and_full_tiers_do_too(self):
         for tier in ("--fast", "--full"):
             plan = run([ROOT / "bin/ci-local", tier, "--list"]).stdout
