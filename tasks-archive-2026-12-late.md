@@ -116,6 +116,57 @@ Completed entries moved verbatim out of [`tasks.md`](tasks.md) on 2026-12-29 to 
 - [x] Async MLLP exploration (2026-12-28). `async_receive` tests cancellation,
       interrupted reads and EOF without adding a runtime dependency.
 
+
+## Thirty-first release and distribution (moved 2027-01-01)
+
+- [x] Published the thirty-first release across all 19 workspace crates on
+      2026-12-29 from `034bacb` (MSRV `1.99`, toolchain `1.101.0`,
+      `CITATION.cff` `0.12.0` / `2026-12-29`) after green hosted `ci`
+      (`52605573395`, all 12 jobs), `security` (`52605573327`), and
+      `container` (`52605573364`): `hl7-2-xml-lite-helper` 0.3.0,
+      `hl7-2-derive` 0.5.0, `hl7-3-derive` 0.5.0, `hl7-2-redact` 0.3.0,
+      `hl7-2-from-json-into-er7` 0.11.0, `hl7-2-soap` 0.5.0,
+      `hl7-3-soap` 0.6.0, `hl7-2-from-xml-into-er7` 0.12.0,
+      `hl7-core` 0.3.0, `hl7-2-from-xsd-into-json-dictionary` 0.3.0,
+      `hl7-fake` 0.3.0, `hl7-2-mllp` 0.9.0,
+      `hl7-2-from-er7-into-json` 0.12.0, `hl7-2-from-er7-into-xml` 0.14.0,
+      `serde-hl7-v2` 0.8.0, `serde-hl7-v3` 0.6.0, `serde-hl7` 0.8.0,
+      `hl7-cli` 0.7.0, and `hl7` 0.12.0. Pushed all 19 SSH-signed
+      `<crate>-v<version>` tags to GitHub, GitLab, and CodeFloe,
+      dispatched `release-binaries.yml` (`52646039426`, succeeded) and
+      `release.yml` (`52646057776`, succeeded) for `hl7-cli-v0.7.0`, and
+      deployed `hl7-rust.github.io` (`a8ed6be`) via `make github-pages`.
+- [x] Published APT for `hl7-cli-v0.7.0` on 2026-12-30 with
+      `bin/cargo-dist-apt --gpg-key-id 82BF111F447042D14B08AF68D2724C1A0E3153FD --tag hl7-cli-v0.7.0`
+      (`hl7-rust/apt` signed commit `855049b`: `hl7_0.7.0_amd64.deb`,
+      `hl7_0.7.0_arm64.deb`, `hl7.asc`, and legacy `hl7-cli.asc`, 4 entries
+      in `Packages`). Verified with `bin/check-apt --verify-repo target/apt`
+      and confirmed `https://hl7-rust.github.io/apt/hl7.asc` live (`HTTP/2
+      200`, Ed25519 fingerprint `82BF111F447042D14B08AF68D2724C1A0E3153FD`),
+      then updated install docs (`INSTALL.md`, `SECURITY.md`,
+      `MAINTAINERS.md`, `spec/debian-apt-package/index.md`, `llms.json`,
+      and the website) from `hl7-cli.asc` to `hl7.asc`.
+- [x] Added Windows Chocolatey (`choco`) and Scoop (`scoop`) package manager
+      publishing on 2026-12-30:
+      [`spec/windows-chocolatey-package/index.md`](spec/windows-chocolatey-package/index.md),
+      [`spec/windows-scoop-package/index.md`](spec/windows-scoop-package/index.md),
+      [`bin/choco-package`](bin/choco-package),
+      [`bin/scoop-manifest`](bin/scoop-manifest),
+      [`bin/publish-scoop`](bin/publish-scoop),
+      [`bin/test-windows-packages`](bin/test-windows-packages) (wired into
+      `ci.yml`), and
+      [`.github/workflows/release-windows-packages.yml`](.github/workflows/release-windows-packages.yml).
+      Created [`hl7-rust/scoop-bucket`](https://github.com/hl7-rust/scoop-bucket)
+      and published signed commit `2aa7c62` (`bucket/hl7.json` for
+      `hl7-cli-v0.7.0`, verified live).
+- [x] Published `hl7` `0.7.0` to the Chocolatey Community Repository on
+      2026-12-30 via `release-windows-packages.yml` (`52792291986`,
+      `windows-latest`): verified Windows zip SHA-256 checksums, packed
+      `hl7.0.7.0.nupkg`, smoke-tested `choco install` + `hl7 --version` +
+      `choco uninstall`, attached `hl7.0.7.0.nupkg` and `hl7.json` to the
+      `hl7-cli-v0.7.0` GitHub Release, and pushed `hl7.0.7.0.nupkg` to
+      `https://push.chocolatey.org/`.
+
 ---
 
 HL7®, and FHIR® are the registered trademarks of Health Level Seven International and their use of these trademarks does not constitute an endorsement by HL7.
